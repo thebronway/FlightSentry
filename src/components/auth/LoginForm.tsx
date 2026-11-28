@@ -100,7 +100,7 @@ export default function LoginForm() {
       <div className="w-full max-w-md bg-gunmetal-card border border-gunmetal-border rounded-xl shadow-2xl p-6 sm:p-8">
         <div className="flex flex-col items-center text-center mb-6">
           <Image
-            src="/FlightSentry-Main-icon-sm.png"
+            src="/FlightSentry-icon-sm.png"
             alt="FlightSentry Logo"
             width={180}
             height={45}

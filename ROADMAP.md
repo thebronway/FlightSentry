@@ -9,12 +9,29 @@ This document tracks planned improvements, enhancements, and technical debt for 
 ## Release Roadmap
 
 ### Release v1.0.0
-- Audit every page and modal against `DESIGN_GUIDE.md` mobile standards (full-screen mobile modals, `44px` touch targets, and zero horizontal overflow).
-- Polish mobile-specific interactions beyond CSS layout tokens (numeric/decimal mobile keyboards via `inputMode`, touch chart scrubbing ergonomics, and condensed table scrolling on narrow viewports).
+- Issue: So the email scanner is a mess, it’s picking up so many different types of emails are incorrect and it like identifies like I buy something from a random website like this is a flight and it uses like? For the destination and the origin and it picks a random five letter thing from the email. This feature is way too brittle.
+
+So I want you to look up how other websites and apps scan emails and get the correct amount of data from it. What methods do they use? Do they use a certain formula etc.
+
+In addition, I want to build in some smart logic, for example, if I rebook a flight, it should see a cancelation of a flight and a booking of a new flight on the exact same date and route, so that should be tagged as a rebook and that should go through the flow of rebooking the flight using the rebook methodology so it attracts how much money you just saved.
+
+At least I think if we keep the current logic which I don’t want to if we keep the current logic, all fields have to be filled out. No missing data missing data is there it won’t automatically take I would rather miss a flight then it pull in all this extra email bullshit. Does that make sense?
+
+Well actually, my chipotle order filled out all fields. Look:
+SEE → OUR · 2026-11-28
+Flight: YT 4 (Airline (YT))
+PNR: EMAIL
+Paid Fare: $6
+Subject: Thanks for your order, Brian.
+
+We need to slow slowly and methodically go through this. We’ll find the methodologies. We will make it less brittle. We won’t hardcode things because that’s silly but if we need to specify things, that’s OK. Are you tracking?
+
+We need to come up with a very solid plan and make key decisions before we decide on any code.
 
 ### Release v1.0.1: UI Polish: Authentication Transition Stability
 - Issue: Users experience brief visual flickering and layout shifts during the login process. This includes the "Sign Out" button abruptly popping into the navigation bar, the "Sign In" button momentarily resetting its loading state before the redirect completes, and the Passkey section rendering slightly after the main login card.
 - Proposed Solution: Stabilize the authentication handoff by preloading the user's session state on the server before the initial render (eliminating Navbar layout shifts), persisting the "Signing In..." state until the browser has fully navigated to the dashboard, and optimizing client-side security checks so all login components mount simultaneously in the first frame.
+- Issue email scraper is picking up purchase emails. We need to slow down and rethink how we are going to do this. If it cannot find like 2/3rd of the details, it should not be considered. 
 
 ### Release v1.0.2a: Research Only, Security and Best Practices Audit
 - Look for hacks
@@ -74,3 +91,6 @@ This document tracks planned improvements, enhancements, and technical debt for 
   - What screenshots do you need?
   - No public demo yet
   - No hosted version yet (but coming in the future maybe)
+
+  - Audit every page and modal against `DESIGN_GUIDE.md` mobile standards (full-screen mobile modals, `44px` touch targets, and zero horizontal overflow).
+- Polish mobile-specific interactions beyond CSS layout tokens (numeric/decimal mobile keyboards via `inputMode`, touch chart scrubbing ergonomics, and condensed table scrolling on narrow viewports).
