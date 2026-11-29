@@ -5,6 +5,9 @@ CREATE TABLE IF NOT EXISTS flights (
     origin TEXT,
     destination TEXT,
     departureDate TEXT NOT NULL,
+    departureTime TEXT,
+    arrivalTime TEXT,
+    arrivalDayOffset INTEGER,
     airline TEXT NOT NULL,
     bookingAirline TEXT,
     flightNumber TEXT,
@@ -155,7 +158,8 @@ CREATE TABLE IF NOT EXISTS settings (
     emailScannerPollIntervalMinutes INTEGER NOT NULL DEFAULT 15,
     emailScannerNotifyEnabled INTEGER NOT NULL DEFAULT 1,
     appBaseUrl TEXT,
-    onboardingCompleted INTEGER NOT NULL DEFAULT 0
+    onboardingCompleted INTEGER NOT NULL DEFAULT 0,
+    timeFormat TEXT NOT NULL DEFAULT '12h'
 );
 
 CREATE TABLE IF NOT EXISTS imap_accounts (

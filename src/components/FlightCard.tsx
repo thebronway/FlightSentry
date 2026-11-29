@@ -68,7 +68,11 @@ export default function FlightCard({
         <div>
           <div className="flex justify-between items-start mb-2">
             <div className="min-w-0 pr-2">
-              <FlightRouteDisplay flight={flight} variant="card" />
+              <FlightRouteDisplay
+                flight={flight}
+                variant="card"
+                timeFormat={settings?.timeFormat || '12h'}
+              />
             </div>
             <FlightStatusBadges flight={flight} size="sm" align="end" />
           </div>

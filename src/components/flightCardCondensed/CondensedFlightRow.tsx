@@ -2,7 +2,7 @@
 
 import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
-import { getCurrentPriceAirline } from '@/utils/airline';
+import { getCurrentPriceAirline, formatScheduleTime } from '@/utils/airline';
 import AirlineBadge from '../common/AirlineBadge';
 import FlightRouteDisplay from '../flightCardShared/FlightRouteDisplay';
 import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';
@@ -73,9 +73,33 @@ export default function CondensedFlightRow({
         <FlightRouteDisplay flight={flight} variant="condensed" />
       </td>
 
-      {/* 2. Departure Date */}
+      {/* 2. Departure Date & Time */}
       <td className="py-3 px-4 text-slate-200 font-medium whitespace-nowrap">
-        {flight.departureDate}
+        <div>{flight.departureDate}</div>
+        {flight.departureTime && (() => {
+          const fmt = settings?.timeFormat || '12h';
+          const dep = formatScheduleTime(flight.departureTime, fmt);
+          const arr = formatScheduleTime(flight.arrivalTime, fmt);
+          const offset =
+            typeof flight.arrivalDayOffset === 'number' && flight.arrivalDayOffset > 0
+              ? flight.arrivalDayOffset
+              : 0;
+          if (!dep) return null;
+          return (
+            <div className="text-[11px] font-mono text-gunmetal-muted mt-0.5">
+              {dep}
+              {arr ? ` → ${arr}` : ''}
+              {arr && offset > 0 && (
+                <sup
+                  title={`Arrives ${offset} day${offset > 1 ? 's' : ''} later`}
+                  className="text-[10px] font-bold text-amber-400 ml-0.5"
+                >
+                  +{offset}
+                </sup>
+              )}
+            </div>
+          );
+        })()}
       </td>
 
       {/* 3. Cabin & Tier */}

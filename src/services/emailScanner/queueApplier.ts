@@ -166,6 +166,8 @@ export function applyEmailQueueItem(
           origin,
           destination,
           departureDate,
+          departureTime: item.departureTime || watchedTarget.departureTime || null,
+          arrivalTime: item.arrivalTime || watchedTarget.arrivalTime || null,
           airline: effectiveAirline,
           bookingAirline: validCarrier || watchedTarget.bookingAirline || effectiveAirline,
           flightNumber: effectiveFlightNumber,
@@ -229,6 +231,8 @@ export function applyEmailQueueItem(
       origin,
       destination,
       departureDate,
+      departureTime: item.departureTime || null,
+      arrivalTime: item.arrivalTime || null,
       airline: airlineCode,
       bookingAirline: validCarrier || null,
       flightNumber: hasSpecificFlight ? rawFlightNum : null,
@@ -350,6 +354,14 @@ export function applyEmailQueueItem(
       checkedAt,
     });
 
+    if (item.departureTime || item.arrivalTime) {
+      flightDb.updateScheduleTimes(
+        targetFlight.id,
+        item.departureTime,
+        item.arrivalTime
+      );
+    }
+
     // Supersede any pending cancellation notices for this same flight
     for (const pendingItem of emailQueueDb.listPending()) {
       if (
@@ -422,6 +434,8 @@ export function applyEmailQueueItem(
       origin: updatedOrigin,
       destination: updatedDest,
       departureDate: updatedDate,
+      departureTime: item.departureTime || targetFlight.departureTime || null,
+      arrivalTime: item.arrivalTime || targetFlight.arrivalTime || null,
       pnr: updatedPnr,
       notes: nextNotes,
     });

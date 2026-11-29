@@ -429,6 +429,8 @@ function hasMaterialScheduleChange(
   const eventOrigin = (event.origin || '').trim().toUpperCase();
   const eventDest = (event.destination || '').trim().toUpperCase();
   const eventDate = (event.departureDate || '').trim();
+  const eventDepTime = (event.departureTime || '').trim();
+  const eventArrTime = (event.arrivalTime || '').trim();
 
   if (eventAirline && (flight.airline || '').trim().toUpperCase() !== eventAirline) {
     return true;
@@ -443,6 +445,12 @@ function hasMaterialScheduleChange(
     return true;
   }
   if (eventDate && flight.departureDate && flight.departureDate !== eventDate) {
+    return true;
+  }
+  if (eventDepTime && (flight.departureTime || '').trim() !== eventDepTime) {
+    return true;
+  }
+  if (eventArrTime && (flight.arrivalTime || '').trim() !== eventArrTime) {
     return true;
   }
   return false;

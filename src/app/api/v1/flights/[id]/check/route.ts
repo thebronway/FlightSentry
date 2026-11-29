@@ -134,6 +134,14 @@ export async function POST(
     }
 
     if (result.status === 'Success' && result.price !== null) {
+      if (result.matchedDepartureTime || result.matchedArrivalTime) {
+        flightDb.updateScheduleTimes(
+          flight.id,
+          result.matchedDepartureTime,
+          result.matchedArrivalTime,
+          result.matchedArrivalDayOffset
+        );
+      }
       await evaluatePrice(flight, result.price, settings, {
         airline: result.leadingAirline,
         flightNumber: result.leadingFlightNumber,

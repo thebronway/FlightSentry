@@ -6,12 +6,16 @@ import Image from 'next/image';
 import { Settings, LayoutDashboard, Mail, LogOut } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 
-export default function Navbar() {
+interface NavbarProps {
+  initialAuthEnabled?: boolean;
+}
+
+export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const isLoginPage = pathname === '/login';
   const [pendingQueueCount, setPendingQueueCount] = useState(0);
-  const [authEnabled, setAuthEnabled] = useState(false);
+  const [authEnabled, setAuthEnabled] = useState(initialAuthEnabled);
   const [signingOut, setSigningOut] = useState(false);
 
   const fetchAuthStatus = useCallback(async () => {

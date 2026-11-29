@@ -1,52 +1,25 @@
 # FlightSentry Roadmap
 
-*Last updated: 2026-11-28*  
-*Current Version: v1.0.0*
+*Last updated: 2026-11-29*  
+*Current Version: v1.0.1*
 
 ## Overview
 This document tracks planned improvements, enhancements, and technical debt for FlightSentry
 
 ## Release Roadmap
 
-### Release v1.0.1: UI Polish: Authentication Transition Stability
-- Issue: Users experience brief visual flickering and layout shifts during the login process. This includes the "Sign Out" button abruptly popping into the navigation bar, the "Sign In" button momentarily resetting its loading state before the redirect completes, and the Passkey section rendering slightly after the main login card.
-- Proposed Solution: Stabilize the authentication handoff by preloading the user's session state on the server before the initial render (eliminating Navbar layout shifts), persisting the "Signing In..." state until the browser has fully navigated to the dashboard, and optimizing client-side security checks so all login components mount simultaneously in the first frame.
+### Release v1.0.2: UI/UX Tweaks
+- Add hover over Dashbord or settings when not selected liek Signout (not red ovb) and update design guide. Look for other hovers as well
 
-UI / UX fix
-- the email parser already checks for flight changes and whatnot, but also if there is a time change, when an automated check happens, I want it to also, you know, check that as well. Does that make sense? So like, if the time changes on a flight, it should update it here. Also, we should display the time in the UI, both on the card and on the history page somewhere, not too crowded though
+- When refreshing the page, the OpenFareScaper Quota bar when expanded or collapased like blinks, like the words move liek hr blinks in and out. THink there is a quirk here.
 
-- API Update:
-Objective: Add an automated OpenAPI export pipeline to this repository so a static docs/openapi.json file is always kept up to date on GitHub. A separate documentation website (flightsentry-web) will fetch this file from GitHub's raw URL during its build. Do not change how the app runs in Docker or how the live /api/v1/openapi.json endpoint behaves.
+- Flight condneced table runs off the page. Need to work on it. Shorten or stack Baseline&Notf header. See Screenshot. Maybe stack actions when needed? I dunno, it just looks bad. 
 
-1. Make the OpenAPI Spec Builder Standalone
-Inspect src/app/api/v1/openapi.json/route.ts and trace where the OpenAPI 3.1 JSON object is constructed.
+- Manual Mode Flights Auto Archive? 
 
-If the spec is built inline inside the Next.js route handler or depends on Next.js runtime objects, extract the spec builder into a standalone module that can be imported cleanly by both route.ts and a CLI script without starting Next.js or requiring a database/live server.
+- Add logos to all data sources on settings and when expended in quota. Images have been added to public folder. 
 
-2. Add an Export Script
-Create a small export script inside scripts/ using the TypeScript/Node tooling already compatible with this repository.
-
-The script must import the standalone OpenAPI spec builder, ensure the docs/ directory exists, and write the formatted JSON output to docs/openapi.json.
-
-Wire this script to an openapi:export command in package.json.
-
-3. Add a GitHub Actions Workflow
-Because this project is developed and run exclusively in Docker (no local npm commands), create a GitHub Actions workflow in .github/workflows/ to handle generating and committing docs/openapi.json on GitHub's servers.
-
-Triggers: Run on pushes to main when API routes, the OpenAPI spec builder, or the export script change. Also include workflow_dispatch so it can be triggered manually from the GitHub Actions tab.
-
-Permissions: Grant contents: write so the workflow can commit the generated file back to the repo.
-
-Steps: Check out the repo, set up the Node version matching this project, install dependencies, run the openapi:export script, and commit + push docs/openapi.json back to main only if the file actually changed (skip committing if there is no diff).
-
-4. Verification
-Verify that the exported docs/openapi.json is valid OpenAPI 3.1 JSON and matches what /api/v1/openapi.json returns at runtime.
-
-Confirm that the existing Docker build and runtime behavior of the app are completely unaffected.
-
-One manual step for you after the AI finishes: Once those changes are pushed to GitHub in both repos, open each repo's Actions tab and click Run workflow once to generate the initial docs/openapi.json file. After that, it updates automatically.
-
-### Release v1.0.2a: Research Only, Security and Best Practices Audit
+### Release v1.0.3a: Research Only, Security and Best Practices Audit
 - Look for hacks
 - Look for non stable components
 - Look for monolthic files / lack of folder organization
@@ -57,10 +30,10 @@ One manual step for you after the AI finishes: Once those changes are pushed to 
 - Look for inconsistent theming or elements
 - Look to clean up database alters, no one has old database, clean up to make it better
 - Every above item should be its own phase, and then when developing a plan, reference previous findings
-- Make a plan for another ai for v1.0.2-v1.0.6 for fixes, no fixes today. Be clear and concise.
+- Make a plan for another ai for v1.0.3-v1.0.6 for fixes, no fixes today. Be clear and concise.
 - Double check results. It will be compared against another ai. 
 
-### Release v1.0.2-v1.0.6: Security and Best Practices Application
+### Release v1.0.3-v1.0.6: Security and Best Practices Application
 - Security and Best Practices Application
 
 ### Release v1.0.7: Production Prep

@@ -4,11 +4,19 @@ import { useState, useEffect } from 'react';
 import { Clock } from 'lucide-react';
 import SettingsCard from '../shared/SettingsCard';
 
+import { TimeFormat } from '@/types';
+
 interface Props {
   timezone: string;
+  timeFormat: TimeFormat;
+  onChangeTimeFormat: (format: TimeFormat) => void;
 }
 
-export default function SystemTimezoneCard({ timezone }: Props) {
+export default function SystemTimezoneCard({
+  timezone,
+  timeFormat,
+  onChangeTimeFormat,
+}: Props) {
   const [currentTime, setCurrentTime] = useState<string>('');
 
   useEffect(() => {
@@ -23,7 +31,7 @@ export default function SystemTimezoneCard({ timezone }: Props) {
           hour: 'numeric',
           minute: '2-digit',
           second: '2-digit',
-          hour12: true,
+          hour12: timeFormat !== '24h',
         }).format(new Date());
         setCurrentTime(formatted);
       } catch {
@@ -34,7 +42,7 @@ export default function SystemTimezoneCard({ timezone }: Props) {
     updateClock();
     const interval = setInterval(updateClock, 1000);
     return () => clearInterval(interval);
-  }, [timezone]);
+  }, [timezone, timeFormat]);
 
   return (
     <SettingsCard className="space-y-3">
@@ -65,6 +73,45 @@ export default function SystemTimezoneCard({ timezone }: Props) {
           <span className="text-[10px] text-gunmetal-muted block mt-1">
             Synchronized reference time used for scheduling cadences.
           </span>
+        </div>
+      </div>
+
+      <div className="pt-3 border-t border-gunmetal-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div>
+          <span className="text-xs font-semibold text-slate-200 block">
+            Time Display Format
+          </span>
+          <span className="text-[11px] text-gunmetal-muted block">
+            Choose 12-hour (AM/PM) or 24-hour clock format for flight departure and arrival times.
+          </span>
+        </div>
+        <div
+          role="group"
+          aria-label="Time display format"
+          className="inline-flex items-center p-0.5 rounded-lg bg-gunmetal-canvas border border-gunmetal-border self-start sm:self-center flex-shrink-0"
+        >
+          <button
+            type="button"
+            onClick={() => onChangeTimeFormat('12h')}
+            className={`min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              timeFormat !== '24h'
+                ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
+                : 'border border-transparent text-gunmetal-muted hover:text-slate-200'
+            }`}
+          >
+            12-Hour (AM/PM)
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeTimeFormat('24h')}
+            className={`min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              timeFormat === '24h'
+                ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
+                : 'border border-transparent text-gunmetal-muted hover:text-slate-200'
+            }`}
+          >
+            24-Hour
+          </button>
         </div>
       </div>
     </SettingsCard>

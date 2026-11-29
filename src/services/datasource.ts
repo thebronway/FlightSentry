@@ -25,6 +25,9 @@ export interface DataSourceResult {
   sourceUsed?: DataSourceProvider;
   leadingAirline?: string | null;
   leadingFlightNumber?: string | null;
+  matchedDepartureTime?: string | null;
+  matchedArrivalTime?: string | null;
+  matchedArrivalDayOffset?: number | null;
   itineraries?: RouteItinerary[];
   errorMessage?: string | null;
 }

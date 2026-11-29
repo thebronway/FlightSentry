@@ -51,7 +51,12 @@ export default function HistoryModalHeader({
 
         {/* Flight / Route Display */}
         <div className="min-w-0">
-          <FlightRouteDisplay flight={flight} variant="card" />
+          <FlightRouteDisplay
+            flight={flight}
+            variant="card"
+            timeFormat={settings?.timeFormat || '12h'}
+            inlineTime
+          />
         </div>
 
         {/* Operating Airlines Bubble Row (Route Mode) */}

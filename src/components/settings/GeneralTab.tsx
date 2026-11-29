@@ -152,7 +152,23 @@ export default function GeneralTab({ settings, onChange, onAutoSave }: Props) {
         onToggleGithubSync={handleToggleGithubSync}
       />
 
-      <SystemTimezoneCard timezone={timezone} />
+      <SystemTimezoneCard
+        timezone={timezone}
+        timeFormat={settings.timeFormat || '12h'}
+        onChangeTimeFormat={async (nextFormat) => {
+          if (nextFormat === (settings.timeFormat || '12h')) return;
+          const updated = { ...settings, timeFormat: nextFormat };
+          onChange(updated);
+          if (onAutoSave) {
+            await onAutoSave(
+              updated,
+              'general',
+              undefined,
+              `Time display format set to ${nextFormat === '24h' ? '24-Hour' : '12-Hour (AM/PM)'}`
+            );
+          }
+        }}
+      />
 
       <DisplayCurrencyCard
         currency={settings.currency || 'USD'}

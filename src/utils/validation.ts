@@ -113,6 +113,9 @@ export const flightSchema = z.object({
     .optional()
     .nullable(),
   departureDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Must be YYYY-MM-DD"),
+  departureTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Must be HH:MM format").optional().nullable().or(z.literal('')),
+  arrivalTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Must be HH:MM format").optional().nullable().or(z.literal('')),
+  arrivalDayOffset: z.number().int().min(0).max(5).optional().nullable(),
   airline: z.string().trim().toUpperCase().optional().nullable(),
   bookingAirline: z
     .string()
@@ -337,6 +340,7 @@ export const settingsSchema = z.object({
   emailScannerNotifyEnabled: z.number().min(0).max(1).optional(),
   appBaseUrl: safeHttpUrlSchema.transform((val) => val.replace(/\/+$/, '')).optional().nullable().or(z.literal('')),
   onboardingCompleted: z.number().int().min(0).max(1).optional(),
+  timeFormat: z.enum(['12h', '24h']).optional(),
 });
 
 const imapHostSchema = z
@@ -661,6 +665,19 @@ export const publicFlightPatchSchema = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD')
       .optional(),
+    departureTime: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Must be HH:MM format')
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    arrivalTime: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Must be HH:MM format')
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    arrivalDayOffset: z.number().int().min(0).max(5).optional().nullable(),
     airline: z.string().trim().toUpperCase().optional().nullable(),
     bookingAirline: z
       .string()

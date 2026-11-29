@@ -91,7 +91,8 @@ export const settingsDb = {
         emailScannerPollIntervalMinutes = @emailScannerPollIntervalMinutes,
         emailScannerNotifyEnabled = @emailScannerNotifyEnabled,
         appBaseUrl = @appBaseUrl,
-        onboardingCompleted = @onboardingCompleted
+        onboardingCompleted = @onboardingCompleted,
+        timeFormat = @timeFormat
       WHERE id = 1
     `);
     stmt.run(updated);

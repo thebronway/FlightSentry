@@ -1,8 +1,8 @@
 'use client';
 
-import { Flight } from '@/types';
+import { Flight, TimeFormat } from '@/types';
 import { ArrowRight } from 'lucide-react';
-import { getAirlineTheme, getOperatingAirlines } from '@/utils/airline';
+import { getAirlineTheme, getOperatingAirlines, formatScheduleTime } from '@/utils/airline';
 import { resolveLocationDisplay } from '@/utils/coLocations';
 import { parseFlightLegs } from '@/utils/flightLegs';
 import AirlineBadge from '../common/AirlineBadge';
@@ -12,12 +12,16 @@ interface FlightRouteDisplayProps {
   flight: Flight;
   variant?: 'card' | 'condensed';
   showOperatingAirlines?: boolean;
+  timeFormat?: TimeFormat;
+  inlineTime?: boolean;
 }
 
 export default function FlightRouteDisplay({
   flight,
   variant = 'card',
   showOperatingAirlines = true,
+  timeFormat = '12h',
+  inlineTime = false,
 }: FlightRouteDisplayProps) {
   const isFlightNumMode = flight.searchMode === 'FlightNumber' && Boolean(flight.flightNumber);
   const originDisplay = resolveLocationDisplay(flight.origin);
@@ -32,21 +36,61 @@ export default function FlightRouteDisplay({
     return dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase();
   })();
 
+  const formattedDepTime = formatScheduleTime(flight.departureTime, timeFormat);
+  const formattedArrTime = formatScheduleTime(flight.arrivalTime, timeFormat);
+  const dayOffset =
+    typeof flight.arrivalDayOffset === 'number' && flight.arrivalDayOffset > 0
+      ? flight.arrivalDayOffset
+      : 0;
+
   const renderDepartureReadout = () => (
-    <div className="mt-2 flex items-center gap-1.5 font-mono">
-      <span className="text-[10px] font-bold uppercase tracking-widest text-sky-400/90">
-        DEP
-      </span>
-      <span className="text-xs font-bold text-slate-200">
-        {flight.departureDate}
-      </span>
-      {weekdayLabel && (
-        <>
-          <span className="text-[11px] text-gunmetal-muted">·</span>
-          <span className="text-[11px] font-semibold text-gunmetal-muted">
-            {weekdayLabel}
+    <div
+      className={`mt-2 flex font-mono ${
+        inlineTime
+          ? 'flex-col sm:flex-row sm:items-center gap-x-1.5 gap-y-0.5'
+          : 'flex-col gap-0.5'
+      }`}
+    >
+      <div className="flex items-center gap-1.5">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-sky-400/90">
+          DEP
+        </span>
+        {weekdayLabel && (
+          <>
+            <span className="text-[11px] font-semibold text-gunmetal-muted">
+              {weekdayLabel}
+            </span>
+            <span className="text-[11px] text-gunmetal-muted">·</span>
+          </>
+        )}
+        <span className="text-xs font-bold text-slate-200">
+          {flight.departureDate}
+        </span>
+      </div>
+
+      {formattedDepTime && (
+        <div className="flex items-center gap-1.5">
+          {inlineTime && (
+            <span className="hidden sm:inline text-[11px] text-gunmetal-muted">·</span>
+          )}
+          <span className="text-xs font-semibold text-slate-200 inline-flex items-center gap-1">
+            <span>{formattedDepTime}</span>
+            {formattedArrTime && (
+              <>
+                <ArrowRight className="w-2.5 h-2.5 text-gunmetal-muted flex-shrink-0" />
+                <span className="text-slate-300">{formattedArrTime}</span>
+                {dayOffset > 0 && (
+                  <sup
+                    title={`Arrives ${dayOffset} day${dayOffset > 1 ? 's' : ''} later`}
+                    className="text-[10px] font-bold text-amber-400 ml-0.5"
+                  >
+                    +{dayOffset}
+                  </sup>
+                )}
+              </>
+            )}
           </span>
-        </>
+        </div>
       )}
     </div>
   );

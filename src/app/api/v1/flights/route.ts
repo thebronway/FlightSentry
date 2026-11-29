@@ -429,6 +429,9 @@ export async function POST(req: NextRequest) {
 
     let initialAirline = effectiveAirline || null;
     let initialFlightNumber = effectiveFlightNumber || null;
+    let initialDepartureTime: string | null = parsed.departureTime || null;
+    let initialArrivalTime: string | null = parsed.arrivalTime || null;
+    let initialArrivalDayOffset: number | null = parsed.arrivalDayOffset ?? null;
     let initialMetadata: string | null = null;
     let initialSourceUsed: string | null = null;
     let liveSearchResultPrice: number | null = null;
@@ -487,6 +490,12 @@ export async function POST(req: NextRequest) {
       initialAirline = searchResult.leadingAirline || initialAirline;
       initialFlightNumber =
         searchResult.leadingFlightNumber || initialFlightNumber;
+      initialDepartureTime =
+        searchResult.matchedDepartureTime || initialDepartureTime;
+      initialArrivalTime =
+        searchResult.matchedArrivalTime || initialArrivalTime;
+      initialArrivalDayOffset =
+        searchResult.matchedArrivalDayOffset ?? initialArrivalDayOffset;
       initialMetadata = searchResult.itineraries
         ? JSON.stringify(searchResult.itineraries)
         : null;
@@ -547,6 +556,9 @@ export async function POST(req: NextRequest) {
       ...parsed,
       origin: effectiveOrigin,
       destination: effectiveDestination,
+      departureTime: initialDepartureTime,
+      arrivalTime: initialArrivalTime,
+      arrivalDayOffset: initialArrivalDayOffset,
       airline: finalAirline,
       bookingAirline: finalBookingAirline,
       flightNumber: finalFlightNumber,

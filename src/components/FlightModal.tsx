@@ -175,6 +175,9 @@ export default function FlightModal({
               flightNumber={formData.flightNumber}
               legs={formData.legs}
               departureDate={formData.departureDate}
+              departureTime={formData.departureTime}
+              arrivalTime={formData.arrivalTime}
+              arrivalDayOffset={formData.arrivalDayOffset}
               minDepartureDate={todayStr}
               showRouteDetails={formData.showRouteDetails}
               routeLookupLoading={routeLookupLoading}
@@ -193,6 +196,9 @@ export default function FlightModal({
               onBookingAirlineDraftChange={setDraftBookingAirline}
               onFlightNumberChange={val => handleFieldChange({ flightNumber: val })}
               onDepartureDateChange={val => handleFieldChange({ departureDate: val })}
+              onDepartureTimeChange={val => handleFieldChange({ departureTime: val })}
+              onArrivalTimeChange={val => handleFieldChange({ arrivalTime: val })}
+              onArrivalDayOffsetChange={val => handleFieldChange({ arrivalDayOffset: val })}
               onShowRouteDetailsChange={val => handleFieldChange({ showRouteDetails: val })}
               onSelectRouteCandidate={selectRouteCandidate}
               onAdoptRoute={adoptDetectedRoute}

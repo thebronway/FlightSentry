@@ -8,7 +8,17 @@ import { AuthStatusResponse } from '@/types';
 import { sanitizeRedirectPath } from '@/utils/authValidation';
 import PasskeyLoginButton from './PasskeyLoginButton';
 
-export default function LoginForm() {
+interface LoginFormProps {
+  initialHasPasskeys?: boolean;
+  initialIsSecureContext?: boolean;
+  initialIsIpAddressHost?: boolean;
+}
+
+export default function LoginForm({
+  initialHasPasskeys = false,
+  initialIsSecureContext,
+  initialIsIpAddressHost,
+}: LoginFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const safeNext = sanitizeRedirectPath(searchParams.get('next'));
@@ -19,8 +29,7 @@ export default function LoginForm() {
   const [error, setError] = useState('');
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [checkingSession, setCheckingSession] = useState(true);
-  const [hasPasskeys, setHasPasskeys] = useState(false);
+  const [hasPasskeys, setHasPasskeys] = useState(initialHasPasskeys);
 
   useEffect(() => {
     let active = true;
@@ -33,11 +42,8 @@ export default function LoginForm() {
           return;
         }
         setHasPasskeys(Boolean(data.hasPasskeys));
-        setCheckingSession(false);
       })
-      .catch(() => {
-        if (active) setCheckingSession(false);
-      });
+      .catch(() => {});
 
     return () => {
       active = false;
@@ -58,6 +64,7 @@ export default function LoginForm() {
 
     setError('');
     setSubmitting(true);
+    let navigating = false;
 
     try {
       const res = await fetch('/api/auth/login', {
@@ -68,6 +75,7 @@ export default function LoginForm() {
 
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
+        navigating = true;
         window.location.assign(safeNext);
         return;
       }
@@ -80,20 +88,11 @@ export default function LoginForm() {
     } catch {
       setError('Network error while signing in. Please try again.');
     } finally {
-      setSubmitting(false);
+      if (!navigating) {
+        setSubmitting(false);
+      }
     }
   };
-
-  if (checkingSession) {
-    return (
-      <div className="min-h-[70vh] flex items-center justify-center">
-        <div className="flex items-center gap-2.5 text-sm text-gunmetal-muted">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          <span>Checking session...</span>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-[75vh] flex flex-col items-center justify-center px-4">
@@ -207,6 +206,8 @@ export default function LoginForm() {
 
         <PasskeyLoginButton
           hasPasskeys={hasPasskeys}
+          initialIsSecureContext={initialIsSecureContext}
+          initialIsIpAddressHost={initialIsIpAddressHost}
           disabled={submitting || cooldownSeconds > 0}
           onSuccess={() => window.location.assign(safeNext)}
           onError={(msg) => setError(msg)}

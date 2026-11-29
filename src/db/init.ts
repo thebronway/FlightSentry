@@ -85,6 +85,10 @@ export function initDb() {
         "ALTER TABLE email_queue ADD COLUMN taxesCurrency TEXT",
         "ALTER TABLE email_queue ADD COLUMN transactionDate TEXT",
         "ALTER TABLE settings ADD COLUMN onboardingCompleted INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE flights ADD COLUMN departureTime TEXT",
+        "ALTER TABLE flights ADD COLUMN arrivalTime TEXT",
+        "ALTER TABLE flights ADD COLUMN arrivalDayOffset INTEGER",
+        "ALTER TABLE settings ADD COLUMN timeFormat TEXT NOT NULL DEFAULT '12h'",
     ];
     for (const migration of migrations) {
         try {

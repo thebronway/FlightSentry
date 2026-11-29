@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Loader2, CheckCircle2, AlertTriangle, Search, GitBranch, ArrowRight, HelpCircle, Plane } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Loader2, CheckCircle2, AlertTriangle, Search, GitBranch, ArrowRight, HelpCircle, Plane, Clock, ChevronDown } from 'lucide-react';
 import type { TrackedFlightLeg } from '@/types';
 import type { ItineraryType } from './useFlightModalState';
 import ConnectingLegsSection from './ConnectingLegsSection';
@@ -19,6 +19,9 @@ interface Props {
   flightNumber: string;
   legs: TrackedFlightLeg[];
   departureDate: string;
+  departureTime: string;
+  arrivalTime: string;
+  arrivalDayOffset: number;
   minDepartureDate: string;
   showRouteDetails: boolean;
   routeLookupLoading: boolean;
@@ -37,6 +40,9 @@ interface Props {
   onBookingAirlineDraftChange?: (draft: string) => void;
   onFlightNumberChange: (val: string) => void;
   onDepartureDateChange: (val: string) => void;
+  onDepartureTimeChange: (val: string) => void;
+  onArrivalTimeChange: (val: string) => void;
+  onArrivalDayOffsetChange: (val: number) => void;
   onShowRouteDetailsChange: (val: boolean) => void;
   onSelectRouteCandidate: (index: number) => void;
   onAdoptRoute: (index?: number) => void;
@@ -55,6 +61,9 @@ export default function FlightIdentitySection({
   flightNumber,
   legs,
   departureDate,
+  departureTime,
+  arrivalTime,
+  arrivalDayOffset,
   minDepartureDate,
   showRouteDetails,
   routeLookupLoading,
@@ -73,6 +82,9 @@ export default function FlightIdentitySection({
   onBookingAirlineDraftChange,
   onFlightNumberChange,
   onDepartureDateChange,
+  onDepartureTimeChange,
+  onArrivalTimeChange,
+  onArrivalDayOffsetChange,
   onShowRouteDetailsChange,
   onSelectRouteCandidate,
   onAdoptRoute,
@@ -86,6 +98,14 @@ export default function FlightIdentitySection({
   const isMultiLeg = itineraryType === 'layover' || legs.length >= 2;
   const [draftAirline, setDraftAirline] = useState('');
   const [draftBookingAirline, setDraftBookingAirline] = useState('');
+  const hasSavedTimes = Boolean(departureTime || arrivalTime);
+  const [isTimesExpanded, setIsTimesExpanded] = useState(hasSavedTimes);
+
+  useEffect(() => {
+    if (hasSavedTimes) {
+      setIsTimesExpanded(true);
+    }
+  }, [hasSavedTimes]);
 
   const resolveEffectiveCarrier = (committed: string, draft: string): string => {
     if (committed.trim()) return committed.trim().toUpperCase();
@@ -483,6 +503,93 @@ export default function FlightIdentitySection({
       </div>
       </>
       )}
+
+      {/* Collapsible Scheduled Flight Times (Shared by Nonstop & Layover) */}
+      <div className="pt-3 border-t border-gunmetal-border/70">
+        <button
+          type="button"
+          onClick={() => setIsTimesExpanded(prev => !prev)}
+          aria-expanded={isTimesExpanded}
+          className="w-full min-h-[44px] sm:min-h-0 flex items-center justify-between gap-3 text-left cursor-pointer select-none group"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <Clock className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-300 group-hover:text-white transition-colors">
+              Scheduled Flight Times (Optional)
+            </span>
+            <span
+              className={`text-[11px] px-2 py-0.5 rounded border font-mono font-medium ${
+                hasSavedTimes
+                  ? 'bg-sky-950/60 text-sky-300 border-sky-800/60'
+                  : 'bg-gunmetal-card text-gunmetal-muted border-gunmetal-border font-sans'
+              }`}
+            >
+              {hasSavedTimes
+                ? `${departureTime || '—'}${arrivalTime ? ` → ${arrivalTime}` : ''}${
+                    arrivalTime && arrivalDayOffset > 0 ? ` (+${arrivalDayOffset})` : ''
+                  }`
+                : 'Auto-synced on live checks'}
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-400 group-hover:text-sky-300 flex-shrink-0">
+            <span>{isTimesExpanded ? 'Hide' : 'Set Times'}</span>
+            <ChevronDown
+              className={`w-4 h-4 transition-transform duration-150 ${isTimesExpanded ? 'rotate-180' : ''}`}
+            />
+          </span>
+        </button>
+
+        {isTimesExpanded && (
+          <div className="pt-3 mt-3 border-t border-gunmetal-border/60 grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end animate-in fade-in duration-150">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                {isMultiLeg ? 'First Leg Departure' : 'Departure Time'}
+              </label>
+              <input
+                type="time"
+                value={departureTime}
+                onChange={e => onDepartureTimeChange(e.target.value)}
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark] font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                {isMultiLeg ? 'Final Arrival' : 'Arrival Time'}
+              </label>
+              <input
+                type="time"
+                value={arrivalTime}
+                onChange={e => {
+                  const nextArr = e.target.value;
+                  onArrivalTimeChange(nextArr);
+                  if (!nextArr) {
+                    onArrivalDayOffsetChange(0);
+                  }
+                }}
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark] font-mono"
+              />
+            </div>
+
+            <div className="min-h-[44px] sm:min-h-[38px] flex items-center">
+              <label
+                className={`flex items-center gap-2.5 text-xs font-medium select-none ${
+                  arrivalTime ? 'text-slate-300 cursor-pointer' : 'text-gunmetal-muted opacity-55 cursor-not-allowed'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  disabled={!arrivalTime}
+                  checked={Boolean(arrivalTime && arrivalDayOffset > 0)}
+                  onChange={e => onArrivalDayOffsetChange(e.target.checked ? 1 : 0)}
+                  className="w-4 h-4 accent-slate-500 rounded cursor-pointer disabled:cursor-not-allowed"
+                />
+                <span>Arrives next day (+1)</span>
+              </label>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

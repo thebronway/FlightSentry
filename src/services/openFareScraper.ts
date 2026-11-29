@@ -1,11 +1,6 @@
 import { Flight, RouteItinerary, RouteSegment, AdapterExecutionOptions } from '../types';
 import { DataSourceResult } from './datasource';
-import {
-  normalizeAirlineCode,
-  getAirlineName,
-  cleanFlightNumber,
-  expandAlliancesToAirlines,
-} from '../utils/airline';
+import { normalizeAirlineCode, getAirlineName, cleanFlightNumber, expandAlliancesToAirlines, normalizeScheduleTime, computeArrivalDayOffset } from '../utils/airline';
 import { filterItinerariesBySearchPreferences } from '../utils/routeIntelligence';
 import { resolveToAirportList } from '../utils/coLocations';
 import { evaluateOpenFareScraperVersion } from '../utils/openFareScraperVersion';
@@ -551,11 +546,20 @@ export const checkOpenFareScraperPrice = async (
           alternatives = alternatives.filter((it) => !excluded.includes(it.airline));
         }
       }
+      const rawDepTime =
+        targetItinerary.departureTime || targetItinerary.legs?.[0]?.departureTime;
+      const rawArrTime =
+        targetItinerary.arrivalTime ||
+        targetItinerary.legs?.[targetItinerary.legs.length - 1]?.arrivalTime;
+
       return {
         price: targetItinerary.price,
         status: 'Success',
         leadingAirline: targetCode && targetCode !== 'UN' ? targetCode : targetItinerary.airline,
         leadingFlightNumber: flight.flightNumber,
+        matchedDepartureTime: normalizeScheduleTime(rawDepTime),
+        matchedArrivalTime: normalizeScheduleTime(rawArrTime),
+        matchedArrivalDayOffset: computeArrivalDayOffset(rawDepTime, rawArrTime, flight.departureDate),
         itineraries: alternatives,
       };
     }

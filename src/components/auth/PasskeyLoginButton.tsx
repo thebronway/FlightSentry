@@ -6,6 +6,8 @@ import { KeyRound, ShieldAlert, Loader2 } from 'lucide-react';
 
 interface Props {
   hasPasskeys: boolean;
+  initialIsSecureContext?: boolean;
+  initialIsIpAddressHost?: boolean;
   disabled?: boolean;
   onSuccess: () => void;
   onError: (message: string) => void;
@@ -19,12 +21,16 @@ function isRawIpHostname(hostname: string): boolean {
 
 export default function PasskeyLoginButton({
   hasPasskeys,
+  initialIsSecureContext,
+  initialIsIpAddressHost = false,
   disabled = false,
   onSuccess,
   onError,
 }: Props) {
-  const [isSecureContextReady, setIsSecureContextReady] = useState<boolean | null>(null);
-  const [isIpAddressHost, setIsIpAddressHost] = useState(false);
+  const [isSecureContextReady, setIsSecureContextReady] = useState<boolean | null>(
+    initialIsSecureContext !== undefined ? initialIsSecureContext : null
+  );
+  const [isIpAddressHost, setIsIpAddressHost] = useState(initialIsIpAddressHost);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
 
   useEffect(() => {

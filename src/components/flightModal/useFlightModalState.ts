@@ -34,6 +34,9 @@ export interface FlightFormState {
   origin: string;
   destination: string;
   departureDate: string;
+  departureTime: string;
+  arrivalTime: string;
+  arrivalDayOffset: number;
   bookingDate: string;
   airline: string;
   bookingAirline: string;
@@ -79,6 +82,9 @@ const DEFAULT_FORM_STATE: FlightFormState = {
   origin: '',
   destination: '',
   departureDate: '',
+  departureTime: '',
+  arrivalTime: '',
+  arrivalDayOffset: 0,
   bookingDate: '',
   airline: '',
   bookingAirline: '',
@@ -274,6 +280,9 @@ export function useFlightModalState({
           origin: parsedInitialLegs[0]?.origin || initialFlight.origin || '',
           destination: parsedInitialLegs[parsedInitialLegs.length - 1]?.destination || initialFlight.destination || '',
           departureDate: initialFlight.departureDate || '',
+          departureTime: initialFlight.departureTime || '',
+          arrivalTime: initialFlight.arrivalTime || '',
+          arrivalDayOffset: initialFlight.arrivalDayOffset ?? 0,
           bookingDate: initialFlight.bookingDate || todayStr,
           airline: parsedInitialLegs[0]?.airline || initialFlight.airline || '',
           bookingAirline:
@@ -875,6 +884,9 @@ export function useFlightModalState({
       includedAirlines: formData.includedAirlines ? formData.includedAirlines.trim().toUpperCase() : null,
       excludedAirlines: formData.excludedAirlines ? formData.excludedAirlines.trim().toUpperCase() : null,
       departureDate: formData.departureDate,
+      departureTime: formData.departureTime ? formData.departureTime.trim() : null,
+      arrivalTime: formData.arrivalTime ? formData.arrivalTime.trim() : null,
+      arrivalDayOffset: formData.arrivalTime ? (formData.arrivalDayOffset || 0) : 0,
       bookingDate: formData.trackingType === 'flight_booked' ? formData.bookingDate : null,
       isManual: isPointsFlight || formData.isManual ? 1 : 0,
       fareTier: formData.fareTier,

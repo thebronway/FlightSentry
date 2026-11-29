@@ -1,6 +1,6 @@
 import { Flight, RouteItinerary, RouteSegment, AdapterExecutionOptions } from '../types';
 import { DataSourceResult } from './datasource';
-import { normalizeAirlineCode, getAirlineName, cleanFlightNumber, expandAlliancesToAirlines } from '../utils/airline';
+import { normalizeAirlineCode, getAirlineName, cleanFlightNumber, expandAlliancesToAirlines, normalizeScheduleTime, computeArrivalDayOffset } from '../utils/airline';
 import { filterItinerariesBySearchPreferences } from '../utils/routeIntelligence';
 import { resolveToApiAirportCodes } from '../utils/coLocations';
 import { parseFlightLegs, getLegUniqueCarriers, matchesTrackedFlightLegs } from '../utils/flightLegs';
@@ -260,11 +260,18 @@ export const checkFlightPrice = async (
             alternatives = alternatives.filter((it: RouteItinerary) => !excluded.includes(it.airline));
           }
         }
+        const targetLegs = Array.isArray(targetFlight.flights) ? targetFlight.flights : [];
+        const rawDepTime = targetLegs[0]?.departure_airport?.time;
+        const rawArrTime = targetLegs[targetLegs.length - 1]?.arrival_airport?.time;
+
         return {
           price: targetPrice,
           status: 'Success',
           leadingAirline: targetCode,
           leadingFlightNumber: flight.flightNumber,
+          matchedDepartureTime: normalizeScheduleTime(rawDepTime),
+          matchedArrivalTime: normalizeScheduleTime(rawArrTime),
+          matchedArrivalDayOffset: computeArrivalDayOffset(rawDepTime, rawArrTime, flight.departureDate),
           itineraries: alternatives,
         };
       }

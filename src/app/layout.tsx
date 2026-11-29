@@ -4,6 +4,7 @@ import Footer from '@/components/Footer';
 import ThemeProvider from '@/components/ThemeProvider';
 import SystemBanners from '@/components/SystemBanners';
 import SearchProgressPopup from '@/components/common/SearchProgressPopup';
+import { getServerAuthSnapshot } from '@/services/auth/serverSession';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -21,11 +22,14 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const authSnapshot = getServerAuthSnapshot();
+  const initialAuthEnabled = authSnapshot.authEnabled && authSnapshot.authenticated;
+
   return (
     <html lang="en" className="dark">
       <body className="antialiased min-h-screen flex flex-col">
         <ThemeProvider>
-          <Navbar />
+          <Navbar initialAuthEnabled={initialAuthEnabled} />
           <SystemBanners />
           <main className="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             {children}

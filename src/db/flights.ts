@@ -42,7 +42,7 @@ export const flightDb = {
   create: (flight: Omit<Flight, 'id' | 'createdAt' | 'updatedAt' | 'currentPrice'> & { currentPrice?: number }): number => {
     const stmt = db.prepare(`
       INSERT INTO flights (
-        searchMode, origin, destination, departureDate, airline, bookingAirline, flightNumber, legs,
+        searchMode, origin, destination, departureDate, departureTime, arrivalTime, arrivalDayOffset, airline, bookingAirline, flightNumber, legs,
         includedAirlines, excludedAirlines, pnr, fareTier, cabinClass, baselinePrice, 
         purchasePrice, originalPurchasePrice, targetPrice, currentPrice, minDropDollar, minDropPercent,
         notes, scheduleOverride, disableNotifications, nextCheckAt, status,
@@ -53,7 +53,7 @@ export const flightDb = {
         maxLayoverMinutes, excludedConnectingAirports, maxTotalDurationMinutes,
         includedAlliances, excludedAlliances, createdAt, updatedAt
       ) VALUES (
-        @searchMode, @origin, @destination, @departureDate, @airline, @bookingAirline, @flightNumber, @legs,
+        @searchMode, @origin, @destination, @departureDate, @departureTime, @arrivalTime, @arrivalDayOffset, @airline, @bookingAirline, @flightNumber, @legs,
         @includedAirlines, @excludedAirlines, @pnr, @fareTier, @cabinClass, @baselinePrice, 
         @purchasePrice, @originalPurchasePrice, @targetPrice, @currentPrice, @minDropDollar, @minDropPercent,
         @notes, @scheduleOverride, @disableNotifications, @nextCheckAt, @status,
@@ -100,6 +100,9 @@ export const flightDb = {
       ...flight,
       origin: flight.origin ?? null,
       destination: flight.destination ?? null,
+      departureTime: flight.departureTime ?? null,
+      arrivalTime: flight.arrivalTime ?? null,
+      arrivalDayOffset: flight.arrivalDayOffset ?? null,
       airline: flight.airline ?? '',
       bookingAirline,
       flightNumber: flight.flightNumber ?? null,
@@ -148,6 +151,9 @@ export const flightDb = {
     const merged = {
       ...current,
       ...data,
+      departureTime: data.departureTime !== undefined ? data.departureTime : (current.departureTime ?? null),
+      arrivalTime: data.arrivalTime !== undefined ? data.arrivalTime : (current.arrivalTime ?? null),
+      arrivalDayOffset: data.arrivalDayOffset !== undefined ? data.arrivalDayOffset : (current.arrivalDayOffset ?? null),
       legs: data.legs !== undefined ? data.legs : (current.legs ?? null),
       taxesAmount: data.taxesAmount !== undefined ? data.taxesAmount : (current.taxesAmount ?? null),
       taxesCurrency: data.taxesCurrency !== undefined ? data.taxesCurrency : (current.taxesCurrency ?? null),
@@ -163,6 +169,9 @@ export const flightDb = {
         origin = @origin,
         destination = @destination,
         departureDate = @departureDate,
+        departureTime = @departureTime,
+        arrivalTime = @arrivalTime,
+        arrivalDayOffset = @arrivalDayOffset,
         airline = @airline,
         bookingAirline = @bookingAirline,
         flightNumber = @flightNumber,
@@ -213,6 +222,30 @@ export const flightDb = {
       WHERE id = @id
     `);
     stmt.run({ id, currentPrice, now: new Date().toISOString() });
+  },
+
+  updateScheduleTimes: (
+    id: number,
+    departureTime?: string | null,
+    arrivalTime?: string | null,
+    arrivalDayOffset?: number | null
+  ): void => {
+    if (!departureTime && !arrivalTime && arrivalDayOffset === undefined) return;
+    const stmt = db.prepare(`
+      UPDATE flights
+      SET departureTime = COALESCE(@departureTime, departureTime),
+          arrivalTime = COALESCE(@arrivalTime, arrivalTime),
+          arrivalDayOffset = COALESCE(@arrivalDayOffset, arrivalDayOffset),
+          updatedAt = @now
+      WHERE id = @id
+    `);
+    stmt.run({
+      id,
+      departureTime: departureTime ?? null,
+      arrivalTime: arrivalTime ?? null,
+      arrivalDayOffset: arrivalDayOffset ?? null,
+      now: new Date().toISOString(),
+    });
   },
 
   updateStatus: (id: number, status: Flight['status']): void => {

@@ -1,9 +1,17 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-11-28*  
-*Current Version: v1.0.0*
+*Last updated: 2026-11-29*  
+*Current Version: v1.0.1*
 
 ## Changelog
+
+### Release v1.0.1
+- Preloaded session and passkey state on the server (`serverSession.ts`) and persisted login redirect state to eliminate Navbar and `/login` layout shifts.
+- Added `departureTime`, `arrivalTime`, and `arrivalDayOffset` tracking synced from live provider checks, Email Scanner events, and collapsible manual inputs in `FlightModal`.
+- Added a 12-hour (`AM/PM`) vs. 24-hour time format setting in **Settings → General** and displayed flight times with next-day (`+1`) indicators across cards, condensed views, History modal, and `/api/v1/flights`.
+- Added `scripts/export-openapi.ts` (`npm run openapi:export`) and `.github/workflows/export-openapi.yml` to export and auto-commit `docs/openapi.json` on `main`.
+
+### Release v1.0.0
 
 ### Release v1.0.0
 - Restricted heuristic email scanning to recognized US/international airline and OTA domains and added self-loop protection for FlightSentry alert emails.

@@ -2,7 +2,7 @@
 
 import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
-import { getCurrentPriceAirline } from '@/utils/airline';
+import { getCurrentPriceAirline, formatScheduleTime } from '@/utils/airline';
 import AirlineBadge from '../common/AirlineBadge';
 import FlightRouteDisplay from '../flightCardShared/FlightRouteDisplay';
 import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';
@@ -97,6 +97,25 @@ export default function CondensedMobileCard({
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <span className="text-slate-200 font-medium whitespace-nowrap text-[11px]">
             {flight.departureDate}
+            {flight.departureTime && (() => {
+              const fmt = settings?.timeFormat || '12h';
+              const dep = formatScheduleTime(flight.departureTime, fmt);
+              const arr = formatScheduleTime(flight.arrivalTime, fmt);
+              const offset =
+                typeof flight.arrivalDayOffset === 'number' && flight.arrivalDayOffset > 0
+                  ? flight.arrivalDayOffset
+                  : 0;
+              if (!dep) return null;
+              return (
+                <span className="font-mono text-gunmetal-muted ml-1.5">
+                  {dep}
+                  {arr ? ` → ${arr}` : ''}
+                  {arr && offset > 0 && (
+                    <sup className="text-[9px] font-bold text-amber-400 ml-0.5">+{offset}</sup>
+                  )}
+                </span>
+              );
+            })()}
           </span>
           <span className="text-gunmetal-muted text-[11px]">•</span>
           <FlightCabinBadges

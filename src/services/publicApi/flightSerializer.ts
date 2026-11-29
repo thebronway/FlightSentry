@@ -38,6 +38,9 @@ export interface PublicFlightSummary {
   origin: string | null;
   destination: string | null;
   departureDate: string;
+  departureTime: string | null;
+  arrivalTime: string | null;
+  arrivalDayOffset: number | null;
   airline: string;
   bookingAirline: string | null;
   flightNumber: string | null;
@@ -210,6 +213,9 @@ export function serializePublicFlightSummary(
     origin: flight.origin ?? null,
     destination: flight.destination ?? null,
     departureDate: flight.departureDate,
+    departureTime: flight.departureTime ?? null,
+    arrivalTime: flight.arrivalTime ?? null,
+    arrivalDayOffset: flight.arrivalDayOffset ?? null,
     airline: flight.airline,
     bookingAirline: flight.bookingAirline ?? null,
     flightNumber: flight.flightNumber ?? null,

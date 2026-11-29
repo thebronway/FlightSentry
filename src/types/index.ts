@@ -4,6 +4,7 @@ export type CabinClass = 'economy' | 'premium_economy' | 'business' | 'first';
 export type SearchMode = 'Route' | 'FlightNumber';
 export type PriceTrackingDirection = 'drop' | 'increase' | 'both';
 export type QuotaResetMode = 'monthly' | 'one-time';
+export type TimeFormat = '12h' | '24h';
 
 export interface TrackedFlightLeg {
   airline: string;
@@ -19,6 +20,9 @@ export interface Flight {
   origin?: string | null;
   destination?: string | null;
   departureDate: string; // YYYY-MM-DD
+  departureTime?: string | null; // HH:MM (24h)
+  arrivalTime?: string | null; // HH:MM (24h)
+  arrivalDayOffset?: number | null; // 0 = same day, 1 = next day (+1), etc.
   airline: string;
   bookingAirline?: string | null;
   flightNumber?: string | null;
@@ -212,6 +216,7 @@ export interface Settings {
   emailScannerNotifyEnabled?: number; // 0 (false) or 1 (true)
   appBaseUrl?: string | null;
   onboardingCompleted?: number; // 0 (false) or 1 (true)
+  timeFormat?: TimeFormat;
 }
 
 export interface ImapAccount {
