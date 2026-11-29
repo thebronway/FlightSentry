@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-11-20*  
-*Current Version: v0.9.9*
+*Last updated: 2026-11-28*  
+*Current Version: v1.0.0*
 
 ## Changelog
+
+### Release v1.0.0
+- Restricted heuristic email scanning to recognized US/international airline and OTA domains and added self-loop protection for FlightSentry alert emails.
+- Added `aviation-codes` IATA airport and airline validation (`aviationValidator.ts`), ambiguous-token guards, case-sensitive PNR extraction excluding `EMAIL` and prose stopwords, and a 6-field completeness gate (Origin, Destination, Departure Date, Airline, Flight #, PNR; Price optional).
+- Scoped `schedule_change` events to matched tracked flights with material carrier, flight number, route, or date changes.
+- Added `rebook` email event detection, cancellation superseding, `flightDb.rebook()` queue application, and Rebook savings badges across `EmailQueueItemCard`, `EmailQueueEditModal`, `ParsedEmailPreview`, and `emailQueueAlert`.
 
 ### Release v0.9.9
 - Removed the `internalDate < baselineTimestamp` filter in `imapClient.ts`, restricted `email_seen_messages` inserts to queued events, and added the capped `email_scan_logs` audit trail (`GET/DELETE /api/email-scanner/logs`) in **Settings → Email Scanner**.

@@ -10,6 +10,7 @@ export interface EmailQueueAlertPayload {
 
 const EVENT_TYPE_LABELS: Record<EmailQueueItem['eventType'], string> = {
   new_booking: 'New Flight Booking',
+  rebook: 'Flight Rebook Detected',
   schedule_change: 'Flight Schedule Change',
   cancellation: 'Flight Cancellation Notice',
 };

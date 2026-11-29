@@ -1,6 +1,6 @@
 'use client';
 
-import { Mail, Plane, Calendar, Clock, Check, Pencil, Trash2, XCircle, Link2, AlertCircle, Coins } from 'lucide-react';
+import { Mail, Plane, Calendar, Clock, Check, Pencil, Trash2, XCircle, Link2, AlertCircle, Coins, RotateCcw } from 'lucide-react';
 import { EmailQueueItem } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
@@ -14,6 +14,9 @@ export interface ActiveFlightSummary {
   departureDate: string;
   pnr: string | null;
   status: string;
+  purchasePrice?: number | null;
+  baselinePrice?: number;
+  currency?: string | null;
 }
 
 interface Props {
@@ -37,6 +40,11 @@ const EVENT_BADGES: Record<
     label: 'New Booking',
     badgeClass: 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60',
     applyLabel: 'Add Flight',
+  },
+  rebook: {
+    label: 'Rebook Detected',
+    badgeClass: 'bg-emerald-950/60 text-emerald-300 border-emerald-700/70',
+    applyLabel: 'Apply Rebook',
   },
   schedule_change: {
     label: 'Schedule Change',
@@ -66,8 +74,22 @@ export default function EmailQueueItemCard({
   const carrierCode = (item.airline || '').toUpperCase();
   const carrierName = carrierCode ? getAirlineName(carrierCode) : null;
   const isCancellation = item.eventType === 'cancellation';
+  const isRebook = item.eventType === 'rebook';
   const isPointsItem = item.isPoints === 1 || isPointsCurrency(item.currency);
   const isConvertingWatched = item.eventType === 'new_booking' && Boolean(matchedFlight);
+  const priorBookedPrice =
+    isRebook && matchedFlight
+      ? matchedFlight.purchasePrice ?? matchedFlight.baselinePrice ?? null
+      : null;
+  const rebookSavings =
+    isRebook &&
+    priorBookedPrice !== null &&
+    priorBookedPrice > 0 &&
+    item.price !== null &&
+    item.price !== undefined &&
+    item.price > 0
+      ? Math.max(0, priorBookedPrice - item.price)
+      : null;
   const applyButtonLabel = isConvertingWatched
     ? isPointsItem
       ? 'Convert to Booked (Points)'
@@ -194,10 +216,24 @@ export default function EmailQueueItemCard({
         )}
 
         {matchedFlight && (
-          <div className="p-2 rounded-lg bg-sky-950/30 border border-sky-800/50 flex items-center gap-2 text-[11px] text-sky-200">
-            <Link2 className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
+          <div
+            className={`p-2 rounded-lg flex items-center gap-2 text-[11px] border ${
+              isRebook
+                ? 'bg-emerald-950/30 border-emerald-800/50 text-emerald-200'
+                : 'bg-sky-950/30 border-sky-800/50 text-sky-200'
+            }`}
+          >
+            {isRebook ? (
+              <RotateCcw className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+            ) : (
+              <Link2 className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
+            )}
             <span>
-              {item.eventType === 'new_booking' ? 'Matches Watched ' : 'Matched Tracked Flight: '}
+              {isRebook
+                ? 'Rebooking Tracked Flight: '
+                : item.eventType === 'new_booking'
+                ? 'Matches Watched '
+                : 'Matched Tracked Flight: '}
               <strong className="font-mono">
                 {matchedFlight.airline && matchedFlight.flightNumber
                   ? `${matchedFlight.airline} ${matchedFlight.flightNumber}`
@@ -206,7 +242,13 @@ export default function EmailQueueItemCard({
                 {matchedFlight.departureDate})
               </strong>{' '}
               [{matchedFlight.status}]
-              {item.eventType === 'new_booking'
+              {isRebook && priorBookedPrice !== null && item.price && item.price > 0
+                ? ` — ${formatCurrency(priorBookedPrice, matchedFlight.currency || item.currency || 'USD')} → ${formatCurrency(item.price, item.currency || matchedFlight.currency || 'USD')}${
+                    rebookSavings && rebookSavings > 0
+                      ? ` (+${formatCurrency(rebookSavings, item.currency || matchedFlight.currency || 'USD')} Savings)`
+                      : ''
+                  }`
+                : item.eventType === 'new_booking'
                 ? ' — applying will convert in place and keep price history'
                 : ''}
             </span>
@@ -214,7 +256,7 @@ export default function EmailQueueItemCard({
         )}
 
         {!matchedFlight &&
-          (item.eventType === 'schedule_change' || isCancellation) && (
+          (item.eventType === 'schedule_change' || isCancellation || isRebook) && (
             <div className="p-2 rounded-lg bg-amber-950/30 border border-amber-800/50 flex items-center gap-2 text-[11px] text-amber-200">
               <Clock className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
               <span>
@@ -260,7 +302,9 @@ export default function EmailQueueItemCard({
           >
             <Pencil className="w-3.5 h-3.5 text-sky-400" />
             <span>
-              {item.eventType === 'schedule_change' ? 'Edit Before Applying' : 'Edit Before Adding'}
+              {item.eventType === 'schedule_change' || isRebook
+                ? 'Edit Before Applying'
+                : 'Edit Before Adding'}
             </span>
           </button>
         ) : !matchedFlight ? (
@@ -287,6 +331,8 @@ export default function EmailQueueItemCard({
         >
           {isCancellation ? (
             <Trash2 className="w-3.5 h-3.5" />
+          ) : isRebook ? (
+            <RotateCcw className="w-3.5 h-3.5" />
           ) : (
             <Check className="w-3.5 h-3.5" />
           )}

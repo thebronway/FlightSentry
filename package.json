@@ -1,6 +1,6 @@
 {
   "name": "flightsentry",
-  "version": "0.9.9",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -12,6 +12,7 @@
   "dependencies": {
     "@simplewebauthn/browser": "^11.0.0",
     "@simplewebauthn/server": "^11.0.0",
+    "aviation-codes": "^0.1.0",
     "better-sqlite3": "^11.1.2",
     "cheerio": "^1.0.0",
     "date-fns": "^3.6.0",

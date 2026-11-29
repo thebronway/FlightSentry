@@ -1,5 +1,6 @@
 import { CabinClass, FareTier } from '../../../types';
-import { MONTH_MAP, NON_AIRPORT_CODES } from './constants';
+import { MONTH_MAP } from './constants';
+import { isValidIataAirport } from './aviationValidator';
 
 export function extractRoute(
   text: string,
@@ -17,8 +18,8 @@ export function extractRoute(
       const dest = match[2].toUpperCase();
       if (
         orig !== dest &&
-        !NON_AIRPORT_CODES.has(orig) &&
-        !NON_AIRPORT_CODES.has(dest)
+        isValidIataAirport(orig, { allowProseAmbiguous: true }) &&
+        isValidIataAirport(dest, { allowProseAmbiguous: true })
       ) {
         return { origin: orig, destination: dest };
       }
@@ -36,8 +37,8 @@ export function extractRoute(
       const dest = destMatch[1].toUpperCase();
       if (
         orig !== dest &&
-        !NON_AIRPORT_CODES.has(orig) &&
-        !NON_AIRPORT_CODES.has(dest)
+        isValidIataAirport(orig, { allowProseAmbiguous: true }) &&
+        isValidIataAirport(dest, { allowProseAmbiguous: true })
       ) {
         return { origin: orig, destination: dest };
       }
@@ -49,7 +50,7 @@ export function extractRoute(
     let pMatch: RegExpExecArray | null;
     while ((pMatch = parenRegex.exec(scope)) !== null) {
       const code = pMatch[1].toUpperCase();
-      if (!NON_AIRPORT_CODES.has(code) && !parenCodes.includes(code)) {
+      if (isValidIataAirport(code, { allowProseAmbiguous: true }) && !parenCodes.includes(code)) {
         parenCodes.push(code);
         if (parenCodes.length === 2) {
           return { origin: parenCodes[0], destination: parenCodes[1] };
@@ -58,22 +59,21 @@ export function extractRoute(
     }
   }
 
-  // 4. Itinerary-window proximity fallback (handles DOM-segmented table cells like "DCA | JFK" or "DEN | 3h 20m | BWI")
+  // 4. Itinerary-window proximity fallback (strictly excludes prose-ambiguous words)
   if (itineraryWindow) {
     const codeRegex = /\b([A-Z]{3})\b/g;
     const itinCodes: string[] = [];
     let cMatch: RegExpExecArray | null;
     while ((cMatch = codeRegex.exec(itineraryWindow)) !== null) {
       const code = cMatch[1].toUpperCase();
-      if (!NON_AIRPORT_CODES.has(code) && !itinCodes.includes(code)) {
+      if (isValidIataAirport(code, { allowProseAmbiguous: false }) && !itinCodes.includes(code)) {
         itinCodes.push(code);
         if (itinCodes.length === 2) {
           return { origin: itinCodes[0], destination: itinCodes[1] };
         }
       }
     }
-
-    }
+  }
 
   return { origin: null, destination: null };
 }

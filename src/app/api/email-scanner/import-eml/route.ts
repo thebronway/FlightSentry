@@ -3,10 +3,11 @@ import { z } from 'zod';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 import {
   buildEventDedupeKey,
-  findMatchingFlightId,
+  correlateEventWithTrackedFlights,
   inspectEmailBuffer,
   isDuplicateEmailEvent,
   parseEmailBuffer,
+  reconcilePendingQueueForEvent,
 } from '@/services/emailScanner';
 import { emailQueueDb } from '@/db/emailQueue';
 import { emailScanLogsDb } from '@/db/emailScanLogs';
@@ -86,14 +87,24 @@ export async function POST(req: NextRequest) {
     const queuedItems: EmailQueueItem[] = [];
     let duplicateCount = 0;
 
-    for (const event of parsedEmail.events) {
+    for (const rawEvent of parsedEmail.events) {
+      const correlated = correlateEventWithTrackedFlights(rawEvent, existingFlights);
+      if (!correlated) {
+        continue;
+      }
+      const { event, matchedFlightId } = correlated;
+
       const dedupeKey = buildEventDedupeKey(event, fallbackId);
       if (isDuplicateEmailEvent(parsedEmail.messageId, dedupeKey)) {
         duplicateCount += 1;
         continue;
       }
 
-      const matchedFlightId = findMatchingFlightId(event, existingFlights);
+      const { skipEnqueue } = reconcilePendingQueueForEvent(event.eventType, matchedFlightId);
+      if (skipEnqueue) {
+        continue;
+      }
+
       const insertedId = emailQueueDb.enqueue({
         accountId: null,
         accountLabel,

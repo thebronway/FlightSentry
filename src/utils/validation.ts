@@ -386,7 +386,7 @@ export const imapAccountUpdateSchema = z.object({
 });
 
 export const emailQueueItemEditSchema = z.object({
-  eventType: z.enum(['new_booking', 'schedule_change', 'cancellation']).optional(),
+  eventType: z.enum(['new_booking', 'rebook', 'schedule_change', 'cancellation']).optional(),
   pnr: z.string().trim().toUpperCase().max(10).optional().nullable().or(z.literal('')),
   airline: z
     .string()

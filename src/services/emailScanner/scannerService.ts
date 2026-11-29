@@ -15,8 +15,26 @@ import { extractHeuristicFlightEvents } from './heuristicParser';
 import { parseConfiguredPointsCurrencies } from './pointsMatcher';
 import { buildEventDedupeKey, isDuplicateEmailEvent, normalizeMessageId } from './deduplicator';
 import { detectCarrierFromDomain, detectCarrierFromText, isKnownTravelSender, resolveSenderDomain } from './parser/identityExtractor';
+import { validateRequiredFlightFields } from './parser/aviationValidator';
 import { preprocessEmailContent } from './parser/textPreprocessor';
 import { matchesAirportOrMetro } from '../../utils/coLocations';
+
+function isFlightSentrySelfEmail(
+  fromAddress: string | null | undefined,
+  subject: string | null | undefined,
+  configuredSmtpFrom: string | null | undefined
+): boolean {
+  const cleanSubject = (subject || '').trim();
+  if (/^FlightSentry\s+(?:Email\s+Detected|Price\s+(?:Drop|Increase|Surge)|Alert)\b/i.test(cleanSubject)) {
+    return true;
+  }
+  const cleanFrom = (fromAddress || '').trim().toLowerCase();
+  const cleanSmtpFrom = (configuredSmtpFrom || '').trim().toLowerCase();
+  if (cleanFrom && cleanSmtpFrom && cleanFrom.includes(cleanSmtpFrom)) {
+    return true;
+  }
+  return false;
+}
 
 export interface AccountScanResult {
   accountId: number;
@@ -162,6 +180,18 @@ export async function parseEmailBuffer(
   } = envelope;
 
   const settings = settingsDb.get();
+  if (isFlightSentrySelfEmail(fromAddress, subject, settings?.smtpFrom)) {
+    return {
+      messageId,
+      subject,
+      fromAddress,
+      emailDate,
+      unwrappedRfc822,
+      icsAttachmentsCount: icsPayloads.length,
+      events: [],
+    };
+  }
+
   const configuredPointsCurrencies = parseConfiguredPointsCurrencies(settings?.pointsCurrencies);
   const fallbackTxDate =
     emailDate && /^\d{4}-\d{2}-\d{2}/.test(emailDate) ? emailDate.slice(0, 10) : null;
@@ -244,6 +274,9 @@ export async function parseEmailBuffer(
     }
   }
 
+  // 5. Strict 6-field completeness gate: Origin, Destination, Departure Date, Airline, Flight #, PNR required (Price optional)
+  const completeEvents = events.filter((ev) => validateRequiredFlightFields(ev).valid);
+
   return {
     messageId,
     subject,
@@ -251,7 +284,7 @@ export async function parseEmailBuffer(
     emailDate,
     unwrappedRfc822,
     icsAttachmentsCount: icsPayloads.length,
-    events,
+    events: completeEvents,
   };
 }
 
@@ -276,25 +309,32 @@ export async function inspectEmailBuffer(rawSource: Buffer): Promise<EmailParseD
   const parserTierHit: EmailParserSource | 'none' =
     parsed.events.length > 0 ? parsed.events[0].parserSource : 'none';
 
-  const enrichedEvents = parsed.events.map((ev) => {
-    const dedupeKey = buildEventDedupeKey(ev, fallbackId);
-    const matchedFlightId = findMatchingFlightId(ev, existingFlights);
-    const alreadyInQueue = isDuplicateEmailEvent(parsed.messageId, dedupeKey);
-    return {
-      ...ev,
-      matchedFlightId,
-      dedupeKey,
-      alreadyInQueue,
-    };
-  });
+  const enrichedEvents = parsed.events
+    .map((rawEv) => {
+      const correlated = correlateEventWithTrackedFlights(rawEv, existingFlights);
+      if (!correlated) return null;
+      const { event: ev, matchedFlightId } = correlated;
+      const dedupeKey = buildEventDedupeKey(ev, fallbackId);
+      const alreadyInQueue = isDuplicateEmailEvent(parsed.messageId, dedupeKey);
+      return {
+        ...ev,
+        matchedFlightId,
+        dedupeKey,
+        alreadyInQueue,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
 
   let skipReason: string | null = null;
   if (enrichedEvents.length === 0) {
-    if (!isKnownTravelSender(senderDomain, preprocessed.combinedText) && envelope.icsPayloads.length === 0) {
-      skipReason = `Sender domain "${senderDomain || 'unknown'}" is not a recognized airline/OTA and no travel itinerary markers were detected.`;
+    const settings = settingsDb.get();
+    if (isFlightSentrySelfEmail(envelope.fromAddress, envelope.subject, settings?.smtpFrom)) {
+      skipReason = 'Ignored: FlightSentry outbound notification email (self-loop protection).';
+    } else if (!isKnownTravelSender(senderDomain) && envelope.icsPayloads.length === 0) {
+      skipReason = `Rejected: Sender domain "${senderDomain || 'unknown'}" is not a recognized airline or OTA, and no Schema.org FlightReservation or .ics calendar was found.`;
     } else {
       skipReason =
-        'No actionable flight confirmation, schedule change, or cancellation segments could be extracted.';
+        'Dropped: Email did not contain all 6 required flight fields (Origin, Destination, Departure Date, Airline, Flight #, and PNR).';
     }
   }
 
@@ -340,6 +380,129 @@ function isFlightAllowedByWatchFilters(flight: Flight, airlineCode: string): boo
     }
   }
   return true;
+}
+
+function isTrackedBookedFlight(flight: Flight): boolean {
+  return (
+    flight.status === 'Booked' ||
+    (flight.purchasePrice !== null &&
+      flight.purchasePrice !== undefined &&
+      flight.purchasePrice > 0) ||
+    Boolean(flight.pnr && flight.pnr.trim())
+  );
+}
+
+function findBookedFlightForRebook(
+  event: ParsedFlightEmailEvent,
+  flights: Flight[]
+): Flight | null {
+  const eventAirline = (event.airline || '').trim().toUpperCase();
+  const eventFlightNum = (event.flightNumber || '').trim();
+  const eventOrigin = (event.origin || '').trim().toUpperCase();
+  const eventDest = (event.destination || '').trim().toUpperCase();
+  const eventDate = (event.departureDate || '').trim();
+
+  if (!eventAirline || !eventFlightNum || !eventOrigin || !eventDest || !eventDate) {
+    return null;
+  }
+
+  return (
+    flights.find(
+      (f) =>
+        f.status !== 'Past' &&
+        isTrackedBookedFlight(f) &&
+        (f.airline || '').trim().toUpperCase() === eventAirline &&
+        (f.flightNumber || '').trim() === eventFlightNum &&
+        f.departureDate === eventDate &&
+        matchesAirportOrMetro(f.origin, eventOrigin) &&
+        matchesAirportOrMetro(f.destination, eventDest)
+    ) || null
+  );
+}
+
+function hasMaterialScheduleChange(
+  event: ParsedFlightEmailEvent,
+  flight: Flight
+): boolean {
+  const eventAirline = (event.airline || '').trim().toUpperCase();
+  const eventFlightNum = (event.flightNumber || '').trim();
+  const eventOrigin = (event.origin || '').trim().toUpperCase();
+  const eventDest = (event.destination || '').trim().toUpperCase();
+  const eventDate = (event.departureDate || '').trim();
+
+  if (eventAirline && (flight.airline || '').trim().toUpperCase() !== eventAirline) {
+    return true;
+  }
+  if (eventFlightNum && (flight.flightNumber || '').trim() !== eventFlightNum) {
+    return true;
+  }
+  if (eventOrigin && flight.origin && !matchesAirportOrMetro(flight.origin, eventOrigin)) {
+    return true;
+  }
+  if (eventDest && flight.destination && !matchesAirportOrMetro(flight.destination, eventDest)) {
+    return true;
+  }
+  if (eventDate && flight.departureDate && flight.departureDate !== eventDate) {
+    return true;
+  }
+  return false;
+}
+
+export function correlateEventWithTrackedFlights(
+  rawEvent: ParsedFlightEmailEvent,
+  flights: Flight[]
+): { event: ParsedFlightEmailEvent; matchedFlightId: number | null } | null {
+  const event: ParsedFlightEmailEvent = { ...rawEvent };
+
+  // 1. Rebook detection: new_booking matching an existing Booked flight on the same route, date, carrier, and flight #
+  if (event.eventType === 'new_booking') {
+    const bookedMatch = findBookedFlightForRebook(event, flights);
+    if (bookedMatch) {
+      event.eventType = 'rebook';
+      return { event, matchedFlightId: bookedMatch.id };
+    }
+  }
+
+  const matchedFlightId = findMatchingFlightId(event, flights);
+
+  // 2. Scope schedule changes strictly to matched tracked flights with a material flight/route/date change
+  if (event.eventType === 'schedule_change') {
+    if (!matchedFlightId) return null;
+    const matchedFlight = flights.find((f) => f.id === matchedFlightId);
+    if (!matchedFlight || !hasMaterialScheduleChange(event, matchedFlight)) {
+      return null;
+    }
+  }
+
+  return { event, matchedFlightId };
+}
+
+export function reconcilePendingQueueForEvent(
+  eventType: ParsedFlightEmailEvent['eventType'],
+  matchedFlightId: number | null
+): { skipEnqueue: boolean } {
+  if (!matchedFlightId) return { skipEnqueue: false };
+  const pending = emailQueueDb.listPending();
+
+  if (eventType === 'rebook') {
+    for (const item of pending) {
+      if (item.eventType === 'cancellation' && item.matchedFlightId === matchedFlightId) {
+        emailQueueDb.markDenied(item.id);
+      }
+    }
+    return { skipEnqueue: false };
+  }
+
+  if (eventType === 'cancellation') {
+    const hasPendingRebook = pending.some(
+      (item) => item.eventType === 'rebook' && item.matchedFlightId === matchedFlightId
+    );
+    if (hasPendingRebook) {
+      return { skipEnqueue: true };
+    }
+  }
+
+  return { skipEnqueue: false };
 }
 
 export function findMatchingFlightId(
@@ -532,14 +695,24 @@ export async function scanAccount(account: ImapAccount): Promise<AccountScanResu
       let queuedForMessage = 0;
       let duplicateCount = 0;
 
-      for (const event of parsedEmail.events) {
+      for (const rawEvent of parsedEmail.events) {
+        const correlated = correlateEventWithTrackedFlights(rawEvent, existingFlights);
+        if (!correlated) {
+          continue;
+        }
+        const { event, matchedFlightId } = correlated;
+
         const dedupeKey = buildEventDedupeKey(event, fallbackId);
         if (isDuplicateEmailEvent(parsedEmail.messageId, dedupeKey)) {
           duplicateCount += 1;
           continue;
         }
 
-        const matchedFlightId = findMatchingFlightId(event, existingFlights);
+        const { skipEnqueue } = reconcilePendingQueueForEvent(event.eventType, matchedFlightId);
+        if (skipEnqueue) {
+          continue;
+        }
+
         const insertedId = emailQueueDb.enqueue({
           accountId: account.id,
           accountLabel: account.label,

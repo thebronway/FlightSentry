@@ -238,7 +238,7 @@ export type ImapAccountPublic = Omit<ImapAccount, 'encryptedPassword'> & {
   maskedPassword: string;
 };
 
-export type EmailQueueEventType = 'new_booking' | 'schedule_change' | 'cancellation';
+export type EmailQueueEventType = 'new_booking' | 'rebook' | 'schedule_change' | 'cancellation';
 export type EmailQueueStatus = 'pending' | 'applied' | 'denied';
 export type EmailParseConfidence = 'high' | 'medium' | 'low';
 export type EmailParserSource = 'schema_org' | 'schema_org_microdata' | 'ics' | 'heuristic';

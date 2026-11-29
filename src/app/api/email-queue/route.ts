@@ -28,6 +28,9 @@ export async function GET(req: NextRequest) {
         departureDate: f.departureDate,
         pnr: f.pnr || null,
         status: f.status,
+        purchasePrice: f.purchasePrice ?? null,
+        baselinePrice: f.baselinePrice,
+        currency: f.currency || null,
       }));
 
     return NextResponse.json(

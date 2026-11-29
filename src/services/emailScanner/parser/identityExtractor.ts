@@ -6,10 +6,12 @@ import {
   resolveAirlineFromDomain,
 } from '../../../utils/airline';
 import {
+  INTERNATIONAL_AIRLINE_DOMAINS,
   MONTH_MAP,
   OTA_DOMAINS,
   PNR_STOPWORDS,
 } from './constants';
+import { isValidIataAirline } from './aviationValidator';
 
 export function resolveSenderDomain(fromAddress?: string | null): string {
   if (!fromAddress) return '';
@@ -21,22 +23,30 @@ export function resolveSenderDomain(fromAddress?: string | null): string {
 }
 
 export function detectCarrierFromDomain(domain: string): string | null {
-  return resolveAirlineFromDomain(domain);
+  if (!domain) return null;
+  const fromCatalog = resolveAirlineFromDomain(domain);
+  if (fromCatalog) return fromCatalog;
+
+  const lower = domain.toLowerCase();
+  for (const [airlineDomain, code] of Object.entries(INTERNATIONAL_AIRLINE_DOMAINS)) {
+    if (lower === airlineDomain || lower.endsWith(`.${airlineDomain}`)) {
+      return code;
+    }
+  }
+  return null;
 }
 
 export function detectCarrierFromText(text: string): string | null {
   return detectAirlineInText(text);
 }
 
-export function isKnownTravelSender(domain: string, text: string): boolean {
+export function isKnownTravelSender(domain: string, _text?: string): boolean {
+  if (!domain) return false;
   if (detectCarrierFromDomain(domain)) return true;
   if (OTA_DOMAINS.some((ota) => domain === ota || domain.endsWith(`.${ota}`))) {
     return true;
   }
-
-  return /\b(?:pnr|confirmation\s*(?:code|number|#)?|record\s*locator|booking\s*ref(?:erence)?|e-?ticket|flight\s*itinerary|schedule\s*change|(?:flight|reservation|booking|trip|itinerary)\s+(?:(?:has|have)\s+been\s+|was\s+|were\s+|is\s+)?cancel(?:ed|led)|boarding\s*pass)\b/i.test(
-    text
-  );
+  return false;
 }
 
 export function classifyEventType(
@@ -96,13 +106,16 @@ function isValidPnrCandidate(candidate: string): boolean {
 }
 
 export function extractPnr(text: string, subject?: string): string | null {
+  // Require explicit confirmation/locator label (never bare "confirmation" followed by prose like "confirmation email")
+  // and verify the captured PNR token is uppercase in the raw text.
   const labeledRegex =
-    /\b(?:confirmation\s*(?:code|number|#)?|record\s*locator|booking\s*(?:ref(?:erence)?|code|id)|reservation\s*(?:code|number|#)?|pnr)\s*(?:is|:|#|-|\|)?\s*([A-Z0-9]{5,7})\b/gi;
+    /\b(?:confirmation\s+(?:code|number|no\.?|#|id)|record\s*locator|booking\s*(?:ref(?:erence)?|code|id)|reservation\s+(?:code|number|no\.?|#|id)|pnr)\s*(?:is|:|#|-|\|)?\s*([A-Za-z0-9]{5,7})\b/gi;
   let match: RegExpExecArray | null;
   while ((match = labeledRegex.exec(text)) !== null) {
-    const candidate = match[1].toUpperCase();
-    if (isValidPnrCandidate(candidate)) {
-      return candidate;
+    const rawToken = match[1];
+    if (rawToken !== rawToken.toUpperCase()) continue;
+    if (isValidPnrCandidate(rawToken)) {
+      return rawToken;
     }
   }
 
@@ -111,7 +124,7 @@ export function extractPnr(text: string, subject?: string): string | null {
       /(?:[-–—]\s*|\()([A-Z0-9]{5,7})\)?\s*$/
     );
     if (subjectSuffixMatch) {
-      const candidate = subjectSuffixMatch[1].toUpperCase();
+      const candidate = subjectSuffixMatch[1];
       if (isValidPnrCandidate(candidate)) {
         return candidate;
       }
@@ -131,9 +144,7 @@ export function extractFlightIdentity(
   while ((match = carrierFlightRegex.exec(text)) !== null) {
     const rawCode = match[1].toUpperCase();
     const num = match[2];
-    if (rawCode === 'PM') continue;
-    if (rawCode === 'AM' && resolvedCarrier !== 'AM') continue;
-    if (isValidAirlineCode(rawCode)) {
+    if (isValidIataAirline(rawCode, resolvedCarrier)) {
       return { airline: rawCode, flightNumber: num };
     }
   }

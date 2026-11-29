@@ -245,6 +245,9 @@ export default function EmailQueueEditModal({
                   <option value="new_booking" className="bg-gunmetal-card text-slate-200">
                     New Booking (Add / Convert to Booked)
                   </option>
+                  <option value="rebook" className="bg-gunmetal-card text-slate-200">
+                    Rebook (Update Fare &amp; Log Savings)
+                  </option>
                   <option value="schedule_change" className="bg-gunmetal-card text-slate-200">
                     Schedule Change (Update Tracked Flight)
                   </option>

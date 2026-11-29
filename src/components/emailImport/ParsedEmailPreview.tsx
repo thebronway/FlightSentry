@@ -31,12 +31,16 @@ const PARSER_TIER_LABELS: Record<EmailParserSource | 'none', string> = {
 };
 
 const EVENT_TYPE_BADGES: Record<
-  'new_booking' | 'schedule_change' | 'cancellation',
+  'new_booking' | 'rebook' | 'schedule_change' | 'cancellation',
   { label: string; classes: string }
 > = {
   new_booking: {
     label: 'New Booking',
     classes: 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60',
+  },
+  rebook: {
+    label: 'Rebook Detected',
+    classes: 'bg-emerald-950/60 text-emerald-300 border-emerald-700/70',
   },
   schedule_change: {
     label: 'Schedule Change',
