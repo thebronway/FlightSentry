@@ -9,15 +9,11 @@ This document tracks planned improvements, enhancements, and technical debt for 
 ## Release Roadmap
 
 ### Release v1.0.2: UI/UX Tweaks
-- Add hover over Dashbord or settings when not selected liek Signout (not red ovb) and update design guide. Look for other hovers as well
-
-- When refreshing the page, the OpenFareScaper Quota bar when expanded or collapased like blinks, like the words move liek hr blinks in and out. THink there is a quirk here.
-
-- Flight condneced table runs off the page. Need to work on it. Shorten or stack Baseline&Notf header. See Screenshot. Maybe stack actions when needed? I dunno, it just looks bad. 
-
-- Manual Mode Flights Auto Archive? 
-
-- Add logos to all data sources on settings and when expended in quota. Images have been added to public folder. 
+- Add hover over Dashbord or settings when not selected like Signout (not red ovb) and update design guide. Look for other hovers as well
+- When refreshing the page, the OpenFareScaper Quota bar when expanded or collapased like blinks, like the words move like hr blinks in and out. Think there is a quirk here.
+- Flight condensed table runs off the page. Need to work on it. Shorten or stack Baseline&Notf header. See Screenshot. Maybe stack actions when needed? I dunno, it just looks bad. What are my options
+- Manual Mode Flights Auto Archive? A manually added flight did not auto archive.
+- Add OpenFareScraper logo to all data source on settings and when expended in quota. Image have been added to public folder. 
 
 ### Release v1.0.3a: Research Only, Security and Best Practices Audit
 - Look for hacks
