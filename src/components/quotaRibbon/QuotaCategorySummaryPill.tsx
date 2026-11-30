@@ -169,6 +169,14 @@ export default function QuotaCategorySummaryPill({
             <span className={style.count}>{scraperSrc.dailyUsed ?? 0}</span>
             <span className={style.label}>/{scraperSrc.dailyLimit}</span>
           </>
+        ) : scraperSrc?.healthLoading ? (
+          <>
+            <span className={`${style.label} font-sans`}>Hr:</span>
+            <span className={style.label}>—/—</span>
+            <span className={`${style.label} mx-0.5`}>•</span>
+            <span className={`${style.label} font-sans`}>Day:</span>
+            <span className={style.label}>—/—</span>
+          </>
         ) : (
           <>
             <span className={style.count}>{summary.activeUsed}</span>

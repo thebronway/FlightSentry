@@ -1,19 +1,12 @@
 # FlightSentry Roadmap
 
-*Last updated: 2026-11-29*  
-*Current Version: v1.0.1*
+*Last updated: 2026-11-30*  
+*Current Version: v1.0.2*
 
 ## Overview
 This document tracks planned improvements, enhancements, and technical debt for FlightSentry
 
 ## Release Roadmap
-
-### Release v1.0.2: UI/UX Tweaks
-- Add hover over Dashbord or settings when not selected like Signout (not red ovb) and update design guide. Look for other hovers as well
-- When refreshing the page, the OpenFareScaper Quota bar when expanded or collapased like blinks, like the words move like hr blinks in and out. Think there is a quirk here.
-- Flight condensed table runs off the page. Need to work on it. Shorten or stack Baseline&Notf header. See Screenshot. Maybe stack actions when needed? I dunno, it just looks bad. What are my options
-- Manual Mode Flights Auto Archive? A manually added flight did not auto archive.
-- Add OpenFareScraper logo to all data source on settings and when expended in quota. Image have been added to public folder. 
 
 ### Release v1.0.3a: Research Only, Security and Best Practices Audit
 - Look for hacks
@@ -24,9 +17,9 @@ This document tracks planned improvements, enhancements, and technical debt for 
 - Look for missing/deprecated/no longer used imports
 - Look for duplicate components that should be reused instead
 - Look for inconsistent theming or elements
-- Look to clean up database alters, no one has old database, clean up to make it better
+- Look to clean up database alters, no one has old database, clean up to make it better, I will start with a fresh db after we clear them out.
 - Every above item should be its own phase, and then when developing a plan, reference previous findings
-- Make a plan for another ai for v1.0.3-v1.0.6 for fixes, no fixes today. Be clear and concise.
+- Make a plan for another ai for v1.0.3-v1.0.6 for fixes, no fixes today. Be clear and and recommend changes. do not give the changes. And if more releases are needed, I don't want these releases to be super massive. We can do more releases than the allotted 4.
 - Double check results. It will be compared against another ai. 
 
 ### Release v1.0.3-v1.0.6: Security and Best Practices Application
@@ -54,15 +47,15 @@ This document tracks planned improvements, enhancements, and technical debt for 
   - Validate native `better-sqlite3` compilation and startup health checks on ARM64 (Raspberry Pi / ARM servers) prior to `v1.0.0`.
 
 ### Release v1.0.9
-- Final Fixes
+- Mobile Fixes
+  - Remove src/components/flightCardCondensed/CondensedMobileCard.tsx so mobile and tablet viewports rely exclusively on the primary FlightCard component.
+  - Hide the Dashboard Cards / Condensed view toggle below the 1287px desktop table breakpoint while preserving the user's saved viewMode state and cookie across window resizes.
+  - Update FlightCardCondensed.tsx (or DashboardClient.tsx for both active and archived past flights) so when viewMode === 'condensed', viewports < 1287px automatically fall back to the responsive FlightCard grid and switch back to the Condensed Table at >= 1287px.   
 
 ### Release v1.1.0
-- README finalize
+- README finalize (logos, organization, link to website, better more concise)
 - Another Security Audit
 - GitHub, Docker Release
-
-### Release v1.5.0
-- Points Path Search?
 
 - Site Launch
     - User Guide
@@ -73,6 +66,3 @@ This document tracks planned improvements, enhancements, and technical debt for 
   - What screenshots do you need?
   - No public demo yet
   - No hosted version yet (but coming in the future maybe)
-
-- Audit every page and modal against `DESIGN_GUIDE.md` mobile standards (full-screen mobile modals, `44px` touch targets, and zero horizontal overflow).
-- Polish mobile-specific interactions beyond CSS layout tokens (numeric/decimal mobile keyboards via `inputMode`, touch chart scrubbing ergonomics, and condensed table scrolling on narrow viewports).

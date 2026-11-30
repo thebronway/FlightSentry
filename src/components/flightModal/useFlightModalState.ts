@@ -604,7 +604,7 @@ export function useFlightModalState({
       const isPoints = newPaymentType === 'points';
       let nextCurrency = prev.currency;
       if (isPoints) {
-        nextCurrency = pointsList.length > 0 ? pointsList[0] : 'PTS';
+        nextCurrency = 'PTS';
       } else {
         nextCurrency = defaultSettings?.currency || 'USD';
       }

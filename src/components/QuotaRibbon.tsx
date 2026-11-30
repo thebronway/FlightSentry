@@ -10,27 +10,60 @@ import QuotaSourceCard from './quotaRibbon/QuotaSourceCard';
 interface Props {
   refreshTrigger?: number;
   initialSettings?: SettingsType | null;
+  initialScraperHealth?: ScraperHealthResponse | null;
+  initialCollapsed?: boolean;
   onSettingsChange?: (settings: SettingsType) => void;
 }
 
 const STORAGE_KEY = 'flightsentry_quota_ribbon_collapsed';
+const SCRAPER_HEALTH_CACHE_KEY = 'flightsentry_scraper_health_cache';
 
 export default function QuotaRibbon({
   refreshTrigger = 0,
   initialSettings = null,
+  initialScraperHealth = null,
+  initialCollapsed,
   onSettingsChange,
 }: Props) {
   const [settings, setSettings] = useState<SettingsType | null>(initialSettings);
-  const [isCollapsed, setIsCollapsed] = useState(true);
-  const [scraperHealth, setScraperHealth] = useState<ScraperHealthResponse | null>(null);
+  const [isCollapsed, setIsCollapsed] = useState(initialCollapsed ?? true);
+  const [scraperHealth, setScraperHealth] = useState<ScraperHealthResponse | null>(
+    initialScraperHealth
+  );
+  const [isHealthLoading, setIsHealthLoading] = useState<boolean>(() => {
+    if (initialScraperHealth) return false;
+    if (!initialSettings) return true;
+    return (
+      initialSettings.openfareScraperEnabled === 1 &&
+      Boolean((initialSettings.openfareScraperUrl || '').trim()) &&
+      Boolean((initialSettings.openfareScraperApiKey || '').trim())
+    );
+  });
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored !== null) {
-        setIsCollapsed(stored === 'true');
-      }
-    } catch {}
+    if (initialCollapsed === undefined) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored !== null) {
+          const next = stored === 'true';
+          setIsCollapsed(next);
+          document.cookie = `flightsentry_quota_collapsed=${String(next)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+        }
+      } catch {}
+    }
+
+    if (!initialScraperHealth) {
+      try {
+        const cached = sessionStorage.getItem(SCRAPER_HEALTH_CACHE_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached) as ScraperHealthResponse;
+          if (parsed && typeof parsed.state === 'string') {
+            setScraperHealth(parsed);
+            setIsHealthLoading(false);
+          }
+        }
+      } catch {}
+    }
   }, []);
 
   const handleToggleCollapse = () => {
@@ -38,6 +71,7 @@ export default function QuotaRibbon({
       const next = !prev;
       try {
         localStorage.setItem(STORAGE_KEY, String(next));
+        document.cookie = `flightsentry_quota_collapsed=${String(next)}; Path=/; Max-Age=31536000; SameSite=Lax`;
       } catch {}
       return next;
     });
@@ -49,6 +83,10 @@ export default function QuotaRibbon({
     const hasKey = Boolean((currentSettings.openfareScraperApiKey || '').trim());
     if (!enabled || !hasUrl || !hasKey) {
       setScraperHealth(null);
+      setIsHealthLoading(false);
+      try {
+        sessionStorage.removeItem(SCRAPER_HEALTH_CACHE_KEY);
+      } catch {}
       return;
     }
 
@@ -65,14 +103,25 @@ export default function QuotaRibbon({
           setScraperHealth(prev =>
             JSON.stringify(prev) === JSON.stringify(nextHealth) ? prev : nextHealth
           );
+          try {
+            sessionStorage.setItem(SCRAPER_HEALTH_CACHE_KEY, JSON.stringify(nextHealth));
+          } catch {}
         } else {
           setScraperHealth(prev => (prev === null ? prev : null));
+          try {
+            sessionStorage.removeItem(SCRAPER_HEALTH_CACHE_KEY);
+          } catch {}
         }
       } else {
         setScraperHealth(prev => (prev === null ? prev : null));
+        try {
+          sessionStorage.removeItem(SCRAPER_HEALTH_CACHE_KEY);
+        } catch {}
       }
     } catch {
       setScraperHealth(prev => (prev === null ? prev : null));
+    } finally {
+      setIsHealthLoading(false);
     }
   };
 
@@ -147,6 +196,7 @@ export default function QuotaRibbon({
       dailyUsed: scraperHealth?.usage?.dailyUsed,
       dailyLimit: scraperHealth?.usage?.dailyLimit,
       queueDepth: scraperHealth?.queueDepth,
+      healthLoading: isHealthLoading && scraperHealth === null,
       resetDate: null,
       isScraper: true,
     },

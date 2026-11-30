@@ -35,6 +35,8 @@ export function parseConfiguredPointsCurrencies(rawPointsCurrencies?: string | n
   }
 }
 
+const GENERIC_POINTS_LABELS = new Set(['pts', 'point', 'points', 'mile', 'miles']);
+
 export function resolvePointsCurrencyLabel(params: {
   detectedProgramLabel?: string | null;
   airlineCode?: string | null;
@@ -43,11 +45,12 @@ export function resolvePointsCurrencyLabel(params: {
   const { detectedProgramLabel, airlineCode, configuredCurrencies } = params;
   const cleanProgram = (detectedProgramLabel || '').trim();
   const lowerProgram = cleanProgram.toLowerCase();
+  const isSpecificProgram = Boolean(lowerProgram) && !GENERIC_POINTS_LABELS.has(lowerProgram);
   const upperCarrier = (airlineCode || '').trim().toUpperCase();
 
   if (configuredCurrencies.length > 0) {
     // 1. Exact case-insensitive match against configured Points & Miles Currencies
-    if (lowerProgram) {
+    if (isSpecificProgram) {
       const exact = configuredCurrencies.find((c) => c.toLowerCase() === lowerProgram);
       if (exact) return exact;
 
@@ -69,11 +72,6 @@ export function resolvePointsCurrencyLabel(params: {
     }
   }
 
-  // 4. If email named a non-fiat loyalty program (e.g., "TrueBlue points"), preserve it
-  if (cleanProgram && isPointsCurrency(cleanProgram)) {
-    return cleanProgram;
-  }
-
-  // 5. Generic fallback recognized by FlightSentry's isPointsCurrency()
+  // 4. Default to generic PTS when no configured loyalty program matches
   return 'PTS';
 }

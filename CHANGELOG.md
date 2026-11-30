@@ -1,9 +1,19 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-11-29*  
-*Current Version: v1.0.1*
+*Last updated: 2026-11-30*  
+*Current Version: v1.0.2*
 
 ## Changelog
+
+### Release v1.0.2
+- Added hover states to inactive `Dashboard` and `Settings` nav links, Settings tabs, and Dashboard filter/view controls, and updated `DESIGN_GUIDE.md`.
+- Cached `sessionStorage` scraper health and added SSR cookie state and `checkScraperHealth()` preload in `dashboard/layout.tsx` to eliminate Quota Ribbon and view-mode refresh flicker.
+- Fixed condensed table horizontal overflow and dead-space scrolling, stacked points/taxes lines in `Price`, and left-aligned `Actions` headers and buttons.
+- Updated `expireOldFlights()` to archive all non-`Past` departed flights, including Manual Mode and Paused flights.
+- Added the OpenFareScraper logo to Data Sources settings, onboarding, and the expanded Quota Ribbon.
+- Matched points emails to configured airline loyalty programs with `PTS` fallback, defaulted manual points flights to `PTS`, and aligned the overnight `+1` badge across card and condensed views.
+
+### Release v1.0.1
 
 ### Release v1.0.1
 - Preloaded session and passkey state on the server (`serverSession.ts`) and persisted login redirect state to eliminate Navbar and `/login` layout shifts.

@@ -52,7 +52,7 @@ export default function FlightActionBar({
   const hasSpecialAction = (!isPurchased && onConvertToBooked) || (isPurchased && onRebook);
   const containerClass = isCard
     ? `mt-auto grid ${hasSpecialAction ? 'grid-cols-7' : 'grid-cols-6'} gap-1 pt-3 border-t border-gunmetal-border`
-    : 'flex items-center justify-end gap-1';
+    : 'flex items-center justify-start gap-0.5';
 
   return (
     <div

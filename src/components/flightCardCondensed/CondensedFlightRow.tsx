@@ -62,7 +62,7 @@ export default function CondensedFlightRow({
     >
       {/* 1. Route / Flight Cell */}
       <td
-        className={`py-3 px-4 border-l-4 transition-colors ${
+        className={`py-3 px-3 border-l-4 transition-colors ${
           isPast
             ? 'border-l-slate-700/60'
             : isPurchased
@@ -74,7 +74,7 @@ export default function CondensedFlightRow({
       </td>
 
       {/* 2. Departure Date & Time */}
-      <td className="py-3 px-4 text-slate-200 font-medium whitespace-nowrap">
+      <td className="py-3 px-3 text-slate-200 font-medium whitespace-nowrap">
         <div>{flight.departureDate}</div>
         {flight.departureTime && (() => {
           const fmt = settings?.timeFormat || '12h';
@@ -92,7 +92,7 @@ export default function CondensedFlightRow({
               {arr && offset > 0 && (
                 <sup
                   title={`Arrives ${offset} day${offset > 1 ? 's' : ''} later`}
-                  className="text-[10px] font-bold text-amber-400 ml-0.5"
+                  className="text-[10px] font-bold text-amber-400 ml-1.5 -top-[0.25em]"
                 >
                   +{offset}
                 </sup>
@@ -103,7 +103,7 @@ export default function CondensedFlightRow({
       </td>
 
       {/* 3. Cabin & Tier */}
-      <td className="py-3 px-4">
+      <td className="py-3 px-3">
         <FlightCabinBadges
           flight={flight}
           size="xs"
@@ -113,7 +113,7 @@ export default function CondensedFlightRow({
       </td>
 
       {/* 4. Current Price */}
-      <td className="py-3 px-4 whitespace-nowrap w-32 min-w-[120px]">
+      <td className="py-3 px-3 whitespace-nowrap">
         <div className="flex items-center gap-1.5 whitespace-nowrap">
           <span className="font-black text-slate-100">
             {formatCurrency(flight.currentPrice, flight.currency)}
@@ -128,7 +128,7 @@ export default function CondensedFlightRow({
           )}
         </div>
         {flight.currency && isPointsCurrency(flight.currency) && (
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+          <div className="mt-0.5 flex flex-col items-start gap-0.5">
             <span className="bg-amber-950/60 text-amber-300 border border-amber-800/60 px-1.5 py-0.2 rounded text-[10px] font-semibold inline-flex items-center gap-1">
               <Coins className="w-3 h-3 text-amber-400" /> {flight.currency}
             </span>
@@ -149,7 +149,7 @@ export default function CondensedFlightRow({
       </td>
 
       {/* 5. Baseline & Notifications */}
-      <td className="py-3 px-4 text-gunmetal-muted whitespace-nowrap">
+      <td className="py-3 px-3 text-gunmetal-muted whitespace-nowrap">
         <div className="space-y-1">
           <span className="text-slate-200 font-medium block text-xs">
             <span className="text-[11px] text-gunmetal-muted font-normal mr-1">{isPurchased ? 'Paid:' : 'Initial:'}</span>
@@ -160,8 +160,8 @@ export default function CondensedFlightRow({
       </td>
 
       {/* 6. Status */}
-      <td className="py-3 px-4 whitespace-nowrap">
-        <FlightStatusBadges flight={flight} size="xs" align="start" layout="row" />
+      <td className="py-3 px-3 whitespace-nowrap">
+        <FlightStatusBadges flight={flight} size="xs" align="start" layout="column" />
       </td>
 
       {/* 7. Actions */}
@@ -169,7 +169,7 @@ export default function CondensedFlightRow({
         onClick={e => e.stopPropagation()}
         onMouseEnter={() => onHoverHistory(null)}
         onMouseLeave={() => onHoverHistory(flight.id)}
-        className="py-3 px-4 text-right whitespace-nowrap cursor-default"
+        className="py-3 px-3 whitespace-nowrap cursor-default"
       >
         <FlightActionBar
           flight={flight}

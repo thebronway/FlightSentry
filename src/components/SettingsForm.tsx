@@ -232,7 +232,7 @@ export default function SettingsForm({
             className={`min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 font-medium text-xs sm:text-sm rounded-md sm:rounded-none transition-colors cursor-pointer ${
               activeTab === tab.id
                 ? 'bg-gunmetal-border sm:bg-transparent sm:border-b-2 sm:border-slate-300 text-slate-100 font-semibold shadow-sm sm:shadow-none'
-                : 'text-gunmetal-muted hover:text-slate-300 hover:bg-gunmetal-card/60 sm:hover:bg-transparent'
+                : 'text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-border/50 sm:hover:bg-gunmetal-canvas/70 sm:rounded-t-md'
             }`}
           >
             {tab.label}

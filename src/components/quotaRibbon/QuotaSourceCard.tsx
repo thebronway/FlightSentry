@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { Pause, Play } from 'lucide-react';
 import { getQuotaThresholdLevel, QuotaPauseKey, QuotaSourceItem } from './types';
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
@@ -88,6 +89,15 @@ export default function QuotaSourceCard({
       <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {source.key === 'openfarescraper' && (
+              <Image
+                src="/OpenFareScraper-icon-sm.png"
+                alt="OpenFareScraper"
+                width={18}
+                height={18}
+                className="w-[18px] h-[18px] object-contain rounded flex-shrink-0"
+              />
+            )}
             <span className="font-bold text-sm text-slate-200 truncate">
               {source.name}
             </span>
@@ -147,7 +157,7 @@ export default function QuotaSourceCard({
                 </span>
               ) : null}
             </div>
-          ) : !hasRollingQuotas ? (
+          ) : !hasRollingQuotas && !source.healthLoading ? (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-xs text-gunmetal-muted">
               <span className="font-mono whitespace-nowrap">
                 <span className="text-slate-200 font-semibold">{source.used}</span> tracked queries
@@ -181,17 +191,23 @@ export default function QuotaSourceCard({
         )}
       </div>
 
-      {source.isScraper && hasRollingQuotas ? (
+      {source.isScraper && (hasRollingQuotas || source.healthLoading) ? (
         <div className="space-y-2 pt-0.5">
           {/* Hourly Rolling Quota Bar */}
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-[11px] text-gunmetal-muted">
               <span className="font-mono">
                 <span className="font-sans font-medium text-slate-300">Hourly:</span>{' '}
-                <span className={`${getCountColor(isPaused, hourlyThreshold)} font-semibold`}>
-                  {hourlyUsed}
-                </span>{' '}
-                / {hourlyLimit}
+                {hasRollingQuotas ? (
+                  <>
+                    <span className={`${getCountColor(isPaused, hourlyThreshold)} font-semibold`}>
+                      {hourlyUsed}
+                    </span>{' '}
+                    / {hourlyLimit}
+                  </>
+                ) : (
+                  <span>— / —</span>
+                )}
               </span>
               <span
                 className={`px-1.5 py-0.2 rounded border text-[10px] font-mono font-semibold ${getRemainingBadgeClass(
@@ -199,7 +215,7 @@ export default function QuotaSourceCard({
                   hourlyThreshold
                 )}`}
               >
-                {hourlyExhausted ? '0 left' : `${hourlyRemaining} left`}
+                {!hasRollingQuotas ? '—' : hourlyExhausted ? '0 left' : `${hourlyRemaining} left`}
               </span>
             </div>
             <div className="w-full bg-gunmetal-card border border-gunmetal-border rounded-full h-1.5 overflow-hidden">
@@ -215,10 +231,16 @@ export default function QuotaSourceCard({
             <div className="flex items-center justify-between gap-2 text-[11px] text-gunmetal-muted">
               <span className="font-mono">
                 <span className="font-sans font-medium text-slate-300">Daily:</span>{' '}
-                <span className={`${getCountColor(isPaused, dailyThreshold)} font-semibold`}>
-                  {dailyUsed}
-                </span>{' '}
-                / {dailyLimit}
+                {hasRollingQuotas ? (
+                  <>
+                    <span className={`${getCountColor(isPaused, dailyThreshold)} font-semibold`}>
+                      {dailyUsed}
+                    </span>{' '}
+                    / {dailyLimit}
+                  </>
+                ) : (
+                  <span>— / —</span>
+                )}
               </span>
               <span
                 className={`px-1.5 py-0.2 rounded border text-[10px] font-mono font-semibold ${getRemainingBadgeClass(
@@ -226,7 +248,7 @@ export default function QuotaSourceCard({
                   dailyThreshold
                 )}`}
               >
-                {dailyExhausted ? '0 left' : `${dailyRemaining} left`}
+                {!hasRollingQuotas ? '—' : dailyExhausted ? '0 left' : `${dailyRemaining} left`}
               </span>
             </div>
             <div className="w-full bg-gunmetal-card border border-gunmetal-border rounded-full h-1.5 overflow-hidden">

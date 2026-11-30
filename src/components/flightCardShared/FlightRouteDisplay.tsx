@@ -82,7 +82,7 @@ export default function FlightRouteDisplay({
                 {dayOffset > 0 && (
                   <sup
                     title={`Arrives ${dayOffset} day${dayOffset > 1 ? 's' : ''} later`}
-                    className="text-[10px] font-bold text-amber-400 ml-0.5"
+                    className="text-[10px] font-bold text-amber-400 ml-0.5 -top-[0.25em]"
                   >
                     +{dayOffset}
                   </sup>

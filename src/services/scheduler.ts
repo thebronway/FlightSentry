@@ -7,7 +7,7 @@ import { checkAndResetQuota, canMakeApiCall } from './quota';
 import { getTodayDateString, isFlightExpired, subtractDaysFromDateString } from '../utils/date';
 
 export const expireOldFlights = (timezone: string): void => {
-  const flights = flightDb.getAll().filter(f => f.status === 'Watching' || f.status === 'Booked');
+  const flights = flightDb.getAll().filter(f => f.status !== 'Past');
   for (const flight of flights) {
     if (isFlightExpired(flight.departureDate, timezone)) {
       console.log(`Flight ${flight.id} departed (${flight.departureDate}). Marking as Past.`);

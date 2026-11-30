@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Flight, Settings } from '@/types';
+import type { ScraperHealthResponse } from '@/services/openFareScraper';
 import FlightCard from '@/components/FlightCard';
 import FlightCardCondensed from '@/components/FlightCardCondensed';
 import QuotaRibbon from '@/components/QuotaRibbon';
@@ -28,12 +29,22 @@ interface DashboardClientProps {
   children?: React.ReactNode;
   initialSettings?: Settings | null;
   initialFlights?: Flight[];
+  initialScraperHealth?: ScraperHealthResponse | null;
+  initialViewMode?: ViewMode;
+  initialFilterBy?: FilterOption;
+  initialSortBy?: SortOption;
+  initialQuotaCollapsed?: boolean;
 }
 
 export default function DashboardClient({
   children,
   initialSettings = null,
   initialFlights,
+  initialScraperHealth = null,
+  initialViewMode,
+  initialFilterBy,
+  initialSortBy,
+  initialQuotaCollapsed,
 }: DashboardClientProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -46,9 +57,9 @@ export default function DashboardClient({
   const [deletingFlight, setDeletingFlight] = useState<Flight | null>(null);
   const [manualEntryFlight, setManualEntryFlight] = useState<Flight | null>(null);
   const [rebookingFlight, setRebookingFlight] = useState<Flight | null>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>('cards');
-  const [sortBy, setSortBy] = useState<SortOption>('departure-soonest');
-  const [filterBy, setFilterBy] = useState<FilterOption>('all');
+  const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode ?? 'cards');
+  const [sortBy, setSortBy] = useState<SortOption>(initialSortBy ?? 'departure-soonest');
+  const [filterBy, setFilterBy] = useState<FilterOption>(initialFilterBy ?? 'all');
   const [quotaRefreshTrigger, setQuotaRefreshTrigger] = useState(0);
   const [showPastFlights, setShowPastFlights] = useState(false);
   const [queueRefreshKey, setQueueRefreshKey] = useState(0);
@@ -101,19 +112,28 @@ export default function DashboardClient({
     fetchFlights();
     fetchSettings();
 
-    // Hydrate persisted session view preferences
+    // Hydrate persisted session view preferences if SSR cookies were not yet set
     try {
-      const savedFilter = sessionStorage.getItem('flightsentry_dashboard_filter') as FilterOption | null;
-      if (savedFilter && ['all', 'watching', 'booked'].includes(savedFilter)) {
-        setFilterBy(savedFilter);
+      if (initialFilterBy === undefined) {
+        const savedFilter = sessionStorage.getItem('flightsentry_dashboard_filter') as FilterOption | null;
+        if (savedFilter && ['all', 'watching', 'booked'].includes(savedFilter)) {
+          setFilterBy(savedFilter);
+          document.cookie = `flightsentry_dashboard_filter=${savedFilter}; Path=/; SameSite=Lax`;
+        }
       }
-      const savedSort = sessionStorage.getItem('flightsentry_dashboard_sort') as SortOption | null;
-      if (savedSort && ['departure-soonest', 'departure-latest', 'price-low', 'price-high', 'route-az'].includes(savedSort)) {
-        setSortBy(savedSort);
+      if (initialSortBy === undefined) {
+        const savedSort = sessionStorage.getItem('flightsentry_dashboard_sort') as SortOption | null;
+        if (savedSort && ['departure-soonest', 'departure-latest', 'price-low', 'price-high', 'route-az'].includes(savedSort)) {
+          setSortBy(savedSort);
+          document.cookie = `flightsentry_dashboard_sort=${savedSort}; Path=/; SameSite=Lax`;
+        }
       }
-      const savedView = sessionStorage.getItem('flightsentry_dashboard_view') as ViewMode | null;
-      if (savedView && ['cards', 'condensed'].includes(savedView)) {
-        setViewMode(savedView);
+      if (initialViewMode === undefined) {
+        const savedView = sessionStorage.getItem('flightsentry_dashboard_view') as ViewMode | null;
+        if (savedView && ['cards', 'condensed'].includes(savedView)) {
+          setViewMode(savedView);
+          document.cookie = `flightsentry_dashboard_view=${savedView}; Path=/; SameSite=Lax`;
+        }
       }
     } catch {}
 
@@ -282,6 +302,7 @@ export default function DashboardClient({
     setFilterBy(filter);
     try {
       sessionStorage.setItem('flightsentry_dashboard_filter', filter);
+      document.cookie = `flightsentry_dashboard_filter=${filter}; Path=/; SameSite=Lax`;
     } catch {}
   };
 
@@ -289,6 +310,7 @@ export default function DashboardClient({
     setSortBy(sort);
     try {
       sessionStorage.setItem('flightsentry_dashboard_sort', sort);
+      document.cookie = `flightsentry_dashboard_sort=${sort}; Path=/; SameSite=Lax`;
     } catch {}
   };
 
@@ -296,6 +318,7 @@ export default function DashboardClient({
     setViewMode(mode);
     try {
       sessionStorage.setItem('flightsentry_dashboard_view', mode);
+      document.cookie = `flightsentry_dashboard_view=${mode}; Path=/; SameSite=Lax`;
     } catch {}
   };
 
@@ -377,7 +400,7 @@ export default function DashboardClient({
                   className={`min-h-[40px] sm:min-h-0 sm:h-full px-3 rounded text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
                     filterBy === 'all'
                       ? 'bg-gunmetal-border text-slate-100 border border-slate-500 shadow-sm'
-                      : 'text-gunmetal-muted hover:text-slate-200'
+                      : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
                   }`}
                 >
                   <span>All</span>
@@ -391,7 +414,7 @@ export default function DashboardClient({
                   className={`min-h-[40px] sm:min-h-0 sm:h-full px-3 rounded text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
                     filterBy === 'watching'
                       ? 'bg-gunmetal-border text-slate-100 border border-slate-500 shadow-sm'
-                      : 'text-gunmetal-muted hover:text-slate-200'
+                      : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
                   }`}
                 >
                   <span>Watching</span>
@@ -405,7 +428,7 @@ export default function DashboardClient({
                   className={`min-h-[40px] sm:min-h-0 sm:h-full px-3 rounded text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
                     filterBy === 'booked'
                       ? 'bg-gunmetal-border text-slate-100 border border-slate-500 shadow-sm'
-                      : 'text-gunmetal-muted hover:text-slate-200'
+                      : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
                   }`}
                 >
                   <span>Booked</span>
@@ -442,7 +465,7 @@ export default function DashboardClient({
               className={`min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:h-full p-1.5 rounded transition-colors flex items-center justify-center cursor-pointer ${
                 viewMode === 'cards' 
                   ? 'bg-gunmetal-border text-slate-100 border border-slate-500 shadow-sm' 
-                  : 'text-gunmetal-muted hover:text-slate-200'
+                  : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
               }`}
             >
               <LayoutGrid className="w-4 h-4" />
@@ -454,7 +477,7 @@ export default function DashboardClient({
               className={`min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:h-full p-1.5 rounded transition-colors flex items-center justify-center cursor-pointer ${
                 viewMode === 'condensed' 
                   ? 'bg-gunmetal-border text-slate-100 border border-slate-500 shadow-sm' 
-                  : 'text-gunmetal-muted hover:text-slate-200'
+                  : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
               }`}
             >
               <List className="w-4 h-4" />
@@ -510,6 +533,8 @@ export default function DashboardClient({
       <QuotaRibbon 
         refreshTrigger={quotaRefreshTrigger} 
         initialSettings={settings}
+        initialScraperHealth={initialScraperHealth}
+        initialCollapsed={initialQuotaCollapsed}
         onSettingsChange={setSettings} 
       />
 

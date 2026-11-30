@@ -111,7 +111,7 @@ export default function CondensedMobileCard({
                   {dep}
                   {arr ? ` → ${arr}` : ''}
                   {arr && offset > 0 && (
-                    <sup className="text-[9px] font-bold text-amber-400 ml-0.5">+{offset}</sup>
+                    <sup className="text-[9px] font-bold text-amber-400 ml-1.5 -top-[0.25em]">+{offset}</sup>
                   )}
                 </span>
               );

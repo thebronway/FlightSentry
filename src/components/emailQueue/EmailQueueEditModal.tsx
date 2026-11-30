@@ -73,7 +73,7 @@ export default function EmailQueueEditModal({
     setPrice(item.price !== null && item.price !== undefined ? String(item.price) : '');
     setCurrency(
       itemIsPoints
-        ? item.currency || (pointsCurrencies.length > 0 ? pointsCurrencies[0] : 'PTS')
+        ? item.currency || 'PTS'
         : item.currency || defaultFiatCurrency || 'USD'
     );
     setTaxesAmount(
@@ -91,8 +91,6 @@ export default function EmailQueueEditModal({
       const nextCurr =
         isPointsCurrency(currency) || pointsCurrencies.includes(currency)
           ? currency
-          : pointsCurrencies.length > 0
-          ? pointsCurrencies[0]
           : 'PTS';
       setCurrency(nextCurr);
     } else {
@@ -156,7 +154,7 @@ export default function EmailQueueEditModal({
       const parsedTaxes = taxesAmount.trim() !== '' ? Number(taxesAmount) : null;
       const parsedFlightId = matchedFlightId.trim() !== '' ? Number(matchedFlightId) : null;
       const normalizedCurrency = isPoints
-        ? currency.trim() || (pointsCurrencies[0] ?? 'PTS')
+        ? currency.trim() || 'PTS'
         : currency.trim().toUpperCase() || defaultFiatCurrency || 'USD';
 
       const res = await fetch(`/api/email-queue/${item.id}/apply`, {

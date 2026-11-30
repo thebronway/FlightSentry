@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import Image from 'next/image';
 import { ChevronUp, ChevronDown, FileText, RefreshCw, CheckCircle2, AlertTriangle, AlertCircle, ExternalLink } from 'lucide-react';
 import type { ScraperHealthResponse } from '@/services/openFareScraper';
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
@@ -145,6 +146,13 @@ export default function SelfHostedScraperCard({
               checked={isEnabled}
               onChange={e => onToggleEnabled(e.target.checked)}
               className="w-4 h-4 accent-slate-500 rounded"
+            />
+            <Image
+              src="/OpenFareScraper-icon-sm.png"
+              alt="OpenFareScraper"
+              width={20}
+              height={20}
+              className="w-5 h-5 object-contain rounded flex-shrink-0"
             />
             <span className={`font-bold text-sm ${isEnabled ? 'text-slate-100' : 'text-gunmetal-muted'}`}>
               {providerName}

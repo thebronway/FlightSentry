@@ -1,6 +1,7 @@
 # FlightSentry Design System & Brand Guide
 
-*Version: 1.1 (Updated for FlightSentry v0.9.8+ and Sister Applications)*
+*Last updated: 2026-11-30*  
+*Version: 1.2*  
 
 ## 1. Purpose & Brand Philosophy
 
@@ -148,7 +149,7 @@ Every page inherits this exact outer frame (except standalone auth screens like 
 - **Top Navbar (`Navbar.tsx`):**
   - Surface: `bg-gunmetal-nav border-b border-gunmetal-border h-16`.
   - Left: App icon (`h-[42px] w-auto object-contain rounded`) + `font-bold text-xl tracking-tight text-white`.
-  - Right: Optional live queue/status pill + route links (`px-3 py-2 rounded-md text-sm font-medium`). Active route uses `bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm`; inactive routes use `text-gunmetal-muted hover:bg-gunmetal-card`. Labels collapse to icons on `< sm` (`hidden sm:inline`).
+  - Right: Optional live queue/status pill + route links (`px-3 py-2 rounded-md text-sm font-medium`). Active route uses `bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm`; inactive routes use `text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-border/60 border border-transparent hover:border-slate-600/70` (destructive actions like Sign Out mirror this pattern with `hover:text-rose-200 hover:bg-rose-950/40 hover:border-rose-800/60`). Labels collapse to icons on `< sm` (`hidden sm:inline`).
 - **System Banners (`SystemBanners.tsx`):**
   - Rendered directly below `Navbar` inside `max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-3` for update notifications and global announcements.
 - **Footer (`Footer.tsx`):**
@@ -239,7 +240,7 @@ All modals render via portal (`SettingsModalPortal` or root overlay) with `role=
   - Inline status pills placed beside `text-xs` or `text-sm` labels (such as scraper health states and auto-save confirmation pills) match adjacent text scale: `inline-flex items-center gap-1 px-2.5 py-0.5 rounded border text-xs font-semibold` using the canonical `sky`, `emerald`, `amber`, or `rose` classes in Section 2.3. Compact metadata tags inside dense rows use `px-2 py-0.5 rounded border text-[10px] sm:text-[11px] font-semibold`.
 - **Segmented Controls & Toggle Tracks:**
   - Outer track: `inline-flex items-center p-0.5 rounded-lg bg-gunmetal-canvas border border-gunmetal-border`.
-  - Active option uses Toolbar Active (`bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm`); inactive options use `border border-transparent text-gunmetal-muted hover:text-slate-200`.
+  - Active option uses Toolbar Active (`bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm`); inactive options use `border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70`.
 - **Floating Toasts & Search Progress Popups:**
   - Container: `fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 max-w-full sm:max-w-md`.
   - Card surface: `bg-gunmetal-card/95 backdrop-blur-md border rounded-xl shadow-2xl shadow-black/80 px-4 py-3 text-sm font-semibold text-slate-100` with `w-5 h-5` semantic status icons (`emerald-400`, `amber-400`, `rose-400`, `sky-400`).

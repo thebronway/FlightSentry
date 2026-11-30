@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { ChevronUp, ChevronDown, RefreshCw, CheckCircle2, AlertCircle, Compass, SlidersHorizontal, ExternalLink } from 'lucide-react';
 import SettingsCard from '@/components/settings/shared/SettingsCard';
 import SettingsSelect from '@/components/settings/shared/SettingsSelect';
@@ -203,6 +204,13 @@ export default function DataSourcesStep({
                           })
                         }
                         className="w-4 h-4 accent-slate-500 rounded cursor-pointer"
+                      />
+                      <Image
+                        src="/OpenFareScraper-icon-sm.png"
+                        alt="OpenFareScraper"
+                        width={20}
+                        height={20}
+                        className="w-5 h-5 object-contain rounded flex-shrink-0"
                       />
                       <span className="font-bold text-sm text-slate-100">{meta.name}</span>
                     </label>

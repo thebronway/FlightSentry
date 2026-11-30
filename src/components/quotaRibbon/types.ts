@@ -23,6 +23,7 @@ export interface QuotaSourceItem {
   dailyUsed?: number;
   dailyLimit?: number;
   queueDepth?: number;
+  healthLoading?: boolean;
   resetDate: string | null;
   isScraper: boolean;
 }

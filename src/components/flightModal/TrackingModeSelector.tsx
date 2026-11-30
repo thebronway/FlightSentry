@@ -170,9 +170,7 @@ export default function TrackingModeSelector({
               <option value={fiatCurrency}>
                 {fiatCurrency} ({getCurrencySymbol(fiatCurrency)})
               </option>
-              {pointsCurrencies.length === 0 && (
-                <option value="PTS">PTS (Points)</option>
-              )}
+              <option value="PTS">PTS (Points)</option>
               {currency &&
                 currency !== 'PTS' &&
                 isPointsCurrency(currency) &&
