@@ -5,6 +5,7 @@ import {
   clearSessionCookie,
   verifySignedSessionToken,
 } from '@/services/auth/session';
+import { validateInternalMutationRequest } from '@/services/auth/apiGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,9 @@ const NO_STORE_HEADERS = {
 };
 
 export async function POST(req: NextRequest) {
+  const csrfResponse = validateInternalMutationRequest(req);
+  if (csrfResponse) return csrfResponse;
+
   try {
     const cookieToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
     const verified = verifySignedSessionToken(cookieToken);

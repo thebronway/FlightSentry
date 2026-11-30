@@ -4,6 +4,7 @@ import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
 import { authDb } from '@/db/auth';
 import { settingsDb } from '@/db/settings';
+import { getTrustedRequestProto } from './proxyHeaders';
 
 export const SESSION_COOKIE_NAME = 'flightsentry_session';
 export const DEFAULT_SESSION_DURATION_DAYS = 30;
@@ -18,14 +19,12 @@ function getSecretFilePath(): string {
 
 export function getAuthSigningSecret(): string {
   if (cachedSecret) {
-    process.env['__FLIGHTSENTRY_AUTH_SECRET'] = cachedSecret;
     return cachedSecret;
   }
 
   const explicitSecret = (process.env.AUTH_SESSION_SECRET || process.env.ENCRYPTION_SECRET || '').trim();
   if (explicitSecret.length >= 16) {
     cachedSecret = crypto.createHash('sha256').update(`flightsentry-auth-session:${explicitSecret}`).digest('hex');
-    process.env['__FLIGHTSENTRY_AUTH_SECRET'] = cachedSecret;
     return cachedSecret;
   }
 
@@ -39,7 +38,6 @@ export function getAuthSigningSecret(): string {
     const existing = fs.readFileSync(secretPath, 'utf8').trim();
     if (/^[a-f0-9]{64}$/i.test(existing)) {
       cachedSecret = existing;
-      process.env['__FLIGHTSENTRY_AUTH_SECRET'] = cachedSecret;
       return cachedSecret;
     }
   }
@@ -53,14 +51,7 @@ export function getAuthSigningSecret(): string {
   }
 
   cachedSecret = generated;
-  process.env['__FLIGHTSENTRY_AUTH_SECRET'] = cachedSecret;
   return cachedSecret;
-}
-
-export function ensureAuthRuntimeEnv(): void {
-  getAuthSigningSecret();
-  const config = authDb.getConfig();
-  process.env['__FLIGHTSENTRY_AUTH_ENABLED'] = config.enabled === 1 ? '1' : '0';
 }
 
 function signPayload(payload: string): string {
@@ -104,11 +95,8 @@ export function verifySignedSessionToken(
 }
 
 export function isSecureRequest(req: NextRequest): boolean {
-  const forwardedProto = (req.headers.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
-  if (forwardedProto === 'https') return true;
-  if (forwardedProto === 'http') return false;
-
-  if (req.nextUrl.protocol === 'https:') return true;
+  const trustedProto = getTrustedRequestProto(req.headers, req.nextUrl.protocol);
+  if (trustedProto === 'https') return true;
 
   try {
     const settings = settingsDb.get();

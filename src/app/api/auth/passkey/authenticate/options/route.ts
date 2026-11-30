@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { bootstrapAuthFromEnv } from '@/services/auth/bootstrap';
 import { checkLoginRateLimit, getClientIp } from '@/services/auth/rateLimit';
 import { createPasskeyAuthenticationOptions } from '@/services/auth/webauthn';
+import { validateInternalMutationRequest } from '@/services/auth/apiGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +11,9 @@ const NO_STORE_HEADERS = {
 };
 
 export async function POST(req: NextRequest) {
+  const csrfResponse = validateInternalMutationRequest(req);
+  if (csrfResponse) return csrfResponse;
+
   try {
     await bootstrapAuthFromEnv();
 

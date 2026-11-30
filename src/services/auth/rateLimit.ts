@@ -1,19 +1,13 @@
 import { NextRequest } from 'next/server';
 import { authDb } from '@/db/auth';
+import { getTrustedClientIp } from './proxyHeaders';
 
 const FREE_ATTEMPTS = 4;
 const BASE_LOCKOUT_SECONDS = 30;
 const MAX_LOCKOUT_SECONDS = 15 * 60; // 15 minutes
 
 export function getClientIp(req: NextRequest): string {
-  const forwardedFor = req.headers.get('x-forwarded-for');
-  if (forwardedFor) {
-    const first = forwardedFor.split(',')[0].trim();
-    if (first) return first.slice(0, 64);
-  }
-  const realIp = (req.headers.get('x-real-ip') || '').trim();
-  if (realIp) return realIp.slice(0, 64);
-  return 'unknown';
+  return getTrustedClientIp(req);
 }
 
 export function checkLoginRateLimit(ipAddress: string): {

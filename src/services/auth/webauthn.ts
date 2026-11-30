@@ -1,14 +1,10 @@
 import net from 'net';
 import { NextRequest } from 'next/server';
-import {
-  generateAuthenticationOptions,
-  generateRegistrationOptions,
-  verifyAuthenticationResponse,
-  verifyRegistrationResponse,
-} from '@simplewebauthn/server';
+import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import { authDb } from '@/db/auth';
 import { settingsDb } from '@/db/settings';
 import { AuthPasskeyPublic } from '@/types';
+import { getTrustedRequestProto, isTrustProxyEnabled } from './proxyHeaders';
 
 type RegistrationResponseJSON = Parameters<typeof verifyRegistrationResponse>[0]['response'];
 type AuthenticationResponseJSON = Parameters<typeof verifyAuthenticationResponse>[0]['response'];
@@ -56,9 +52,12 @@ function tryParseUrl(raw?: string | null): URL | null {
 }
 
 export function resolveWebAuthnRpContext(req: NextRequest): RpContext {
-  const forwardedHost = (req.headers.get('x-forwarded-host') || '').split(',')[0].trim();
+  const trustProxy = isTrustProxyEnabled();
+  const forwardedHost = trustProxy
+    ? (req.headers.get('x-forwarded-host') || '').split(',')[0].trim()
+    : '';
   const hostHeader = (req.headers.get('host') || '').trim();
-  const forwardedProto = (req.headers.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+  const forwardedProto = getTrustedRequestProto(req.headers);
   const originUrl = tryParseUrl(req.headers.get('origin'));
 
   let configuredAppUrl: URL | null = null;
@@ -149,7 +148,7 @@ export async function createPasskeyRegistrationOptions(req: NextRequest) {
     })),
     authenticatorSelection: {
       residentKey: 'preferred',
-      userVerification: 'preferred',
+      userVerification: 'required',
     },
   });
 
@@ -176,7 +175,7 @@ export async function verifyAndSavePasskeyRegistration(
       authDb.consumeWebAuthnChallenge(challenge, 'registration'),
     expectedOrigin: expectedOrigins,
     expectedRPID: expectedRPIDs,
-    requireUserVerification: false,
+    requireUserVerification: true,
   });
 
   if (!verification.verified || !verification.registrationInfo) {
@@ -234,7 +233,7 @@ export async function createPasskeyAuthenticationOptions(req: NextRequest) {
       id: pk.credentialId,
       transports: parseTransports(pk.transports),
     })),
-    userVerification: 'preferred',
+    userVerification: 'required',
   });
 
   authDb.storeWebAuthnChallenge(options.challenge, 'authentication');
@@ -274,7 +273,7 @@ export async function verifyPasskeyAuthentication(
       counter: storedPasskey.counter,
       transports: parseTransports(storedPasskey.transports),
     },
-    requireUserVerification: false,
+    requireUserVerification: true,
   });
 
   if (!verification.verified) {

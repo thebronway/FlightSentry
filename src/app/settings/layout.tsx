@@ -1,10 +1,15 @@
 import SettingsForm from '@/components/SettingsForm';
+import { requireServerAuth } from '@/services/auth/serverSession';
+
+export const dynamic = 'force-dynamic';
 
 export default function SettingsLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  requireServerAuth('/settings/general');
+
   return (
     <div>
       <div className="mb-4 sm:mb-6">

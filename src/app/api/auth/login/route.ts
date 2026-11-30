@@ -10,6 +10,7 @@ import {
   resetLoginRateLimit,
 } from '@/services/auth/rateLimit';
 import { bootstrapAuthFromEnv } from '@/services/auth/bootstrap';
+import { validateInternalMutationRequest } from '@/services/auth/apiGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,9 @@ const NO_STORE_HEADERS = {
 };
 
 export async function POST(req: NextRequest) {
+  const csrfResponse = validateInternalMutationRequest(req);
+  if (csrfResponse) return csrfResponse;
+
   try {
     await bootstrapAuthFromEnv();
     const config = authDb.getConfig();

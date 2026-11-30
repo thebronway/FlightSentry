@@ -1,9 +1,17 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-11-30*  
-*Current Version: v1.0.2*
+*Current Version: v1.0.3*
 
 ## Changelog
+
+### Release v1.0.3
+- Restricted internal `/api/*` routes to browser session cookies (or local disabled mode), keeping `fss_live_...` Bearer API keys scoped exclusively to `/api/v1/*`.
+- Removed the loopback HTTP self-fetch and dead `/api/` branch from `src/middleware.ts`, and enforced fail-closed server-side auth guards (`requireServerAuth()`) across `dashboard`, `settings`, `api-docs`, `api-test`, and `email-test`.
+- Added same-origin `Origin`/`Referer` and `Content-Type: application/json` validation on state-changing internal `/api/*` routes.
+- Gated `X-Forwarded-*` and `X-Real-IP` header parsing behind `TRUST_PROXY=true` (`proxyHeaders.ts`) and migrated `/api/v1/*` rate limiting from in-memory maps to persistent SQLite counters (`api_key_rate_limits`).
+- Redacted `username`, `envManaged`, and session metadata from unauthenticated `GET /api/auth/session` responses, enforced WebAuthn user verification with capped challenge rows, removed `__FLIGHTSENTRY_AUTH_*` `process.env` mutations, extracted `isRawIpHostname()`, and aligned `/login` `<h1>` sizing to `text-2xl`.
+- Added `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, and `Permissions-Policy` headers and updated `serverComponentsExternalPackages` in `next.config.js`.
 
 ### Release v1.0.2
 - Added hover states to inactive `Dashboard` and `Settings` nav links, Settings tabs, and Dashboard filter/view controls, and updated `DESIGN_GUIDE.md`.

@@ -2,24 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authDb } from '@/db/auth';
 import { apiKeysDb } from '@/db/apiKeys';
 import { ApiKeyScope, AuthContext } from '@/types';
-import {
-  SESSION_COOKIE_NAME,
-  ensureAuthRuntimeEnv,
-  verifySignedSessionToken,
-} from './session';
-import {
-  hasRequiredScope,
-  hashApiKey,
-  isValidApiKeyFormat,
-  parseApiKeyScopes,
-} from './apiKeys';
+import { SESSION_COOKIE_NAME, verifySignedSessionToken } from './session';
+import { hasRequiredScope, hashApiKey, isValidApiKeyFormat, parseApiKeyScopes } from './apiKeys';
 import { ApiKeyRateLimitResult, checkApiKeyRateLimit } from './apiKeyRateLimit';
-import {
-  forbiddenError,
-  rateLimitError,
-  unauthorizedError,
-  withPublicApiAudit,
-} from '@/services/publicApi/response';
+import { getTrustedRequestHost } from './proxyHeaders';
+import { forbiddenError, rateLimitError, unauthorizedError, withPublicApiAudit } from '@/services/publicApi/response';
 
 function extractRawApiKey(req: NextRequest): string | null {
   const authHeader = (req.headers.get('authorization') || '').trim();
@@ -70,8 +57,85 @@ async function resolveBearerApiKey(req: NextRequest): Promise<AuthContext | null
   };
 }
 
+const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function getExpectedRequestHost(req: NextRequest): string {
+  return getTrustedRequestHost(req.headers, req.nextUrl.host || '').toLowerCase();
+}
+
+export function validateInternalMutationRequest(req: NextRequest): NextResponse | null {
+  if (!MUTATION_METHODS.has(req.method.toUpperCase())) {
+    return null;
+  }
+
+  const expectedHost = getExpectedRequestHost(req);
+  const originHeader = (req.headers.get('origin') || '').trim();
+
+  if (originHeader) {
+    if (originHeader.toLowerCase() === 'null') {
+      return NextResponse.json(
+        { error: 'Cross-origin request rejected' },
+        { status: 403, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+    try {
+      const originUrl = new URL(originHeader);
+      if (originUrl.host.toLowerCase() !== expectedHost) {
+        return NextResponse.json(
+          { error: 'Cross-origin request rejected' },
+          { status: 403, headers: { 'Cache-Control': 'no-store' } }
+        );
+      }
+    } catch {
+      return NextResponse.json(
+        { error: 'Invalid Origin header' },
+        { status: 403, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+  } else {
+    const refererHeader = (req.headers.get('referer') || '').trim();
+    if (refererHeader) {
+      try {
+        const refererUrl = new URL(refererHeader);
+        if (refererUrl.host.toLowerCase() !== expectedHost) {
+          return NextResponse.json(
+            { error: 'Cross-origin request rejected' },
+            { status: 403, headers: { 'Cache-Control': 'no-store' } }
+          );
+        }
+      } catch {
+        return NextResponse.json(
+          { error: 'Invalid Referer header' },
+          { status: 403, headers: { 'Cache-Control': 'no-store' } }
+        );
+      }
+    }
+  }
+
+  const rawContentType = (req.headers.get('content-type') || '').trim();
+  const mediaType = rawContentType.split(';')[0].trim().toLowerCase();
+  const contentLength = parseInt(req.headers.get('content-length') || '0', 10);
+  const hasTransferEncoding = Boolean(req.headers.get('transfer-encoding'));
+  const hasBody = (!Number.isNaN(contentLength) && contentLength > 0) || hasTransferEncoding;
+
+  if (mediaType) {
+    if (mediaType !== 'application/json') {
+      return NextResponse.json(
+        { error: 'Unsupported Media Type: expected application/json' },
+        { status: 415, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+  } else if (hasBody) {
+    return NextResponse.json(
+      { error: 'Content-Type: application/json is required' },
+      { status: 415, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+
+  return null;
+}
+
 export async function authenticateApiRequest(req: NextRequest): Promise<AuthContext> {
-  ensureAuthRuntimeEnv();
   const config = authDb.getConfig();
 
   if (config.enabled !== 1) {
@@ -80,11 +144,6 @@ export async function authenticateApiRequest(req: NextRequest): Promise<AuthCont
       method: 'disabled',
       username: config.username,
     };
-  }
-
-  const bearerAuth = await resolveBearerApiKey(req);
-  if (bearerAuth && bearerAuth.authenticated) {
-    return bearerAuth;
   }
 
   const cookieToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
@@ -117,6 +176,11 @@ export async function authenticateApiRequest(req: NextRequest): Promise<AuthCont
 export async function requireApiAuth(
   req: NextRequest
 ): Promise<{ auth: AuthContext; response?: never } | { auth?: never; response: NextResponse }> {
+  const csrfResponse = validateInternalMutationRequest(req);
+  if (csrfResponse) {
+    return { response: csrfResponse };
+  }
+
   const auth = await authenticateApiRequest(req);
   if (!auth.authenticated) {
     return {

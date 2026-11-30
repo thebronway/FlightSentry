@@ -105,7 +105,7 @@ export default function LoginForm({
             height={45}
             className="h-[46px] w-auto object-contain rounded mb-3"
           />
-          <h1 className="text-xl font-bold text-slate-100 tracking-tight">Sign in to FlightSentry</h1>
+          <h1 className="text-2xl font-bold text-slate-100 tracking-tight">Sign in to FlightSentry</h1>
           <p className="text-xs text-gunmetal-muted mt-1">
             Enter your credentials to access your flight dashboard
           </p>

@@ -6,6 +6,7 @@ import { settingsDb } from '@/db/settings';
 import { flightDb } from '@/db/flights';
 import { expireOldFlights } from '@/services/scheduler';
 import { checkScraperHealth, ScraperHealthResponse } from '@/services/openFareScraper';
+import { requireServerAuth } from '@/services/auth/serverSession';
 import { Flight, Settings } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,8 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  requireServerAuth('/dashboard');
+
   let initialSettings: Settings | null = null;
   let initialFlights: Flight[] = [];
   let initialScraperHealth: ScraperHealthResponse | null = null;

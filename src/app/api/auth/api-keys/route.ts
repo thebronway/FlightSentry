@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiKeysDb } from '@/db/apiKeys';
 import { requireApiAuth } from '@/services/auth/apiGuard';
-import { generateApiKeyMaterial, hasRequiredScope } from '@/services/auth/apiKeys';
+import { generateApiKeyMaterial } from '@/services/auth/apiKeys';
 import { createApiKeySchema } from '@/utils/validation';
 
 export const dynamic = 'force-dynamic';
@@ -13,16 +13,6 @@ const NO_STORE_HEADERS = {
 export async function GET(req: NextRequest) {
   const authCheck = await requireApiAuth(req);
   if (authCheck.response) return authCheck.response;
-
-  if (
-    authCheck.auth.method === 'bearer' &&
-    !hasRequiredScope(authCheck.auth.scopes, 'admin')
-  ) {
-    return NextResponse.json(
-      { error: 'Admin scope is required to manage API keys.' },
-      { status: 403, headers: NO_STORE_HEADERS }
-    );
-  }
 
   try {
     const keys = apiKeysDb.listAll();
@@ -39,16 +29,6 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const authCheck = await requireApiAuth(req);
   if (authCheck.response) return authCheck.response;
-
-  if (
-    authCheck.auth.method === 'bearer' &&
-    !hasRequiredScope(authCheck.auth.scopes, 'admin')
-  ) {
-    return NextResponse.json(
-      { error: 'Admin scope is required to create API keys.' },
-      { status: 403, headers: NO_STORE_HEADERS }
-    );
-  }
 
   try {
     const body = await req.json().catch(() => ({}));

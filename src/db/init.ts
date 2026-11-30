@@ -443,6 +443,17 @@ export function initDb() {
 
             CREATE INDEX IF NOT EXISTS idx_api_request_logs_created
                 ON api_request_logs(createdAt DESC);
+
+            CREATE TABLE IF NOT EXISTS api_key_rate_limits (
+                apiKeyId INTEGER NOT NULL,
+                windowStartMs INTEGER NOT NULL,
+                requestCount INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (apiKeyId, windowStartMs),
+                FOREIGN KEY (apiKeyId) REFERENCES api_keys(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_api_key_rate_limits_window
+                ON api_key_rate_limits(windowStartMs);
         `);
     } catch {
         // Ignored

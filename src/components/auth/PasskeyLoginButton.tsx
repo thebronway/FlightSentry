@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { KeyRound, ShieldAlert, Loader2 } from 'lucide-react';
+import { isRawIpHostname } from '@/utils/hostname';
 
 interface Props {
   hasPasskeys: boolean;
@@ -11,12 +12,6 @@ interface Props {
   disabled?: boolean;
   onSuccess: () => void;
   onError: (message: string) => void;
-}
-
-function isRawIpHostname(hostname: string): boolean {
-  if (!hostname) return false;
-  if (hostname.startsWith('[') && hostname.endsWith(']')) return true;
-  return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(hostname);
 }
 
 export default function PasskeyLoginButton({

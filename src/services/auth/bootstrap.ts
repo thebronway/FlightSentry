@@ -1,7 +1,7 @@
 import { authDb } from '@/db/auth';
 import { AUTH_USERNAME_REGEX } from '@/utils/authValidation';
 import { hashPassword, verifyPassword } from './password';
-import { ensureAuthRuntimeEnv } from './session';
+import { getAuthSigningSecret } from './session';
 
 let bootstrapped = false;
 
@@ -16,7 +16,7 @@ export async function bootstrapAuthFromEnv(): Promise<void> {
   bootstrapped = true;
 
   try {
-    ensureAuthRuntimeEnv();
+    getAuthSigningSecret();
 
     const rawUsername = (process.env.AUTH_USERNAME || '').trim();
     const envPassword = process.env.AUTH_PASSWORD || '';

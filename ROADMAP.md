@@ -1,34 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-11-30*  
-*Current Version: v1.0.2*
+*Current Version: v1.0.3*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.3: Auth, Middleware, Session & Security Core
-*Scope: `src/middleware.ts`, `src/services/auth/*`, `src/app/api/auth/*`, `src/app/dashboard/layout.tsx`, `src/app/settings/layout.tsx`, `src/app/api-test/page.tsx`, `src/app/email-test/page.tsx`, `src/components/auth/*`, `next.config.js`, `docker-compose.yml`*
-
-- **Internal API Scope Enforcement (Privilege Escalation Fix)**
-  - *Problem:* `authenticateApiRequest()` and `requireApiAuth()` accept `fss_live_...` Bearer keys ahead of session cookies on internal `/api/*` routes without checking scopes, allowing a `read`-only widget API key to modify settings, delete flights, or change/disable admin credentials.
-  - *Solution:* Restrict internal `/api/*` endpoints strictly to browser session authentication (or `disabled` local mode), keeping Bearer API keys scoped exclusively to `/api/v1/*` via `requirePublicApiAuth()`.
-- **Middleware Self-Fetch Loop Removal & Server-Side Auth Guards**
-  - *Problem:* `src/middleware.ts` makes a loopback HTTP `fetch` to `/api/auth/session` on every page navigation, fails open (`NextResponse.next()`) if that fetch errors, and contains a dead `isPublicApiPath` conditional. Meanwhile, server layouts (`dashboard/layout.tsx`, `settings/layout.tsx`, `api-test/page.tsx`, `email-test/page.tsx`) query SQLite without verifying `getServerAuthSnapshot()` first.
-  - *Solution:* Remove the loopback HTTP self-fetch and dead `/api/` branch from `src/middleware.ts`; enforce authoritative session checks and `/login` redirects inside server layouts/pages using `getServerAuthSnapshot()` (or lightweight Edge Web Crypto cookie verification paired with server layout checks so pages never fail open).
-- **CSRF & Content-Type Protection on State-Changing Routes**
-  - *Problem:* Cookie-authenticated (and auth-disabled local mode) `POST`/`PUT`/`PATCH`/`DELETE` routes under `/api/*` do not validate `Origin`/`Host` alignment or require `application/json` content types, leaving local/authenticated instances exposed to cross-origin form/fetch mutations.
-  - *Solution:* Enforce same-origin `Origin`/`Host` header verification and `Content-Type: application/json` validation inside the shared internal API guard for all state-changing methods.
-- **Trusted-Proxy IP Resolution & Persistent API Key Rate Limiting**
-  - *Problem:* `getClientIp()` unconditionally trusts the leftmost `X-Forwarded-For` value, allowing attackers to spoof headers and bypass login brute-force lockouts; `apiKeyRateLimit.ts` stores `/api/v1/*` rate-limit buckets in an ephemeral in-memory `Map` lost on restart.
-  - *Solution:* Gate `X-Forwarded-For` / `X-Real-IP` parsing behind an explicit `TRUST_PROXY` environment flag (falling back safely when unset), apply the same trusted-host rules to `X-Forwarded-Host` / `X-Forwarded-Proto` in `session.ts` and `webauthn.ts`, and back API key rate limiting with SQLite (or bounded SQLite window counters).
-- **Unauthenticated Metadata Leak, WebAuthn Hardening & `process.env` Cleanup**
-  - *Problem:* Unauthenticated `GET /api/auth/session` responses expose the configured admin `username` and `envManaged` flags; WebAuthn verification hardcodes `requireUserVerification: false` with uncapped challenge rows; `auth.ts` and `session.ts` mutate unused `__FLIGHTSENTRY_AUTH_*` keys on `process.env`; `LoginForm.tsx` uses `text-xl` instead of canonical `text-2xl` on its `<h1>` and duplicates `isRawIpHostname()` with `PasskeysCard.tsx`.
-  - *Solution:* Redact `username`, `envManaged`, and session config fields from unauthenticated `/api/auth/session` responses, cap stored WebAuthn challenge rows, remove all `__FLIGHTSENTRY_AUTH_*` `process.env` mutations, extract a shared hostname/IP helper, and align `/login` typography to `DESIGN_GUIDE.md`.
-- **HTTP Security Headers, `next.config.js` Cleanup & Dev Tester Default**
-  - *Problem:* Responses lack standard security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), `next.config.js` still lists removed `'node-libcurl'` while omitting `'node-ical'` / `'aviation-codes'`, and `docker-compose.yml` enables `ENABLE_API_TESTER=true` by default in production.
-  - *Solution:* Configure security headers in `next.config.js`, replace `'node-libcurl'` with active native/server packages in `serverComponentsExternalPackages`, and remove `ENABLE_API_TESTER=true` from `docker-compose.yml`.
 
 ### Release v1.0.4: Provider Adapters, Search Router, Scheduler & Notifications
 *Scope: `src/services/datasource.ts`, `src/services/serpapi.ts`, `src/services/searchapi.ts`, `src/services/openFareScraper.ts`, `src/services/flightLookup.ts`, `src/services/scheduler.ts`, `src/services/background.ts`, `src/services/evaluator.ts`, `src/services/searchTelemetry.ts`, `src/services/notifications/**`, `src/utils/googleFlightsUrl.ts`*
@@ -150,7 +128,6 @@ This document tracks planned security hardening, stability fixes, component dedu
 - **Automated Core Unit Test Suite**
   - Add lightweight unit tests (`node:test` or `vitest`) covering deterministic high-risk logic: 3-tier Email Scanner parsing, `evaluatePrice` threshold math, `calculateNextCheck` timezone scheduling, `googleFlightsUrl` encoding, and Zod validation schemas.
 
-
 ### Release v1.1.0: Public Release & Documentation Site Launch
 - README finalize (logos, organization, link to website, concise overview)
 - Final Pre-Launch Security Audit
@@ -160,3 +137,17 @@ This document tracks planned security hardening, stability fixes, component dedu
   - Sections and layout for both **FlightSentry** and **OpenFareScraper** (including API documentation)
   - Follow `DESIGN_GUIDE.md` (additional marketing/documentation elements permitted)
   - Capture updated product screenshots (no public demo or hosted version at launch)
+
+
+- Look for hacks
+- Look for non stable components
+- Look for monolthic files / lack of folder organization
+- Look for security issues
+- Look for things that do not follow best practices 
+- Look for missing/deprecated/no longer used imports
+- Look for duplicate components that should be reused instead
+- Look for inconsistent theming or elements
+- Look to clean up database alters, no one has old database, clean up to make it better
+- Every above item should be its own phase, and then when developing a plan, reference previous findings
+- Make a plan for another ai for v1.0.3-v1.0.6 for fixes, no fixes today. Be clear and concise.
+- Double check results. It will be compared against another ai. 

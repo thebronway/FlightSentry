@@ -10,11 +10,7 @@ services:
     volumes:
       - ./data:/app/data
     restart: unless-stopped
-    environment:
-      - NODE_ENV=production
-      - TZ=America/New_York
-      - PORT=4000
-      - ENABLE_API_TESTER=true
+    env_file: .env
 
   worker:
     build:
@@ -25,8 +21,4 @@ services:
     volumes:
       - ./data:/app/data
     restart: unless-stopped
-    environment:
-      - NODE_ENV=production
-      - TZ=America/New_York
-    depends_on:
-      - web
+    env_file: .env

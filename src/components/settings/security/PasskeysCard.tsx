@@ -4,6 +4,7 @@ import { useEffect, useState, FormEvent } from 'react';
 import { startRegistration } from '@simplewebauthn/browser';
 import { Fingerprint, Plus, Trash2, ShieldAlert, Loader2, CheckCircle2, Pencil, Check, X } from 'lucide-react';
 import { AuthPasskeyPublic } from '@/types';
+import { isRawIpHostname } from '@/utils/hostname';
 import SettingsCard from '../shared/SettingsCard';
 
 interface Props {
@@ -22,12 +23,6 @@ function formatShortDate(iso?: string | null): string {
     day: 'numeric',
     year: 'numeric',
   });
-}
-
-function isRawIpHostname(hostname: string): boolean {
-  if (!hostname) return false;
-  if (hostname.startsWith('[') && hostname.endsWith(']')) return true;
-  return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(hostname);
 }
 
 export default function PasskeysCard({ authEnabled, passkeys, onRefresh, onNotify }: Props) {

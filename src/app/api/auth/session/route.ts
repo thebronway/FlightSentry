@@ -17,17 +17,32 @@ export async function GET(req: NextRequest) {
     const auth = await authenticateApiRequest(req);
     const passkeyCount = authDb.countPasskeys();
 
-    const payload: AuthStatusResponse = {
-      authEnabled: config.enabled === 1,
-      authenticated: auth.authenticated,
-      username: config.username,
-      envManaged: isEnvAuthManaged(),
-      hasPassword: Boolean(config.passwordHash && config.passwordSalt),
-      hasPasskeys: passkeyCount > 0,
-      passkeyCount,
-      currentSessionId: auth.sessionId || null,
-      sessionDurationDays: config.sessionDurationDays || 30,
-    };
+    const authEnabled = config.enabled === 1;
+    const isAuthed = auth.authenticated;
+
+    const payload: AuthStatusResponse = isAuthed
+      ? {
+          authEnabled,
+          authenticated: true,
+          username: config.username,
+          envManaged: isEnvAuthManaged(),
+          hasPassword: Boolean(config.passwordHash && config.passwordSalt),
+          hasPasskeys: passkeyCount > 0,
+          passkeyCount,
+          currentSessionId: auth.sessionId || null,
+          sessionDurationDays: config.sessionDurationDays || 30,
+        }
+      : {
+          authEnabled,
+          authenticated: false,
+          username: '',
+          envManaged: false,
+          hasPassword: false,
+          hasPasskeys: passkeyCount > 0,
+          passkeyCount: 0,
+          currentSessionId: null,
+          sessionDurationDays: 30,
+        };
 
     return NextResponse.json(payload, { headers: NO_STORE_HEADERS });
   } catch (error) {

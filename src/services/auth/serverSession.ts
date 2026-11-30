@@ -1,11 +1,9 @@
 import net from 'net';
 import { cookies, headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { authDb } from '@/db/auth';
-import {
-  SESSION_COOKIE_NAME,
-  ensureAuthRuntimeEnv,
-  verifySignedSessionToken,
-} from './session';
+import { SESSION_COOKIE_NAME, verifySignedSessionToken } from './session';
+import { getTrustedRequestHost, getTrustedRequestProto } from './proxyHeaders';
 
 export interface ServerAuthSnapshot {
   authEnabled: boolean;
@@ -32,7 +30,6 @@ function isLocalhostHostname(hostname: string): boolean {
 
 export function getServerAuthSnapshot(): ServerAuthSnapshot {
   try {
-    ensureAuthRuntimeEnv();
     const config = authDb.getConfig();
     const authEnabled = config.enabled === 1;
     const hasPasskeys = authDb.countPasskeys() > 0;
@@ -49,16 +46,12 @@ export function getServerAuthSnapshot(): ServerAuthSnapshot {
     }
 
     const headerStore = headers();
-    const forwardedHost = (headerStore.get('x-forwarded-host') || '').split(',')[0].trim();
-    const hostHeader = (headerStore.get('host') || '').trim();
-    const hostname = parseHostname(forwardedHost || hostHeader);
+    const effectiveHost = getTrustedRequestHost(headerStore);
+    const hostname = parseHostname(effectiveHost);
     const isIpAddressHost = hostname ? net.isIP(hostname) !== 0 : false;
 
-    const forwardedProto = (headerStore.get('x-forwarded-proto') || '')
-      .split(',')[0]
-      .trim()
-      .toLowerCase();
-    const isHttps = forwardedProto === 'https';
+    const trustedProto = getTrustedRequestProto(headerStore);
+    const isHttps = trustedProto === 'https';
     const isSecureContext = !isIpAddressHost && (isHttps || isLocalhostHostname(hostname));
 
     return {
@@ -70,11 +63,22 @@ export function getServerAuthSnapshot(): ServerAuthSnapshot {
     };
   } catch {
     return {
-      authEnabled: false,
-      authenticated: true,
+      authEnabled: true,
+      authenticated: false,
       hasPasskeys: false,
       isSecureContext: false,
       isIpAddressHost: false,
     };
   }
+}
+
+export function requireServerAuth(nextPath?: string): ServerAuthSnapshot {
+  const snapshot = getServerAuthSnapshot();
+  if (snapshot.authEnabled && !snapshot.authenticated) {
+    if (nextPath && nextPath !== '/' && nextPath !== '/dashboard') {
+      redirect(`/login?next=${encodeURIComponent(nextPath)}`);
+    }
+    redirect('/login');
+  }
+  return snapshot;
 }

@@ -21,9 +21,7 @@ function ensureAuthTables(): void {
   }
 }
 
-function syncRuntimeAuthFlag(enabled: boolean): void {
-  process.env['__FLIGHTSENTRY_AUTH_ENABLED'] = enabled ? '1' : '0';
-}
+const MAX_WEBAUTHN_CHALLENGES = 25;
 
 export const authDb = {
   getConfig: (): AuthConfig => {
@@ -40,7 +38,6 @@ export const authDb = {
     if (!row.sessionDurationDays || row.sessionDurationDays <= 0) {
       row.sessionDurationDays = 30;
     }
-    syncRuntimeAuthFlag(row.enabled === 1);
     return row;
   },
 
@@ -65,7 +62,6 @@ export const authDb = {
       passwordSalt: params.passwordSalt,
       updatedAt: now,
     });
-    syncRuntimeAuthFlag(true);
     return authDb.getConfig();
   },
 
@@ -86,7 +82,6 @@ export const authDb = {
       `).run(now);
     });
     tx();
-    syncRuntimeAuthFlag(false);
     return authDb.getConfig();
   },
 
@@ -308,6 +303,14 @@ export const authDb = {
         INSERT OR REPLACE INTO auth_webauthn_challenges (challenge, type, expiresAt)
         VALUES (?, ?, ?)
       `).run(challenge, type, expiresAt);
+      db.prepare(`
+        DELETE FROM auth_webauthn_challenges
+        WHERE challenge NOT IN (
+          SELECT challenge FROM auth_webauthn_challenges
+          ORDER BY expiresAt DESC
+          LIMIT ?
+        )
+      `).run(MAX_WEBAUTHN_CHALLENGES);
     });
     tx();
   },

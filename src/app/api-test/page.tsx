@@ -3,6 +3,7 @@ import { isApiTesterEnabled } from '@/utils/devGate';
 import { settingsDb } from '@/db/settings';
 import { getTodayDateString } from '@/utils/date';
 import { DataSourceProvider } from '@/services/datasource';
+import { requireServerAuth } from '@/services/auth/serverSession';
 import ApiTestWorkspace from '@/components/apiTest/ApiTestWorkspace';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +28,8 @@ export default function ApiTestPage() {
   if (!isApiTesterEnabled()) {
     notFound();
   }
+
+  requireServerAuth('/api-test');
 
   const settings = settingsDb.get();
   const currency = (settings.currency || 'USD').trim().toUpperCase();

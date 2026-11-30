@@ -8,6 +8,7 @@ import {
 } from '@/services/auth/rateLimit';
 import { verifyPasskeyAuthentication } from '@/services/auth/webauthn';
 import { issueSessionAndAttachCookie } from '@/services/auth/session';
+import { validateInternalMutationRequest } from '@/services/auth/apiGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +17,9 @@ const NO_STORE_HEADERS = {
 };
 
 export async function POST(req: NextRequest) {
+  const csrfResponse = validateInternalMutationRequest(req);
+  if (csrfResponse) return csrfResponse;
+
   try {
     await bootstrapAuthFromEnv();
 

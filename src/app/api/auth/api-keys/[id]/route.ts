@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiKeysDb } from '@/db/apiKeys';
 import { requireApiAuth } from '@/services/auth/apiGuard';
-import { hasRequiredScope } from '@/services/auth/apiKeys';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,16 +11,6 @@ const NO_STORE_HEADERS = {
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   const authCheck = await requireApiAuth(req);
   if (authCheck.response) return authCheck.response;
-
-  if (
-    authCheck.auth.method === 'bearer' &&
-    !hasRequiredScope(authCheck.auth.scopes, 'admin')
-  ) {
-    return NextResponse.json(
-      { error: 'Admin scope is required to revoke API keys.' },
-      { status: 403, headers: NO_STORE_HEADERS }
-    );
-  }
 
   try {
     const id = parseInt(params.id, 10);
