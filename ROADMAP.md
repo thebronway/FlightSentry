@@ -1,25 +1,12 @@
 # FlightSentry Roadmap
 
-*Last updated: 2026-11-30*  
-*Current Version: v1.0.5*
+*Last updated: 2026-12-01*  
+*Current Version: v1.0.6*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.6: Email Scanner, `.eml` Import & Review Queue
-*Scope: `src/services/emailScanner/**`, `src/components/emailQueue/**`, `src/components/emailImport/**`, `src/components/settings/emailScanner/**`, `src/app/api/email-scanner/**`, `src/app/api/email-queue/**`*
-
-- **Cross-Process IMAP Scan Locking & Deterministic UID Batching**
-  - *Problem:* `isEmailScanRunning` in `background.ts` is an in-memory worker flag, so clicking **Scan Now** (`POST /api/email-scanner/scan`) in the `web` container runs concurrently against the same IMAP accounts and `lastUid` cursor; `fetchNewMessages()` also relies on streaming order when breaking at `maxMessages = 50`.
-  - *Solution:* Coordinate per-account or global scan locks via SQLite (with stale-lock timeout recovery) so manual and scheduled scans never overlap across `web` and `worker`, and sort/bound fetched UIDs deterministically before advancing `lastUid`.
-- **Transactional Queue Application & Clean `flight.notes` Handling**
-  - *Problem:* `applyEmailQueueItem()` executes multi-table `flights`, `price_history`, and `email_queue` writes without a SQLite transaction, and repeatedly concatenates system audit strings (`Imported from email... | Schedule change...`) onto the user's free-text `flight.notes` field.
-  - *Solution:* Wrap each queue item application (`new_booking`, `rebook`, `schedule_change`, `cancellation`) in an atomic `db.transaction()`, and store email-import provenance strictly in `price_history.metadata` rather than mutating user-authored `flight.notes` (adding a `.max(2000)` bound to `notes` schemas).
-- **Parser Cleanup, Unused Imports & `DESIGN_GUIDE.md` Compliance**
-  - *Problem:* `schemaOrgParser.ts` duplicates transaction-date parsing from `textPreprocessor.ts`; `textPreprocessor.ts` retains dead `decodeHtmlEntities()`; `pointsMatcher.ts` has an unused `isPointsCurrency` import; `ParsedEmailPreview.tsx` uses a multi-line `lucide-react` import violating Section 7 of `DESIGN_GUIDE.md`; and `ImapAccountModal`, `ImapAccountCard`, `EmailScannerTab`, `EmailQueueModal`, and `EmailQueueItemCard` use non-standard primary button colors (`bg-gunmetal-border` instead of Translucent Slate Glass) and sub-`44px` checkboxes/controls on mobile.
-  - *Solution:* Deduplicate transaction-date and non-airport stopword helpers, remove dead functions/imports, collapse `lucide-react` imports to a single line, and align all Email Scanner & Queue modals/cards to `DESIGN_GUIDE.md` button variants and `44px` mobile touch targets.
 
 ### Release v1.0.7: Dashboard, Flight Cards, Mobile Condensed Fallback, Modals & History/Chart Polish
 *Scope: `src/components/dashboard/DashboardClient.tsx`, `src/components/FlightCard.tsx`, `src/components/FlightCardCondensed.tsx`, `src/components/flightCardCondensed/*`, `src/components/flightCardShared/*`, `src/components/QuotaRibbon.tsx`, `src/components/quotaRibbon/*`, `src/components/FlightModal.tsx`, `src/components/flightModal/**`, `src/components/ConvertFlightModal.tsx`, `src/components/HistoryModal.tsx`, `src/components/history/**`, `src/components/PriceChart.tsx`, `src/components/priceChart/**`, `src/components/common/**`, `src/hooks/*`, `src/utils/format.ts`, `src/utils/date.ts`, `package.json`*
@@ -37,7 +24,31 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* Half of the app's modals render inline without portals while repeating backdrop/Escape/header/footer boilerplate (`!mt-0` hacks); `ConvertFlightModal.tsx` duplicates the multi-leg layover state machine and segmented toggle from `FlightModal`; 5 components copy-paste airport co-location pill JSX; `AirlineBadge` re-implements `Tooltip` without boundary clamping (`Tooltip.tsx` also ignores its `align` prop); `AlertThresholdsSection.tsx`, `RouteCorridorSummary`'s `compact` branch, `date-fns`, and `next-themes`/`ThemeProvider` are dead/redundant; and Flight/History modal inputs use `h-10` (`40px`) and `placeholder-zinc-500`.
   - *Solution:* Introduce a shared portaled `<ModalShell>` (Tier 1/2/3 + z-index support) and `<RoutePairPills>`, extract a shared `useConnectingLegs` hook + itinerary structure toggle used by both `FlightModal` and `ConvertFlightModal`, wrap `AirlineBadge` in `Tooltip`, delete `AlertThresholdsSection.tsx` + `ThemeProvider.tsx`, remove unused `date-fns` and `next-themes` from `package.json`, and bring all Dashboard, Card, and Modal controls to `min-h-[44px] sm:min-h-[38px]` and `placeholder-slate-500` compliance.
 
-### Release v1.0.8: Monolithic File Breakup, Shared Flight Domain Service & Folder Reorganization
+### Release v1.0.8
+- **Eliminate Settings & Onboarding Initial Load / Tab-Switch Flicker**
+  - *Problem:* `src/app/settings/layout.tsx` renders `<SettingsForm />` with `null` initial state while child tabs (`GeneralTab`, `DataSourcesTab`, `SchedulingTab`, `EmailScannerTab`, `SecurityTab`) and Onboarding steps (`CompletionStep`, `EmailScannerStep`, `SecurityStep`) fire independent client-side `useEffect` fetches on mount (`Loading...` placeholders, delayed scraper telemetry, and secondary layout shifts), unlike `dashboard/layout.tsx` which preloads state on the server.
+  - *Solution:* Preload sanitized settings and tab/onboarding server snapshots in RSC layouts (`settings/layout.tsx` and `dashboard/layout.tsx`) and pass initial props down through `SettingsForm`, all Settings tabs/cards, and Onboarding steps so every element renders synchronously on first paint without loading flashes or duplicate mount fetches.
+- **Extend Settings & Onboarding Toast Duration & Dismissal Controls**
+  - *Problem:* Settings floating toasts and Onboarding feedback banners auto-dismiss after `3,500ms` (`3.5s`) with no manual close button or hover pause, cutting off longer validation and error messages before they can be read.
+  - *Solution:* Increase auto-dismissal duration to `5,000ms` (`5s`) for success confirmations and `8,000ms` (`8s`) for error alerts, pause the dismissal timer on pointer hover/focus, and add a manual `X` dismiss button.
+- **Render Footer Version Number Inside a Styled Pill**
+  - *Problem:* `Footer.tsx` renders `FlightSentry vX.Y.Z` as plain muted link text, making the active build version blend into the footer bar rather than reading like a distinct status badge.  
+  - *Solution:* Style the version link in `Footer.tsx` as a compact monochrome `DESIGN_GUIDE.md` pill (`bg-gunmetal-canvas border border-gunmetal-border rounded-md px-2.5 py-1 font-mono text-xs`) with hover states preserved.
+  - Also, make the pill on the general settings pages. Stylize the pills. If Major out of date, make it red, if minor or patch out of date, make it yellow. on the footer, if clicked go to the general settings page, not the chanelog. Update the Design Guide for these new styles (following the current one for reds and yellows)
+- While we are updaing the Design Guide, should we make it that ALL imports arent stacked? it bothers me that sometimes you stack them and other times you dont. WHY? what is the purpose? what is standard? what is best practice?
+
+### Release v1.0.9: Production Prep
+- **Add Google Flights Deep Links to Dev API Provider Tester**
+  - *Problem:* `/api-test` (`ApiTestWorkspace.tsx` and `ParityComparisonPanel.tsx`) displays normalized fares and cross-provider comparisons without a direct link to verify the live search on Google Flights.
+  - *Solution:* Generate Google Flights deep links via `buildGoogleFlightsUrl()` for the active test query (and individual route pairs when testing metro/multi-airport codes) so results can be verified directly against Google Flights in one click.
+- **Exclude or Filter Missing-Provider Rows in Parity Comparisons**
+  - *Problem:* `evaluateProviderParity()` and `ParityComparisonPanel.tsx` treat itineraries omitted by providers with smaller result sets (such as SearchApi.io) as parity failures, cluttering real field-level discrepancies (`price`, `stops`, `carrier`, `departureTime`, `arrivalTime`) with `Missing in <Provider>` rows.
+  - *Solution:* Add a toggle in `ParityComparisonPanel.tsx` (and corresponding summary metrics) to hide or exclude rows missing from one or more providers so parity checks can focus strictly on flights returned in common across providers.
+- **Expose Live Data Source Health, Availability & Rolling Quotas on Public Status API**
+  - *Problem:* `GET /api/v1/system/status` only returns static configuration flags and basic usage counts, omitting overall routing availability, recent provider error states, and live OpenFareScraper health and rolling hourly/daily quota limits needed by external apps.
+  - *Solution:* Extend `GET /api/v1/system/status` (and its OpenAPI schema) to pass through overall data-source availability, recent per-provider status/error summaries, and live OpenFareScraper health, pause/cooldown state, version status, and rolling hourly/daily remaining quotas.
+
+### Release v1.1.0: Monolithic File Breakup, Shared Flight Domain Service & Folder Reorganization
 *Scope: `src/services/**`, `src/app/api/flights/**`, `src/app/api/history/**`, `src/app/api/v1/**`, `src/components/**`, `src/utils/**`, `CHANGELOG.md`, `.github/announcements.json`*
 
 - **Shared `src/services/flights/` Domain Layer & Thin API Controllers**
@@ -53,7 +64,7 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* `.github/announcements.json` ships with `"active": true` example banners, `CHANGELOG.md` has duplicate empty version headers, and `README.md` has stale version badge/typos.
   - *Solution:* Set all example entries in `.github/announcements.json` to `"active": false` and clean up duplicate headers in `CHANGELOG.md`.
 
-### Release v1.0.9: Greenfield Database Schema Overhaul & Legacy Migration Purge (Fresh DB Reset)
+### Release v1.1.1: Greenfield Database Schema Overhaul & Legacy Migration Purge (Fresh DB Reset)
 *Scope: `src/db/schema.ts`, `src/db/init.ts`, `src/db/index.ts`, `src/db/*.ts`, `src/types/**`*
 
 - **Delete All Legacy `ALTER TABLE` Migrations & Duplicate DDL Helpers**
@@ -69,22 +80,24 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* `email_seen_messages` and `search_telemetry` lack foreign keys; hot queries on `flights`, `datasource_logs`, `email_seen_messages`, and `auth_webauthn_challenges` lack composite indexes; `flightDb.getAll()` runs 3 correlated subqueries per row; `historyDb.getByFlightId()` loads unbounded history into memory before JS slicing; log tables run `NOT IN` subqueries on every insert; and `/app/data` path resolution is duplicated across `db/index.ts`, `crypto.ts`, and `session.ts`.
   - *Solution:* Add missing `ON DELETE CASCADE` foreign keys, enum/boolean/`json_valid()` `CHECK` constraints, and composite indexes (dropping redundant `idx_api_keys_hash`); optimize `flightDb.getAll()`, SQL `LIMIT/OFFSET` pagination in `historyDb`, and indexed log pruning; split `src/types/index.ts` into domain type modules with strict `0 | 1` / `boolean` typing; and centralize `/app/data` + `DATABASE_PATH` resolution in a shared `src/utils/dataDir.ts` helper.
 
-### Release v1.1.1: Production Prep
-- UI/UX /settings
-  - Blinking of UI on all settings pages (incl onboarding), Dashboard had this problem but was fixed, look at those, apply the same changes. No hacks. Look at ALL elements. 
-  - Make Toasts last longer (what is it currently set at, what should we set it at)
-  - Put version number in footer in pill
-
 ### Release v1.1.2: Production Prep
-- API Test Page
-  - Add google flights deep links to api-test page
-  - Add a way to filter out "missing" or exclude it, as Searchapi gets lets results sometimes. 
+- Look for hacks
+- Look for non stable components
+- Look for monolthic files / lack of folder organization
+- Look for security issues
+- Look for things that do not follow best practices 
+- Look for missing/deprecated/no longer used imports
+- Look for duplicate components that should be reused instead
+- Look for inconsistent theming or elements
+- Look to clean up database alters, no one has old database, clean up to make it better
+- Every above item should be its own phase, and then when developing a plan, reference previous findings
+- Make a plan for another ai for fixes over next several releases, no fixes today. Be clear and concise.
 
 ### Release v1.1.3: Production Prep
--
+- Remediations
 
 ### Release v1.1.4: Production Prep
--
+- Remediations
 
 ### Release v1.1.5: Production Prep
 - **Single-Container Consolidation & Entrypoint**
@@ -107,26 +120,7 @@ This document tracks planned security hardening, stability fixes, component dedu
 - **Automated Core Unit Test Suite**
   - Add lightweight unit tests (`node:test` or `vitest`) covering deterministic high-risk logic: 3-tier Email Scanner parsing, `evaluatePrice` threshold math, `calculateNextCheck` timezone scheduling, `googleFlightsUrl` encoding, and Zod validation schemas.
 
-### Release v1.1.7: Field Test
--
-
-### Release v1.1.8: Field Test Remediation
--
-
-### Release v1.1.9: Final Fixes
--
-
-### Release v1.2.0: Public Release & Documentation Site Launch
-- README finalize (logos, organization, link to website, concise overview)
-- Final Pre-Launch Security Audit
-- GitHub & Docker Hub `v1.1.0` Release
-- Site Launch
-  - User Guide, Quickstart Guide, and API Documentation
-  - Sections and layout for both **FlightSentry** and **OpenFareScraper** (including API documentation)
-  - Follow `DESIGN_GUIDE.md` (additional marketing/documentation elements permitted)
-  - Capture updated product screenshots (no public demo or hosted version at launch)
-
-
+### Release v1.1.7
 - Look for hacks
 - Look for non stable components
 - Look for monolthic files / lack of folder organization
@@ -137,5 +131,20 @@ This document tracks planned security hardening, stability fixes, component dedu
 - Look for inconsistent theming or elements
 - Look to clean up database alters, no one has old database, clean up to make it better
 - Every above item should be its own phase, and then when developing a plan, reference previous findings
-- Make a plan for another ai for v1.0.3-v1.0.6 for fixes, no fixes today. Be clear and concise.
-- Double check results. It will be compared against another ai. 
+- Make a plan for another ai for fixes over next several releases, no fixes today. Be clear and concise.
+
+### Release v1.1.8
+- Remediations
+
+### Release v1.1.9: Field Test Remediations
+- Remediations
+
+### Release v1.2.0: Public Release & Documentation Site Launch
+- README finalize (logos, organization, link to website, concise overview)
+- Final Pre-Launch Security Audit
+- GitHub & Docker Hub Release
+- Site Launch
+  - User Guide, Quickstart Guide, and API Documentation
+  - Sections and layout for both **FlightSentry** and **OpenFareScraper** (including API documentation)
+  - Follow `DESIGN_GUIDE.md` (additional marketing/documentation elements permitted)
+  - Capture updated product screenshots (no public demo or hosted version at launch)

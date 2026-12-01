@@ -1,17 +1,7 @@
 'use client';
 
 import React from 'react';
-import {
-  Mail,
-  Plane,
-  Calendar,
-  Coins,
-  Link2,
-  AlertTriangle,
-  CheckCircle2,
-  Layers,
-  Tag,
-} from 'lucide-react';
+import { Mail, Plane, Calendar, Coins, Link2, AlertTriangle, CheckCircle2, Layers, Tag } from 'lucide-react';
 import { EmailParseDiagnosticResult, EmailParserSource } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';

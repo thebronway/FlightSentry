@@ -138,7 +138,7 @@ export const flightSchema = z.object({
   targetPrice: z.number().positive().optional().nullable(),
   minDropDollar: z.number().nonnegative().optional().nullable(),
   minDropPercent: z.number().nonnegative().optional().nullable(),
-  notes: z.string().optional().nullable(),
+  notes: z.string().max(2000, 'Notes must be 2000 characters or fewer').optional().nullable(),
   scheduleOverride: z.string().optional().nullable(),
   disableNotifications: z.number().min(0).max(1).optional().default(0),
   earliestDeparture: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Must be HH:MM format").optional().nullable().or(z.literal('')),
@@ -549,7 +549,7 @@ export const manualPriceEntrySchema = z.object({
   destination: z.string().regex(/^([A-Z]{3})(\s*,\s*[A-Z]{3})*$/, "Destination must be a 3-letter IATA code or comma-separated IATA codes").optional().nullable().or(z.literal('')),
   isRebook: z.boolean().optional().default(false),
   pnr: z.string().max(10).optional().nullable().or(z.literal('')),
-  notes: z.string().optional().nullable(),
+  notes: z.string().max(2000, 'Notes must be 2000 characters or fewer').optional().nullable(),
 });
 
 export const announcementItemSchema = z.object({
@@ -757,7 +757,7 @@ export const publicFlightPatchSchema = z
     targetPrice: z.number().positive().optional().nullable(),
     minDropDollar: z.number().nonnegative().optional().nullable(),
     minDropPercent: z.number().nonnegative().optional().nullable(),
-    notes: z.string().optional().nullable(),
+    notes: z.string().max(2000, 'Notes must be 2000 characters or fewer').optional().nullable(),
     scheduleOverride: z.string().optional().nullable(),
     disableNotifications: z.number().int().min(0).max(1).optional(),
     status: z.enum(['Watching', 'Booked', 'Paused', 'Past']).optional(),
@@ -943,7 +943,7 @@ export const publicFlightRebookSchema = z.object({
     .nullable()
     .or(z.literal('')),
   pnr: z.string().trim().max(10).optional().nullable().or(z.literal('')),
-  notes: z.string().optional().nullable(),
+  notes: z.string().max(2000, 'Notes must be 2000 characters or fewer').optional().nullable(),
   checkedAt: z
     .string()
     .refine((val) => {

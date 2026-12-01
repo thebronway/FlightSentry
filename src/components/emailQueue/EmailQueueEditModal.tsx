@@ -83,6 +83,17 @@ export default function EmailQueueEditModal({
     setFareTier(item.fareTier || 'Standard');
   }, [isOpen, item, pointsCurrencies, defaultFiatCurrency]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, submitting, onClose]);
+
   if (!isOpen || !item) return null;
 
   const handlePaymentModeSwitch = (nextIsPoints: boolean) => {
@@ -312,7 +323,7 @@ export default function EmailQueueEditModal({
                   value={origin}
                   onChange={(e) => setOrigin(e.target.value.toUpperCase())}
                   placeholder="JFK"
-                  className="w-full min-h-[42px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
                 />
               </div>
 
@@ -326,7 +337,7 @@ export default function EmailQueueEditModal({
                   value={destination}
                   onChange={(e) => setDestination(e.target.value.toUpperCase())}
                   placeholder="LAX"
-                  className="w-full min-h-[42px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
                 />
               </div>
 
@@ -340,7 +351,7 @@ export default function EmailQueueEditModal({
                   value={airline}
                   onChange={(e) => setAirline(e.target.value.toUpperCase())}
                   placeholder="DL"
-                  className="w-full min-h-[42px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
                 />
               </div>
 
@@ -354,7 +365,7 @@ export default function EmailQueueEditModal({
                   value={flightNumber}
                   onChange={(e) => setFlightNumber(e.target.value.replace(/\D+/g, ''))}
                   placeholder="1428"
-                  className="w-full min-h-[42px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
                 />
               </div>
             </div>
@@ -382,7 +393,7 @@ export default function EmailQueueEditModal({
                   type="date"
                   value={departureDate}
                   onChange={(e) => setDepartureDate(e.target.value)}
-                  className="w-full min-h-[42px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
                 />
               </div>
 
@@ -394,7 +405,7 @@ export default function EmailQueueEditModal({
                   type="time"
                   value={departureTime}
                   onChange={(e) => setDepartureTime(e.target.value)}
-                  className="w-full min-h-[42px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
                 />
               </div>
 
@@ -406,7 +417,7 @@ export default function EmailQueueEditModal({
                   type="time"
                   value={arrivalTime}
                   onChange={(e) => setArrivalTime(e.target.value)}
-                  className="w-full min-h-[42px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
                 />
               </div>
             </div>
@@ -456,7 +467,7 @@ export default function EmailQueueEditModal({
                     value={pnr}
                     onChange={(e) => setPnr(e.target.value.toUpperCase())}
                     placeholder="JIFIPH"
-                    className="w-full min-h-[42px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                    className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
                   />
                 </div>
 
@@ -471,7 +482,7 @@ export default function EmailQueueEditModal({
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
                     placeholder={isPoints ? '15400' : '348.20'}
-                    className="w-full min-h-[42px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                    className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
                   />
                 </div>
 
@@ -514,7 +525,7 @@ export default function EmailQueueEditModal({
                       value={currency}
                       onChange={(e) => setCurrency(e.target.value.toUpperCase())}
                       placeholder={defaultFiatCurrency || 'USD'}
-                      className="w-full min-h-[42px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
                     />
                   )}
                 </div>
@@ -531,7 +542,7 @@ export default function EmailQueueEditModal({
                       value={taxesAmount}
                       onChange={(e) => setTaxesAmount(e.target.value)}
                       placeholder="5.60"
-                      className="w-full min-h-[42px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
                     />
                   </div>
                 )}

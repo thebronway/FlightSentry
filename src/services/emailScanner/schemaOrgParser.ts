@@ -1,17 +1,10 @@
 import * as cheerio from 'cheerio';
 import type { AnyNode } from 'domhandler';
-import {
-  CabinClass,
-  EmailParserSource,
-  EmailQueueEventType,
-  FareTier,
-  ParsedFlightEmailEvent,
-} from '../../types';
+import { CabinClass, EmailParserSource, EmailQueueEventType, FareTier, ParsedFlightEmailEvent } from '../../types';
 import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from '../../utils/airline';
 import { resolvePointsCurrencyLabel } from './pointsMatcher';
 import { extractPaymentDetails } from './parser/paymentExtractor';
-import { extractPaymentWindow, stripHtml } from './parser/textPreprocessor';
-import { MONTH_MAP } from './parser/constants';
+import { extractPaymentWindow, extractTransactionDateFromText, stripHtml } from './parser/textPreprocessor';
 
 function parseIsoDateAndTime(raw?: unknown): { date: string | null; time: string | null } {
   if (typeof raw !== 'string' || !raw.trim()) {
@@ -156,32 +149,6 @@ function extractHtmlMicrodataReservations(htmlContent: string): any[] {
   return reservations;
 }
 
-function extractBodyTransactionDate(text: string): string | null {
-  // 1. Month-first date preceded by Issued / Purchase Date / charged ... on / canceled on
-  const monthFirst = text.match(
-    /\b(?:issued|purchase\s*date|booking\s*date|date\s*of\s*purchase|charged\b[^.\n]{0,80}?\bon|cancel(?:l)?ed\s+on)\s*[:#-]?\s*(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(\d{1,2}),?\s+(20\d{2})\b/i
-  );
-  if (monthFirst) {
-    const mm = MONTH_MAP[monthFirst[1].toLowerCase()];
-    if (mm) {
-      return `${monthFirst[3]}-${mm}-${monthFirst[2].padStart(2, '0')}`;
-    }
-  }
-
-  // 2. Compact airline receipt date (e.g., "Issue Date: 10AUG26")
-  const compactDate = text.match(
-    /\b(?:issue\s*date|purchase\s*date|date\s*of\s*issue)\s*[:#-]?\s*(\d{2})(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)(\d{2})\b/i
-  );
-  if (compactDate) {
-    const mm = MONTH_MAP[compactDate[2].toLowerCase()];
-    if (mm) {
-      return `20${compactDate[3]}-${mm}-${compactDate[1]}`;
-    }
-  }
-
-  return null;
-}
-
 function classifyEventType(
   reservationStatus: unknown,
   subject: string,
@@ -275,10 +242,7 @@ export function extractSchemaOrgFlightEvents(
   }
 
   const cleanBody = [stripHtml(htmlContent), bodyText].filter(Boolean).join('\n');
-  const fallbackEmailDate =
-    emailDate && /^\d{4}-\d{2}-\d{2}/.test(emailDate) ? emailDate.slice(0, 10) : null;
-  const resolvedTransactionDate =
-    extractBodyTransactionDate(cleanBody) || fallbackEmailDate;
+  const resolvedTransactionDate = extractTransactionDateFromText(cleanBody, emailDate);
   const paymentScope = extractPaymentWindow(cleanBody);
 
   const events: ParsedFlightEmailEvent[] = [];

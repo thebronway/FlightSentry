@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   if (authCheck.response) return authCheck.response;
 
   try {
-    const result = await scanAllEnabledAccounts();
+    const result = await scanAllEnabledAccounts('web');
     if (result.queuedItems.length > 0) {
       const settings = settingsDb.get();
       await sendEmailQueueAlert(settings, result.queuedItems);

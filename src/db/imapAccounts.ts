@@ -182,6 +182,38 @@ export const imapAccountsDb = {
     });
   },
 
+  acquireScanLock: (
+    accountId: number,
+    owner: string,
+    ttlMs: number = 300_000
+  ): boolean => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + ttlMs).toISOString();
+
+    const tx = db.transaction((): boolean => {
+      db.prepare('DELETE FROM imap_scan_locks WHERE expiresAt <= ?').run(nowIso);
+      const result = db.prepare(`
+        INSERT OR IGNORE INTO imap_scan_locks (accountId, owner, lockedAt, expiresAt)
+        VALUES (@accountId, @owner, @lockedAt, @expiresAt)
+      `).run({ accountId, owner, lockedAt: nowIso, expiresAt });
+      return result.changes > 0;
+    });
+
+    return tx();
+  },
+
+  releaseScanLock: (accountId: number, owner?: string): void => {
+    if (owner) {
+      db.prepare('DELETE FROM imap_scan_locks WHERE accountId = ? AND owner = ?').run(
+        accountId,
+        owner
+      );
+    } else {
+      db.prepare('DELETE FROM imap_scan_locks WHERE accountId = ?').run(accountId);
+    }
+  },
+
   delete: (id: number): void => {
     db.prepare('DELETE FROM imap_accounts WHERE id = ?').run(id);
   },

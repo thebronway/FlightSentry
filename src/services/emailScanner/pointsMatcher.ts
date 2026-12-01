@@ -1,5 +1,4 @@
 import { getAirlineName, LOYALTY_PROGRAMS } from '../../utils/airline';
-import { isPointsCurrency } from '../../utils/format';
 
 function getCarrierLoyaltyKeywords(upperCarrier: string): string[] {
   const keywords = new Set<string>();

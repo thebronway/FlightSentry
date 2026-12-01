@@ -137,21 +137,33 @@ export async function fetchNewMessages(
         };
       }
 
-      const messages: FetchedRawEmail[] = [];
-      let highestUid = account.lastUid;
       const range = `${account.lastUid + 1}:*`;
+      const rawUids = await client.search({ uid: range }, { uid: true });
+      const candidateUids = (Array.isArray(rawUids) ? rawUids : [])
+        .filter((uid): uid is number => typeof uid === 'number' && uid > account.lastUid)
+        .sort((a, b) => a - b)
+        .slice(0, maxMessages);
+
+      if (candidateUids.length === 0) {
+        return {
+          messages: [],
+          nextLastUid: account.lastUid,
+          uidValidity: serverUidValidity,
+          baselineReset: false,
+        };
+      }
+
+      const messages: FetchedRawEmail[] = [];
+      const uidSequence = candidateUids.join(',');
 
       for await (const msg of client.fetch(
-        range,
+        uidSequence,
         { uid: true, source: true, internalDate: true },
         { uid: true }
       )) {
-        // IMAP `<n>:*` always returns the highest message in the mailbox even when `<n>` > max UID
         if (!msg.uid || msg.uid <= account.lastUid) {
           continue;
         }
-
-        highestUid = Math.max(highestUid, msg.uid);
 
         const internalDate =
           msg.internalDate instanceof Date
@@ -167,11 +179,10 @@ export async function fetchNewMessages(
             internalDate,
           });
         }
-
-        if (messages.length >= maxMessages) {
-          break;
-        }
       }
+
+      messages.sort((a, b) => a.uid - b.uid);
+      const highestUid = candidateUids[candidateUids.length - 1];
 
       return {
         messages,

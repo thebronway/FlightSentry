@@ -121,6 +121,17 @@ export default function ImapAccountModal({
     }
   }, [isOpen, editingAccount]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, saving, onClose]);
+
   if (!isOpen) return null;
 
   const applyPreset = (preset: ProviderPreset) => {
@@ -283,7 +294,7 @@ export default function ImapAccountModal({
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   placeholder="Personal Gmail"
-                  className="w-full min-h-[44px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm"
                 />
               </div>
 
@@ -296,7 +307,7 @@ export default function ImapAccountModal({
                   value={folder}
                   onChange={(e) => setFolder(e.target.value)}
                   placeholder="INBOX"
-                  className="w-full min-h-[44px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm font-mono"
                 />
               </div>
             </div>
@@ -312,7 +323,7 @@ export default function ImapAccountModal({
                   value={host}
                   onChange={(e) => setHost(e.target.value)}
                   placeholder="imap.gmail.com"
-                  className="w-full min-h-[44px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm font-mono"
                 />
               </div>
 
@@ -343,7 +354,7 @@ export default function ImapAccountModal({
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="you@gmail.com"
-                  className="w-full min-h-[44px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm"
                 />
               </div>
 
@@ -358,13 +369,13 @@ export default function ImapAccountModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={editingAccount ? editingAccount.maskedPassword : '••••••••••••••••'}
-                    className="w-full min-h-[44px] border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm"
+                    className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 pr-11 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gunmetal-muted hover:text-slate-200 p-1 cursor-pointer"
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center text-gunmetal-muted hover:text-slate-200 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>

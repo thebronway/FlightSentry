@@ -2,6 +2,7 @@ import packageInfo from '../../package.json';
 import { normalizeAirlineCode, isValidAirlineCode, getIcaoAirlineCode } from '../utils/airline';
 import { isMetroCode } from '../utils/coLocations';
 import { beginSearchTelemetry, finishSearchTelemetry } from './searchTelemetry';
+import { NON_AIRPORT_CODES } from './emailScanner/parser/constants';
 
 const USER_AGENT = `FlightSentry/${packageInfo.version}`;
 
@@ -23,18 +24,6 @@ export interface RouteLookupResult {
   routes?: DetectedRouteCandidate[];
   error?: string;
 }
-
-const NON_AIRPORT_TOKENS = new Set([
-  'THE', 'AND', 'FOR', 'NOT', 'YOU', 'ALL', 'CAN', 'HER', 'WAS', 'ONE', 'OUR', 'OUT',
-  'DAY', 'GET', 'HAS', 'HIM', 'HIS', 'HOW', 'ITS', 'MAY', 'NEW', 'NOW', 'OLD', 'SEE',
-  'TWO', 'WAY', 'WHO', 'DID', 'LET', 'PUT', 'SAY', 'SHE', 'TOO', 'USE', 'FLY', 'AIR',
-  'JET', 'NON', 'VIA', 'UTC', 'GMT', 'EST', 'PST', 'CST', 'MST', 'EDT', 'PDT', 'CDT',
-  'MDT', 'API', 'APP', 'WEB', 'COM', 'ORG', 'NET', 'GOV', 'EDU', 'PDF', 'XML', 'CSS',
-  'DIV', 'IMG', 'URL', 'FAQ', 'MAP', 'TOP', 'END', 'MIN', 'MAX', 'AVG', 'PER', 'HRS',
-  'SEC', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN', 'JAN', 'FEB', 'MAR', 'APR',
-  'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC', 'ETA', 'ETD', 'STD', 'STA', 'ATD',
-  'ATA', 'PNR', 'PAX', 'USA', 'USD', 'EUR', 'GBP', 'CAD', 'AUD',
-]);
 
 export const lookupFlightRoute = async (
   airline: string,
@@ -73,8 +62,8 @@ export const lookupFlightRoute = async (
       origin === destination ||
       isMetroCode(origin) ||
       isMetroCode(destination) ||
-      NON_AIRPORT_TOKENS.has(origin) ||
-      NON_AIRPORT_TOKENS.has(destination)
+      NON_AIRPORT_CODES.has(origin) ||
+      NON_AIRPORT_CODES.has(destination)
     ) {
       return;
     }

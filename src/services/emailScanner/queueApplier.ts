@@ -1,11 +1,12 @@
 import { EmailQueueItem, Flight } from '../../types';
+import db from '../../db';
 import { emailQueueDb } from '../../db/emailQueue';
 import { flightDb } from '../../db/flights';
 import { historyDb } from '../../db/history';
 import { settingsDb } from '../../db/settings';
 import { isValidAirlineCode } from '../../utils/airline';
 import { getTodayDateString } from '../../utils/date';
-import { formatCurrency, isPointsCurrency } from '../../utils/format';
+import { isPointsCurrency } from '../../utils/format';
 import { calculateNextCheck } from '../../utils/queue';
 import { parseConfiguredPointsCurrencies, resolvePointsCurrencyLabel } from './pointsMatcher';
 
@@ -46,6 +47,7 @@ export function applyEmailQueueItem(
     >
   >
 ): ApplyQueueItemResult {
+  const applyTx = db.transaction((): ApplyQueueItemResult => {
   const existing = emailQueueDb.getById(queueItemId);
   if (!existing) {
     throw new Error('Queued email item not found');
@@ -133,25 +135,10 @@ export function applyEmailQueueItem(
       ? (item.taxesCurrency || settings.currency || 'USD').trim().toUpperCase()
       : null;
 
-    const scheduleNotes: string[] = [`Imported from email (${item.accountLabel})`];
-    if (item.departureTime || item.arrivalTime) {
-      scheduleNotes.push(
-        `Scheduled ${item.departureTime || '?'} - ${item.arrivalTime || '?'}`
-      );
-    }
-    if (normalizedTaxesAmount && normalizedTaxesCurrency) {
-      scheduleNotes.push(
-        `Taxes & fees: ${formatCurrency(normalizedTaxesAmount, normalizedTaxesCurrency)}`
-      );
-    }
-
     // If matched to an existing Watching flight/route, convert it in place to preserve price history
     if (item.matchedFlightId) {
       const watchedTarget = flightDb.getById(item.matchedFlightId);
       if (watchedTarget && watchedTarget.status !== 'Past') {
-        const mergedNotes = watchedTarget.notes
-          ? `${watchedTarget.notes} | ${scheduleNotes.join(' · ')}`
-          : scheduleNotes.join(' · ');
         const effectiveAirline = validCarrier || watchedTarget.airline || 'MANUAL';
         const effectiveFlightNumber = hasSpecificFlight
           ? rawFlightNum
@@ -183,7 +170,6 @@ export function applyEmailQueueItem(
           taxesAmount: normalizedTaxesAmount,
           taxesCurrency: normalizedTaxesCurrency,
           bookingDate,
-          notes: mergedNotes,
           priceTrackingDirection: 'drop',
           isManual: effectiveIsManual,
           disableNotifications: effectiveIsManual === 1 ? 1 : watchedTarget.disableNotifications,
@@ -201,9 +187,16 @@ export function applyEmailQueueItem(
           flightNumber: effectiveFlightNumber,
           metadata: JSON.stringify({
             milestone: isPointsBooking ? 'Purchased Flight (Points)' : 'Purchased Flight',
+            source: 'email_scanner',
             accountLabel: item.accountLabel,
+            messageId: item.messageId || null,
+            emailSubject: item.emailSubject || null,
             pnr: item.pnr || null,
+            departureTime: item.departureTime || null,
+            arrivalTime: item.arrivalTime || null,
             pointsCurrency: isPointsBooking ? currency : null,
+            taxesAmount: normalizedTaxesAmount,
+            taxesCurrency: normalizedTaxesCurrency,
           }),
           sourceUsed: isPointsBooking ? 'Price Paid' : 'Email Scanner',
         });
@@ -248,7 +241,7 @@ export function applyEmailQueueItem(
       currentPrice: initialBaseline,
       minDropDollar: null,
       minDropPercent: null,
-      notes: scheduleNotes.join(' · '),
+      notes: null,
       scheduleOverride: null,
       disableNotifications: isPointsBooking ? 1 : 0,
       nextCheckAt: isManual
@@ -280,9 +273,16 @@ export function applyEmailQueueItem(
       flightNumber: hasSpecificFlight ? rawFlightNum : null,
       metadata: JSON.stringify({
         milestone: isPointsBooking ? 'Purchased Flight (Points)' : 'Imported from Email',
+        source: 'email_scanner',
         accountLabel: item.accountLabel,
+        messageId: item.messageId || null,
+        emailSubject: item.emailSubject || null,
         pnr: item.pnr || null,
+        departureTime: item.departureTime || null,
+        arrivalTime: item.arrivalTime || null,
         pointsCurrency: isPointsBooking ? currency : null,
+        taxesAmount: normalizedTaxesAmount,
+        taxesCurrency: normalizedTaxesCurrency,
       }),
       sourceUsed: isPointsBooking ? 'Price Paid' : 'Email Scanner',
     });
@@ -332,11 +332,6 @@ export function applyEmailQueueItem(
         : targetFlight.destination;
     const updatedPnr = item.pnr ? item.pnr.trim().toUpperCase() : targetFlight.pnr;
 
-    const rebookNote = `Rebooked via email (${item.accountLabel})`;
-    const nextNotes = targetFlight.notes
-      ? `${targetFlight.notes} | ${rebookNote}`
-      : rebookNote;
-
     const checkedAt =
       item.transactionDate && /^\d{4}-\d{2}-\d{2}/.test(item.transactionDate)
         ? new Date(`${item.transactionDate.slice(0, 10)}T12:00:00.000Z`).toISOString()
@@ -350,7 +345,6 @@ export function applyEmailQueueItem(
       origin: updatedOrigin,
       destination: updatedDest,
       pnr: updatedPnr,
-      notes: nextNotes,
       checkedAt,
     });
 
@@ -420,13 +414,6 @@ export function applyEmailQueueItem(
       isValidAirlineCode(updatedCarrier) && updatedFlightNum
     );
 
-    const changeNote = `Schedule change applied from ${item.accountLabel}${
-      item.departureTime ? ` (Dep ${item.departureTime})` : ''
-    }`;
-    const nextNotes = targetFlight.notes
-      ? `${targetFlight.notes} | ${changeNote}`
-      : changeNote;
-
     flightDb.update(targetFlight.id, {
       searchMode: canTrackSpecificFlight ? 'FlightNumber' : targetFlight.searchMode,
       airline: updatedCarrier,
@@ -437,7 +424,6 @@ export function applyEmailQueueItem(
       departureTime: item.departureTime || targetFlight.departureTime || null,
       arrivalTime: item.arrivalTime || targetFlight.arrivalTime || null,
       pnr: updatedPnr,
-      notes: nextNotes,
     });
 
     historyDb.insert(
@@ -449,7 +435,10 @@ export function applyEmailQueueItem(
         flightNumber: updatedFlightNum || null,
         metadata: JSON.stringify({
           milestone: 'Schedule Change Applied',
+          source: 'email_scanner',
           accountLabel: item.accountLabel,
+          messageId: item.messageId || null,
+          emailSubject: item.emailSubject || null,
           departureDate: updatedDate,
           departureTime: item.departureTime || null,
           arrivalTime: item.arrivalTime || null,
@@ -490,6 +479,9 @@ export function applyEmailQueueItem(
     flightId: deletedFlightId,
     eventType: 'cancellation',
   };
+  });
+
+  return applyTx();
 }
 
 export function applyBulkEmailQueueItems(ids: number[]): BulkApplyQueueResult {

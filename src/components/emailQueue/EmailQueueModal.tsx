@@ -62,6 +62,17 @@ export default function EmailQueueModal({
     }
   }, [isOpen, fetchQueue]);
 
+  useEffect(() => {
+    if (!isOpen || editingItem) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, editingItem, onClose]);
+
   if (!isOpen) return null;
 
   const allSelected = items.length > 0 && selectedIds.length === items.length;

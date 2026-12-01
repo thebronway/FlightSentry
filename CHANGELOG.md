@@ -1,9 +1,14 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-11-30*  
-*Current Version: v1.0.5*
+*Last updated: 2026-12-01*  
+*Current Version: v1.0.6*
 
 ## Changelog
+
+### Release v1.0.6
+- Added SQLite-backed per-account IMAP scan locks (`imap_scan_locks`) with stale-lock timeout recovery to prevent concurrent `web` and `worker` scans, and updated `fetchNewMessages()` to sort and bound fetched UIDs deterministically before advancing `lastUid`.
+- Wrapped `applyEmailQueueItem()` in an atomic SQLite `db.transaction()`, moved email-import provenance strictly into `price_history.metadata` instead of mutating user-authored `flight.notes`, and added a `2000`-character max bound to `notes` validation schemas.
+- Deduplicated transaction-date and non-airport stopword helpers, removed dead `decodeHtmlEntities()` and unused `isPointsCurrency` import, collapsed `ParsedEmailPreview.tsx` `lucide-react` imports to a single line, and aligned Email Scanner & Queue modals/cards to `DESIGN_GUIDE.md` Translucent Slate Glass buttons, `Escape` dismissal, and `44px` mobile touch targets.
 
 ### Release v1.0.5
 - Generalized AES-256-GCM encryption (`src/services/crypto.ts`) enforcing `>= 16`-character `ENCRYPTION_SECRET` entropy, encrypted Settings provider keys, webhook URLs, and `smtpPass` at rest, and masked secrets in `GET`/`PUT`/`PATCH /api/settings`, `POST /api/settings/datasource-usage`, and `dashboard/layout.tsx` RSC preloads (`has*` flags and redacted webhook URL previews).

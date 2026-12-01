@@ -246,6 +246,14 @@ CREATE TABLE IF NOT EXISTS email_scan_logs (
 CREATE INDEX IF NOT EXISTS idx_email_scan_logs_scanned
     ON email_scan_logs(scannedAt DESC, id DESC);
 
+CREATE TABLE IF NOT EXISTS imap_scan_locks (
+    accountId INTEGER PRIMARY KEY,
+    owner TEXT NOT NULL,
+    lockedAt TEXT NOT NULL,
+    expiresAt TEXT NOT NULL,
+    FOREIGN KEY (accountId) REFERENCES imap_accounts(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS release_sync_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     latestVersion TEXT,

@@ -73,7 +73,7 @@ export default function EmailScannerPollingCard({
                 ? 'Add and enable at least one IMAP account first'
                 : 'Poll all enabled IMAP accounts now'
             }
-            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 bg-gunmetal-border hover:bg-slate-700 text-slate-100 border border-slate-500 rounded-md text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer flex-shrink-0"
+            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-slate-100 hover:text-white rounded-lg shadow-sm text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer flex-shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${scanningNow ? 'animate-spin' : ''}`} />
             <span>{scanningNow ? 'Scanning Inboxes...' : 'Scan Now'}</span>

@@ -74,7 +74,7 @@ const runScheduledEmailScan = async () => {
     isEmailScanRunning = true;
     lastEmailScanAtMs = nowMs;
 
-    const result = await scanAllEnabledAccounts();
+    const result = await scanAllEnabledAccounts('worker');
     if (result.totalEventsQueued > 0) {
       console.log(
         `[EmailScanner] Queued ${result.totalEventsQueued} new flight event(s) from ${result.scannedAccounts} inbox(es).`

@@ -111,14 +111,16 @@ export default function EmailQueueItemCard({
       {/* Top Row: Selection Checkbox, Badges & Inbox Source */}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="checkbox"
-            checked={selected}
-            disabled={busy}
-            onChange={() => onToggleSelect(item.id)}
-            aria-label={`Select email event ${item.id}`}
-            className="w-4 h-4 accent-slate-500 rounded cursor-pointer"
-          />
+          <label className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center -ml-2 sm:ml-0 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={selected}
+              disabled={busy}
+              onChange={() => onToggleSelect(item.id)}
+              aria-label={`Select email event ${item.id}`}
+              className="w-4 h-4 accent-slate-500 rounded cursor-pointer"
+            />
+          </label>
 
           <span className={`px-2 py-0.5 rounded border text-[11px] font-bold ${meta.badgeClass}`}>
             {meta.label}

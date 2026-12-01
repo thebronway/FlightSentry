@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { simpleParser } from 'mailparser';
 import { EmailParseDiagnosticResult, EmailParserSource, EmailQueueItem, Flight, ImapAccount, ParsedFlightEmailEvent } from '../../types';
 import { imapAccountsDb } from '../../db/imapAccounts';
@@ -43,6 +44,7 @@ export interface AccountScanResult {
   eventsQueued: number;
   queuedItems: EmailQueueItem[];
   baselineReset: boolean;
+  skippedLocked?: boolean;
   error?: string;
 }
 
@@ -626,7 +628,23 @@ export function findMatchingFlightId(
   return null;
 }
 
-export async function scanAccount(account: ImapAccount): Promise<AccountScanResult> {
+export async function scanAccount(
+  account: ImapAccount,
+  lockOwnerPrefix = 'scanner'
+): Promise<AccountScanResult> {
+  const lockOwner = `${lockOwnerPrefix}:${process.pid}:${crypto.randomUUID()}`;
+  if (!imapAccountsDb.acquireScanLock(account.id, lockOwner)) {
+    return {
+      accountId: account.id,
+      accountLabel: account.label,
+      messagesFetched: 0,
+      eventsQueued: 0,
+      queuedItems: [],
+      baselineReset: false,
+      skippedLocked: true,
+    };
+  }
+
   const checkedAt = new Date().toISOString();
   const queuedItems: EmailQueueItem[] = [];
 
@@ -816,17 +834,21 @@ export async function scanAccount(account: ImapAccount): Promise<AccountScanResu
       baselineReset: false,
       error: errorMessage,
     };
+  } finally {
+    imapAccountsDb.releaseScanLock(account.id, lockOwner);
   }
 }
 
-export async function scanAllEnabledAccounts(): Promise<BatchScanResult> {
+export async function scanAllEnabledAccounts(
+  lockOwnerPrefix = 'scanner'
+): Promise<BatchScanResult> {
   const enabledAccounts = imapAccountsDb.getEnabled();
   const accountResults: AccountScanResult[] = [];
   const allQueuedItems: EmailQueueItem[] = [];
   let totalMessagesFetched = 0;
 
   for (const account of enabledAccounts) {
-    const result = await scanAccount(account);
+    const result = await scanAccount(account, lockOwnerPrefix);
     accountResults.push(result);
     totalMessagesFetched += result.messagesFetched;
     allQueuedItems.push(...result.queuedItems);
