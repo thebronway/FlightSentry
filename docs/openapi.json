@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, managing the email review queue, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
@@ -889,8 +889,8 @@
         "tags": [
           "System"
         ],
-        "summary": "Get instance status & provider quota telemetry",
-        "description": "Returns the FlightSentry version, active currency, configured points currencies, global pause/circuit-breaker state, flight counts, and sanitized per-provider quota usage/remaining counts.",
+        "summary": "Get instance status, data-source health & rolling quotas",
+        "description": "Returns the FlightSentry version, active currency, configured points currencies, overall data-source availability, global pause/circuit-breaker state, flight counts, recent per-provider status/error summaries, and live OpenFareScraper health, version status, and rolling hourly/daily quotas.",
         "x-required-scope": "read",
         "responses": {
           "200": {
@@ -1824,6 +1824,173 @@
           }
         }
       },
+      "ProviderLastCheck": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "statusCode": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "errorMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "durationMs": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "queriedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RollingQuotaWindow": {
+        "type": "object",
+        "properties": {
+          "used": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "remaining": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      },
+      "OpenFareScraperHealth": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "reachable": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ready",
+              "rate_limited",
+              "cooldown",
+              "paused",
+              null
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ok",
+              "rate_limited",
+              "cooldown",
+              "paused",
+              null
+            ]
+          },
+          "remotePaused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "circuitBreakerActive": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rateLimited": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "statusReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "retryAfter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "queueDepth": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "versionStatus": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "supported",
+              "outdated",
+              "unsupported",
+              null
+            ]
+          },
+          "versionMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rollingQuotas": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "hourly": {
+                "$ref": "#/components/schemas/RollingQuotaWindow"
+              },
+              "daily": {
+                "$ref": "#/components/schemas/RollingQuotaWindow"
+              }
+            }
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "SystemStatus": {
         "type": "object",
         "properties": {
@@ -1845,6 +2012,29 @@
           "globalPause": {
             "type": "boolean"
           },
+          "availability": {
+            "type": "object",
+            "properties": {
+              "configured": {
+                "type": "boolean"
+              },
+              "available": {
+                "type": "boolean"
+              },
+              "allPaused": {
+                "type": "boolean"
+              },
+              "quotaExhausted": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
           "circuitBreaker": {
             "type": "object"
           },
@@ -1855,7 +2045,120 @@
             "type": "object"
           },
           "providers": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "strategyMode": {
+                "type": "string"
+              },
+              "priorityOrder": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "serpapi": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "configured": {
+                    "type": "boolean"
+                  },
+                  "quotaMode": {
+                    "type": "string"
+                  },
+                  "quota": {
+                    "type": "integer"
+                  },
+                  "used": {
+                    "type": "integer"
+                  },
+                  "remaining": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "resetDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastCheck": {
+                    "$ref": "#/components/schemas/ProviderLastCheck"
+                  }
+                }
+              },
+              "searchapi": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "configured": {
+                    "type": "boolean"
+                  },
+                  "quotaMode": {
+                    "type": "string"
+                  },
+                  "quota": {
+                    "type": "integer"
+                  },
+                  "used": {
+                    "type": "integer"
+                  },
+                  "remaining": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "resetDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastCheck": {
+                    "$ref": "#/components/schemas/ProviderLastCheck"
+                  }
+                }
+              },
+              "openfareScraper": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "configured": {
+                    "type": "boolean"
+                  },
+                  "prioritizeFirst": {
+                    "type": "boolean"
+                  },
+                  "used": {
+                    "type": "integer"
+                  },
+                  "lastCheck": {
+                    "$ref": "#/components/schemas/ProviderLastCheck"
+                  },
+                  "health": {
+                    "$ref": "#/components/schemas/OpenFareScraperHealth"
+                  }
+                }
+              }
+            }
           }
         }
       }
