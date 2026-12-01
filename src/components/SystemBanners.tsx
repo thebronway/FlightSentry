@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { ArrowUpCircle, BookOpen, Container, ExternalLink, Info, AlertTriangle, X, Clock } from 'lucide-react';
 import { UpdateBannerStatus } from '@/types';
+import { getVersionUpdateSeverity } from '@/utils/semver';
 import SafeRichText from './common/SafeRichText';
 
 export const UPDATES_CHANGED_EVENT = 'flightsentry:updates-changed';
@@ -145,7 +146,13 @@ export default function SystemBanners() {
                 <span className="font-bold text-emerald-50">
                   Update Available: FlightSentry v{status.latestVersion}
                 </span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-900/60 border border-emerald-700/60 text-emerald-200">
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full border font-mono text-xs font-semibold ${
+                    getVersionUpdateSeverity(status.currentVersion, status.latestVersion) === 'major'
+                      ? 'bg-rose-950/60 border-rose-800/60 text-rose-300'
+                      : 'bg-amber-950/60 border-amber-800/60 text-amber-300'
+                  }`}
+                >
                   Current: v{status.currentVersion}
                 </span>
               </div>

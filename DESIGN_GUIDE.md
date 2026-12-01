@@ -242,7 +242,7 @@ All modals render via portal (`SettingsModalPortal` or root overlay) with `role=
   - Outer track: `inline-flex items-center p-0.5 rounded-lg bg-gunmetal-canvas border border-gunmetal-border`.
   - Active option uses Toolbar Active (`bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm`); inactive options use `border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70`.
 - **Version Pills (`VersionPill.tsx`):**
-  - Layout: Plain app name text paired with a `rounded-full border font-mono` version badge (`vX.Y.Z`) in the Footer (`px-2.5 py-0.5 text-xs`) and Settings → General (`px-3 py-0.5 text-sm`).
+  - Layout: Plain app name text paired with a uniform `rounded-full border font-mono px-2.5 py-0.5 text-xs font-semibold` version badge (`vX.Y.Z`) in the Footer, Settings → General, and the `Current: vX.Y.Z` pill inside the `emerald` Update Available banner.
   - Up to date: `bg-gunmetal-canvas border-gunmetal-border text-slate-200` (hover: `hover:border-slate-500 hover:text-white hover:bg-gunmetal-border/60`).
   - Minor or Patch out of date: `bg-amber-950/60 border-amber-800/60 text-amber-300` (hover: `hover:bg-amber-900/70 hover:border-amber-700/80 hover:text-amber-100`).
   - Major out of date: `bg-rose-950/60 border-rose-800/60 text-rose-300` (hover: `hover:bg-rose-900/75 hover:border-rose-700/80 hover:text-rose-100`).

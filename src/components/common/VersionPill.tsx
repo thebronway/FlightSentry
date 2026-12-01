@@ -39,10 +39,7 @@ export default function VersionPill({
 }: VersionPillProps) {
   const severity = getVersionUpdateSeverity(version, latestVersion);
   const style = SEVERITY_STYLES[severity];
-  const pillSizeClass =
-    size === 'md'
-      ? 'px-3 py-0.5 text-sm font-semibold'
-      : 'px-2.5 py-0.5 text-xs font-medium';
+  const pillSizeClass = 'px-2.5 py-0.5 text-xs font-semibold';
   const prefixSizeClass =
     size === 'md'
       ? 'text-base font-bold text-slate-100 font-mono'
