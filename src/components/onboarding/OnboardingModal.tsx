@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { X, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, ExternalLink, SlidersHorizontal } from 'lucide-react';
 import { AuthStatusResponse, ImapAccountPublic, Settings } from '@/types';
-import type { ScraperHealthResponse } from '@/services/openFareScraper';
+import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
 import { ONBOARDING_STEPS, OnboardingStepId } from './types';
 import WelcomeStep from './steps/WelcomeStep';

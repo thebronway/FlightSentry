@@ -1,5 +1,5 @@
 export * from './airlineThemes';
-import { AIRLINE_NAMES, BRAND_COLORS, AIRLINE_THEMES, AIRLINE_ALIASES, getAirlineName, getAirlineColor } from './airlineThemes';
+import { AIRLINE_THEMES, AIRLINE_ALIASES } from './airlineThemes';
 import { buildGoogleFlightsUrl } from './googleFlightsUrl';
 
 export const INVALID_AIRLINE_CODES = new Set(['XX', 'UN']);
@@ -210,93 +210,6 @@ export function cleanFlightNumber(rawFlightNumber: string, airlineCode?: string)
   return match ? match[0] : num.trim();
 }
 
-export function cleanDisplayTime(timeStr?: string): string | null {
-  if (!timeStr) return null;
-  const str = timeStr.trim();
-  if (!str || str.includes('undefined')) return null;
-
-  // If timeStr is "YYYY-MM-DD HH:MM" or ISO string, extract time component
-  const timePart = str.includes(' ') ? str.split(' ')[1] : str.includes('T') ? str.split('T')[1] : str;
-  const match = timePart.match(/^(\d{1,2}):(\d{2})/);
-  if (!match) return timePart.length <= 8 ? timePart : null;
-
-  const hours = parseInt(match[1], 10);
-  const minutes = match[2];
-  if (isNaN(hours)) return null;
-
-  const period = hours >= 12 ? 'PM' : 'AM';
-  const displayHours = hours % 12 || 12;
-  return `${displayHours}:${minutes} ${period}`;
-}
-
-export function normalizeScheduleTime(raw?: string | null): string | null {
-  if (!raw) return null;
-  const str = raw.trim();
-  if (!str || str.includes('undefined')) return null;
-
-  // Handle "YYYY-MM-DD HH:MM" or ISO "YYYY-MM-DDTHH:MM..."
-  const isoMatch = str.match(/(?:^|\s|T)(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*([AP]M))?/i);
-  if (!isoMatch) return null;
-
-  let hours = parseInt(isoMatch[1], 10);
-  const minutes = isoMatch[2];
-  const meridiem = isoMatch[3]?.toUpperCase();
-
-  if (Number.isNaN(hours)) return null;
-  if (meridiem === 'PM' && hours < 12) hours += 12;
-  if (meridiem === 'AM' && hours === 12) hours = 0;
-  if (hours < 0 || hours > 23) return null;
-
-  return `${String(hours).padStart(2, '0')}:${minutes}`;
-}
-
-export function formatScheduleTime(
-  timeStr?: string | null,
-  timeFormat: '12h' | '24h' = '12h'
-): string | null {
-  const normalized = normalizeScheduleTime(timeStr);
-  if (!normalized) return null;
-  if (timeFormat === '24h') return normalized;
-
-  const [hStr, mStr] = normalized.split(':');
-  const hours = parseInt(hStr, 10);
-  const period = hours >= 12 ? 'PM' : 'AM';
-  const displayHours = hours % 12 || 12;
-  return `${displayHours}:${mStr} ${period}`;
-}
-
-export function computeArrivalDayOffset(
-  depRaw?: string | null,
-  arrRaw?: string | null,
-  fallbackDepDate?: string | null
-): number | null {
-  if (!arrRaw) return null;
-  const arrStr = arrRaw.trim();
-  const depStr = (depRaw || '').trim();
-
-  // 1. Explicit "+N" suffix (e.g. "06:15 +1" or "6:15 AM+1")
-  const explicitOffsetMatch = arrStr.match(/\+(\d)\b/);
-  if (explicitOffsetMatch) {
-    return parseInt(explicitOffsetMatch[1], 10);
-  }
-
-  // 2. Compare YYYY-MM-DD calendar dates when available
-  const depDateMatch = depStr.match(/^(\d{4}-\d{2}-\d{2})/) || (fallbackDepDate || '').match(/^(\d{4}-\d{2}-\d{2})/);
-  const arrDateMatch = arrStr.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (depDateMatch && arrDateMatch) {
-    const depMs = Date.parse(`${depDateMatch[1]}T00:00:00Z`);
-    const arrMs = Date.parse(`${arrDateMatch[1]}T00:00:00Z`);
-    if (!Number.isNaN(depMs) && !Number.isNaN(arrMs)) {
-      const diffDays = Math.round((arrMs - depMs) / (24 * 3600 * 1000));
-      if (diffDays >= 0 && diffDays <= 5) {
-        return diffDays;
-      }
-    }
-  }
-
-  return null;
-}
-
 export function getGoogleFlightsUrl(
   flight: {
     origin?: string | null;
@@ -322,91 +235,6 @@ export function getGoogleFlightsUrl(
     },
     { fallbackCurrency }
   );
-}
-
-export function getDataSourceStatus(settings?: any | null): {
-  configured: boolean;
-  allPaused: boolean;
-  quotaExhausted: boolean;
-  available: boolean;
-  reason?: string;
-} {
-  if (!settings) {
-    return { configured: true, allPaused: false, quotaExhausted: false, available: true };
-  }
-
-  const isEnabled = (val: any) => val === 1 || val === true || val === '1' || val === 'true';
-  const isPaused = (val: any) => val === 1 || val === true || val === '1' || val === 'true';
-
-  const hasSerpKey = Boolean(settings.hasSerpApiKey || (settings.serpApiKey || '').trim());
-  const hasSearchKey = Boolean(settings.hasSearchApiKey || (settings.searchApiKey || '').trim());
-  const scraperUrl = (settings.openfareScraperUrl || '').trim();
-  const hasScraperKey = Boolean(settings.hasOpenfareScraperApiKey || (settings.openfareScraperApiKey || '').trim());
-
-  const serpConfigured = isEnabled(settings.serpApiEnabled) && hasSerpKey;
-  const searchConfigured = isEnabled(settings.searchApiEnabled) && hasSearchKey;
-  const scraperConfigured = isEnabled(settings.openfareScraperEnabled) && Boolean(scraperUrl) && hasScraperKey;
-
-  const anyConfigured = serpConfigured || searchConfigured || scraperConfigured;
-
-  if (!anyConfigured) {
-    return {
-      configured: false,
-      allPaused: false,
-      quotaExhausted: false,
-      available: false,
-      reason: 'No data sources configured. Please configure an API key or enable a data source in Settings.',
-    };
-  }
-
-  if (settings.globalPause === 1) {
-    return {
-      configured: true,
-      allPaused: true,
-      quotaExhausted: false,
-      available: false,
-      reason: 'All data sources are currently paused (Global Pause is active).',
-    };
-  }
-
-  const serpActive = serpConfigured && !isPaused(settings.serpApiPaused) && (settings.serpApiQuota === 0 || settings.serpApiUsed < settings.serpApiQuota);
-  const searchActive = searchConfigured && !isPaused(settings.searchApiPaused) && (settings.searchApiQuota === 0 || settings.searchApiUsed < settings.searchApiQuota);
-  const scraperActive = scraperConfigured && !isPaused(settings.openfareScraperPaused);
-
-  const anyActive = serpActive || searchActive || scraperActive;
-
-  if (!anyActive) {
-    const serpExhausted = serpConfigured && settings.serpApiQuota > 0 && settings.serpApiUsed >= settings.serpApiQuota;
-    const searchExhausted = searchConfigured && settings.searchApiQuota > 0 && settings.searchApiUsed >= settings.searchApiQuota;
-
-    const allConfiguredMeteredExhausted = (!serpConfigured || serpExhausted) &&
-                                          (!searchConfigured || searchExhausted);
-
-    if (allConfiguredMeteredExhausted && !scraperConfigured) {
-      return {
-        configured: true,
-        allPaused: false,
-        quotaExhausted: true,
-        available: false,
-        reason: 'All configured data sources have exhausted their monthly API quota.',
-      };
-    }
-
-    return {
-      configured: true,
-      allPaused: true,
-      quotaExhausted: false,
-      available: false,
-      reason: 'All configured data sources are currently paused.',
-    };
-  }
-
-  return {
-    configured: true,
-    allPaused: false,
-    quotaExhausted: false,
-    available: true,
-  };
 }
 
 export function getOperatingAirlines(flight: {

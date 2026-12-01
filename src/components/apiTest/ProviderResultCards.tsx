@@ -3,7 +3,7 @@
 import React from 'react';
 import { CheckCircle2, AlertCircle, AlertTriangle, Clock, Plane, KeyRound, ShieldCheck, Ban } from 'lucide-react';
 import { CheckResultStatus } from '@/types';
-import { DevProviderTestItemResult } from '@/services/devApiTester';
+import { DevProviderTestItemResult } from '@/services/providers/devApiTester';
 import AirlineBadge from '@/components/common/AirlineBadge';
 import { formatCurrency } from '@/utils/format';
 

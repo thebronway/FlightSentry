@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { settingsDb } from '@/db/settings';
 import { testScraperSchema } from '@/utils/validation';
-import { checkScraperHealth, redactScraperSecrets } from '@/services/openFareScraper';
+import { checkScraperHealth, redactScraperSecrets } from '@/services/providers/openFareScraper';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 
 export const dynamic = 'force-dynamic';

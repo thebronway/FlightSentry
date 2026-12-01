@@ -1,0 +1,199 @@
+'use client';
+
+import { Fragment } from 'react';
+import { CarrierMatrixRow } from '@/utils/routeIntelligence';
+import { formatCurrency } from '@/utils/format';
+import { Minus, Award, ChevronDown, ChevronsUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import RoutePairPills from '../common/RoutePairPills';
+import type { CarrierSortField, CarrierSortOrder } from './CarrierBreakdownMobileCards';
+
+interface Props {
+  sortedRows: CarrierMatrixRow[];
+  currency?: string | null;
+  expandedAirlines: Record<string, boolean>;
+  sortField: CarrierSortField;
+  sortOrder: CarrierSortOrder;
+  onSort: (field: CarrierSortField) => void;
+  onToggleExpand: (carrierCode: string) => void;
+}
+
+export default function CarrierBreakdownDesktopTable({
+  sortedRows,
+  currency,
+  expandedAirlines,
+  sortField,
+  sortOrder,
+  onSort,
+  onToggleExpand,
+}: Props) {
+  return (
+    <div className="hidden md:block border border-gunmetal-border rounded-lg bg-gunmetal-card/80 overflow-hidden shadow-sm">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr className="border-b border-gunmetal-border bg-gunmetal-canvas/60 text-[11px] font-bold uppercase tracking-wider text-slate-400 select-none">
+              <th
+                onClick={() => onSort('airline')}
+                className="py-2.5 px-3.5 cursor-pointer hover:text-slate-200 transition-colors"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>Airline</span>
+                  {sortField === 'airline' ? (
+                    sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-sky-400" /> : <ArrowDown className="w-3 h-3 text-sky-400" />
+                  ) : (
+                    <ChevronsUpDown className="w-3 h-3 text-gunmetal-muted" />
+                  )}
+                </div>
+              </th>
+              <th className="py-2.5 px-3.5">Best Flight & Schedule</th>
+              <th
+                onClick={() => onSort('price')}
+                className="py-2.5 px-3.5 cursor-pointer hover:text-slate-200 transition-colors"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>Current Lowest</span>
+                  {sortField === 'price' ? (
+                    sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-sky-400" /> : <ArrowDown className="w-3 h-3 text-sky-400" />
+                  ) : (
+                    <ChevronsUpDown className="w-3 h-3 text-gunmetal-muted" />
+                  )}
+                </div>
+              </th>
+              <th className="py-2.5 px-3.5">Historical Range</th>
+              <th className="py-2.5 px-3.5 text-right">Recent Trend</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gunmetal-border/70">
+            {sortedRows.map((row: CarrierMatrixRow) => (
+              <Fragment key={row.airline}>
+                <tr
+                  className={`hover:bg-gunmetal-canvas/60 transition-colors ${
+                    row.isRouteFloor ? 'bg-emerald-950/15' : ''
+                  }`}
+                >
+                  <td className="py-3 px-3.5 whitespace-nowrap">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="w-3 h-3 rounded-full flex-shrink-0 ring-2 ring-black/40"
+                        style={{ backgroundColor: row.color }}
+                      />
+                      <div>
+                        <span className="font-bold text-slate-100 block">{row.airline}</span>
+                        <span className="text-[11px] text-gunmetal-muted block">{row.airlineName}</span>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td className="py-2.5 px-3.5">
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      <span className="font-bold text-slate-100 font-mono">
+                        {row.flightIdentifier || row.airline}
+                      </span>
+                      {row.route && (() => {
+                        const [origRaw, destRaw] = row.route.split('→').map((s) => s.trim());
+                        return origRaw && destRaw ? (
+                          <RoutePairPills origin={origRaw} destination={destRaw} size="xs" showTooltip={false} />
+                        ) : null;
+                      })()}
+                      {row.departures && row.departures.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => onToggleExpand(row.airline)}
+                          className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gunmetal-canvas text-sky-400 hover:text-sky-300 border border-gunmetal-border hover:border-slate-500 transition-colors cursor-pointer"
+                        >
+                          <span>{row.departures.length} departures</span>
+                          <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${expandedAirlines[row.airline] ? 'rotate-180' : ''}`} />
+                        </button>
+                      )}
+                    </div>
+                    {row.scheduleDetail && (
+                      <div className="text-[11px] text-gunmetal-muted mt-0.5 whitespace-nowrap">
+                        {row.scheduleDetail}
+                      </div>
+                    )}
+                  </td>
+
+                  <td className="py-3 px-3.5 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <span className="font-black text-sm text-slate-100 font-mono">
+                        {formatCurrency(row.currentLowestPrice, currency)}
+                      </span>
+                      {row.isRouteFloor && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-800/60 uppercase tracking-wider">
+                          <Award className="w-3 h-3" /> Route Floor
+                        </span>
+                      )}
+                    </div>
+                  </td>
+
+                  <td className="py-3 px-3.5 whitespace-nowrap font-mono text-xs">
+                    <span className="text-emerald-400 font-semibold">
+                      {formatCurrency(row.allTimeLow, currency)}
+                    </span>
+                    <span className="text-gunmetal-muted mx-1.5">–</span>
+                    <span className="text-slate-400 font-medium">
+                      {formatCurrency(row.allTimeHigh, currency)}
+                    </span>
+                  </td>
+
+                  <td className="py-3 px-3.5 text-right whitespace-nowrap">
+                    {row.deltaStatus === 'dropped' ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-400 bg-emerald-950/40 border border-emerald-800/40 px-2 py-0.5 rounded">
+                        ▼ {formatCurrency(Math.abs(row.priceDelta), currency)}
+                      </span>
+                    ) : row.deltaStatus === 'risen' ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-400 bg-rose-950/40 border border-rose-800/40 px-2 py-0.5 rounded">
+                        ▲ {formatCurrency(row.priceDelta, currency)}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 bg-gunmetal-canvas px-2 py-0.5 rounded border border-gunmetal-border">
+                        <Minus className="w-3 h-3 text-gunmetal-muted" />
+                        Steady
+                      </span>
+                    )}
+                  </td>
+                </tr>
+
+                {expandedAirlines[row.airline] && row.departures && row.departures.length > 1 && (
+                  row.departures.slice(1).map((dep, dIdx) => (
+                    <tr
+                      key={`${row.airline}-dep-${dIdx}`}
+                      className="bg-gunmetal-canvas/40 border-b border-gunmetal-border/50 text-[11px]"
+                    >
+                      <td className="py-2 pl-9 pr-3.5 text-gunmetal-muted font-mono">
+                        <span className="text-slate-500 mr-1.5">└</span>
+                        Departure #{dIdx + 2}
+                      </td>
+                      <td className="py-2 px-3.5">
+                        <div className="flex items-center gap-1.5 font-mono">
+                          <span className="font-semibold text-slate-200">{dep.flightIdentifier}</span>
+                          {dep.route && (() => {
+                            const [origRaw, destRaw] = dep.route.split('→').map((s) => s.trim());
+                            return origRaw && destRaw ? (
+                              <RoutePairPills origin={origRaw} destination={destRaw} size="xs" showTooltip={false} />
+                            ) : null;
+                          })()}
+                        </div>
+                        {dep.scheduleDetail && (
+                          <div className="text-[10px] text-gunmetal-muted mt-0.5">{dep.scheduleDetail}</div>
+                        )}
+                      </td>
+                      <td className="py-2 px-3.5 font-mono">
+                        <span className="font-semibold text-slate-200">{formatCurrency(dep.price, currency)}</span>
+                        <span className="text-gunmetal-muted text-[10px] ml-1.5">
+                          (+{formatCurrency(dep.price - row.currentLowestPrice, currency)})
+                        </span>
+                      </td>
+                      <td className="py-2 px-3.5 text-gunmetal-muted font-mono text-[10px]">—</td>
+                      <td className="py-2 px-3.5 text-right text-gunmetal-muted font-mono text-[10px]">—</td>
+                    </tr>
+                  ))
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Settings } from '@/types';
-import type { ScraperHealthResponse } from '@/services/openFareScraper';
+import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import DataSourceLogsModal from './DataSourceLogsModal';
 import QueryRoutingStrategyCard from './datasources/QueryRoutingStrategyCard';

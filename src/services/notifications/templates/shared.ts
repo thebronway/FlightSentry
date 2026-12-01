@@ -1,6 +1,7 @@
 import { RouteItinerary } from '@/types';
 import { formatCurrency } from '@/utils/format';
-import { getAirlineName, cleanDisplayTime } from '@/utils/airline';
+import { getAirlineName } from '@/utils/airline';
+import { cleanDisplayTime } from '@/utils/scheduleTime';
 
 export interface CompetitorSummary {
   code: string;

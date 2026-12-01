@@ -2,7 +2,7 @@
 
 import { Flight, Settings } from '@/types';
 import { RefreshCw, Clock, Pause, Play, Trash2, Pencil, ShoppingBag, Coins, RotateCcw, DollarSign } from 'lucide-react';
-import GoogleIcon from '../GoogleIcon';
+import GoogleIcon from '../common/GoogleIcon';
 import Tooltip from '../common/Tooltip';
 import { isPointsCurrency } from '@/utils/format';
 import { getGoogleFlightsUrl } from '@/utils/airline';

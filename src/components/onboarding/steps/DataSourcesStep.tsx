@@ -1,7 +1,7 @@
 'use client';
 
 import { Compass } from 'lucide-react';
-import type { ScraperHealthResponse } from '@/services/openFareScraper';
+import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import SettingsCard from '@/components/settings/shared/SettingsCard';
 import QueryRoutingStrategyCard from '@/components/settings/datasources/QueryRoutingStrategyCard';
 import SelfHostedScraperCard from '@/components/settings/datasources/SelfHostedScraperCard';

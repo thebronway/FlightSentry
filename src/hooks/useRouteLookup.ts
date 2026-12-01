@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { SearchMode } from '@/types';
 import { matchesAirportOrMetro } from '@/utils/coLocations';
 import { isValidAirlineCode, normalizeAirlineCode } from '@/utils/airline';
-import type { DetectedRouteCandidate } from '@/services/flightLookup';
+import type { DetectedRouteCandidate } from '@/services/providers/flightLookup';
 import { notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 
 export type { DetectedRouteCandidate };

@@ -1,12 +1,7 @@
 import { Flight, RouteItinerary } from '../../types';
-import { DataSourceResult } from '../datasource';
-import {
-  normalizeAirlineCode,
-  cleanFlightNumber,
-  expandAlliancesToAirlines,
-  normalizeScheduleTime,
-  computeArrivalDayOffset,
-} from '../../utils/airline';
+import { DataSourceResult } from './datasource';
+import { normalizeAirlineCode, cleanFlightNumber, expandAlliancesToAirlines } from '../../utils/airline';
+import { normalizeScheduleTime, computeArrivalDayOffset } from '../../utils/scheduleTime';
 import { filterItinerariesBySearchPreferences } from '../../utils/routeIntelligence';
 import { parseFlightLegs, matchesTrackedFlightLegs } from '../../utils/flightLegs';
 

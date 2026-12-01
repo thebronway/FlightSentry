@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { KeyRound, ShieldCheck, Eye, EyeOff, X } from 'lucide-react';
-import { DataSourceProvider } from '@/services/datasource';
+import { DataSourceProvider } from '@/services/providers/datasource';
 import type { ProviderReadinessMap } from '@/app/api-test/page';
 import {
   ALL_TEST_PROVIDERS,

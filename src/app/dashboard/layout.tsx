@@ -5,7 +5,7 @@ import { initDb } from '@/db/init';
 import { settingsDb } from '@/db/settings';
 import { flightDb } from '@/db/flights';
 import { imapAccountsDb } from '@/db/imapAccounts';
-import { checkScraperHealth, ScraperHealthResponse } from '@/services/openFareScraper';
+import { checkScraperHealth, ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import { requireServerAuth } from '@/services/auth/serverSession';
 import { sanitizeSettingsForClient } from '@/services/settings/secretMasking';
 import { buildServerAuthStatus, PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';

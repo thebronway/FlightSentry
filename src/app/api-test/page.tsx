@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { isApiTesterEnabled } from '@/utils/devGate';
 import { settingsDb } from '@/db/settings';
 import { getTodayDateString } from '@/utils/date';
-import { DataSourceProvider } from '@/services/datasource';
+import { DataSourceProvider } from '@/services/providers/datasource';
 import { requireServerAuth } from '@/services/auth/serverSession';
 import ApiTestWorkspace from '@/components/apiTest/ApiTestWorkspace';
 

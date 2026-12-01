@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import Image from 'next/image';
 import { ChevronUp, ChevronDown, FileText, RefreshCw, CheckCircle2, AlertTriangle, AlertCircle, ExternalLink } from 'lucide-react';
-import type { ScraperHealthResponse } from '@/services/openFareScraper';
+import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
 
 interface Props {

@@ -5,11 +5,11 @@ import { flightDb } from '@/db/flights';
 import { emailQueueDb } from '@/db/emailQueue';
 import { logsDb } from '@/db/logs';
 import { checkAndResetQuota } from '@/services/quota';
-import { checkScraperHealth, redactScraperSecrets, ScraperHealthResponse } from '@/services/openFareScraper';
+import { checkScraperHealth, redactScraperSecrets, ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import { parseConfiguredPointsCurrencies } from '@/services/emailScanner/pointsMatcher';
 import { requirePublicApiAuth } from '@/services/auth/apiGuard';
 import { internalServerError, publicApiJson } from '@/services/publicApi/response';
-import { getDataSourceStatus } from '@/utils/airline';
+import { getDataSourceStatus } from '@/utils/dataSourceStatus';
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
 
 export const dynamic = 'force-dynamic';

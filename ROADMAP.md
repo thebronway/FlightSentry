@@ -1,28 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-01*  
-*Current Version: v1.0.9*
+*Current Version: v1.0.10*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.10: Monolithic File Breakup, Shared Flight Domain Service & Folder Reorganization
-*Scope: `src/services/**`, `src/app/api/flights/**`, `src/app/api/history/**`, `src/app/api/v1/**`, `src/components/**`, `src/utils/**`, `CHANGELOG.md`, `.github/announcements.json`*
-
-- **Shared `src/services/flights/` Domain Layer & Thin API Controllers**
-  - *Problem:* Business logic for flight creation, live discovery probes, updates, manual history logging, conversion, rebooking, and past-flight cleanup is duplicated across internal `/api/flights/*` (`/api/history/*`) and public `/api/v1/flights/*` routes (~1,200+ lines across route handlers), leading to validation and transaction drift.
-  - *Solution:* Extract a cohesive `src/services/flights/` service layer (with SQLite transactions on all multi-table writes) so both internal `/api/*` and public `/api/v1/*` route files act strictly as thin auth + validation + serialization controllers; delete dead `src/app/api/flights/lookup/route.ts` and orphaned `src/app/dashboard/flights/edit/page.tsx`.
-- **Single-Source OpenAPI Specification & Interactive Docs Viewer**
-  - *Problem:* `openApiSpec.ts` (~755 lines) and `ApiReferenceViewer.tsx` (~525 lines) maintain two separate hardcoded copies of all 15 `/api/v1/*` endpoint definitions.
-  - *Solution:* Split `openApiSpec.ts` into modular domain path/schema definitions under `src/services/publicApi/spec/` and derive `ApiReferenceViewer.tsx`'s endpoint list directly from that single source of truth.
-- **Break Up Remaining Monolithic Utilities, Services & Components**
-  - *Problem:* Several files exceed single-responsibility boundaries: `src/utils/validation.ts` (~705 lines), `src/utils/airlineThemes.ts` (~525 lines mixing themes with loyalty program rules), `src/utils/airline.ts` (~390 lines mixing carrier codes, schedule times, and `getDataSourceStatus`), `src/services/emailScanner/scannerService.ts` (~555 lines), `src/services/emailScanner/queueApplier.ts` (~405 lines), `src/components/flightModal/useFlightModalState.ts` (~695 lines), `src/components/flightModal/FlightIdentitySection.tsx` (~475 lines), `src/components/CarrierBreakdownTable.tsx` (~410 lines), and `src/components/priceChart/usePriceChartScales.ts` (~375 lines).
-  - *Solution:* Decompose `validation.ts` into domain-scoped schema modules under `src/utils/validation/` (deriving `publicFlightPatchSchema` from shared base schemas); split loyalty compatibility into `loyaltyPrograms.ts`, schedule time helpers into `scheduleTime.ts`, and `getDataSourceStatus` into `dataSourceStatus.ts`; split `scannerService.ts` (envelope unwrapping vs. correlation vs. IMAP scan runner) and `queueApplier.ts` (per-event handlers); split `CarrierBreakdownTable` (mobile cards vs. desktop table) and `FlightIdentitySection` (route lookup banners); remove dead utility exports and the `src/utils/routeIntelligence.ts` shim; and group loose root files in `src/services/` and `src/components/` (`layout/`, `modals/`, `providers/`, etc.) into clean domain folders.
-- **Repo Metadata & Announcement Hygiene**
-  - *Problem:* `.github/announcements.json` ships with `"active": true` example banners, `CHANGELOG.md` has duplicate empty version headers, and `README.md` has stale version badge/typos.
-  - *Solution:* Set all example entries in `.github/announcements.json` to `"active": false` and clean up duplicate headers in `CHANGELOG.md`.
 
 ### Release v1.0.11: Greenfield Database Schema Overhaul & Legacy Migration Purge (Fresh DB Reset)
 *Scope: `src/db/schema.ts`, `src/db/init.ts`, `src/db/index.ts`, `src/db/*.ts`, `src/types/**`*
@@ -108,3 +92,7 @@ This document tracks planned security hardening, stability fixes, component dedu
   - Sections and layout for both **FlightSentry** and **OpenFareScraper** (including API documentation)
   - Follow `DESIGN_GUIDE.md` (additional marketing/documentation elements permitted)
   - Capture updated product screenshots (no public demo or hosted version at launch)
+
+
+
+- Baseline / Starting Points Rate not required when watching manual flight, should it not be?

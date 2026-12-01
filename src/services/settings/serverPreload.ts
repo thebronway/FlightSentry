@@ -7,7 +7,7 @@ import { emailScanLogsDb } from '@/db/emailScanLogs';
 import { authDb } from '@/db/auth';
 import { apiKeysDb } from '@/db/apiKeys';
 import { sanitizeSettingsForClient } from '@/services/settings/secretMasking';
-import { checkScraperHealth, ScraperHealthResponse } from '@/services/openFareScraper';
+import { checkScraperHealth, ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import { getUpdateBannerStatus } from '@/services/githubSync';
 import { isEnvAuthManaged } from '@/services/auth/bootstrap';
 import { SESSION_COOKIE_NAME, verifySignedSessionToken } from '@/services/auth/session';

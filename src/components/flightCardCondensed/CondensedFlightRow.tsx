@@ -2,7 +2,8 @@
 
 import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
-import { getCurrentPriceAirline, formatScheduleTime } from '@/utils/airline';
+import { getCurrentPriceAirline } from '@/utils/airline';
+import { formatScheduleTime } from '@/utils/scheduleTime';
 import AirlineBadge from '../common/AirlineBadge';
 import FlightRouteDisplay from '../flightCardShared/FlightRouteDisplay';
 import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';

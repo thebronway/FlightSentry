@@ -1,4 +1,4 @@
-import SettingsForm from '@/components/SettingsForm';
+import SettingsForm from '@/components/settings/SettingsForm';
 import { requireServerAuth } from '@/services/auth/serverSession';
 import { preloadSettingsData } from '@/services/settings/serverPreload';
 

@@ -1,0 +1,73 @@
+export const emailQueuePaths: Record<string, Record<string, unknown>> = {
+  '/api/v1/email-queue': {
+    get: {
+      tags: ['Email Queue'],
+      summary: 'List pending parsed email events',
+      description:
+        'Returns all pending airline booking confirmation, schedule change, and cancellation items awaiting review.',
+      'x-required-scope': 'read',
+      responses: {
+        '200': { description: 'Pending email queue items.' },
+        '401': { $ref: '#/components/responses/Unauthorized' },
+      },
+    },
+  },
+  '/api/v1/email-queue/{id}/approve': {
+    post: {
+      tags: ['Email Queue'],
+      summary: 'Approve & apply a queued email event',
+      description:
+        'Approves a pending email queue item (with optional field overrides) and creates or updates the corresponding tracked flight.',
+      'x-required-scope': 'write',
+      parameters: [
+        {
+          name: 'id',
+          in: 'path',
+          required: true,
+          schema: { type: 'integer', example: 1 },
+          description: 'Email queue item ID.',
+        },
+      ],
+      requestBody: {
+        required: false,
+        content: {
+          'application/json': {
+            schema: { type: 'object' },
+            example: {},
+          },
+        },
+      },
+      responses: {
+        '200': { description: 'Queue item approved and applied.' },
+        '400': { $ref: '#/components/responses/BadRequest' },
+        '401': { $ref: '#/components/responses/Unauthorized' },
+        '403': { $ref: '#/components/responses/Forbidden' },
+        '404': { $ref: '#/components/responses/NotFound' },
+      },
+    },
+  },
+  '/api/v1/email-queue/{id}/deny': {
+    post: {
+      tags: ['Email Queue'],
+      summary: 'Deny & dismiss a queued email event',
+      description: 'Marks a pending email queue item as denied without modifying tracked flights.',
+      'x-required-scope': 'write',
+      parameters: [
+        {
+          name: 'id',
+          in: 'path',
+          required: true,
+          schema: { type: 'integer', example: 1 },
+          description: 'Email queue item ID.',
+        },
+      ],
+      responses: {
+        '200': { description: 'Queue item denied.' },
+        '400': { $ref: '#/components/responses/BadRequest' },
+        '401': { $ref: '#/components/responses/Unauthorized' },
+        '403': { $ref: '#/components/responses/Forbidden' },
+        '404': { $ref: '#/components/responses/NotFound' },
+      },
+    },
+  },
+};

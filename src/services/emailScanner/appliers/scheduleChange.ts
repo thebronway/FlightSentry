@@ -1,0 +1,89 @@
+import { EmailQueueItem } from '../../../types';
+import { emailQueueDb } from '../../../db/emailQueue';
+import { flightDb } from '../../../db/flights';
+import { historyDb } from '../../../db/history';
+import { isValidAirlineCode } from '../../../utils/airline';
+import type { ApplyQueueItemResult } from '../queueApplier';
+
+export function applyScheduleChangeEvent(
+  queueItemId: number,
+  item: EmailQueueItem
+): ApplyQueueItemResult {
+  if (!item.matchedFlightId) {
+    throw new Error(
+      'No existing tracked flight matched this schedule change. Click "Edit Before Adding" to select the flight to update.'
+    );
+  }
+
+  const targetFlight = flightDb.getById(item.matchedFlightId);
+  if (!targetFlight) {
+    throw new Error(
+      'The matched tracked flight no longer exists. Click "Edit Before Adding" to choose another flight.'
+    );
+  }
+
+  const updatedCarrier =
+    item.airline && isValidAirlineCode(item.airline)
+      ? item.airline.trim().toUpperCase()
+      : targetFlight.airline;
+  const updatedFlightNum = item.flightNumber
+    ? item.flightNumber.trim().replace(/\D+/g, '')
+    : targetFlight.flightNumber;
+  const updatedOrigin =
+    item.origin && /^[A-Z]{3}$/.test(item.origin)
+      ? item.origin.trim().toUpperCase()
+      : targetFlight.origin;
+  const updatedDest =
+    item.destination && /^[A-Z]{3}$/.test(item.destination)
+      ? item.destination.trim().toUpperCase()
+      : targetFlight.destination;
+  const updatedDate =
+    item.departureDate && /^\d{4}-\d{2}-\d{2}$/.test(item.departureDate)
+      ? item.departureDate.trim()
+      : targetFlight.departureDate;
+  const updatedPnr = item.pnr ? item.pnr.trim().toUpperCase() : targetFlight.pnr;
+
+  const canTrackSpecificFlight = Boolean(
+    isValidAirlineCode(updatedCarrier) && updatedFlightNum
+  );
+
+  flightDb.update(targetFlight.id, {
+    searchMode: canTrackSpecificFlight ? 'FlightNumber' : targetFlight.searchMode,
+    airline: updatedCarrier,
+    flightNumber: updatedFlightNum || null,
+    origin: updatedOrigin,
+    destination: updatedDest,
+    departureDate: updatedDate,
+    departureTime: item.departureTime || targetFlight.departureTime || null,
+    arrivalTime: item.arrivalTime || targetFlight.arrivalTime || null,
+    pnr: updatedPnr,
+  });
+
+  historyDb.insert(
+    targetFlight.id,
+    targetFlight.currentPrice,
+    targetFlight.status === 'Booked' ? 'Booked' : 'Success',
+    {
+      airline: updatedCarrier,
+      flightNumber: updatedFlightNum || null,
+      metadata: JSON.stringify({
+        milestone: 'Schedule Change Applied',
+        source: 'email_scanner',
+        accountLabel: item.accountLabel,
+        messageId: item.messageId || null,
+        emailSubject: item.emailSubject || null,
+        departureDate: updatedDate,
+        departureTime: item.departureTime || null,
+        arrivalTime: item.arrivalTime || null,
+      }),
+      sourceUsed: 'Email Scanner',
+    }
+  );
+
+  emailQueueDb.markApplied(queueItemId);
+  return {
+    queueItemId,
+    flightId: targetFlight.id,
+    eventType: 'schedule_change',
+  };
+}

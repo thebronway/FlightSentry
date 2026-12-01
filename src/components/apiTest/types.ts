@@ -1,5 +1,5 @@
 import { CabinClass, FareTier } from '@/types';
-import { DataSourceProvider } from '@/services/datasource';
+import { DataSourceProvider } from '@/services/providers/datasource';
 
 export interface ProviderOverrideDraft {
   apiKey: string;

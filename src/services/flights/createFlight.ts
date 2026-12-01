@@ -1,0 +1,436 @@
+import db from '@/db';
+import { flightDb } from '@/db/flights';
+import { historyDb } from '@/db/history';
+import { settingsDb } from '@/db/settings';
+import { executeSearchStrategy } from '@/services/providers/datasource';
+import { checkAndResetQuota } from '@/services/quota';
+import { getDataSourceStatus } from '@/utils/dataSourceStatus';
+import { calculateNextCheck } from '@/utils/queue';
+import { getTodayDateString } from '@/utils/date';
+import { serializeFlightLegs } from '@/utils/flightLegs';
+import { Flight, FlightStatus, TrackedFlightLeg } from '@/types';
+import { FlightServiceError } from './errors';
+import { isFlightPointsCurrency, normalizePointsTaxes } from './helpers';
+
+export interface CreateFlightInput {
+  searchMode: 'Route' | 'FlightNumber';
+  origin?: string | null;
+  destination?: string | null;
+  departureDate: string;
+  departureTime?: string | null;
+  arrivalTime?: string | null;
+  arrivalDayOffset?: number | null;
+  airline?: string | null;
+  bookingAirline?: string | null;
+  flightNumber?: string | null;
+  legs?: TrackedFlightLeg[] | null;
+  includedAirlines?: string | null;
+  excludedAirlines?: string | null;
+  pnr?: string | null;
+  fareTier: 'Basic Economy' | 'Standard';
+  cabinClass: 'economy' | 'premium_economy' | 'business' | 'first';
+  baselinePrice?: number | null;
+  purchasePrice?: number | null;
+  originalPurchasePrice?: number | null;
+  targetPrice?: number | null;
+  minDropDollar?: number | null;
+  minDropPercent?: number | null;
+  notes?: string | null;
+  scheduleOverride?: string | null;
+  disableNotifications?: number;
+  earliestDeparture?: string | null;
+  latestDeparture?: string | null;
+  noRedeye?: number;
+  priceTrackingDirection?: 'drop' | 'increase' | 'both';
+  minIncreaseDollar?: number | null;
+  minIncreasePercent?: number | null;
+  maxStops?: number | null;
+  currency?: string | null;
+  taxesAmount?: number | null;
+  taxesCurrency?: string | null;
+  monitorRouteAlternatives?: number;
+  bookingDate?: string | null;
+  isManual?: number;
+  maxLayoverMinutes?: number | null;
+  excludedConnectingAirports?: string | null;
+  maxTotalDurationMinutes?: number | null;
+  includedAlliances?: string | null;
+  excludedAlliances?: string | null;
+  status?: FlightStatus;
+  runInitialCheck?: boolean;
+}
+
+export interface CreateFlightResult {
+  flight: Flight;
+  initialCheckExecuted: boolean;
+  providerUsed: string | null;
+}
+
+export async function createFlight(input: CreateFlightInput): Promise<CreateFlightResult> {
+  const runInitialCheck = input.runInitialCheck !== false;
+  const normalizedLegs = Array.isArray(input.legs) && input.legs.length >= 2 ? input.legs : null;
+  const serializedLegs = serializeFlightLegs(normalizedLegs);
+  const effectiveOrigin = normalizedLegs ? normalizedLegs[0].origin : input.origin;
+  const effectiveDestination = normalizedLegs ? normalizedLegs[normalizedLegs.length - 1].destination : input.destination;
+  const effectiveAirline = normalizedLegs ? normalizedLegs[0].airline : input.airline;
+  const effectiveFlightNumber = normalizedLegs ? normalizedLegs[0].flightNumber : input.flightNumber;
+  const effectiveBookingAirline = normalizedLegs
+    ? (input.bookingAirline || normalizedLegs[0].bookingAirline || effectiveAirline || null)
+    : (input.bookingAirline || effectiveAirline || null);
+
+  let baselinePrice = input.baselinePrice ?? null;
+  if ((!baselinePrice || baselinePrice <= 0) && input.purchasePrice && input.purchasePrice > 0) {
+    baselinePrice = input.purchasePrice;
+  }
+
+  let settings = settingsDb.get();
+  const defaultCurrency = (settings.currency || 'USD').trim();
+  const todayStr = getTodayDateString(settings.timezone);
+  if (input.departureDate < todayStr) {
+    throw new FlightServiceError(400, 'bad_request', 'Departure date cannot be in the past.');
+  }
+
+  const isBooked = Boolean((input.purchasePrice && input.purchasePrice > 0) || input.pnr);
+  const initialStatus: FlightStatus =
+    input.status === 'Paused'
+      ? 'Paused'
+      : input.status === 'Booked'
+      ? 'Booked'
+      : input.status === 'Watching'
+      ? 'Watching'
+      : isBooked
+      ? 'Booked'
+      : 'Watching';
+
+  const isPointsFlight = isFlightPointsCurrency(input.currency, settings);
+
+  // 1. Manual or Points flights bypass automated searches
+  if (isPointsFlight || input.isManual === 1) {
+    if (input.searchMode === 'Route' || !effectiveAirline || !effectiveFlightNumber) {
+      throw new FlightServiceError(
+        400,
+        'bad_request',
+        'Manual and Points tracking require a specific flight (Carrier and Flight Number). Add additional route flights in Price History.'
+      );
+    }
+
+    const initialAmount = isBooked ? (input.purchasePrice || 0) : (baselinePrice || 0);
+    const manualNextCheckAt = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString();
+    const { taxesAmount, taxesCurrency } = normalizePointsTaxes({
+      isPoints: isPointsFlight,
+      isBooked,
+      incomingAmount: input.taxesAmount,
+      incomingCurrency: input.taxesCurrency,
+      defaultCurrency,
+    });
+
+    const newFlightId = db.transaction(() => {
+      const id = flightDb.create({
+        ...input,
+        origin: effectiveOrigin,
+        destination: effectiveDestination,
+        airline: effectiveAirline,
+        bookingAirline: effectiveBookingAirline,
+        flightNumber: effectiveFlightNumber,
+        legs: serializedLegs,
+        cabinClass: input.cabinClass,
+        fareTier: input.fareTier,
+        baselinePrice: initialAmount,
+        purchasePrice: input.purchasePrice ?? null,
+        minDropDollar: input.minDropDollar ?? null,
+        minDropPercent: input.minDropPercent ?? null,
+        maxStops: input.maxStops ?? null,
+        currentPrice: initialAmount,
+        currency: input.currency,
+        taxesAmount,
+        taxesCurrency,
+        disableNotifications: input.disableNotifications ?? 0,
+        priceTrackingDirection: input.priceTrackingDirection || 'drop',
+        status: 'Paused',
+        isManual: 1,
+        monitorRouteAlternatives: 0,
+        nextCheckAt: manualNextCheckAt,
+      });
+
+      if (isBooked && input.purchasePrice && input.purchasePrice > 0) {
+        historyDb.insert(id, input.purchasePrice, 'Booked', {
+          airline: effectiveAirline || null,
+          flightNumber: effectiveFlightNumber || null,
+          metadata: JSON.stringify({
+            milestone: isPointsFlight ? 'Purchased Flight (Points)' : 'Purchased Flight (Manual)',
+            pnr: input.pnr || null,
+            taxesAmount,
+            taxesCurrency,
+          }),
+          sourceUsed: 'Price Paid',
+        });
+      } else {
+        historyDb.insert(id, initialAmount, 'Success', {
+          airline: effectiveAirline || null,
+          flightNumber: effectiveFlightNumber || null,
+          metadata: JSON.stringify({
+            milestone: isPointsFlight ? 'Initial Baseline (Points)' : 'Initial Baseline (Manual)',
+          }),
+          sourceUsed: 'manual',
+        });
+      }
+
+      return id;
+    })();
+
+    return {
+      flight: flightDb.getById(newFlightId)!,
+      initialCheckExecuted: false,
+      providerUsed: null,
+    };
+  }
+
+  // 2. Automated flight without immediate live check
+  if (!runInitialCheck) {
+    if (!baselinePrice || baselinePrice <= 0) {
+      throw new FlightServiceError(
+        400,
+        'bad_request',
+        'baselinePrice or purchasePrice is required when runInitialCheck is false.'
+      );
+    }
+
+    const isRouteMode = input.searchMode === 'Route';
+    const finalAirline = effectiveAirline || '';
+    const finalBookingAirline = effectiveBookingAirline || finalAirline || null;
+    const finalFlightNumber = isRouteMode ? null : (effectiveFlightNumber || null);
+    const resolvedBaseline = baselinePrice;
+
+    const newFlightId = db.transaction(() => {
+      const id = flightDb.create({
+        ...input,
+        origin: effectiveOrigin,
+        destination: effectiveDestination,
+        airline: finalAirline,
+        bookingAirline: finalBookingAirline,
+        flightNumber: finalFlightNumber,
+        legs: serializedLegs,
+        cabinClass: input.cabinClass,
+        fareTier: input.fareTier,
+        baselinePrice: resolvedBaseline,
+        purchasePrice: input.purchasePrice ?? null,
+        minDropDollar: input.minDropDollar ?? null,
+        minDropPercent: input.minDropPercent ?? null,
+        maxStops: input.maxStops ?? null,
+        taxesAmount: null,
+        taxesCurrency: null,
+        disableNotifications: input.disableNotifications ?? 0,
+        priceTrackingDirection: input.priceTrackingDirection || 'drop',
+        monitorRouteAlternatives: input.monitorRouteAlternatives ?? 0,
+        maxLayoverMinutes: input.maxLayoverMinutes ?? null,
+        excludedConnectingAirports: input.excludedConnectingAirports ?? null,
+        maxTotalDurationMinutes: input.maxTotalDurationMinutes ?? null,
+        includedAlliances: input.includedAlliances ?? null,
+        excludedAlliances: input.excludedAlliances ?? null,
+        currentPrice: resolvedBaseline,
+        status: initialStatus,
+        nextCheckAt: new Date().toISOString(),
+      });
+
+      if (isBooked && input.purchasePrice && input.purchasePrice > 0) {
+        historyDb.insert(id, input.purchasePrice, 'Booked', {
+          airline: finalAirline || null,
+          flightNumber: finalFlightNumber,
+          metadata: JSON.stringify({
+            milestone: 'Purchased Flight',
+            pnr: input.pnr || null,
+          }),
+          sourceUsed: 'Price Paid',
+        });
+      }
+
+      return id;
+    })();
+
+    return {
+      flight: flightDb.getById(newFlightId)!,
+      initialCheckExecuted: false,
+      providerUsed: null,
+    };
+  }
+
+  // 3. Automated flight with immediate live price discovery
+  settings = checkAndResetQuota(settings);
+  const dsStatus = getDataSourceStatus(settings);
+  if (!dsStatus.available) {
+    throw new FlightServiceError(
+      400,
+      'bad_request',
+      dsStatus.reason || 'No active data sources available. Enable Manual Mode or configure an active data source in Settings.'
+    );
+  }
+
+  let initialAirline = effectiveAirline || null;
+  let initialFlightNumber = effectiveFlightNumber || null;
+  let initialDepartureTime: string | null = input.departureTime || null;
+  let initialArrivalTime: string | null = input.arrivalTime || null;
+  let initialArrivalDayOffset: number | null = input.arrivalDayOffset ?? null;
+  let initialMetadata: string | null = null;
+  let initialSourceUsed: string | null = null;
+  let liveSearchResultPrice: number | null = null;
+
+  const probeFlight: Flight = {
+    id: 0,
+    searchMode: input.searchMode,
+    origin: effectiveOrigin,
+    destination: effectiveDestination,
+    departureDate: input.departureDate,
+    airline: effectiveAirline || '',
+    flightNumber: effectiveFlightNumber || null,
+    legs: serializedLegs,
+    includedAirlines: input.includedAirlines || null,
+    excludedAirlines: input.excludedAirlines || null,
+    fareTier: input.fareTier,
+    cabinClass: input.cabinClass,
+    baselinePrice: 0,
+    purchasePrice: input.purchasePrice ?? null,
+    targetPrice: input.targetPrice ?? null,
+    currentPrice: 0,
+    minDropDollar: input.minDropDollar ?? null,
+    minDropPercent: input.minDropPercent ?? null,
+    status: initialStatus,
+    earliestDeparture: input.earliestDeparture || null,
+    latestDeparture: input.latestDeparture || null,
+    noRedeye: input.noRedeye ?? 0,
+    priceTrackingDirection: input.priceTrackingDirection || 'drop',
+    minIncreaseDollar: input.minIncreaseDollar ?? null,
+    minIncreasePercent: input.minIncreasePercent ?? null,
+    maxStops: input.maxStops ?? null,
+    monitorRouteAlternatives: input.monitorRouteAlternatives ?? 0,
+    bookingDate: input.bookingDate ?? null,
+    isManual: input.isManual ?? 0,
+    maxLayoverMinutes: input.maxLayoverMinutes ?? null,
+    excludedConnectingAirports: input.excludedConnectingAirports ?? null,
+    maxTotalDurationMinutes: input.maxTotalDurationMinutes ?? null,
+    includedAlliances: input.includedAlliances ?? null,
+    excludedAlliances: input.excludedAlliances ?? null,
+    nextCheckAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    disableNotifications: input.disableNotifications ?? 0,
+  };
+
+  const searchResult = await executeSearchStrategy(probeFlight, settings);
+
+  if (searchResult.status === 'Success' && searchResult.price !== null) {
+    liveSearchResultPrice = searchResult.price;
+    if (!baselinePrice || baselinePrice <= 0) {
+      baselinePrice = isBooked ? input.purchasePrice! : searchResult.price;
+    }
+    initialAirline = searchResult.leadingAirline || initialAirline;
+    initialFlightNumber = searchResult.leadingFlightNumber || initialFlightNumber;
+    initialDepartureTime = searchResult.matchedDepartureTime || initialDepartureTime;
+    initialArrivalTime = searchResult.matchedArrivalTime || initialArrivalTime;
+    initialArrivalDayOffset = searchResult.matchedArrivalDayOffset ?? initialArrivalDayOffset;
+    initialMetadata = searchResult.itineraries ? JSON.stringify(searchResult.itineraries) : null;
+    initialSourceUsed = searchResult.sourceUsed || null;
+
+    if (searchResult.sourceUsed) {
+      settingsDb.incrementApiUsage(searchResult.sourceUsed);
+    }
+  } else if (!isBooked) {
+    const errorMsg =
+      searchResult.status === 'SoldOut'
+        ? 'No flights found for this route and date across active data sources. Please verify airport codes or try another date.'
+        : searchResult.status === 'RateLimited'
+        ? 'Active data sources are currently rate-limited. Please wait a few moments or configure an alternative provider in Settings.'
+        : `Live fare lookup failed across all active data sources (${searchResult.status}). Please verify the route, carrier, and date, or check provider credentials in Settings.`;
+
+    throw new FlightServiceError(400, 'bad_request', errorMsg);
+  } else if (!baselinePrice || baselinePrice <= 0) {
+    baselinePrice = input.purchasePrice!;
+  }
+
+  const resolvedBaseline = baselinePrice!;
+  const currentPrice = liveSearchResultPrice ?? resolvedBaseline;
+  const isRouteMode = input.searchMode === 'Route';
+  const finalAirline = isRouteMode ? (effectiveAirline || '') : (effectiveAirline || initialAirline || '');
+  const finalBookingAirline = effectiveBookingAirline || finalAirline || null;
+  const finalFlightNumber = isRouteMode ? null : (effectiveFlightNumber || initialFlightNumber);
+
+  settings = settingsDb.get();
+  const nextCheckAt = calculateNextCheck(
+    {
+      ...probeFlight,
+      baselinePrice: resolvedBaseline,
+      currentPrice,
+      airline: finalAirline,
+      flightNumber: finalFlightNumber,
+      legs: serializedLegs,
+    },
+    settings
+  );
+
+  const newFlightId = db.transaction(() => {
+    const id = flightDb.create({
+      ...input,
+      origin: effectiveOrigin,
+      destination: effectiveDestination,
+      departureTime: initialDepartureTime,
+      arrivalTime: initialArrivalTime,
+      arrivalDayOffset: initialArrivalDayOffset,
+      airline: finalAirline,
+      bookingAirline: finalBookingAirline,
+      flightNumber: finalFlightNumber,
+      legs: serializedLegs,
+      cabinClass: input.cabinClass,
+      fareTier: input.fareTier,
+      baselinePrice: resolvedBaseline,
+      purchasePrice: input.purchasePrice ?? null,
+      minDropDollar: input.minDropDollar ?? null,
+      minDropPercent: input.minDropPercent ?? null,
+      maxStops: input.maxStops ?? null,
+      taxesAmount: null,
+      taxesCurrency: null,
+      disableNotifications: input.disableNotifications ?? 0,
+      priceTrackingDirection: input.priceTrackingDirection || 'drop',
+      monitorRouteAlternatives: input.monitorRouteAlternatives ?? 0,
+      maxLayoverMinutes: input.maxLayoverMinutes ?? null,
+      excludedConnectingAirports: input.excludedConnectingAirports ?? null,
+      maxTotalDurationMinutes: input.maxTotalDurationMinutes ?? null,
+      includedAlliances: input.includedAlliances ?? null,
+      excludedAlliances: input.excludedAlliances ?? null,
+      currentPrice,
+      status: initialStatus,
+      nextCheckAt,
+    });
+
+    if (isBooked && input.purchasePrice && input.purchasePrice > 0) {
+      historyDb.insert(id, input.purchasePrice, 'Booked', {
+        airline: effectiveAirline || initialAirline,
+        flightNumber: effectiveFlightNumber || initialFlightNumber,
+        metadata: JSON.stringify({ milestone: 'Purchased Flight', pnr: input.pnr || null }),
+        sourceUsed: 'Price Paid',
+      });
+    }
+
+    if (liveSearchResultPrice !== null) {
+      historyDb.insert(id, liveSearchResultPrice, 'Success', {
+        airline: initialAirline,
+        flightNumber: initialFlightNumber,
+        metadata: initialMetadata,
+        sourceUsed: initialSourceUsed,
+      });
+    } else if (!isBooked) {
+      historyDb.insert(id, resolvedBaseline, 'Success', {
+        airline: initialAirline,
+        flightNumber: initialFlightNumber,
+        metadata: initialMetadata,
+        sourceUsed: initialSourceUsed,
+      });
+    }
+
+    return id;
+  })();
+
+  return {
+    flight: flightDb.getById(newFlightId)!,
+    initialCheckExecuted: true,
+    providerUsed: initialSourceUsed,
+  };
+}

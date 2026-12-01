@@ -2,7 +2,7 @@
 
 import { Flight, PriceHistory, Settings } from '@/types';
 import { Layers } from 'lucide-react';
-import PriceChart from '../PriceChart';
+import PriceChart from '../priceChart/PriceChart';
 
 interface Props {
   flight: Flight;

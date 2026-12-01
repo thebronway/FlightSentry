@@ -4,7 +4,7 @@ import { Fragment } from 'react';
 import { ArrowRight, Pencil } from 'lucide-react';
 import { RouteItinerary, RouteSegment, TrackedFlightLeg } from '@/types';
 import { formatCurrency } from '@/utils/format';
-import { cleanDisplayTime } from '@/utils/airline';
+import { cleanDisplayTime } from '@/utils/scheduleTime';
 import { normalizeSingleTrackedLeg, getLayoverAirports } from '@/utils/flightLegs';
 import AirlineBadge from '../common/AirlineBadge';
 

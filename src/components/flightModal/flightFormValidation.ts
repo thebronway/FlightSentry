@@ -1,0 +1,278 @@
+import { Flight, SearchMode, Settings } from '@/types';
+import { isValidAirlineCode } from '@/utils/airline';
+import { isMetroCode } from '@/utils/coLocations';
+import { getTodayDateString } from '@/utils/date';
+import { serializeFlightLegs } from '@/utils/flightLegs';
+import type { DataSourceStatusResult } from '@/utils/dataSourceStatus';
+import type { DetectedRouteCandidate } from '@/hooks/useRouteLookup';
+import { FlightFormState, resolveCarrierInput } from './formDefaults';
+
+export function validateFlightForm(params: {
+  formData: FlightFormState;
+  draftAirline: string;
+  draftBookingAirline: string;
+  initialFlight?: Flight | null;
+  defaultSettings: Settings | null;
+  isPointsFlight: boolean;
+  dsStatus: DataSourceStatusResult;
+  detectedRoute: DetectedRouteCandidate | null;
+}): string | null {
+  const {
+    formData,
+    draftAirline,
+    draftBookingAirline,
+    initialFlight,
+    defaultSettings,
+    isPointsFlight,
+    dsStatus,
+    detectedRoute,
+  } = params;
+
+  const todayStr = getTodayDateString(defaultSettings?.timezone);
+
+  if (formData.departureDate < todayStr) {
+    return 'Departure date cannot be in the past. Please select today or a future date.';
+  }
+
+  const hasLayoverLegs = formData.trackingType !== 'route_watch' && formData.legs.length >= 2;
+  if (hasLayoverLegs) {
+    for (let i = 0; i < formData.legs.length; i++) {
+      const leg = formData.legs[i];
+      const legLabel = `Leg ${i + 1}`;
+      if (!isValidAirlineCode(leg.airline)) {
+        return `${legLabel}: Carrier must be a valid 2-character IATA airline code (e.g. DL, B6).`;
+      }
+      if (!leg.flightNumber || !/^\d+$/.test(leg.flightNumber.trim())) {
+        return `${legLabel}: Numeric flight number is required.`;
+      }
+      if (!/^[A-Z]{3}$/.test(leg.origin) || isMetroCode(leg.origin)) {
+        return `${legLabel}: Origin must be a single 3-letter IATA airport code.`;
+      }
+      if (!/^[A-Z]{3}$/.test(leg.destination) || isMetroCode(leg.destination)) {
+        return `${legLabel}: Destination must be a single 3-letter IATA airport code.`;
+      }
+      if (leg.origin === leg.destination) {
+        return `${legLabel}: Origin and destination airports must be different.`;
+      }
+    }
+    if (formData.legs[0].origin === formData.legs[formData.legs.length - 1].destination) {
+      return 'Initial origin and final destination airports must be different.';
+    }
+  }
+
+  const resolvedPrimaryAirline = resolveCarrierInput(formData.airline, draftAirline);
+  const resolvedPrimaryBookingAirline = resolveCarrierInput(formData.bookingAirline, draftBookingAirline);
+
+  if (formData.trackingType === 'route_watch') {
+    if (!formData.origin.trim() || !formData.destination.trim()) {
+      return 'Origin and destination airport codes are required for route watching.';
+    }
+  } else if (formData.trackingType === 'flight_watch') {
+    if (!hasLayoverLegs) {
+      if (!resolvedPrimaryAirline || !formData.flightNumber.trim()) {
+        return 'Carrier and flight number are required to watch a specific flight.';
+      }
+      if (!isValidAirlineCode(resolvedPrimaryAirline)) {
+        return "Carrier must be a valid 2-character IATA airline code (e.g. DL, B6, 9W) and cannot be 'XX' or 'UN'.";
+      }
+    }
+    if (resolvedPrimaryBookingAirline && !isValidAirlineCode(resolvedPrimaryBookingAirline)) {
+      return "Booking Carrier must be a valid 2-character IATA airline code (e.g. DL, B6, 9W) and cannot be 'XX' or 'UN'.";
+    }
+    if (!hasLayoverLegs && formData.showRouteDetails && (!formData.origin.trim() || !formData.destination.trim())) {
+      return 'Please enter Origin and Destination airports, or uncheck route details to auto-detect.';
+    }
+    if (!hasLayoverLegs && !formData.origin.trim() && !detectedRoute?.origin) {
+      return 'Origin airport is required. Please check "Specify Route Details" or ensure carrier and flight number are valid.';
+    }
+  } else if (formData.trackingType === 'flight_booked') {
+    if (!hasLayoverLegs) {
+      if (!resolvedPrimaryAirline || !formData.flightNumber.trim()) {
+        return 'Carrier and flight number are required for booked flights.';
+      }
+      if (!isValidAirlineCode(resolvedPrimaryAirline)) {
+        return "Carrier must be a valid 2-character IATA airline code (e.g. DL, B6, 9W) and cannot be 'XX' or 'UN'.";
+      }
+    }
+    if (resolvedPrimaryBookingAirline && !isValidAirlineCode(resolvedPrimaryBookingAirline)) {
+      return "Booking Carrier must be a valid 2-character IATA airline code (e.g. DL, B6, 9W) and cannot be 'XX' or 'UN'.";
+    }
+    if (!formData.purchasePrice.trim() || parseFloat(formData.purchasePrice) <= 0) {
+      return 'Please enter the purchase price or points paid for this flight.';
+    }
+    if (!formData.bookingDate) {
+      return 'Booking date is required.';
+    }
+    if (formData.bookingDate > todayStr) {
+      return 'Booking date cannot be in the future.';
+    }
+    if (!hasLayoverLegs && formData.showRouteDetails && (!formData.origin.trim() || !formData.destination.trim())) {
+      return 'Please enter Origin and Destination airports, or uncheck route details to auto-detect.';
+    }
+    if (!hasLayoverLegs && !formData.origin.trim() && !detectedRoute?.origin) {
+      return 'Origin airport is required. Please check "Specify Route Details" or ensure carrier and flight number are valid.';
+    }
+  }
+
+  if (formData.trackingType !== 'route_watch' && !formData.monitorRouteAlternatives) {
+    const trimmedOrigin = formData.origin.trim().toUpperCase();
+    const trimmedDest = formData.destination.trim().toUpperCase();
+    if (trimmedOrigin && (!/^[A-Z]{3}$/.test(trimmedOrigin) || isMetroCode(trimmedOrigin))) {
+      return 'Origin must be a single 3-letter IATA airport code in Flight mode (enable "Also Monitor Route Alternatives" for co-location clusters).';
+    }
+    if (trimmedDest && (!/^[A-Z]{3}$/.test(trimmedDest) || isMetroCode(trimmedDest))) {
+      return 'Destination must be a single 3-letter IATA airport code in Flight mode (enable "Also Monitor Route Alternatives" for co-location clusters).';
+    }
+  }
+
+  if (!initialFlight && !dsStatus.available && !isPointsFlight && !formData.isManual) {
+    return `${dsStatus.reason || 'No active data sources available.'} Enable Manual Tracking Mode, switch to Points / Miles, or activate a data source in Settings.`;
+  }
+
+  if (
+    isPointsFlight &&
+    formData.trackingType === 'flight_booked' &&
+    formData.taxesAmount.trim() !== ''
+  ) {
+    const rawTaxes = parseFloat(formData.taxesAmount);
+    if (Number.isNaN(rawTaxes) || rawTaxes < 0) {
+      return 'Taxes & fees must be zero or a positive amount.';
+    }
+  }
+
+  return null;
+}
+
+export function buildFlightPayload(params: {
+  formData: FlightFormState;
+  draftAirline: string;
+  draftBookingAirline: string;
+  defaultSettings: Settings | null;
+  isPointsFlight: boolean;
+  detectedRoute: DetectedRouteCandidate | null;
+}) {
+  const { formData, draftAirline, draftBookingAirline, defaultSettings, isPointsFlight, detectedRoute } = params;
+  const isAutomatedDisabled = isPointsFlight || formData.isManual || formData.pauseTracking;
+
+  const scheduleOverride =
+    !isAutomatedDisabled &&
+    (formData.overrideFarOut !== '' || formData.overrideStandard !== '' || formData.overrideFinalStretch !== '')
+      ? JSON.stringify({
+          farOut: formData.overrideFarOut !== '' ? parseInt(formData.overrideFarOut, 10) : undefined,
+          standard: formData.overrideStandard !== '' ? parseInt(formData.overrideStandard, 10) : undefined,
+          finalStretch:
+            formData.overrideFinalStretch !== '' ? parseInt(formData.overrideFinalStretch, 10) : undefined,
+        })
+      : null;
+
+  const parsedPurchase = formData.purchasePrice ? parseFloat(formData.purchasePrice) : null;
+  const rawTaxes =
+    isPointsFlight && formData.trackingType === 'flight_booked' && formData.taxesAmount.trim() !== ''
+      ? parseFloat(formData.taxesAmount)
+      : null;
+  const normalizedTaxesAmount = rawTaxes !== null && !Number.isNaN(rawTaxes) && rawTaxes > 0 ? rawTaxes : null;
+  const normalizedTaxesCurrency = normalizedTaxesAmount
+    ? (defaultSettings?.currency || 'USD').trim().toUpperCase()
+    : null;
+
+  let parsedBaseline = formData.baselinePrice ? parseFloat(formData.baselinePrice) : null;
+  if (!parsedBaseline && parsedPurchase) {
+    parsedBaseline = parsedPurchase;
+  }
+
+  const effectiveSearchModeVal: SearchMode = formData.trackingType === 'route_watch' ? 'Route' : 'FlightNumber';
+  const serializedLegs =
+    effectiveSearchModeVal === 'FlightNumber' && formData.legs.length >= 2
+      ? serializeFlightLegs(formData.legs)
+      : null;
+
+  const effectiveOrigin = serializedLegs
+    ? formData.legs[0].origin.toUpperCase()
+    : (formData.origin.trim() || detectedRoute?.origin || '').toUpperCase();
+  const effectiveDest = serializedLegs
+    ? formData.legs[formData.legs.length - 1].destination.toUpperCase()
+    : (formData.destination.trim() || detectedRoute?.destination || '').toUpperCase();
+
+  const resolvedPrimaryAirline = resolveCarrierInput(formData.airline, draftAirline);
+  const resolvedPrimaryBookingAirline = resolveCarrierInput(formData.bookingAirline, draftBookingAirline);
+
+  const cleanAirline = serializedLegs
+    ? formData.legs[0].airline.trim().toUpperCase()
+    : resolvedPrimaryAirline || '';
+  const cleanBookingAirline = resolvedPrimaryBookingAirline || '';
+  const cleanFlightNum = serializedLegs
+    ? formData.legs[0].flightNumber.trim()
+    : effectiveSearchModeVal === 'FlightNumber' && formData.flightNumber.trim()
+    ? formData.flightNumber.trim()
+    : null;
+
+  return {
+    isAutomatedDisabled,
+    effectiveOrigin,
+    effectiveDest,
+    cleanAirline,
+    cleanFlightNum,
+    payload: {
+      searchMode: effectiveSearchModeVal,
+      origin: effectiveOrigin,
+      destination: effectiveDest,
+      airline: cleanAirline,
+      bookingAirline: cleanBookingAirline || cleanAirline || null,
+      flightNumber: cleanFlightNum,
+      legs: serializedLegs,
+      includedAirlines: formData.includedAirlines ? formData.includedAirlines.trim().toUpperCase() : null,
+      excludedAirlines: formData.excludedAirlines ? formData.excludedAirlines.trim().toUpperCase() : null,
+      departureDate: formData.departureDate,
+      departureTime: formData.departureTime ? formData.departureTime.trim() : null,
+      arrivalTime: formData.arrivalTime ? formData.arrivalTime.trim() : null,
+      arrivalDayOffset: formData.arrivalTime ? (formData.arrivalDayOffset || 0) : 0,
+      bookingDate: formData.trackingType === 'flight_booked' ? formData.bookingDate : null,
+      isManual: isPointsFlight || formData.isManual ? 1 : 0,
+      fareTier: formData.fareTier,
+      cabinClass: formData.cabinClass,
+      baselinePrice: parsedBaseline,
+      purchasePrice: parsedPurchase,
+      currency: formData.currency || defaultSettings?.currency || 'USD',
+      taxesAmount: normalizedTaxesAmount,
+      taxesCurrency: normalizedTaxesCurrency,
+      minDropDollar: formData.minDropDollar ? parseFloat(formData.minDropDollar) : null,
+      minDropPercent: formData.minDropPercent ? parseFloat(formData.minDropPercent) : null,
+      pnr: formData.pnr ? formData.pnr.trim().toUpperCase() : null,
+      notes: formData.notes ? formData.notes.trim() : null,
+      status: isAutomatedDisabled
+        ? 'Paused'
+        : formData.trackingType === 'flight_booked'
+        ? 'Booked'
+        : 'Watching',
+      disableNotifications: isPointsFlight || formData.isManual || formData.disableNotifications ? 1 : 0,
+      scheduleOverride,
+      earliestDeparture: formData.earliestDeparture ? formData.earliestDeparture.trim() : null,
+      latestDeparture: formData.latestDeparture ? formData.latestDeparture.trim() : null,
+      noRedeye: formData.noRedeye ? 1 : 0,
+      maxStops: formData.maxStops !== null && formData.maxStops !== undefined ? formData.maxStops : null,
+      priceTrackingDirection:
+        formData.trackingType === 'flight_booked' ? 'drop' : formData.priceTrackingDirection,
+      minIncreaseDollar: formData.minIncreaseDollar ? parseFloat(formData.minIncreaseDollar) : null,
+      minIncreasePercent: formData.minIncreasePercent ? parseFloat(formData.minIncreasePercent) : null,
+      monitorRouteAlternatives:
+        effectiveSearchModeVal === 'FlightNumber' && !isAutomatedDisabled
+          ? formData.monitorRouteAlternatives
+            ? 1
+            : 0
+          : 0,
+      maxLayoverMinutes:
+        formData.maxLayoverMinutes !== null && formData.maxLayoverMinutes !== undefined
+          ? formData.maxLayoverMinutes
+          : null,
+      excludedConnectingAirports: formData.excludedConnectingAirports
+        ? formData.excludedConnectingAirports.trim().toUpperCase()
+        : null,
+      maxTotalDurationMinutes:
+        formData.maxTotalDurationMinutes !== null && formData.maxTotalDurationMinutes !== undefined
+          ? formData.maxTotalDurationMinutes
+          : null,
+      includedAlliances: formData.includedAlliances ? formData.includedAlliances.trim().toUpperCase() : null,
+      excludedAlliances: formData.excludedAlliances ? formData.excludedAlliances.trim().toUpperCase() : null,
+    },
+  };
+}

@@ -1,7 +1,7 @@
 import './globals.css';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
-import SystemBanners from '@/components/SystemBanners';
+import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
+import SystemBanners from '@/components/layout/SystemBanners';
 import SearchProgressPopup from '@/components/common/SearchProgressPopup';
 import { getServerAuthSnapshot } from '@/services/auth/serverSession';
 import { getUpdateBannerStatus } from '@/services/githubSync';

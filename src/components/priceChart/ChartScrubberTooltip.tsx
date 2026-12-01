@@ -5,7 +5,8 @@ import { PriceHistory, TimeFormat } from '@/types';
 import { CarrierCheckSummary, StopPriceBreakdown } from './types';
 import { formatCurrency } from '@/utils/format';
 import { formatShortDateInTimezone, formatTimeInTimezone } from '@/utils/date';
-import { getAirlineColor, getAirlineName, formatScheduleTime } from '@/utils/airline';
+import { getAirlineColor, getAirlineName } from '@/utils/airline';
+import { formatScheduleTime } from '@/utils/scheduleTime';
 import { ArrowRight, X } from 'lucide-react';
 
 interface Props {

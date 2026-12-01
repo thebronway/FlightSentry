@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Globe, Github, Coffee, BookOpen, ExternalLink, RefreshCw, ArrowUpCircle, Container } from 'lucide-react';
 import packageInfo from '../../../../package.json';
 import { UpdateBannerStatus } from '@/types';
-import { UPDATES_CHANGED_EVENT } from '@/components/SystemBanners';
+import { UPDATES_CHANGED_EVENT } from '@/components/layout/SystemBanners';
 import VersionPill from '@/components/common/VersionPill';
 import SettingsCard from '../shared/SettingsCard';
 

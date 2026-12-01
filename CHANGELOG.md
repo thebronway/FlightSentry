@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-01*  
-*Current Version: v1.0.9*
+*Current Version: v1.0.10*
 
 ## Changelog
+
+### Release v1.0.10
+- Extracted a shared `src/services/flights/` domain service layer with atomic SQLite transactions, refactored internal `/api/flights/*`, `/api/history/*`, and public `/api/v1/flights/*` routes into thin controllers, and deleted dead `api/flights/lookup/route.ts` and orphaned `dashboard/flights/edit/page.tsx`.
+- Split `openApiSpec.ts` into domain modules under `src/services/publicApi/spec/` and derived `/api-docs` (`ApiReferenceViewer.tsx`) directly from the OpenAPI spec as a single source of truth.
+- Decomposed monolithic utilities (`src/utils/validation/`, `loyaltyPrograms.ts`, `scheduleTime.ts`, `dataSourceStatus.ts`), Email Scanner services (`envelopeUnwrapper.ts`, `eventCorrelator.ts`, `appliers/*`), and UI components (`FlightModal`, `CarrierBreakdownTable`, `PriceChart`), removed `routeIntelligence.ts` shim and dead exports, and organized root files in `src/services/providers/` and `src/components/`.
+- Disabled active example banners in `.github/announcements.json`, cleaned up duplicate headers in `CHANGELOG.md`, and updated `README.md`.
 
 ### Release v1.0.9
 - Added Google Flights deep links via `buildGoogleFlightsUrl()` to `/api-test` (`ApiTestWorkspace.tsx` and `ParityComparisonPanel.tsx`) for the active query and individual physical airport pairs, aligned provider readiness badges onto line 2, and displayed all connecting segment flight numbers and layover airports.
@@ -57,14 +63,10 @@
 - Matched points emails to configured airline loyalty programs with `PTS` fallback, defaulted manual points flights to `PTS`, and aligned the overnight `+1` badge across card and condensed views.
 
 ### Release v1.0.1
-
-### Release v1.0.1
 - Preloaded session and passkey state on the server (`serverSession.ts`) and persisted login redirect state to eliminate Navbar and `/login` layout shifts.
 - Added `departureTime`, `arrivalTime`, and `arrivalDayOffset` tracking synced from live provider checks, Email Scanner events, and collapsible manual inputs in `FlightModal`.
 - Added a 12-hour (`AM/PM`) vs. 24-hour time format setting in **Settings → General** and displayed flight times with next-day (`+1`) indicators across cards, condensed views, History modal, and `/api/v1/flights`.
 - Added `scripts/export-openapi.ts` (`npm run openapi:export`) and `.github/workflows/export-openapi.yml` to export and auto-commit `docs/openapi.json` on `main`.
-
-### Release v1.0.0
 
 ### Release v1.0.0
 - Restricted heuristic email scanning to recognized US/international airline and OTA domains and added self-loop protection for FlightSentry alert emails.
@@ -194,8 +196,6 @@
 - Added dismissible top update banner with **Dismiss for 24 hrs** and **Dismiss forever** persistence per version.
 - Added dismissible announcement banners with `info` and `warning` styling, `expiresAt` and `maxVersion` filtering, inline `SafeRichText` rendering, and 5-minute visibility-aware polling.
 - Added `.github/announcements.json` with inactive example entries covering warning and informational configurations.
-
-### Release v0.8.1
 
 ### Release v0.8.1
 - Restricted manual Origin and Destination overrides in Watching Flight and Booked Flight modes to single 3-letter IATA airport codes on both client and Zod schema validation, limiting co-location clusters to Watching Route and Route Alternatives.

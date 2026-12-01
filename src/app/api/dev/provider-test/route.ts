@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isApiTesterEnabled } from '@/utils/devGate';
 import { devProviderTestSchema } from '@/utils/validation';
-import { runDevProviderComparison } from '@/services/devApiTester';
-import { redactScraperSecrets } from '@/services/openFareScraper';
+import { runDevProviderComparison } from '@/services/providers/devApiTester';
+import { redactScraperSecrets } from '@/services/providers/openFareScraper';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 
 export const dynamic = 'force-dynamic';

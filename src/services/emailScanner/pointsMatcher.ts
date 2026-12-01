@@ -1,4 +1,5 @@
-import { getAirlineName, LOYALTY_PROGRAMS } from '../../utils/airline';
+import { getAirlineName } from '../../utils/airline';
+import { LOYALTY_PROGRAMS } from '../../utils/loyaltyPrograms';
 
 function getCarrierLoyaltyKeywords(upperCarrier: string): string[] {
   const keywords = new Set<string>();

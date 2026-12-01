@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { getCoLocationInfo } from '@/utils/coLocations';
-import { resolveLoyaltyProgram, expandAlliancesToAirlines, resolveAllianceKey } from '@/utils/airlineThemes';
+import { expandAlliancesToAirlines, resolveAllianceKey } from '@/utils/airlineThemes';
+import { resolveLoyaltyProgram } from '@/utils/loyaltyPrograms';
 import { normalizeAirlineCode, isValidAirlineCode } from '@/utils/airline';
 import AirlineTagInput from '../common/AirlineTagInput';
 import RouteCorridorCoLocationSection from './RouteCorridorCoLocationSection';

@@ -2,11 +2,11 @@
 
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, AlertTriangle, Info, Filter, Layers } from 'lucide-react';
-import { DataSourceProvider } from '@/services/datasource';
-import { DevProviderTestItemResult, DevProviderTestResponse } from '@/services/devApiTester';
-import { ParityField, ProviderParityReport } from '@/services/providerParity';
+import { DataSourceProvider } from '@/services/providers/datasource';
+import { DevProviderTestItemResult, DevProviderTestResponse } from '@/services/providers/devApiTester';
+import { ParityField, ProviderParityReport } from '@/services/providers/providerParity';
 import AirlineBadge from '@/components/common/AirlineBadge';
-import GoogleIcon from '@/components/GoogleIcon';
+import GoogleIcon from '@/components/common/GoogleIcon';
 import { buildGoogleFlightsUrl } from '@/utils/googleFlightsUrl';
 import { formatCurrency } from '@/utils/format';
 

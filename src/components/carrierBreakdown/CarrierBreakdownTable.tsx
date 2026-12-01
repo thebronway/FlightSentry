@@ -1,0 +1,117 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { PriceHistory, Flight } from '@/types';
+import { computeCarrierMatrix } from '@/utils/routeIntelligence';
+import CarrierBreakdownMobileCards, { CarrierSortField, CarrierSortOrder } from './CarrierBreakdownMobileCards';
+import CarrierBreakdownDesktopTable from './CarrierBreakdownDesktopTable';
+
+interface Props {
+  history: PriceHistory[];
+  flight?: Flight | null;
+}
+
+export default function CarrierBreakdownTable({ history, flight }: Props) {
+  const defaultRoute = flight?.origin && flight?.destination ? `${flight.origin} → ${flight.destination}` : undefined;
+  const rows = useMemo(() => computeCarrierMatrix(history, defaultRoute), [history, defaultRoute]);
+  const [expandedAirlines, setExpandedAirlines] = useState<Record<string, boolean>>({});
+  const [allExpanded, setAllExpanded] = useState(false);
+  const [sortField, setSortField] = useState<CarrierSortField>('price');
+  const [sortOrder, setSortOrder] = useState<CarrierSortOrder>('asc');
+
+  const toggleExpand = (carrierCode: string) => {
+    setExpandedAirlines((prev) => ({
+      ...prev,
+      [carrierCode]: !prev[carrierCode],
+    }));
+  };
+
+  const toggleExpandAll = () => {
+    const nextState = !allExpanded;
+    setAllExpanded(nextState);
+    const updated: Record<string, boolean> = {};
+    rows.forEach((r) => {
+      updated[r.airline] = nextState;
+    });
+    setExpandedAirlines(updated);
+  };
+
+  const handleSort = (field: CarrierSortField) => {
+    if (sortField === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortOrder('asc');
+    }
+  };
+
+  const sortedRows = useMemo(() => {
+    const list = [...rows];
+    if (sortField === 'airline') {
+      return list.sort((a, b) =>
+        sortOrder === 'asc'
+          ? a.airline.localeCompare(b.airline)
+          : b.airline.localeCompare(a.airline)
+      );
+    }
+    return list.sort((a, b) => {
+      if (sortOrder === 'asc') {
+        if (a.isRouteFloor && !b.isRouteFloor) return -1;
+        if (!a.isRouteFloor && b.isRouteFloor) return 1;
+        return a.currentLowestPrice - b.currentLowestPrice;
+      }
+      return b.currentLowestPrice - a.currentLowestPrice;
+    });
+  }, [rows, sortField, sortOrder]);
+
+  const hasAnyMultiDepartures = useMemo(
+    () => rows.some((r) => r.departures && r.departures.length > 1),
+    [rows]
+  );
+
+  if (rows.length === 0) return null;
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap justify-between items-center gap-2">
+        <div className="flex items-center gap-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+            Carrier Breakdown
+          </h3>
+          {hasAnyMultiDepartures && (
+            <button
+              type="button"
+              onClick={toggleExpandAll}
+              className="min-h-[44px] sm:min-h-0 px-2.5 sm:px-0 inline-flex items-center text-[11px] font-semibold text-sky-400 hover:text-sky-300 transition-colors cursor-pointer"
+            >
+              {allExpanded ? 'Collapse All Departures' : 'Expand All Departures'}
+            </button>
+          )}
+        </div>
+        <span className="text-[11px] text-gunmetal-muted">
+          Competitive route comparison across operating airlines
+        </span>
+      </div>
+
+      <CarrierBreakdownMobileCards
+        sortedRows={sortedRows}
+        currency={flight?.currency}
+        expandedAirlines={expandedAirlines}
+        sortField={sortField}
+        sortOrder={sortOrder}
+        onSort={handleSort}
+        onToggleExpand={toggleExpand}
+      />
+
+      <CarrierBreakdownDesktopTable
+        sortedRows={sortedRows}
+        currency={flight?.currency}
+        expandedAirlines={expandedAirlines}
+        sortField={sortField}
+        sortOrder={sortOrder}
+        onSort={handleSort}
+        onToggleExpand={toggleExpand}
+      />
+    </div>
+  );
+}

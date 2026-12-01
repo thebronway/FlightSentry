@@ -2,7 +2,8 @@
 
 import { Flight, TimeFormat } from '@/types';
 import { ArrowRight } from 'lucide-react';
-import { getAirlineTheme, getOperatingAirlines, formatScheduleTime } from '@/utils/airline';
+import { getAirlineTheme, getOperatingAirlines } from '@/utils/airline';
+import { formatScheduleTime } from '@/utils/scheduleTime';
 import { parseFlightLegs } from '@/utils/flightLegs';
 import AirlineBadge from '../common/AirlineBadge';
 import RoutePairPills from '../common/RoutePairPills';

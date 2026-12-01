@@ -1,0 +1,266 @@
+import { FareTier, CabinClass, PriceTrackingDirection, Flight, Settings, TrackedFlightLeg } from '@/types';
+import { isValidAirlineCode, normalizeAirlineCode } from '@/utils/airline';
+import { getTodayDateString } from '@/utils/date';
+import { isPointsCurrency } from '@/utils/format';
+import { parseFlightLegs } from '@/utils/flightLegs';
+
+export type TrackingOption = 'route_watch' | 'flight_watch' | 'flight_booked';
+export type PaymentType = 'cash' | 'points';
+export type ItineraryType = 'nonstop' | 'layover';
+
+export interface FlightFormState {
+  trackingType: TrackingOption;
+  paymentType: PaymentType;
+  isManual: boolean;
+  showRouteDetails: boolean;
+  origin: string;
+  destination: string;
+  departureDate: string;
+  departureTime: string;
+  arrivalTime: string;
+  arrivalDayOffset: number;
+  bookingDate: string;
+  airline: string;
+  bookingAirline: string;
+  flightNumber: string;
+  legs: TrackedFlightLeg[];
+  includedAirlines: string;
+  excludedAirlines: string;
+  pnr: string;
+  fareTier: FareTier;
+  cabinClass: CabinClass;
+  baselinePrice: string;
+  purchasePrice: string;
+  currency: string;
+  taxesAmount: string;
+  minDropDollar: string;
+  minDropPercent: string;
+  notes: string;
+  overrideFarOut: string;
+  overrideStandard: string;
+  overrideFinalStretch: string;
+  pauseTracking: boolean;
+  disableNotifications: boolean;
+  earliestDeparture: string;
+  latestDeparture: string;
+  noRedeye: boolean;
+  maxStops: number | null;
+  priceTrackingDirection: PriceTrackingDirection;
+  minIncreaseDollar: string;
+  minIncreasePercent: string;
+  monitorRouteAlternatives: boolean;
+  maxLayoverMinutes: number | null;
+  excludedConnectingAirports: string;
+  maxTotalDurationMinutes: number | null;
+  includedAlliances: string;
+  excludedAlliances: string;
+}
+
+export const DEFAULT_FORM_STATE: FlightFormState = {
+  trackingType: 'route_watch',
+  paymentType: 'cash',
+  isManual: false,
+  showRouteDetails: false,
+  origin: '',
+  destination: '',
+  departureDate: '',
+  departureTime: '',
+  arrivalTime: '',
+  arrivalDayOffset: 0,
+  bookingDate: '',
+  airline: '',
+  bookingAirline: '',
+  flightNumber: '',
+  legs: [],
+  includedAirlines: '',
+  excludedAirlines: '',
+  pnr: '',
+  fareTier: 'Standard',
+  cabinClass: 'economy',
+  baselinePrice: '',
+  purchasePrice: '',
+  currency: '',
+  taxesAmount: '',
+  minDropDollar: '',
+  minDropPercent: '',
+  notes: '',
+  overrideFarOut: '',
+  overrideStandard: '',
+  overrideFinalStretch: '',
+  pauseTracking: false,
+  disableNotifications: false,
+  earliestDeparture: '',
+  latestDeparture: '',
+  noRedeye: false,
+  maxStops: null,
+  priceTrackingDirection: 'drop',
+  minIncreaseDollar: '',
+  minIncreasePercent: '',
+  monitorRouteAlternatives: false,
+  maxLayoverMinutes: null,
+  excludedConnectingAirports: '',
+  maxTotalDurationMinutes: null,
+  includedAlliances: '',
+  excludedAlliances: '',
+};
+
+export function resolveCarrierInput(committed: string, draft: string): string {
+  const cleanCommitted = (committed || '').trim().toUpperCase();
+  if (cleanCommitted) return cleanCommitted;
+  const rawDraft = (draft || '').trim();
+  if (!rawDraft) return '';
+  const norm = normalizeAirlineCode(rawDraft);
+  if (norm !== 'UN' && isValidAirlineCode(norm)) return norm;
+  return rawDraft.toUpperCase();
+}
+
+export function buildInitialFormState(
+  initialFlight: Flight | null | undefined,
+  defaultSettings: Settings | null,
+  pointsList: string[]
+): FlightFormState {
+  const todayStr = getTodayDateString(defaultSettings?.timezone);
+
+  if (!initialFlight) {
+    return {
+      ...DEFAULT_FORM_STATE,
+      bookingDate: todayStr,
+      currency: defaultSettings?.currency || 'USD',
+      fareTier: defaultSettings?.defaultFareTier || 'Standard',
+      cabinClass: defaultSettings?.defaultCabinClass || 'economy',
+      noRedeye: defaultSettings?.defaultNoRedeye === 1,
+      maxStops:
+        defaultSettings?.defaultMaxStops !== undefined && defaultSettings?.defaultMaxStops !== null
+          ? defaultSettings.defaultMaxStops
+          : null,
+      includedAirlines: defaultSettings?.defaultIncludedAirlines || '',
+      excludedAirlines: defaultSettings?.defaultExcludedAirlines || '',
+      maxLayoverMinutes:
+        defaultSettings?.defaultMaxLayoverMinutes !== undefined &&
+        defaultSettings?.defaultMaxLayoverMinutes !== null
+          ? defaultSettings.defaultMaxLayoverMinutes
+          : null,
+      excludedConnectingAirports: defaultSettings?.defaultExcludedConnectingAirports || '',
+      maxTotalDurationMinutes:
+        defaultSettings?.defaultMaxTotalDurationMinutes !== undefined &&
+        defaultSettings?.defaultMaxTotalDurationMinutes !== null
+          ? defaultSettings.defaultMaxTotalDurationMinutes
+          : null,
+    };
+  }
+
+  let farOut = '';
+  let standard = '';
+  let finalStretch = '';
+  if (initialFlight.scheduleOverride) {
+    try {
+      const override = JSON.parse(initialFlight.scheduleOverride);
+      farOut = override.farOut !== undefined && override.farOut !== null ? String(override.farOut) : '';
+      standard = override.standard !== undefined && override.standard !== null ? String(override.standard) : '';
+      finalStretch =
+        override.finalStretch !== undefined && override.finalStretch !== null
+          ? String(override.finalStretch)
+          : '';
+    } catch (e) {
+      console.error('Failed to parse scheduleOverride', e);
+    }
+  }
+
+  const isBooked =
+    (initialFlight.purchasePrice !== null &&
+      initialFlight.purchasePrice !== undefined &&
+      initialFlight.purchasePrice > 0) ||
+    Boolean(initialFlight.pnr);
+  const trackingType: TrackingOption = isBooked
+    ? 'flight_booked'
+    : initialFlight.searchMode === 'FlightNumber' && Boolean(initialFlight.flightNumber)
+    ? 'flight_watch'
+    : 'route_watch';
+
+  const isPoints = Boolean(
+    initialFlight.currency &&
+      (isPointsCurrency(initialFlight.currency) || pointsList.includes(initialFlight.currency))
+  );
+  const paymentType: PaymentType = isPoints ? 'points' : 'cash';
+  const isManual = initialFlight.isManual === 1;
+  const parsedInitialLegs = parseFlightLegs(initialFlight.legs);
+
+  return {
+    trackingType,
+    paymentType,
+    isManual,
+    showRouteDetails: parsedInitialLegs.length >= 2 || Boolean(initialFlight.origin && initialFlight.destination),
+    origin: parsedInitialLegs[0]?.origin || initialFlight.origin || '',
+    destination: parsedInitialLegs[parsedInitialLegs.length - 1]?.destination || initialFlight.destination || '',
+    departureDate: initialFlight.departureDate || '',
+    departureTime: initialFlight.departureTime || '',
+    arrivalTime: initialFlight.arrivalTime || '',
+    arrivalDayOffset: initialFlight.arrivalDayOffset ?? 0,
+    bookingDate: initialFlight.bookingDate || todayStr,
+    airline: parsedInitialLegs[0]?.airline || initialFlight.airline || '',
+    bookingAirline:
+      initialFlight.bookingAirline &&
+      initialFlight.bookingAirline !== (parsedInitialLegs[0]?.airline || initialFlight.airline)
+        ? initialFlight.bookingAirline
+        : '',
+    flightNumber: parsedInitialLegs[0]?.flightNumber || initialFlight.flightNumber || '',
+    legs: parsedInitialLegs,
+    includedAirlines: initialFlight.includedAirlines || '',
+    excludedAirlines: initialFlight.excludedAirlines || '',
+    pnr: initialFlight.pnr || '',
+    fareTier: initialFlight.fareTier || 'Standard',
+    cabinClass: initialFlight.cabinClass || 'economy',
+    baselinePrice: initialFlight.baselinePrice ? String(initialFlight.baselinePrice) : '',
+    purchasePrice: initialFlight.purchasePrice ? String(initialFlight.purchasePrice) : '',
+    currency: initialFlight.currency || defaultSettings?.currency || 'USD',
+    taxesAmount:
+      initialFlight.taxesAmount !== null &&
+      initialFlight.taxesAmount !== undefined &&
+      initialFlight.taxesAmount > 0
+        ? String(initialFlight.taxesAmount)
+        : '',
+    minDropDollar:
+      initialFlight.minDropDollar !== null && initialFlight.minDropDollar !== undefined
+        ? String(initialFlight.minDropDollar)
+        : '',
+    minDropPercent:
+      initialFlight.minDropPercent !== null && initialFlight.minDropPercent !== undefined
+        ? String(initialFlight.minDropPercent)
+        : '',
+    notes: initialFlight.notes || '',
+    overrideFarOut: farOut,
+    overrideStandard: standard,
+    overrideFinalStretch: finalStretch,
+    pauseTracking: isPoints || isManual || initialFlight.status === 'Paused',
+    disableNotifications: initialFlight.disableNotifications === 1,
+    earliestDeparture: initialFlight.earliestDeparture || '',
+    latestDeparture: initialFlight.latestDeparture || '',
+    noRedeye: initialFlight.noRedeye === 1,
+    maxStops:
+      initialFlight.maxStops !== null && initialFlight.maxStops !== undefined
+        ? initialFlight.maxStops
+        : null,
+    priceTrackingDirection: initialFlight.priceTrackingDirection || 'drop',
+    minIncreaseDollar:
+      initialFlight.minIncreaseDollar !== null && initialFlight.minIncreaseDollar !== undefined
+        ? String(initialFlight.minIncreaseDollar)
+        : '',
+    minIncreasePercent:
+      initialFlight.minIncreasePercent !== null && initialFlight.minIncreasePercent !== undefined
+        ? String(initialFlight.minIncreasePercent)
+        : '',
+    monitorRouteAlternatives: initialFlight.monitorRouteAlternatives === 1,
+    maxLayoverMinutes:
+      initialFlight.maxLayoverMinutes !== null && initialFlight.maxLayoverMinutes !== undefined
+        ? initialFlight.maxLayoverMinutes
+        : null,
+    excludedConnectingAirports: initialFlight.excludedConnectingAirports || '',
+    maxTotalDurationMinutes:
+      initialFlight.maxTotalDurationMinutes !== null &&
+      initialFlight.maxTotalDurationMinutes !== undefined
+        ? initialFlight.maxTotalDurationMinutes
+        : null,
+    includedAlliances: initialFlight.includedAlliances || '',
+    excludedAlliances: initialFlight.excludedAlliances || '',
+  };
+}

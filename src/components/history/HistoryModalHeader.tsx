@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { Flight, Settings } from '@/types';
 import { X, Plus, RotateCcw, Coins } from 'lucide-react';
 import AirlineBadge from '../common/AirlineBadge';
-import GoogleIcon from '../GoogleIcon';
+import GoogleIcon from '../common/GoogleIcon';
 import FlightRouteDisplay from '../flightCardShared/FlightRouteDisplay';
 import FlightStatusBadges from '../flightCardShared/FlightStatusBadges';
 import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';

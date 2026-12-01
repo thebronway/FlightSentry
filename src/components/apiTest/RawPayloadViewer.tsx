@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { ChevronDown, ChevronRight, Copy, Check, Code2 } from 'lucide-react';
-import { DevProviderTestItemResult } from '@/services/devApiTester';
+import { DevProviderTestItemResult } from '@/services/providers/devApiTester';
 
 interface RawPayloadViewerProps {
   results: DevProviderTestItemResult[];

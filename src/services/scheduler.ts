@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { flightDb } from '../db/flights';
 import { settingsDb } from '../db/settings';
 import { historyDb } from '../db/history';
-import { executeSearchStrategy } from './datasource';
+import { executeSearchStrategy } from './providers/datasource';
 import { evaluatePrice } from './evaluator';
 import { checkAndResetQuota, canMakeApiCall } from './quota';
 import { getTodayDateString, isFlightExpired, subtractDaysFromDateString } from '../utils/date';

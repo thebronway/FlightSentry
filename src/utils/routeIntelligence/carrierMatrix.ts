@@ -1,7 +1,8 @@
 import { PriceHistory, RouteItinerary } from '@/types';
 import { CarrierMatrixRow, CarrierDepartureDetail } from './types';
 import { parseHistoryItineraries } from './itineraryParser';
-import { getAirlineColor, getAirlineName, cleanDisplayTime } from '@/utils/airline';
+import { getAirlineColor, getAirlineName } from '@/utils/airline';
+import { cleanDisplayTime } from '@/utils/scheduleTime';
 
 export function computeCarrierMatrix(history: PriceHistory[], defaultRoute?: string): CarrierMatrixRow[] {
   // Sort chronologically (oldest to newest)

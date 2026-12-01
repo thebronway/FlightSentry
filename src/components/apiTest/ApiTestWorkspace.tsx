@@ -2,11 +2,11 @@
 
 import React, { useMemo, useState } from 'react';
 import { FlaskConical, AlertCircle } from 'lucide-react';
-import { DataSourceProvider } from '@/services/datasource';
+import { DataSourceProvider } from '@/services/providers/datasource';
 import type { ProviderReadinessMap } from '@/app/api-test/page';
-import type { DevProviderTestResponse } from '@/services/devApiTester';
+import type { DevProviderTestResponse } from '@/services/providers/devApiTester';
 import { buildGoogleFlightsUrl } from '@/utils/googleFlightsUrl';
-import GoogleIcon from '@/components/GoogleIcon';
+import GoogleIcon from '@/components/common/GoogleIcon';
 import { ALL_TEST_PROVIDERS, ApiTestFormState, ProviderOverrideDraft, ProviderOverridesState } from './types';
 import TestQueryForm from './TestQueryForm';
 import ProviderSelectionGrid from './ProviderSelectionGrid';

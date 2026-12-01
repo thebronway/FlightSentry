@@ -5,7 +5,7 @@ import { formatCurrency } from '@/utils/format';
 import { formatTimeInTimezone } from '@/utils/date';
 import AirlineBadge from '../common/AirlineBadge';
 import RoutePairPills from '../common/RoutePairPills';
-import GoogleIcon from '../GoogleIcon';
+import GoogleIcon from '../common/GoogleIcon';
 import { getGoogleFlightsUrl } from '@/utils/airline';
 import { computeCheckStopPrices } from '@/utils/routeIntelligence';
 import HistoryCheckBadges from './HistoryCheckBadges';
