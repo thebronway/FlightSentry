@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Loader2, CheckCircle2, AlertTriangle, Search, GitBranch, ArrowRight, HelpCircle, Plane, Clock, ChevronDown } from 'lucide-react';
+import { Loader2, CheckCircle2, AlertTriangle, Search, GitBranch, ArrowRight, HelpCircle, Clock, ChevronDown } from 'lucide-react';
 import type { TrackedFlightLeg } from '@/types';
 import type { ItineraryType } from './useFlightModalState';
+import ItineraryStructureToggle from './ItineraryStructureToggle';
 import ConnectingLegsSection from './ConnectingLegsSection';
 import AirlineTagInput from '../common/AirlineTagInput';
 import Tooltip from '../common/Tooltip';
@@ -141,42 +142,11 @@ export default function FlightIdentitySection({
       </div>
 
       {/* Explicit Nonstop vs Layover Segmented Toggle */}
-      <div>
-        <span className="block text-[11px] font-semibold uppercase tracking-wider text-gunmetal-muted mb-1.5">
-          Itinerary Structure
-        </span>
-        <div
-          role="group"
-          aria-label="Itinerary structure"
-          className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1 rounded-lg bg-gunmetal-canvas border border-gunmetal-border"
-        >
-          <button
-            type="button"
-            onClick={() => onItineraryTypeChange('nonstop')}
-            className={`min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-md text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-              !isMultiLeg
-                ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
-                : 'border border-transparent text-gunmetal-muted hover:text-slate-200'
-            }`}
-          >
-            <Plane className={`w-3.5 h-3.5 ${!isMultiLeg ? 'text-sky-400' : 'text-gunmetal-muted'}`} />
-            <span>Nonstop / Direct Flight</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onItineraryTypeChange('layover')}
-            className={`min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-md text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-              isMultiLeg
-                ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
-                : 'border border-transparent text-gunmetal-muted hover:text-slate-200'
-            }`}
-          >
-            <GitBranch className={`w-3.5 h-3.5 ${isMultiLeg ? 'text-sky-400' : 'text-gunmetal-muted'}`} />
-            <span>Layover / Connecting</span>
-          </button>
-        </div>
-      </div>
+      <ItineraryStructureToggle
+        value={isMultiLeg ? 'layover' : 'nonstop'}
+        onChange={onItineraryTypeChange}
+        ariaLabel="Itinerary structure"
+      />
 
       {isMultiLeg ? (
         <div className="space-y-4">
@@ -325,7 +295,7 @@ export default function FlightIdentitySection({
                   onManualLookup();
                 }
               }}
-              className="w-full h-10 pl-3 pr-10 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+              className="w-full min-h-[44px] sm:min-h-[38px] pl-3 pr-10 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
             />
             <button
               type="button"
@@ -356,7 +326,7 @@ export default function FlightIdentitySection({
               min={minDepartureDate}
               value={departureDate}
               onChange={e => onDepartureDateChange(e.target.value)}
-              className="w-full h-10 px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
+              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
             />
           </div>
         </div>

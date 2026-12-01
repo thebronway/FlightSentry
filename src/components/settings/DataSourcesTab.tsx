@@ -299,6 +299,8 @@ export default function DataSourcesTab({
         isOpen={Boolean(selectedLogsProvider)}
         providerKey={selectedLogsProvider}
         providerName={selectedLogsProvider ? PROVIDER_NAMES[selectedLogsProvider] || selectedLogsProvider : ''}
+        timezone={settings.timezone}
+        timeFormat={settings.timeFormat || '12h'}
         onClose={() => setSelectedLogsProvider(null)}
       />
     </div>

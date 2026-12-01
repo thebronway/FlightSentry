@@ -1,10 +1,11 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState, useCallback } from 'react';
-import { PriceHistory } from '@/types';
+import { PriceHistory, TimeFormat } from '@/types';
 import { CarrierCheckSummary, StopPriceBreakdown } from './types';
 import { formatCurrency } from '@/utils/format';
-import { getAirlineColor, getAirlineName, cleanDisplayTime } from '@/utils/airline';
+import { formatShortDateInTimezone, formatTimeInTimezone } from '@/utils/date';
+import { getAirlineColor, getAirlineName, formatScheduleTime } from '@/utils/airline';
 import { ArrowRight, X } from 'lucide-react';
 
 interface Props {
@@ -18,6 +19,8 @@ interface Props {
   chartWidth: number;
   chartHeight: number;
   currency?: string | null;
+  timezone?: string | null;
+  timeFormat?: TimeFormat;
   isTouchPinned?: boolean;
   onDismiss?: () => void;
   showStopComparison?: boolean;
@@ -35,6 +38,8 @@ export default function ChartScrubberTooltip({
   chartWidth,
   chartHeight,
   currency,
+  timezone,
+  timeFormat = '12h',
   isTouchPinned = false,
   onDismiss,
   showStopComparison = false,
@@ -115,18 +120,9 @@ export default function ChartScrubberTooltip({
     >
       <div className="flex items-center justify-between gap-2 border-b border-gunmetal-border pb-1.5 mb-2 text-[11px] text-gunmetal-muted">
         <div className="flex items-center gap-2">
-          <span>
-            {new Date(activeRecord.checkedAt).toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-            })}
-          </span>
+          <span>{formatShortDateInTimezone(activeRecord.checkedAt, timezone)}</span>
           <span className="font-mono">
-            {new Date(activeRecord.checkedAt).toLocaleTimeString('en-US', {
-              hour: 'numeric',
-              minute: '2-digit',
-              hour12: true,
-            })}
+            {formatTimeInTimezone(activeRecord.checkedAt, timezone, timeFormat)}
           </span>
         </div>
         {isTouchPinned && onDismiss && (
@@ -162,7 +158,7 @@ export default function ChartScrubberTooltip({
             .sort((a, b) => a.price - b.price)
             .map((s, idx) => {
               const isFloor = idx === 0;
-              const formattedTime = cleanDisplayTime(s.departureTime);
+              const formattedTime = formatScheduleTime(s.departureTime, timeFormat);
 
               return (
                 <div

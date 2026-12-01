@@ -1,11 +1,12 @@
 'use client';
 
-import { Flight, PriceHistory } from '@/types';
+import { Flight, PriceHistory, Settings } from '@/types';
 import { Layers } from 'lucide-react';
 import PriceChart from '../PriceChart';
 
 interface Props {
   flight: Flight;
+  settings?: Settings | null;
   history: PriceHistory[];
   rawHistory?: PriceHistory[];
   isFlightNumMode: boolean;
@@ -16,6 +17,7 @@ interface Props {
 
 export default function HistoryChartSection({
   flight,
+  settings,
   history,
   rawHistory,
   isFlightNumMode,
@@ -61,7 +63,9 @@ export default function HistoryChartSection({
         purchasePrice={flight.purchasePrice}
         searchMode={overlayRouteFloor ? 'Route' : flight.searchMode}
         overlayRouteFloor={overlayRouteFloor}
-        currency={flight.currency}
+        currency={flight.currency || settings?.currency}
+        timezone={settings?.timezone}
+        timeFormat={settings?.timeFormat || '12h'}
         showStopComparison={showStopComparison}
         flightMaxStops={flight.maxStops}
       />

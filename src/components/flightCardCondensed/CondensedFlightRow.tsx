@@ -16,6 +16,7 @@ interface CondensedFlightRowProps {
   settings?: Settings | null;
   isHistoryHovered: boolean;
   onRefresh: () => void;
+  onActionError?: (message: string) => void;
   onShowHistory: (flight: Flight) => void;
   onEdit: (flight: Flight) => void;
   onConvertToBooked?: (flight: Flight) => void;
@@ -30,6 +31,7 @@ export default function CondensedFlightRow({
   settings,
   isHistoryHovered,
   onRefresh,
+  onActionError,
   onShowHistory,
   onEdit,
   onConvertToBooked,
@@ -38,6 +40,7 @@ export default function CondensedFlightRow({
   onDelete,
   onHoverHistory,
 }: CondensedFlightRowProps) {
+  const effectiveCurrency = flight.currency || settings?.currency || 'USD';
   const isPurchased = flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
   const benchmarkPrice = isPurchased ? flight.purchasePrice! : flight.baselinePrice;
   const isDrop = flight.currentPrice < benchmarkPrice;
@@ -116,7 +119,7 @@ export default function CondensedFlightRow({
       <td className="py-3 px-3 whitespace-nowrap">
         <div className="flex items-center gap-1.5 whitespace-nowrap">
           <span className="font-black text-slate-100">
-            {formatCurrency(flight.currentPrice, flight.currency)}
+            {formatCurrency(flight.currentPrice, effectiveCurrency)}
           </span>
           {!isPurchased && !isManualMode && currentPriceAirline && (
             <AirlineBadge
@@ -142,7 +145,7 @@ export default function CondensedFlightRow({
         {delta !== 0 && (
           <div className="mt-0.5">
             <span className={`text-xs font-semibold ${isDrop ? 'text-emerald-400' : 'text-rose-400'} block`}>
-              {isDrop ? '▼' : '▲'} {formatCurrency(Math.abs(delta), flight.currency)}
+              {isDrop ? '▼' : '▲'} {formatCurrency(Math.abs(delta), effectiveCurrency)}
             </span>
           </div>
         )}
@@ -153,7 +156,7 @@ export default function CondensedFlightRow({
         <div className="space-y-1">
           <span className="text-slate-200 font-medium block text-xs">
             <span className="text-[11px] text-gunmetal-muted font-normal mr-1">{isPurchased ? 'Paid:' : 'Initial:'}</span>
-            {formatCurrency(benchmarkPrice, flight.currency)}
+            {formatCurrency(benchmarkPrice, effectiveCurrency)}
           </span>
           <FlightTargetAlertChip flight={flight} settings={settings} size="xs" />
         </div>
@@ -175,6 +178,7 @@ export default function CondensedFlightRow({
           flight={flight}
           settings={settings}
           onRefresh={onRefresh}
+          onActionError={onActionError}
           onShowHistory={() => onShowHistory(flight)}
           onEdit={onEdit}
           onConvertToBooked={onConvertToBooked}

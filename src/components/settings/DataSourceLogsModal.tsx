@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { X, RefreshCw, CheckCircle2, AlertTriangle, AlertCircle, Clock, SlidersHorizontal } from 'lucide-react';
+import { TimeFormat } from '@/types';
+import { formatTimeInTimezone } from '@/utils/date';
 import SettingsModalPortal from './shared/SettingsModalPortal';
 
 interface DataSourceLog {
@@ -21,6 +23,8 @@ interface Props {
   isOpen: boolean;
   providerKey: string | null;
   providerName: string;
+  timezone?: string | null;
+  timeFormat?: TimeFormat;
   onClose: () => void;
 }
 
@@ -28,6 +32,8 @@ export default function DataSourceLogsModal({
   isOpen,
   providerKey,
   providerName,
+  timezone,
+  timeFormat = '12h',
   onClose,
 }: Props) {
   const [logs, setLogs] = useState<DataSourceLog[]>([]);
@@ -183,12 +189,7 @@ export default function DataSourceLogsModal({
                           </span>
                         )}
                         <span>
-                          {new Date(log.queriedAt).toLocaleTimeString('en-US', {
-                            hour: 'numeric',
-                            minute: '2-digit',
-                            second: '2-digit',
-                            hour12: true,
-                          })}
+                          {formatTimeInTimezone(log.queriedAt, timezone, timeFormat, true)}
                         </span>
                       </div>
                     </div>

@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { Flight } from '@/types';
-import { X, Calendar, DollarSign, Coins, AlertCircle, CheckCircle2, Layers, ArrowRight } from 'lucide-react';
+import { X, Calendar, DollarSign, Coins, AlertCircle, CheckCircle2, Layers } from 'lucide-react';
 import { getCurrencySymbol, isPointsCurrency } from '@/utils/format';
 import { normalizeAirlineCode, getCurrentPriceAirline, expandAlliancesToAirlines, isValidAirlineCode } from '@/utils/airline';
-import { resolveLocationDisplay } from '@/utils/coLocations';
+import ModalShell from '../common/ModalShell';
+import RoutePairPills from '../common/RoutePairPills';
 import AirlineTagInput from '../common/AirlineTagInput';
 
 interface Props {
@@ -207,12 +208,13 @@ export default function ManualPriceEntryModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 md:p-6 transition-colors"
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      tier="tier3"
+      zIndexClass="z-[60]"
+      disableEscape={loading}
     >
-      <div className="bg-gunmetal-card border border-gunmetal-border w-full h-full sm:h-auto sm:max-h-[90vh] rounded-none sm:rounded-2xl shadow-2xl max-w-4xl lg:max-w-5xl xl:max-w-6xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-gunmetal-border flex items-center justify-between bg-gunmetal-card flex-shrink-0">
           <div className="flex items-center gap-3">
@@ -224,30 +226,13 @@ export default function ManualPriceEntryModal({
                 Log Manual Price Check
               </h3>
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-gunmetal-muted mt-0.5">
-                {(() => {
-                  const origDisp = resolveLocationDisplay(flight.origin);
-                  const destDisp = resolveLocationDisplay(flight.destination);
-                  return (
-                    <>
-                      <span className={`px-1.5 py-0.2 rounded font-mono text-[11px] font-bold ${
-                        origDisp.isCluster
-                          ? 'bg-sky-950/60 border border-sky-500/70 text-sky-200'
-                          : 'bg-slate-900/80 border border-sky-900/50 text-slate-300'
-                      }`}>
-                        {origDisp.code}
-                      </span>
-                      <ArrowRight className="w-3 h-3 text-gunmetal-muted flex-shrink-0" />
-                      <span className={`px-1.5 py-0.2 rounded font-mono text-[11px] font-bold ${
-                        destDisp.isCluster
-                          ? 'bg-sky-950/60 border border-sky-500/70 text-sky-200'
-                          : 'bg-slate-900/80 border border-sky-900/50 text-slate-300'
-                      }`}>
-                        {destDisp.code}
-                      </span>
-                      <span>· {flight.departureDate}</span>
-                    </>
-                  );
-                })()}
+                <RoutePairPills
+                  origin={flight.origin}
+                  destination={flight.destination}
+                  size="xs"
+                  showTooltip={false}
+                />
+                <span>· {flight.departureDate}</span>
               </div>
             </div>
           </div>
@@ -338,7 +323,7 @@ export default function ManualPriceEntryModal({
                   placeholder={isPoints ? "e.g. 25000" : "e.g. 189.00"}
                   value={price}
                   onChange={e => setPrice(e.target.value)}
-                  className="w-full h-10 px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
                 />
               </div>
             </div>
@@ -368,7 +353,7 @@ export default function ManualPriceEntryModal({
                       setError(null);
                     }
                   }}
-                  className="w-full h-10 px-3 py-2 text-xs rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark] font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark] font-mono"
                 />
               </div>
             </div>
@@ -405,7 +390,7 @@ export default function ManualPriceEntryModal({
                     setEntryScope(sameCarrier && sameNum ? 'tracked' : 'alternative');
                   }
                 }}
-                className="w-full h-10 px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
               />
             </div>
           </div>
@@ -421,7 +406,7 @@ export default function ManualPriceEntryModal({
                 placeholder="e.g. DCA"
                 value={origin}
                 onChange={e => setOrigin(e.target.value.toUpperCase())}
-                className="w-full h-10 px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none font-mono"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none font-mono"
               />
             </div>
 
@@ -434,7 +419,7 @@ export default function ManualPriceEntryModal({
                 placeholder="e.g. LAX"
                 value={destination}
                 onChange={e => setDestination(e.target.value.toUpperCase())}
-                className="w-full h-10 px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none font-mono"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none font-mono"
               />
             </div>
           </div>
@@ -472,7 +457,6 @@ export default function ManualPriceEntryModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

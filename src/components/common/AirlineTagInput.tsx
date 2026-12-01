@@ -286,7 +286,7 @@ export default function AirlineTagInput({
             onKeyDown={handleKeyDown}
             onBlur={handleBlur}
             placeholder={tags.length === 0 ? placeholder : 'Add carrier or alliance...'}
-            className="bg-transparent text-sm uppercase text-slate-200 placeholder-zinc-500 focus:outline-none flex-1 min-w-[70px] h-6 font-mono"
+            className="bg-transparent text-sm uppercase text-slate-200 placeholder-slate-500 focus:outline-none flex-1 min-w-[70px] h-6 font-mono"
           />
         )}
       </div>

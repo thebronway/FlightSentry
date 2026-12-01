@@ -6,7 +6,6 @@ import SettingsCard from '@/components/settings/shared/SettingsCard';
 import SystemTimezoneCard from '@/components/settings/general/SystemTimezoneCard';
 import DisplayCurrencyCard from '@/components/settings/general/DisplayCurrencyCard';
 import PointsCurrenciesCard from '@/components/settings/general/PointsCurrenciesCard';
-import { setActiveCurrency } from '@/utils/format';
 import { OnboardingStepProps } from '../types';
 
 export default function GeneralStep({ settings, onChange }: OnboardingStepProps) {
@@ -73,7 +72,6 @@ export default function GeneralStep({ settings, onChange }: OnboardingStepProps)
       <DisplayCurrencyCard
         currency={settings.currency || 'USD'}
         onSelectCurrency={(next) => {
-          setActiveCurrency(next);
           onChange({ ...settings, currency: next });
         }}
       />

@@ -1,6 +1,6 @@
 {
   "name": "flightsentry",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -16,7 +16,6 @@
     "aviation-codes": "^0.1.0",
     "better-sqlite3": "^11.1.2",
     "cheerio": "^1.0.0",
-    "date-fns": "^3.6.0",
     "lucide-react": "^0.412.0",
     "imapflow": "^1.0.162",
     "mailparser": "^3.7.1",
@@ -27,7 +26,6 @@
     "react": "^18",
     "react-dom": "^18",
     "zod": "^3.23.8",
-    "next-themes": "^0.3.0",
     "sharp": "^0.33.4"
   },
   "devDependencies": {

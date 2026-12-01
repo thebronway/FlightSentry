@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Flight } from '@/types';
 import { X, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 import { formatCurrency } from '@/utils/format';
+import ModalShell from './common/ModalShell';
 
 interface Props {
   isOpen: boolean;
@@ -27,16 +28,6 @@ export default function DeleteConfirmationModal({
       setLoading(false);
     }
   }, [isOpen]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen && !loading) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, loading, onClose]);
 
   if (!isOpen || !flight) return null;
 
@@ -64,12 +55,12 @@ export default function DeleteConfirmationModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      tier="tier1"
+      disableEscape={loading}
     >
-      <div className="bg-gunmetal-card border border-gunmetal-border rounded-xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-5 py-4 border-b border-gunmetal-border flex items-center justify-between">
           <div className="flex items-center gap-2.5 text-rose-400">
@@ -154,7 +145,6 @@ export default function DeleteConfirmationModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

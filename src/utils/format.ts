@@ -1,26 +1,3 @@
-let activeAppCurrency = 'USD';
-
-export const setActiveCurrency = (code?: string | null) => {
-  if (code && typeof code === 'string') {
-    activeAppCurrency = code.toUpperCase();
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('flightsentry_currency', activeAppCurrency);
-      } catch {}
-    }
-  }
-};
-
-export const getActiveCurrency = (): string => {
-  if (typeof window !== 'undefined' && activeAppCurrency === 'USD') {
-    try {
-      const stored = localStorage.getItem('flightsentry_currency');
-      if (stored) activeAppCurrency = stored.toUpperCase();
-    } catch {}
-  }
-  return activeAppCurrency;
-};
-
 export const isPointsCurrency = (currencyCode?: string | null): boolean => {
   if (!currencyCode) return false;
   const trimmed = currencyCode.trim();
@@ -36,7 +13,7 @@ export const isPointsCurrency = (currencyCode?: string | null): boolean => {
 };
 
 export const formatCurrency = (amount: number, currencyCode?: string | null): string => {
-  const code = currencyCode || getActiveCurrency();
+  const code = currencyCode || 'USD';
   if (isPointsCurrency(code)) {
     const formattedNum = new Intl.NumberFormat('en-US', {
       maximumFractionDigits: 0,
@@ -61,7 +38,7 @@ export const formatCurrency = (amount: number, currencyCode?: string | null): st
 };
 
 export const formatCompactCurrency = (amount: number, currencyCode?: string | null): string => {
-  const code = currencyCode || getActiveCurrency();
+  const code = currencyCode || 'USD';
   if (isPointsCurrency(code)) {
     const val = Math.round(amount || 0);
     if (val >= 1000) {
@@ -75,7 +52,7 @@ export const formatCompactCurrency = (amount: number, currencyCode?: string | nu
 };
 
 export const getCurrencySymbol = (currencyCode?: string | null): string => {
-  const code = currencyCode || getActiveCurrency();
+  const code = currencyCode || 'USD';
   if (isPointsCurrency(code)) {
     return 'pts';
   }

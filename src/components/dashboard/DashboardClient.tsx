@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Flight, Settings } from '@/types';
@@ -17,9 +17,8 @@ import RebookFlightModal from '@/components/history/RebookFlightModal';
 import EmailQueueModal from '@/components/emailQueue/EmailQueueModal';
 import OnboardingModal from '@/components/onboarding/OnboardingModal';
 import { isValidOnboardingStep, OnboardingStepId } from '@/components/onboarding/types';
-import { Plus, LayoutGrid, List, ArrowDownUp, ChevronRight, AlertTriangle, Play } from 'lucide-react';
+import { Plus, LayoutGrid, List, ArrowDownUp, ChevronRight, AlertTriangle, Play, AlertCircle, X } from 'lucide-react';
 import { getDataSourceStatus } from '@/utils/airline';
-import { setActiveCurrency } from '@/utils/format';
 
 type SortOption = 'departure-soonest' | 'departure-latest' | 'price-low' | 'price-high' | 'route-az';
 type ViewMode = 'cards' | 'condensed';
@@ -63,6 +62,23 @@ export default function DashboardClient({
   const [quotaRefreshTrigger, setQuotaRefreshTrigger] = useState(0);
   const [showPastFlights, setShowPastFlights] = useState(false);
   const [queueRefreshKey, setQueueRefreshKey] = useState(0);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const actionErrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showActionError = useCallback((message: string) => {
+    setActionError(message);
+    if (actionErrorTimerRef.current) clearTimeout(actionErrorTimerRef.current);
+    actionErrorTimerRef.current = setTimeout(() => {
+      setActionError(null);
+      actionErrorTimerRef.current = null;
+    }, 6000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (actionErrorTimerRef.current) clearTimeout(actionErrorTimerRef.current);
+    };
+  }, []);
 
   const fetchFlights = useCallback(async () => {
     try {
@@ -73,9 +89,22 @@ export default function DashboardClient({
       }
       if (res.ok) {
         const nextFlights: Flight[] = await res.json();
-        setFlights(prev =>
-          JSON.stringify(prev) === JSON.stringify(nextFlights) ? prev : nextFlights
-        );
+        setFlights(prev => {
+          if (prev.length !== nextFlights.length) return nextFlights;
+          for (let i = 0; i < prev.length; i++) {
+            const a = prev[i];
+            const b = nextFlights[i];
+            if (
+              a.id !== b.id ||
+              a.updatedAt !== b.updatedAt ||
+              a.currentPrice !== b.currentPrice ||
+              a.status !== b.status
+            ) {
+              return nextFlights;
+            }
+          }
+          return prev;
+        });
       }
     } finally {
       setFlightsLoaded(true);
@@ -90,12 +119,14 @@ export default function DashboardClient({
     }
     if (res.ok) {
       const data: Settings = await res.json();
-      setSettings(prev =>
-        JSON.stringify(prev) === JSON.stringify(data) ? prev : data
-      );
-      if (data.currency) {
-        setActiveCurrency(data.currency);
-      }
+      setSettings(prev => {
+        if (!prev) return data;
+        const keys = Object.keys(data) as Array<keyof Settings>;
+        for (const k of keys) {
+          if (prev[k] !== data[k]) return data;
+        }
+        return prev;
+      });
     }
   }, []);
 
@@ -456,7 +487,7 @@ export default function DashboardClient({
           </div>
 
           {/* View Mode Toggle */}
-          <div className="flex items-center min-h-[44px] sm:h-[38px] border border-gunmetal-border rounded-md bg-gunmetal-card p-0.5 shadow-sm">
+          <div className="hidden min-[1287px]:flex items-center min-h-[44px] sm:h-[38px] border border-gunmetal-border rounded-md bg-gunmetal-card p-0.5 shadow-sm">
             <button
               type="button"
               onClick={() => handleViewModeChange('cards')}
@@ -574,7 +605,8 @@ export default function DashboardClient({
                     flight={f} 
                     settings={settings}
                     onRefresh={handleRefreshAll} 
-                    onShowHistory={() => handleShowHistory(f)} 
+                    onActionError={showActionError}
+                    onShowHistory={() => handleShowHistory(f)}
                     onEdit={handleEdit} 
                     onConvertToBooked={setConvertingFlight}
                     onOpenManualCheck={setManualEntryFlight}
@@ -588,7 +620,8 @@ export default function DashboardClient({
                 flights={activeFlights} 
                 settings={settings}
                 onRefresh={handleRefreshAll} 
-                onShowHistory={handleShowHistory} 
+                onActionError={showActionError}
+                onShowHistory={handleShowHistory}
                 onEdit={handleEdit} 
                 onConvertToBooked={setConvertingFlight}
                 onOpenManualCheck={setManualEntryFlight}
@@ -690,12 +723,32 @@ export default function DashboardClient({
       />
 
       <EmailQueueModal
-        key={queueRefreshKey}
         isOpen={routeModal.type === 'email-queue'}
         highlightedItemId={routeModal.type === 'email-queue' ? routeModal.highlightedItemId : null}
+        refreshTrigger={queueRefreshKey}
         onClose={handleCloseRouteModal}
         onQueueMutated={handleRefreshAll}
       />
+
+      {actionError && (
+        <div
+          role="alert"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 max-w-full sm:max-w-md animate-in fade-in slide-in-from-bottom-2 duration-200"
+        >
+          <div className="flex items-start gap-3 px-4 py-3 rounded-xl border border-rose-500/80 bg-gunmetal-card/95 backdrop-blur-md shadow-2xl shadow-black/80 text-sm font-semibold text-slate-100 ring-1 ring-rose-500/40">
+            <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
+            <span className="min-w-0 flex-1 break-words">{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              aria-label="Dismiss error"
+              className="min-h-[36px] min-w-[36px] -mr-1.5 -my-1.5 inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <OnboardingModal
         isOpen={routeModal.type === 'onboarding'}

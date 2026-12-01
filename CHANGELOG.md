@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-01*  
-*Current Version: v1.0.6*
+*Current Version: v1.0.7*
 
 ## Changelog
+
+### Release v1.0.7
+- Automatically fall back to the responsive flight card grid on screens narrower than 1287px when Condensed view is active, hiding the view toggle on smaller viewports while preserving your saved layout preference.
+- Disable in-flight card actions with spinner feedback to prevent duplicate price checks, replace blocking browser alerts with non-blocking in-app notifications, and optimize background search progress polling and modal refreshes.
+- Group price history checks by your configured timezone's calendar date and respect your 12-hour or 24-hour time format across history logs, chart tooltips, and data source logs.
+- Standardize modals onto a shared portal shell with Escape dismissal and proper layering, unify multi-leg layover controls and airport route pills, improve tooltip alignment and clamping, and remove unused `date-fns` and `next-themes` dependencies.
 
 ### Release v1.0.6
 - Added SQLite-backed per-account IMAP scan locks (`imap_scan_locks`) with stale-lock timeout recovery to prevent concurrent `web` and `worker` scans, and updated `fetchNewMessages()` to sort and bound fetched UIDs deterministically before advancing `lastUid`.

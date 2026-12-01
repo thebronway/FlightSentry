@@ -360,7 +360,7 @@ export default function ConnectingLegsSection({
                             void handleLegLookup(idx, true);
                           }
                         }}
-                        className="w-full min-h-[44px] sm:min-h-[38px] pl-3 pr-11 py-2 text-sm rounded-md bg-gunmetal-card text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                        className="w-full min-h-[44px] sm:min-h-[38px] pl-3 pr-11 py-2 text-sm rounded-md bg-gunmetal-card text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                       />
                       <button
                         type="button"
@@ -397,7 +397,7 @@ export default function ConnectingLegsSection({
                         onChange={e =>
                           onUpdateLeg(idx, { origin: sanitizeAirport(e.target.value) })
                         }
-                        className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-card text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                        className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-card text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                       />
                     ) : (
                       <div className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-card/60 border border-gunmetal-border flex items-center justify-between font-mono">
@@ -425,7 +425,7 @@ export default function ConnectingLegsSection({
                       onChange={e =>
                         onUpdateLeg(idx, { destination: sanitizeAirport(e.target.value) })
                       }
-                      className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-card text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-card text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                     />
                   </div>
                 </div>

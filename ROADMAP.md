@@ -1,28 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-01*  
-*Current Version: v1.0.6*
+*Current Version: v1.0.7*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.7: Dashboard, Flight Cards, Mobile Condensed Fallback, Modals & History/Chart Polish
-*Scope: `src/components/dashboard/DashboardClient.tsx`, `src/components/FlightCard.tsx`, `src/components/FlightCardCondensed.tsx`, `src/components/flightCardCondensed/*`, `src/components/flightCardShared/*`, `src/components/QuotaRibbon.tsx`, `src/components/quotaRibbon/*`, `src/components/FlightModal.tsx`, `src/components/flightModal/**`, `src/components/ConvertFlightModal.tsx`, `src/components/HistoryModal.tsx`, `src/components/history/**`, `src/components/PriceChart.tsx`, `src/components/priceChart/**`, `src/components/common/**`, `src/hooks/*`, `src/utils/format.ts`, `src/utils/date.ts`, `package.json`*
-
-- **Mobile & Tablet Condensed View Fixes (`< 1287px` Fallback)**
-  - *Problem:* `CondensedMobileCard.tsx` duplicates `FlightCard.tsx` with a cramped mobile layout when `viewMode === 'condensed'` is active below the `1287px` desktop table breakpoint.
-  - *Solution:* Delete `src/components/flightCardCondensed/CondensedMobileCard.tsx`; hide the Dashboard Cards / Condensed view toggle below `1287px` while preserving the user's saved `viewMode` state and cookie across window resizes; and update `FlightCardCondensed.tsx` / `DashboardClient.tsx` (for both active and archived past flights) so viewports `< 1287px` automatically render the responsive `FlightCard` grid and switch back to the Condensed Table at `>= 1287px`.
-- **Eliminate Global Mutable Currency Singleton, `window.alert()`, & 200ms Polling Hacks**
-  - *Problem:* `format.ts` relies on a module-scoped mutable `activeAppCurrency` variable; `FlightActionBar` ignores `loadingFlightId` (allowing double-click quota burn) and `useFlightActions` calls blocking `window.alert()` on errors; `useSearchProgress` runs an always-on `200ms` `setInterval` with unbounded `Set`/`Map` growth and `JSON.stringify` comparisons; and `DashboardClient` forces full `<EmailQueueModal>` remounts via `key={queueRefreshKey}`.
-  - *Solution:* Pass configured currency explicitly via props/React context instead of mutating module globals; lift/wire `loadingFlightId` into `FlightActionBar` to disable in-flight buttons with spinner feedback and surface errors via non-blocking in-app toasts; refactor `useSearchProgress` so timers only run while active searches are visible and evict stale IDs; and replace `JSON.stringify` poll guards and forced modal key-remounts with clean state updates.
-- **Timezone-Accurate History Grouping, `24h` Time Respect & `getTodayDateString` Alignment**
-  - *Problem:* `useFlightHistory.ts` groups checks by UTC date (`toISOString().split('T')[0]`) while `HistoryCheckRow` renders local browser times in hardcoded 12h format (splitting evening checks into tomorrow's group and ignoring `settings.timeFormat`); `getTodayDateString(timezone)` ignores `timezone` on the client while `PUT /api/flights/[id]` hardcodes UTC.
-  - *Solution:* Format and group history check dates/times, chart scrubber timestamps, and log timestamps consistently using `settings.timezone` and `settings.timeFormat` (`12h` vs `24h`), and unify `getTodayDateString(timezone)` across client and server.
-- **Reusable `<ModalShell>`, `<RoutePairPills>`, Layover Hook Reuse & Dependency Cleanup**
-  - *Problem:* Half of the app's modals render inline without portals while repeating backdrop/Escape/header/footer boilerplate (`!mt-0` hacks); `ConvertFlightModal.tsx` duplicates the multi-leg layover state machine and segmented toggle from `FlightModal`; 5 components copy-paste airport co-location pill JSX; `AirlineBadge` re-implements `Tooltip` without boundary clamping (`Tooltip.tsx` also ignores its `align` prop); `AlertThresholdsSection.tsx`, `RouteCorridorSummary`'s `compact` branch, `date-fns`, and `next-themes`/`ThemeProvider` are dead/redundant; and Flight/History modal inputs use `h-10` (`40px`) and `placeholder-zinc-500`.
-  - *Solution:* Introduce a shared portaled `<ModalShell>` (Tier 1/2/3 + z-index support) and `<RoutePairPills>`, extract a shared `useConnectingLegs` hook + itinerary structure toggle used by both `FlightModal` and `ConvertFlightModal`, wrap `AirlineBadge` in `Tooltip`, delete `AlertThresholdsSection.tsx` + `ThemeProvider.tsx`, remove unused `date-fns` and `next-themes` from `package.json`, and bring all Dashboard, Card, and Modal controls to `min-h-[44px] sm:min-h-[38px]` and `placeholder-slate-500` compliance.
 
 ### Release v1.0.8
 - **Eliminate Settings & Onboarding Initial Load / Tab-Switch Flicker**
@@ -35,7 +19,7 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* `Footer.tsx` renders `FlightSentry vX.Y.Z` as plain muted link text, making the active build version blend into the footer bar rather than reading like a distinct status badge.  
   - *Solution:* Style the version link in `Footer.tsx` as a compact monochrome `DESIGN_GUIDE.md` pill (`bg-gunmetal-canvas border border-gunmetal-border rounded-md px-2.5 py-1 font-mono text-xs`) with hover states preserved.
   - Also, make the pill on the general settings pages. Stylize the pills. If Major out of date, make it red, if minor or patch out of date, make it yellow. on the footer, if clicked go to the general settings page, not the chanelog. Update the Design Guide for these new styles (following the current one for reds and yellows)
-- While we are updaing the Design Guide, should we make it that ALL imports arent stacked? it bothers me that sometimes you stack them and other times you dont. WHY? what is the purpose? what is standard? what is best practice?
+- While we are updaing the Design Guide, should we make it that ALL imports arent stacked? it bothers me that sometimes you stack them and other times you dont. WHY? what is the purpose? what is standard? what is best practice? Need discussion and reasearch done.
 
 ### Release v1.0.9: Production Prep
 - **Add Google Flights Deep Links to Dev API Provider Tester**
@@ -48,7 +32,7 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* `GET /api/v1/system/status` only returns static configuration flags and basic usage counts, omitting overall routing availability, recent provider error states, and live OpenFareScraper health and rolling hourly/daily quota limits needed by external apps.
   - *Solution:* Extend `GET /api/v1/system/status` (and its OpenAPI schema) to pass through overall data-source availability, recent per-provider status/error summaries, and live OpenFareScraper health, pause/cooldown state, version status, and rolling hourly/daily remaining quotas.
 
-### Release v1.1.0: Monolithic File Breakup, Shared Flight Domain Service & Folder Reorganization
+### Release v1.0.10: Monolithic File Breakup, Shared Flight Domain Service & Folder Reorganization
 *Scope: `src/services/**`, `src/app/api/flights/**`, `src/app/api/history/**`, `src/app/api/v1/**`, `src/components/**`, `src/utils/**`, `CHANGELOG.md`, `.github/announcements.json`*
 
 - **Shared `src/services/flights/` Domain Layer & Thin API Controllers**
@@ -64,7 +48,7 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* `.github/announcements.json` ships with `"active": true` example banners, `CHANGELOG.md` has duplicate empty version headers, and `README.md` has stale version badge/typos.
   - *Solution:* Set all example entries in `.github/announcements.json` to `"active": false` and clean up duplicate headers in `CHANGELOG.md`.
 
-### Release v1.1.1: Greenfield Database Schema Overhaul & Legacy Migration Purge (Fresh DB Reset)
+### Release v1.0.11: Greenfield Database Schema Overhaul & Legacy Migration Purge (Fresh DB Reset)
 *Scope: `src/db/schema.ts`, `src/db/init.ts`, `src/db/index.ts`, `src/db/*.ts`, `src/types/**`*
 
 - **Delete All Legacy `ALTER TABLE` Migrations & Duplicate DDL Helpers**
@@ -80,7 +64,7 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* `email_seen_messages` and `search_telemetry` lack foreign keys; hot queries on `flights`, `datasource_logs`, `email_seen_messages`, and `auth_webauthn_challenges` lack composite indexes; `flightDb.getAll()` runs 3 correlated subqueries per row; `historyDb.getByFlightId()` loads unbounded history into memory before JS slicing; log tables run `NOT IN` subqueries on every insert; and `/app/data` path resolution is duplicated across `db/index.ts`, `crypto.ts`, and `session.ts`.
   - *Solution:* Add missing `ON DELETE CASCADE` foreign keys, enum/boolean/`json_valid()` `CHECK` constraints, and composite indexes (dropping redundant `idx_api_keys_hash`); optimize `flightDb.getAll()`, SQL `LIMIT/OFFSET` pagination in `historyDb`, and indexed log pruning; split `src/types/index.ts` into domain type modules with strict `0 | 1` / `boolean` typing; and centralize `/app/data` + `DATABASE_PATH` resolution in a shared `src/utils/dataDir.ts` helper.
 
-### Release v1.1.2: Production Prep
+### Release v1.0.12: Production Prep
 - Look for hacks
 - Look for non stable components
 - Look for monolthic files / lack of folder organization
@@ -93,13 +77,13 @@ This document tracks planned security hardening, stability fixes, component dedu
 - Every above item should be its own phase, and then when developing a plan, reference previous findings
 - Make a plan for another ai for fixes over next several releases, no fixes today. Be clear and concise.
 
-### Release v1.1.3: Production Prep
+### Release v1.0.13: Production Prep
 - Remediations
 
-### Release v1.1.4: Production Prep
+### Release v1.0.14: Production Prep
 - Remediations
 
-### Release v1.1.5: Production Prep
+### Release v1.0.15: Production Prep
 - **Single-Container Consolidation & Entrypoint**
   - Combine `web` and `worker` into one container via a startup entrypoint script (`ENTRYPOINT` / `CMD` baked into `Dockerfile` so `docker run`, Unraid, and Portainer work out of the box) with automatic worker restart on unexpected exit, compiling the worker cleanly during build so `devDependencies` (`tsx`) are not required in the runtime image.
   - Respect dynamic `PORT` environment variables.
@@ -113,14 +97,14 @@ This document tracks planned security hardening, stability fixes, component dedu
   - Update `docker-compose.yml` to a standard single-service example (`thebronway/flightsentry:latest`, `./data:/app/data`, port `4000:4000`).
   - Update `.env.example` to document optional self-hosted overrides (`PORT`, `TZ`, `DATABASE_PATH`, `TRUST_PROXY`, `ENCRYPTION_SECRET`, `AUTH_SESSION_SECRET`, `AUTH_USERNAME`, `AUTH_PASSWORD`).
 
-### Release v1.1.6: Multi-Architecture Docker Builds & Core Regression Tests
+### Release v1.0.16: Multi-Architecture Docker Builds & Core Regression Tests
 - **Automated Multi-Arch CI/CD (`linux/amd64` & `linux/arm64`)**
   - Add a GitHub Actions workflow using `docker/setup-qemu-action`, `docker/setup-buildx-action`, and `docker/build-push-action` to build and push multi-architecture images (`linux/amd64`, `linux/arm64`) to Docker Hub (`thebronway/flightsentry`) on version tags.
   - Validate native `better-sqlite3` compilation and startup health checks on ARM64 (Raspberry Pi / ARM servers).
 - **Automated Core Unit Test Suite**
   - Add lightweight unit tests (`node:test` or `vitest`) covering deterministic high-risk logic: 3-tier Email Scanner parsing, `evaluatePrice` threshold math, `calculateNextCheck` timezone scheduling, `googleFlightsUrl` encoding, and Zod validation schemas.
 
-### Release v1.1.7
+### Release v1.0.17
 - Look for hacks
 - Look for non stable components
 - Look for monolthic files / lack of folder organization
@@ -133,13 +117,13 @@ This document tracks planned security hardening, stability fixes, component dedu
 - Every above item should be its own phase, and then when developing a plan, reference previous findings
 - Make a plan for another ai for fixes over next several releases, no fixes today. Be clear and concise.
 
-### Release v1.1.8
+### Release v1.0.18
 - Remediations
 
-### Release v1.1.9: Field Test Remediations
+### Release v1.0.19: Field Test Remediations
 - Remediations
 
-### Release v1.2.0: Public Release & Documentation Site Launch
+### Release v1.1.0: Public Release & Documentation Site Launch
 - README finalize (logos, organization, link to website, concise overview)
 - Final Pre-Launch Security Audit
 - GitHub & Docker Hub Release

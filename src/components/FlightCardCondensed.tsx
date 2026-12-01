@@ -2,14 +2,15 @@
 
 import { useState } from 'react';
 import { Flight, Settings } from '@/types';
+import FlightCard from './FlightCard';
 import CondensedTableHeader from './flightCardCondensed/CondensedTableHeader';
 import CondensedFlightRow from './flightCardCondensed/CondensedFlightRow';
-import CondensedMobileCard from './flightCardCondensed/CondensedMobileCard';
 
 interface Props {
   flights: Flight[];
   settings?: Settings | null;
   onRefresh: () => void;
+  onActionError?: (message: string) => void;
   onShowHistory: (flight: Flight) => void;
   onEdit: (flight: Flight) => void;
   onConvertToBooked?: (flight: Flight) => void;
@@ -22,6 +23,7 @@ export default function FlightCardCondensed({
   flights,
   settings,
   onRefresh,
+  onActionError,
   onShowHistory,
   onEdit,
   onConvertToBooked,
@@ -33,15 +35,16 @@ export default function FlightCardCondensed({
 
   return (
     <>
-      {/* Mobile Stacked View (<= 1286px / min-[1287px]:hidden) */}
-      <div className="block min-[1287px]:hidden space-y-2.5">
+      {/* Responsive Card Grid Fallback (< 1287px) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 min-[1287px]:hidden">
         {flights.map(flight => (
-          <CondensedMobileCard
+          <FlightCard
             key={flight.id}
             flight={flight}
             settings={settings}
             onRefresh={onRefresh}
-            onShowHistory={onShowHistory}
+            onActionError={onActionError}
+            onShowHistory={() => onShowHistory(flight)}
             onEdit={onEdit}
             onConvertToBooked={onConvertToBooked}
             onOpenManualCheck={onOpenManualCheck}
@@ -63,6 +66,7 @@ export default function FlightCardCondensed({
                 settings={settings}
                 isHistoryHovered={hoveredHistoryFlightId === flight.id}
                 onRefresh={onRefresh}
+                onActionError={onActionError}
                 onShowHistory={onShowHistory}
                 onEdit={onEdit}
                 onConvertToBooked={onConvertToBooked}

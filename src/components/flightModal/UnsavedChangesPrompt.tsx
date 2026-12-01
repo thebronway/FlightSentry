@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertTriangle, X } from 'lucide-react';
+import ModalShell from '../common/ModalShell';
 
 interface Props {
   isOpen: boolean;
@@ -12,12 +13,13 @@ export default function UnsavedChangesPrompt({ isOpen, onConfirm, onCancel }: Pr
   if (!isOpen) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onCancel}
+      tier="tier1"
+      zIndexClass="z-[60]"
+      panelClassName="p-5 space-y-4 animate-in fade-in zoom-in-95 duration-150"
     >
-      <div className="bg-gunmetal-card border border-gunmetal-border rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-2.5 text-amber-400">
             <div className="p-2 rounded-lg bg-amber-950/50 border border-amber-800/60">
@@ -58,7 +60,6 @@ export default function UnsavedChangesPrompt({ isOpen, onConfirm, onCancel }: Pr
             Discard Changes
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

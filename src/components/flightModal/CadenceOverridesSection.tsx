@@ -110,7 +110,7 @@ export default function CadenceOverridesSection({
             <select
               value={overrideFarOut}
               onChange={e => onFarOutChange(e.target.value)}
-              className="w-full h-10 appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-xs cursor-pointer"
+              className="w-full min-h-[44px] sm:min-h-[38px] appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-xs cursor-pointer"
             >
               <option value="">{formatDefaultLabel(defaultSettings?.scheduleFarOut)}</option>
               {renderOverrideOptions(overrideFarOut)}
@@ -124,7 +124,7 @@ export default function CadenceOverridesSection({
             <select
               value={overrideStandard}
               onChange={e => onStandardChange(e.target.value)}
-              className="w-full h-10 appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-xs cursor-pointer"
+              className="w-full min-h-[44px] sm:min-h-[38px] appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-xs cursor-pointer"
             >
               <option value="">{formatDefaultLabel(defaultSettings?.scheduleStandard)}</option>
               {renderOverrideOptions(overrideStandard)}
@@ -138,7 +138,7 @@ export default function CadenceOverridesSection({
             <select
               value={overrideFinalStretch}
               onChange={e => onFinalStretchChange(e.target.value)}
-              className="w-full h-10 appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-xs cursor-pointer"
+              className="w-full min-h-[44px] sm:min-h-[38px] appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-xs cursor-pointer"
             >
               <option value="">{formatDefaultLabel(defaultSettings?.scheduleFinalStretch)}</option>
               {renderOverrideOptions(overrideFinalStretch)}

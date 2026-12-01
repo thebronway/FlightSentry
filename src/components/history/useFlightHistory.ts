@@ -2,13 +2,18 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Flight, PriceHistory } from '@/types';
+import { formatDateKeyInTimezone } from '@/utils/date';
 import { DayGroup } from './types';
 
-export function buildDayGroups(recordsList: PriceHistory[]): DayGroup[] {
+export function buildDayGroups(
+  recordsList: PriceHistory[],
+  timezone?: string | null
+): DayGroup[] {
   const groups: Record<string, PriceHistory[]> = {};
 
   recordsList.forEach(item => {
-    const dateKey = new Date(item.checkedAt).toISOString().split('T')[0];
+    const dateKey = formatDateKeyInTimezone(item.checkedAt, timezone);
+    if (!dateKey) return;
     if (!groups[dateKey]) groups[dateKey] = [];
     groups[dateKey].push(item);
   });
@@ -36,6 +41,7 @@ export function buildDayGroups(recordsList: PriceHistory[]): DayGroup[] {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
+        timeZone: 'UTC',
       });
 
       return {
@@ -52,7 +58,7 @@ export function buildDayGroups(recordsList: PriceHistory[]): DayGroup[] {
     });
 }
 
-export function useFlightHistory(flight: Flight | null) {
+export function useFlightHistory(flight: Flight | null, timezone?: string | null) {
   const [history, setHistory] = useState<PriceHistory[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -108,7 +114,10 @@ export function useFlightHistory(flight: Flight | null) {
     }
   }, [flight?.currentPrice, flight?.updatedAt, flight?.id, loadHistory]);
 
-  const dayGroups: DayGroup[] = useMemo(() => buildDayGroups(history), [history]);
+  const dayGroups: DayGroup[] = useMemo(
+    () => buildDayGroups(history, timezone),
+    [history, timezone]
+  );
 
   return {
     history,

@@ -7,6 +7,7 @@ import { settingsDb } from '@/db/settings';
 import { FlightStatus } from '@/types';
 import { isPointsCurrency } from '@/utils/format';
 import { serializeFlightLegs } from '@/utils/flightLegs';
+import { getTodayDateString } from '@/utils/date';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 
 export const dynamic = 'force-dynamic';
@@ -25,15 +26,14 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     const normalizedLegs = Array.isArray(parsed.legs) && parsed.legs.length >= 2 ? parsed.legs : null;
     const serializedLegs = serializeFlightLegs(normalizedLegs);
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const settings = settingsDb.get();
+    const todayStr = getTodayDateString(settings.timezone);
     if (parsed.departureDate < todayStr) {
       return NextResponse.json({ error: 'Departure date cannot be in the past.' }, { status: 400 });
     }
 
     const newPurchasePrice = parsed.purchasePrice !== undefined ? parsed.purchasePrice : existing.purchasePrice;
     const isBooked = (newPurchasePrice !== null && newPurchasePrice !== undefined && newPurchasePrice > 0) || Boolean(parsed.pnr || existing.pnr);
-
-    const settings = settingsDb.get();
     let pointsList: string[] = [];
     if (settings.pointsCurrencies) {
       try {

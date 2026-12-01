@@ -18,6 +18,7 @@ import HistoryChartSection from './history/HistoryChartSection';
 import HistoryIntradayLog from './history/HistoryIntradayLog';
 import ManualPriceEntryModal from './history/ManualPriceEntryModal';
 import RebookFlightModal from './history/RebookFlightModal';
+import ModalShell from './common/ModalShell';
 
 interface Props {
   flight: Flight | null;
@@ -27,7 +28,7 @@ interface Props {
 }
 
 export default function HistoryModal({ flight, settings, onClose, onUpdateFlight }: Props) {
-  const { history, loading, loadHistory } = useFlightHistory(flight);
+  const { history, loading, loadHistory } = useFlightHistory(flight, settings?.timezone);
   const [overlayRouteFloor, setOverlayRouteFloor] = useState(false);
   const [previewOppositeStops, setPreviewOppositeStops] = useState(false);
   const [isManualEntryOpen, setIsManualEntryOpen] = useState(false);
@@ -57,7 +58,10 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
     return filterHistoryForStopView(history, activeStopViewMode, flight.maxStops);
   }, [history, activeStopViewMode, flight]);
 
-  const filteredDayGroups = useMemo(() => buildDayGroups(filteredHistory), [filteredHistory]);
+  const filteredDayGroups = useMemo(
+    () => buildDayGroups(filteredHistory, settings?.timezone),
+    [filteredHistory, settings?.timezone]
+  );
 
   const stopComparison = useMemo(() => {
     if (!flight) return null;
@@ -83,19 +87,19 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
   const corridorMetrics = computeRouteCorridor(filteredHistory, effectiveCurrentFloor);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 md:p-6 transition-all"
-    >
-      <div
-        className={`border w-full h-full sm:h-auto sm:max-h-[90vh] sm:rounded-2xl shadow-2xl max-w-4xl lg:max-w-5xl xl:max-w-6xl flex flex-col overflow-hidden ${
+    <>
+      <ModalShell
+        isOpen={Boolean(flight)}
+        onClose={onClose}
+        tier="tier3"
+        disableEscape={isManualEntryOpen || isRebookOpen}
+        panelClassName={
           isPast
-            ? 'border-slate-800/80 bg-gunmetal-card'
+            ? 'border-slate-800/80'
             : isPurchased
-            ? 'border-gunmetal-border border-l-4 border-l-emerald-500 bg-gunmetal-card'
-            : 'border-gunmetal-border border-l-4 border-l-sky-500/70 bg-gunmetal-card'
-        }`}
+            ? 'border-l-4 border-l-emerald-500'
+            : 'border-l-4 border-l-sky-500/70'
+        }
       >
         <HistoryModalHeader
           flight={flight}
@@ -147,6 +151,7 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
 
           <HistoryChartSection
             flight={flight}
+            settings={settings}
             history={filteredHistory}
             rawHistory={history}
             isFlightNumMode={isFlightNumMode}
@@ -163,12 +168,13 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
             dayGroups={filteredDayGroups}
             rawHistoryById={rawHistoryById}
             flight={flight}
+            settings={settings}
             loading={loading}
             totalChecks={filteredHistory.length}
             showStopComparison={previewOppositeStops}
           />
         </div>
-      </div>
+      </ModalShell>
 
       <ManualPriceEntryModal
         isOpen={isManualEntryOpen}
@@ -189,6 +195,6 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
           if (onUpdateFlight) onUpdateFlight(updatedFlight);
         }}
       />
-    </div>
+    </>
   );
 }

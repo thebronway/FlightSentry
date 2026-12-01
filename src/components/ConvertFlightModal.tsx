@@ -2,20 +2,20 @@
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Flight, TrackedFlightLeg } from '@/types';
-import { X, ShoppingBag, Loader2, AlertCircle, Plane, GitBranch } from 'lucide-react';
-import { formatCurrency, getCurrencySymbol, isPointsCurrency } from '@/utils/format';
+import { X, ShoppingBag, Loader2, AlertCircle } from 'lucide-react';
+import { getCurrencySymbol, isPointsCurrency } from '@/utils/format';
 import { isValidAirlineCode, normalizeAirlineCode } from '@/utils/airline';
 import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
+import { normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
+import ModalShell from './common/ModalShell';
 import AirlineTagInput from './common/AirlineTagInput';
+import ItineraryStructureToggle from './flightModal/ItineraryStructureToggle';
 import ConnectingLegsSection from './flightModal/ConnectingLegsSection';
 import SearchPreferencesSection from './flightModal/SearchPreferencesSection';
 import RouteCorridorCoLocationSection from './flightModal/RouteCorridorCoLocationSection';
-import MonitoredFlightCandidates, {
-  parseMonitoredCandidates,
-  ConvertCandidateFlight,
-} from './convertModal/MonitoredFlightCandidates';
+import MonitoredFlightCandidates, { parseMonitoredCandidates, ConvertCandidateFlight, } from './convertModal/MonitoredFlightCandidates';
 
 interface Props {
   isOpen: boolean;
@@ -79,29 +79,6 @@ export default function ConvertFlightModal({
     return rawDraft.toUpperCase();
   }, []);
 
-  const sanitizeSingleAirport = (raw?: string | null): string => {
-    const first = (raw || '').split(',')[0]?.trim().toUpperCase() || '';
-    if (/^[A-Z]{3}$/.test(first) && !isMetroCode(first)) {
-      return first;
-    }
-    return '';
-  };
-
-  const syncLegsChain = (rawLegs: TrackedFlightLeg[]): TrackedFlightLeg[] =>
-    rawLegs.map((leg, idx) => ({
-      airline: (leg.airline || '').trim().toUpperCase(),
-      bookingAirline: leg.bookingAirline ? leg.bookingAirline.trim().toUpperCase() : null,
-      flightNumber: (leg.flightNumber || '').trim().replace(/\D/g, ''),
-      origin:
-        idx === 0
-          ? (leg.origin || '').replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase()
-          : (rawLegs[idx - 1]?.destination || leg.origin || '')
-              .replace(/[^a-zA-Z]/g, '')
-              .slice(0, 3)
-              .toUpperCase(),
-      destination: (leg.destination || '').replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase(),
-    }));
-
   const handleSelectCandidate = (c: ConvertCandidateFlight) => {
     setError(null);
     setDraftAirline('');
@@ -109,7 +86,7 @@ export default function ConvertFlightModal({
     setSelectedCandidateKey(c.key);
     if (c.legs && c.legs.length >= 2) {
       setItineraryType('layover');
-      setLegs(syncLegsChain(c.legs));
+      setLegs(normalizeLegsChain(c.legs));
       setAirline(c.legs[0].airline);
       setFlightNumber(c.legs[0].flightNumber);
     } else {
@@ -139,24 +116,12 @@ export default function ConvertFlightModal({
         return;
       }
       const carryAirline = resolveCarrierInput(airline, draftAirline);
-      const firstOrigin = sanitizeSingleAirport(origin || flight?.origin);
-      const finalDest = sanitizeSingleAirport(destination || flight?.destination);
-      const initialLegs = syncLegsChain([
-        {
-          airline: carryAirline,
-          bookingAirline: null,
-          flightNumber: flightNumber.trim().replace(/\D/g, ''),
-          origin: firstOrigin,
-          destination: '',
-        },
-        {
-          airline: '',
-          bookingAirline: null,
-          flightNumber: '',
-          origin: '',
-          destination: finalDest,
-        },
-      ]);
+      const initialLegs = createInitialConnectingLegs({
+        airline: carryAirline,
+        flightNumber,
+        origin: origin || flight?.origin,
+        destination: destination || flight?.destination,
+      });
       setDraftAirline('');
       setLegs(initialLegs);
       setItineraryType('layover');
@@ -174,15 +139,7 @@ export default function ConvertFlightModal({
     setError(null);
     setSelectedCandidateKey('custom');
     setLegs(prev => {
-      if (index < 0 || index >= prev.length) return prev;
-      const next = prev.map((leg, i) => (i === index ? { ...leg, ...patch } : leg));
-      if (patch.destination !== undefined && index + 1 < next.length) {
-        next[index + 1] = { ...next[index + 1], origin: patch.destination };
-      }
-      if (patch.origin !== undefined && index > 0 && !next[index - 1].destination) {
-        next[index - 1] = { ...next[index - 1], destination: patch.origin };
-      }
-      const synced = syncLegsChain(next);
+      const synced = patchConnectingLeg(prev, index, patch);
       if (synced[0]) {
         setAirline(synced[0].airline);
         setFlightNumber(synced[0].flightNumber);
@@ -194,20 +151,7 @@ export default function ConvertFlightModal({
   const handleAddLeg = () => {
     setError(null);
     setSelectedCandidateKey('custom');
-    setLegs(prev => {
-      if (prev.length < 2 || prev.length >= 4) return prev;
-      const priorLast = prev[prev.length - 1];
-      return syncLegsChain([
-        ...prev,
-        {
-          airline: '',
-          bookingAirline: null,
-          flightNumber: '',
-          origin: priorLast.destination || '',
-          destination: '',
-        },
-      ]);
-    });
+    setLegs(prev => appendConnectingLeg(prev));
   };
 
   const handleRemoveLeg = (index: number) => {
@@ -221,11 +165,7 @@ export default function ConvertFlightModal({
         setItineraryType('nonstop');
         return [];
       }
-      const filtered = prev.filter((_, i) => i !== index);
-      for (let i = 0; i < filtered.length - 1; i++) {
-        filtered[i + 1] = { ...filtered[i + 1], origin: filtered[i].destination };
-      }
-      return syncLegsChain(filtered);
+      return removeConnectingLegAt(prev, index);
     });
   };
 
@@ -243,7 +183,7 @@ export default function ConvertFlightModal({
 
         if (existingLegs.length >= 2) {
           setItineraryType('layover');
-          setLegs(syncLegsChain(existingLegs));
+          setLegs(normalizeLegsChain(existingLegs));
           setAirline(existingLegs[0].airline);
           setFlightNumber(existingLegs[0].flightNumber);
         } else if (isWatchedSpecificFlight) {
@@ -323,17 +263,6 @@ export default function ConvertFlightModal({
         .catch(() => {});
     }
   }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !loading) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, loading, onClose]);
 
   const isPoints = pointsCurrencies.includes(currency) || isPointsCurrency(currency);
   const todayStr = getTodayDateString(timezone);
@@ -489,12 +418,12 @@ export default function ConvertFlightModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 md:p-6 transition-colors"
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      tier="tier3"
+      disableEscape={loading}
     >
-      <div className="bg-gunmetal-card border border-gunmetal-border w-full h-full sm:h-auto sm:max-h-[90vh] rounded-none sm:rounded-2xl shadow-2xl max-w-4xl lg:max-w-5xl xl:max-w-6xl flex flex-col overflow-hidden">
         {/* Sticky Header */}
         <div className="px-4 sm:px-6 py-4 border-b border-gunmetal-border bg-gunmetal-card flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -560,42 +489,11 @@ export default function ConvertFlightModal({
               </label>
             </div>
 
-            <div>
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-gunmetal-muted mb-1.5">
-                Itinerary Structure
-              </span>
-              <div
-                role="group"
-                aria-label="Booked itinerary structure"
-                className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1 rounded-lg bg-gunmetal-canvas border border-gunmetal-border"
-              >
-                <button
-                  type="button"
-                  onClick={() => handleItineraryTypeChange('nonstop')}
-                  className={`min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-md text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                    itineraryType === 'nonstop'
-                      ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
-                      : 'border border-transparent text-gunmetal-muted hover:text-slate-200'
-                  }`}
-                >
-                  <Plane className={`w-3.5 h-3.5 ${itineraryType === 'nonstop' ? 'text-sky-400' : 'text-gunmetal-muted'}`} />
-                  <span>Nonstop / Direct Flight</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleItineraryTypeChange('layover')}
-                  className={`min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-md text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                    itineraryType === 'layover'
-                      ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
-                      : 'border border-transparent text-gunmetal-muted hover:text-slate-200'
-                  }`}
-                >
-                  <GitBranch className={`w-3.5 h-3.5 ${itineraryType === 'layover' ? 'text-sky-400' : 'text-gunmetal-muted'}`} />
-                  <span>Layover / Connecting</span>
-                </button>
-              </div>
-            </div>
+            <ItineraryStructureToggle
+              value={itineraryType}
+              onChange={handleItineraryTypeChange}
+              ariaLabel="Booked itinerary structure"
+            />
 
             {itineraryType === 'layover' ? (
               <ConnectingLegsSection
@@ -635,7 +533,7 @@ export default function ConvertFlightModal({
                       setFlightNumber(e.target.value.replace(/\D/g, ''));
                       setSelectedCandidateKey('custom');
                     }}
-                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                   />
                 </div>
               </div>
@@ -690,7 +588,7 @@ export default function ConvertFlightModal({
                       setPurchasePrice(e.target.value);
                       setSelectedCandidateKey('custom');
                     }}
-                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                   />
                 </div>
               </div>
@@ -718,7 +616,7 @@ export default function ConvertFlightModal({
                   placeholder="e.g. K9XZ4B"
                   value={pnr}
                   onChange={e => setPnr(e.target.value.toUpperCase())}
-                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                 />
               </div>
             </div>
@@ -745,7 +643,7 @@ export default function ConvertFlightModal({
                     placeholder="e.g. 5.60"
                     value={taxesAmount}
                     onChange={e => setTaxesAmount(e.target.value)}
-                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                   />
                 </div>
                 <p className="text-[11px] text-gunmetal-muted">
@@ -873,7 +771,6 @@ export default function ConvertFlightModal({
             )}
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }

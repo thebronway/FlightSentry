@@ -91,18 +91,14 @@ export const getSystemTimezone = (settingsTimezone?: string | null): string => {
   return 'UTC';
 };
 
-export const getTodayDateString = (timezone?: string | null): string => {
-  // Client-side browser: always return the client's local calendar date (never rolls to UTC tomorrow)
-  if (typeof window !== 'undefined') {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
+export const formatDateKeyInTimezone = (
+  input: string | Date,
+  timezone?: string | null
+): string => {
+  const date = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(date.getTime())) return '';
 
-  // Server-side: resolve against container TZ or configured timezone
-  const tz = getSystemTimezone(timezone);
+  const tz = timezone && timezone.trim() ? timezone.trim() : getSystemTimezone(timezone);
   try {
     const formatter = new Intl.DateTimeFormat('en-US', {
       timeZone: tz,
@@ -110,7 +106,7 @@ export const getTodayDateString = (timezone?: string | null): string => {
       month: '2-digit',
       day: '2-digit',
     });
-    const parts = formatter.formatToParts(new Date());
+    const parts = formatter.formatToParts(date);
     const year = parts.find(p => p.type === 'year')?.value;
     const month = parts.find(p => p.type === 'month')?.value;
     const day = parts.find(p => p.type === 'day')?.value;
@@ -120,11 +116,66 @@ export const getTodayDateString = (timezone?: string | null): string => {
   } catch {
     // Fallback if the timezone name is invalid
   }
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+};
+
+export const formatShortDateInTimezone = (
+  input: string | Date,
+  timezone?: string | null
+): string => {
+  const date = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const tz = timezone && timezone.trim() ? timezone.trim() : getSystemTimezone(timezone);
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      month: 'short',
+      day: 'numeric',
+    }).format(date);
+  } catch {
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+};
+
+export const formatTimeInTimezone = (
+  input: string | Date,
+  timezone?: string | null,
+  timeFormat: '12h' | '24h' = '12h',
+  includeSeconds = false
+): string => {
+  const date = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const tz = timezone && timezone.trim() ? timezone.trim() : getSystemTimezone(timezone);
+  const is24h = timeFormat === '24h';
+  const options: Intl.DateTimeFormatOptions = {
+    timeZone: tz,
+    hour: is24h ? '2-digit' : 'numeric',
+    minute: '2-digit',
+    ...(includeSeconds ? { second: '2-digit' } : {}),
+    ...(is24h ? { hourCycle: 'h23' } : { hour12: true }),
+  };
+
+  try {
+    return new Intl.DateTimeFormat('en-US', options).format(date);
+  } catch {
+    const fallbackOptions: Intl.DateTimeFormatOptions = {
+      hour: is24h ? '2-digit' : 'numeric',
+      minute: '2-digit',
+      ...(includeSeconds ? { second: '2-digit' } : {}),
+      ...(is24h ? { hourCycle: 'h23' } : { hour12: true }),
+    };
+    return date.toLocaleTimeString('en-US', fallbackOptions);
+  }
+};
+
+export const getTodayDateString = (timezone?: string | null): string => {
+  return formatDateKeyInTimezone(new Date(), timezone);
 };
 
 export const isFlightExpired = (departureDate: string, timezone: string): boolean => {

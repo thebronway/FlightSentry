@@ -41,18 +41,27 @@ export default function Tooltip({
 
     const padding = 8;
     const triggerCenter = triggerRect.left + triggerRect.width / 2;
-    const idealLeft = triggerCenter - tooltipWidth / 2;
-    const idealRight = triggerCenter + tooltipWidth / 2;
+    const baseOffset =
+      align === 'left'
+        ? tooltipWidth / 2 - triggerRect.width / 2
+        : align === 'right'
+        ? triggerRect.width / 2 - tooltipWidth / 2
+        : 0;
+
+    const idealLeft = triggerCenter + baseOffset - tooltipWidth / 2;
+    const idealRight = idealLeft + tooltipWidth;
 
     const minLeft = Math.max(boundaryRect.left + padding, padding);
     const maxRight = Math.min(boundaryRect.right - padding, window.innerWidth - padding);
 
-    let shift = 0;
+    let clampShift = 0;
     if (idealLeft < minLeft) {
-      shift = minLeft - idealLeft;
+      clampShift = minLeft - idealLeft;
     } else if (idealRight > maxRight) {
-      shift = maxRight - idealRight;
+      clampShift = maxRight - idealRight;
     }
+
+    const totalShift = baseOffset + clampShift;
 
     let resolvedPosition = position;
     const minTop = Math.max(boundaryRect.top + padding, padding);
@@ -64,10 +73,10 @@ export default function Tooltip({
     }
 
     const maxArrowOffset = Math.max(0, tooltipWidth / 2 - 12);
-    const arrow = Math.max(-maxArrowOffset, Math.min(maxArrowOffset, -shift));
+    const arrow = Math.max(-maxArrowOffset, Math.min(maxArrowOffset, -totalShift));
 
-    setShiftState({ shiftX: shift, arrowShift: arrow, resolvedPosition });
-  }, [position]);
+    setShiftState({ shiftX: totalShift, arrowShift: arrow, resolvedPosition });
+  }, [position, align]);
 
   if (!content || disabled) {
     return <>{children}</>;

@@ -14,6 +14,7 @@ import UnsavedChangesPrompt from './flightModal/UnsavedChangesPrompt';
 import { Flight, Settings, FareTier, CabinClass } from '@/types';
 import { getTodayDateString } from '@/utils/date';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
+import ModalShell from './common/ModalShell';
 
 interface Props {
   isOpen: boolean;
@@ -88,12 +89,13 @@ export default function FlightModal({
   );
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 md:p-6 transition-all"
-    >
-      <div className="bg-gunmetal-card w-full h-full sm:h-auto sm:max-h-[92vh] sm:rounded-2xl shadow-2xl border border-gunmetal-border flex flex-col overflow-hidden max-w-4xl lg:max-w-5xl xl:max-w-6xl">
+    <>
+      <ModalShell
+        isOpen={isOpen}
+        onClose={handleCloseRequest}
+        tier="tier3"
+        disableEscape={loading || showUnsavedPrompt}
+      >
         {/* Sticky Header */}
         <ModalHeader
           initialFlight={initialFlight}
@@ -283,7 +285,7 @@ export default function FlightModal({
                   <select
                     value={formData.fareTier}
                     onChange={e => handleFieldChange({ fareTier: e.target.value as FareTier })}
-                    className="w-full h-10 appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-[38px] appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
                   >
                     <option value="Standard">Standard (No Basic)</option>
                     <option value="Basic Economy">Basic / Unbundled</option>
@@ -299,7 +301,7 @@ export default function FlightModal({
                   <select
                     value={formData.cabinClass}
                     onChange={e => handleFieldChange({ cabinClass: e.target.value as CabinClass })}
-                    className="w-full h-10 appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
+                    className="w-full min-h-[44px] sm:min-h-[38px] appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
                   >
                     <option value="economy">Economy</option>
                     <option value="premium_economy">Premium Economy</option>
@@ -367,7 +369,7 @@ export default function FlightModal({
               rows={2}
               value={formData.notes}
               onChange={e => handleFieldChange({ notes: e.target.value })}
-              className="w-full p-2.5 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500"
+              className="w-full p-2.5 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500"
               placeholder="e.g. Vacation with family, includes checked bag allowance..."
             />
           </div>
@@ -429,7 +431,7 @@ export default function FlightModal({
             </button>
           </div>
         </div>
-      </div>
+      </ModalShell>
 
       {/* Unsaved Changes In-App Confirmation Prompt */}
       <UnsavedChangesPrompt
@@ -437,6 +439,6 @@ export default function FlightModal({
         onConfirm={confirmDiscard}
         onCancel={cancelDiscard}
       />
-    </div>
+    </>
   );
 }

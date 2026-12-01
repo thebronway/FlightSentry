@@ -4,8 +4,8 @@ import { useMemo, useState, Fragment } from 'react';
 import { PriceHistory, Flight } from '@/types';
 import { computeCarrierMatrix, CarrierMatrixRow } from '@/utils/routeIntelligence';
 import { formatCurrency } from '@/utils/format';
-import { Minus, Award, ChevronDown, ChevronsUpDown, ArrowUp, ArrowDown, ArrowRight } from 'lucide-react';
-import { resolveLocationDisplay } from '@/utils/coLocations';
+import { Minus, Award, ChevronDown, ChevronsUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import RoutePairPills from './common/RoutePairPills';
 
 interface Props {
   history: PriceHistory[];
@@ -134,8 +134,6 @@ export default function CarrierBreakdownTable({ history, flight }: Props) {
       <div className="md:hidden space-y-3">
         {sortedRows.map((row: CarrierMatrixRow) => {
           const [origRaw, destRaw] = row.route ? row.route.split('→').map(s => s.trim()) : ['', ''];
-          const origDisp = origRaw ? resolveLocationDisplay(origRaw) : null;
-          const destDisp = destRaw ? resolveLocationDisplay(destRaw) : null;
           const isExpanded = Boolean(expandedAirlines[row.airline]);
 
           return (
@@ -189,24 +187,8 @@ export default function CarrierBreakdownTable({ history, flight }: Props) {
                   <span className="font-bold text-slate-100 font-mono">
                     {row.flightIdentifier || row.airline}
                   </span>
-                  {origDisp && destDisp && (
-                    <span className="inline-flex items-center gap-1">
-                      <span className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${
-                        origDisp.isCluster
-                          ? 'bg-sky-950/60 border border-sky-500/70 text-sky-200'
-                          : 'bg-slate-900/80 border border-sky-900/50 text-slate-300'
-                      }`}>
-                        {origDisp.code}
-                      </span>
-                      <ArrowRight className="w-2.5 h-2.5 text-gunmetal-muted flex-shrink-0" />
-                      <span className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${
-                        destDisp.isCluster
-                          ? 'bg-sky-950/60 border border-sky-500/70 text-sky-200'
-                          : 'bg-slate-900/80 border border-sky-900/50 text-slate-300'
-                      }`}>
-                        {destDisp.code}
-                      </span>
-                    </span>
+                  {origRaw && destRaw && (
+                    <RoutePairPills origin={origRaw} destination={destRaw} size="xs" showTooltip={false} />
                   )}
                 </div>
                 <span className="font-mono text-[11px]">
@@ -339,27 +321,9 @@ export default function CarrierBreakdownTable({ history, flight }: Props) {
                       </span>
                       {row.route && (() => {
                         const [origRaw, destRaw] = row.route.split('→').map(s => s.trim());
-                        const origDisp = resolveLocationDisplay(origRaw);
-                        const destDisp = resolveLocationDisplay(destRaw);
-                        return (
-                          <span className="inline-flex items-center gap-1">
-                            <span className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold shadow-sm ${
-                              origDisp.isCluster
-                                ? 'bg-sky-950/60 border border-sky-500/70 text-sky-200'
-                                : 'bg-slate-900/80 border border-sky-900/50 text-slate-300'
-                            }`}>
-                              {origDisp.code}
-                            </span>
-                            <ArrowRight className="w-2.5 h-2.5 text-gunmetal-muted flex-shrink-0" />
-                            <span className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold shadow-sm ${
-                              destDisp.isCluster
-                                ? 'bg-sky-950/60 border border-sky-500/70 text-sky-200'
-                                : 'bg-slate-900/80 border border-sky-900/50 text-slate-300'
-                            }`}>
-                              {destDisp.code}
-                            </span>
-                          </span>
-                        );
+                        return origRaw && destRaw ? (
+                          <RoutePairPills origin={origRaw} destination={destRaw} size="xs" showTooltip={false} />
+                        ) : null;
                       })()}
                       {row.departures && row.departures.length > 1 && (
                         <button
@@ -439,19 +403,9 @@ export default function CarrierBreakdownTable({ history, flight }: Props) {
                           <span className="font-semibold text-slate-200">{dep.flightIdentifier}</span>
                           {dep.route && (() => {
                             const [origRaw, destRaw] = dep.route.split('→').map(s => s.trim());
-                            const origDisp = resolveLocationDisplay(origRaw);
-                            const destDisp = resolveLocationDisplay(destRaw);
-                            return (
-                              <span className="inline-flex items-center gap-1">
-                                <span className="px-1.5 py-0.2 rounded font-mono text-[10px] font-bold bg-slate-900/80 border border-sky-900/50 text-slate-300">
-                                  {origDisp.code}
-                                </span>
-                                <ArrowRight className="w-2.5 h-2.5 text-gunmetal-muted flex-shrink-0" />
-                                <span className="px-1.5 py-0.2 rounded font-mono text-[10px] font-bold bg-slate-900/80 border border-sky-900/50 text-slate-300">
-                                  {destDisp.code}
-                                </span>
-                              </span>
-                            );
+                            return origRaw && destRaw ? (
+                              <RoutePairPills origin={origRaw} destination={destRaw} size="xs" showTooltip={false} />
+                            ) : null;
                           })()}
                         </div>
                         {dep.scheduleDetail && (

@@ -12,6 +12,7 @@ interface FlightActionBarProps {
   flight: Flight;
   settings?: Settings | null;
   onRefresh: () => void;
+  onActionError?: (message: string) => void;
   onShowHistory: () => void;
   onEdit: (flight: Flight) => void;
   onConvertToBooked?: (flight: Flight) => void;
@@ -26,6 +27,7 @@ export default function FlightActionBar({
   flight,
   settings,
   onRefresh,
+  onActionError,
   onShowHistory,
   onEdit,
   onConvertToBooked,
@@ -35,7 +37,8 @@ export default function FlightActionBar({
   variant = 'card',
   isHistoryHovered = false,
 }: FlightActionBarProps) {
-  const { toggleStatus, checkNow } = useFlightActions(onRefresh);
+  const { toggleStatus, checkNow, loadingFlightId } = useFlightActions(onRefresh, onActionError);
+  const isFlightBusy = loadingFlightId === flight.id;
   const isPurchased = flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
   const isPast = flight.status === 'Past';
   const isManualOrPoints = flight.isManual === 1 || isPointsCurrency(flight.currency);
@@ -82,15 +85,21 @@ export default function FlightActionBar({
           </button>
         </Tooltip>
       ) : (
-        <Tooltip content="Check live price now" align="center" className={tooltipWrapperClass}>
+        <Tooltip
+          content={isFlightBusy ? 'Checking live price...' : 'Check live price now'}
+          align="center"
+          className={tooltipWrapperClass}
+        >
           <button
+            type="button"
+            disabled={isFlightBusy}
             onClick={e => {
               e.stopPropagation();
               checkNow(flight);
             }}
-            className={`${btnBaseClass} text-sky-400 hover:text-sky-300 hover:bg-sky-950/40`}
+            className={`${btnBaseClass} text-sky-400 hover:text-sky-300 hover:bg-sky-950/40 disabled:opacity-45 disabled:pointer-events-none`}
           >
-            <RefreshCw className={iconSize} />
+            <RefreshCw className={`${iconSize} ${isFlightBusy ? 'animate-spin' : ''}`} />
           </button>
         </Tooltip>
       )}
@@ -203,11 +212,12 @@ export default function FlightActionBar({
         className={tooltipWrapperClass}
       >
         <button
+          type="button"
           onClick={e => {
             e.stopPropagation();
             toggleStatus(flight);
           }}
-          disabled={isPast || isManualOrPoints}
+          disabled={isPast || isManualOrPoints || isFlightBusy}
           className={`${btnBaseClass} text-amber-400 hover:text-amber-300 hover:bg-amber-950/30 disabled:opacity-25 disabled:pointer-events-none`}
         >
           {flight.status !== 'Paused' ? <Pause className={iconSize} /> : <Play className={iconSize} />}

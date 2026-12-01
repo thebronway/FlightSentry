@@ -1,6 +1,6 @@
 'use client';
 
-import { Flight, PriceHistory } from '@/types';
+import { Flight, PriceHistory, Settings } from '@/types';
 import { DayGroup } from './types';
 import { formatCurrency } from '@/utils/format';
 import HistoryCheckRow from './HistoryCheckRow';
@@ -9,6 +9,7 @@ interface Props {
   dayGroups: DayGroup[];
   rawHistoryById?: Record<number, PriceHistory>;
   flight: Flight;
+  settings?: Settings | null;
   loading: boolean;
   totalChecks: number;
   showStopComparison?: boolean;
@@ -18,6 +19,7 @@ export default function HistoryIntradayLog({
   dayGroups,
   rawHistoryById,
   flight,
+  settings,
   loading,
   totalChecks,
   showStopComparison = false,
@@ -79,6 +81,8 @@ export default function HistoryIntradayLog({
                     record={record}
                     rawRecord={rawHistoryById?.[record.id]}
                     flight={flight}
+                    timezone={settings?.timezone}
+                    timeFormat={settings?.timeFormat || '12h'}
                     showStopComparison={showStopComparison}
                   />
                 ))}

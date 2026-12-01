@@ -221,7 +221,7 @@ export default function PricingAndAlertsSection({
                   placeholder="e.g. 25000"
                   value={baselinePrice}
                   onChange={e => onBaselinePriceChange(e.target.value)}
-                  className="w-full h-10 px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
                 />
               </div>
               <p className="text-[11px] text-gunmetal-muted">
@@ -240,7 +240,7 @@ export default function PricingAndAlertsSection({
                   placeholder="e.g. 289.00"
                   value={baselinePrice}
                   onChange={e => onBaselinePriceChange(e.target.value)}
-                  className="w-full h-10 px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
                 />
               </div>
               <p className="text-[11px] text-gunmetal-muted">
@@ -376,7 +376,7 @@ export default function PricingAndAlertsSection({
                     }
                     value={dropUnit === 'dollar' ? (hasCustomDropDollar ? minDropDollar : '') : (hasCustomDropPercent ? minDropPercent : '')}
                     onChange={e => handleDropValueChange(e.target.value)}
-                    className="w-full h-10 px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
                   />
                 </div>
               </div>
@@ -454,7 +454,7 @@ export default function PricingAndAlertsSection({
                     }
                     value={increaseUnit === 'dollar' ? (hasCustomIncDollar ? minIncreaseDollar : '') : (hasCustomIncPercent ? minIncreasePercent : '')}
                     onChange={e => handleIncreaseValueChange(e.target.value)}
-                    className="w-full h-10 px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
                   />
                 </div>
               </div>

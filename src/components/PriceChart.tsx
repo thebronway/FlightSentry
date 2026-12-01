@@ -6,6 +6,7 @@ import { usePriceChartScales } from './priceChart/usePriceChartScales';
 import CarrierFilterPills from './priceChart/CarrierFilterPills';
 import ChartScrubberTooltip from './priceChart/ChartScrubberTooltip';
 import { formatCurrency } from '@/utils/format';
+import { formatShortDateInTimezone } from '@/utils/date';
 
 export default function PriceChart({
   history,
@@ -14,6 +15,8 @@ export default function PriceChart({
   purchasePrice,
   searchMode = 'Route',
   currency,
+  timezone,
+  timeFormat = '12h',
   overlayRouteFloor = false,
   showStopComparison = false,
   flightMaxStops,
@@ -348,8 +351,8 @@ export default function PriceChart({
 
           {sorted.map((record, i) => {
             const prevRecord = i > 0 ? sorted[i - 1] : null;
-            const currDate = new Date(record.checkedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-            const prevDate = prevRecord ? new Date(prevRecord.checkedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
+            const currDate = formatShortDateInTimezone(record.checkedAt, timezone);
+            const prevDate = prevRecord ? formatShortDateInTimezone(prevRecord.checkedAt, timezone) : null;
 
             if (i === 0 || i === sorted.length - 1 || currDate !== prevDate) {
               return (
@@ -395,6 +398,8 @@ export default function PriceChart({
             chartWidth={width}
             chartHeight={height}
             currency={currency}
+            timezone={timezone}
+            timeFormat={timeFormat}
             isTouchPinned={isTouchPinned}
             onDismiss={() => {
               setIsTouchPinned(false);

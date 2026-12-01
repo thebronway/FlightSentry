@@ -1,11 +1,11 @@
 'use client';
 
-import { Flight, PriceHistory } from '@/types';
+import { Flight, PriceHistory, TimeFormat } from '@/types';
 import { formatCurrency } from '@/utils/format';
-import { ArrowRight } from 'lucide-react';
+import { formatTimeInTimezone } from '@/utils/date';
 import AirlineBadge from '../common/AirlineBadge';
+import RoutePairPills from '../common/RoutePairPills';
 import GoogleIcon from '../GoogleIcon';
-import { resolveLocationDisplay } from '@/utils/coLocations';
 import { getGoogleFlightsUrl } from '@/utils/airline';
 import { computeCheckStopPrices } from '@/utils/routeIntelligence';
 import HistoryCheckBadges from './HistoryCheckBadges';
@@ -14,6 +14,8 @@ interface Props {
   record: PriceHistory;
   rawRecord?: PriceHistory;
   flight: Flight;
+  timezone?: string | null;
+  timeFormat?: TimeFormat;
   showStopComparison?: boolean;
 }
 
@@ -21,13 +23,11 @@ export default function HistoryCheckRow({
   record,
   rawRecord,
   flight,
+  timezone,
+  timeFormat = '12h',
   showStopComparison = false,
 }: Props) {
-  const checkTime = new Date(record.checkedAt).toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
+  const checkTime = formatTimeInTimezone(record.checkedAt, timezone, timeFormat);
 
   const activeBenchmark =
     flight.purchasePrice && flight.purchasePrice > 0
@@ -64,8 +64,6 @@ export default function HistoryCheckRow({
   }
 
   const hasCheckRoute = Boolean(checkOrigin && checkDestination);
-  const origDisp = hasCheckRoute ? resolveLocationDisplay(checkOrigin) : null;
-  const destDisp = hasCheckRoute ? resolveLocationDisplay(checkDestination) : null;
 
   const googleFlightsUrl = getGoogleFlightsUrl({
     origin: checkOrigin || flight.origin,
@@ -89,28 +87,13 @@ export default function HistoryCheckRow({
             size="xs"
           />
         )}
-        {origDisp && destDisp && (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span
-              className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold shadow-sm ${
-                origDisp.isCluster
-                  ? 'bg-sky-950/60 border border-sky-500/70 text-sky-200'
-                  : 'bg-slate-900/80 border border-sky-900/50 text-slate-300'
-              }`}
-            >
-              {origDisp.code}
-            </span>
-            <ArrowRight className="w-2.5 h-2.5 text-gunmetal-muted flex-shrink-0" />
-            <span
-              className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold shadow-sm ${
-                destDisp.isCluster
-                  ? 'bg-sky-950/60 border border-sky-500/70 text-sky-200'
-                  : 'bg-slate-900/80 border border-sky-900/50 text-slate-300'
-              }`}
-            >
-              {destDisp.code}
-            </span>
-          </span>
+        {hasCheckRoute && (
+          <RoutePairPills
+            origin={checkOrigin}
+            destination={checkDestination}
+            size="xs"
+            showTooltip={false}
+          />
         )}
         <span className="font-bold text-sm text-slate-100 font-mono">
           {formatCurrency(record.price, flight.currency)}

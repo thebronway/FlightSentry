@@ -102,9 +102,22 @@ export default function QuotaRibbon({
         const data = await res.json();
         if (data?.health) {
           const nextHealth = data.health as ScraperHealthResponse;
-          setScraperHealth(prev =>
-            JSON.stringify(prev) === JSON.stringify(nextHealth) ? prev : nextHealth
-          );
+          setScraperHealth(prev => {
+            if (
+              prev &&
+              prev.state === nextHealth.state &&
+              prev.paused === nextHealth.paused &&
+              prev.version === nextHealth.version &&
+              prev.queueDepth === nextHealth.queueDepth &&
+              prev.usage?.hourlyUsed === nextHealth.usage?.hourlyUsed &&
+              prev.usage?.hourlyLimit === nextHealth.usage?.hourlyLimit &&
+              prev.usage?.dailyUsed === nextHealth.usage?.dailyUsed &&
+              prev.usage?.dailyLimit === nextHealth.usage?.dailyLimit
+            ) {
+              return prev;
+            }
+            return nextHealth;
+          });
           try {
             sessionStorage.setItem(SCRAPER_HEALTH_CACHE_KEY, JSON.stringify(nextHealth));
           } catch {}
@@ -132,8 +145,16 @@ export default function QuotaRibbon({
     if (res.ok) {
       const data: SettingsType = await res.json();
       setSettings(prev => {
-        if (JSON.stringify(prev) === JSON.stringify(data)) {
-          return prev;
+        if (prev) {
+          const keys = Object.keys(data) as Array<keyof SettingsType>;
+          let changed = false;
+          for (const k of keys) {
+            if (prev[k] !== data[k]) {
+              changed = true;
+              break;
+            }
+          }
+          if (!changed) return prev;
         }
         onSettingsChange?.(data);
         return data;
@@ -144,9 +165,14 @@ export default function QuotaRibbon({
 
   useEffect(() => {
     if (initialSettings) {
-      setSettings(prev =>
-        JSON.stringify(prev) === JSON.stringify(initialSettings) ? prev : initialSettings
-      );
+      setSettings(prev => {
+        if (!prev) return initialSettings;
+        const keys = Object.keys(initialSettings) as Array<keyof SettingsType>;
+        for (const k of keys) {
+          if (prev[k] !== initialSettings[k]) return initialSettings;
+        }
+        return prev;
+      });
     }
   }, [initialSettings]);
 

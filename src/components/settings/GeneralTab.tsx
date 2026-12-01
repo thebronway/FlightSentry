@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { Compass } from 'lucide-react';
 import { Settings, Flight } from '@/types';
-import { setActiveCurrency } from '@/utils/format';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import SettingsCard from './shared/SettingsCard';
 import DisplayCurrencyCard, { SUPPORTED_CURRENCIES } from './general/DisplayCurrencyCard';
@@ -87,14 +86,7 @@ export default function GeneralTab({ settings, onChange, onAutoSave }: Props) {
       .catch(() => setFlights([]));
   }, []);
 
-  useEffect(() => {
-    if (settings.currency) {
-      setActiveCurrency(settings.currency);
-    }
-  }, [settings.currency]);
-
   const executeCurrencyChange = async (newCurrency: string) => {
-    setActiveCurrency(newCurrency);
     const updated = { ...settings, currency: newCurrency };
     onChange(updated);
     if (onAutoSave) {

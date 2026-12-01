@@ -7,7 +7,6 @@ import StopPriceComparisonNote from './history/StopPriceComparisonNote';
 
 interface Props {
   metrics: RouteCorridorMetrics;
-  compact?: boolean;
   currency?: string | null;
   baselinePrice?: number;
   purchasePrice?: number | null;
@@ -17,7 +16,6 @@ interface Props {
 
 export default function RouteCorridorSummary({
   metrics,
-  compact = false,
   currency,
   baselinePrice,
   purchasePrice,
@@ -41,45 +39,6 @@ export default function RouteCorridorSummary({
 
   // Normalized clamped position for indicator pin so it never clips edges
   const pinPositionPercent = hasSpread ? Math.min(97, Math.max(3, spreadPercent)) : 50;
-
-  if (compact) {
-    return (
-      <div className="space-y-2 pt-2.5 pb-2 border-t border-gunmetal-border/70">
-        <div className="flex justify-between items-center text-[11px]">
-          <span className="text-gunmetal-muted flex items-center gap-1 font-medium">
-            <Gauge className="w-3 h-3 text-slate-400" /> Market Corridor
-          </span>
-          <span className="font-bold text-slate-200">
-            {hasSpread
-              ? `${formatCurrency(allTimeLow, currency)} – ${formatCurrency(allTimeHigh, currency)}`
-              : `${formatCurrency(currentFloor, currency)} (1 Check)`}
-          </span>
-        </div>
-
-        {/* Visual Spread Bar on Card */}
-        <div className="relative w-full h-2 rounded-full border border-gunmetal-border/80 p-0">
-          <div
-            className={`w-full h-full rounded-full ${
-              hasSpread
-                ? 'bg-gradient-to-r from-emerald-500/80 via-amber-400/70 to-rose-500/80'
-                : 'bg-slate-700/60'
-            }`}
-          />
-          {/* Circular White Indicator Pip */}
-          <div
-            className="absolute top-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-md ring-2 ring-gunmetal-card border border-slate-300 flex items-center justify-center transition-all pointer-events-none"
-            style={{
-              left: `${pinPositionPercent}%`,
-              transform: 'translate(-50%, -50%)',
-            }}
-            title={hasSpread ? `Current: ${formatCurrency(currentFloor, currency)} (${spreadPercent}%)` : `Recorded: ${formatCurrency(currentFloor, currency)}`}
-          >
-            <div className="w-1 h-1 rounded-full bg-slate-900" />
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   const isBooked = Boolean(purchasePrice && purchasePrice > 0);
   const benchmarkPrice = isBooked ? purchasePrice! : (baselinePrice ?? 0);

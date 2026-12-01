@@ -87,7 +87,7 @@ export default function SearchPreferencesSection({
             <select
               value={maxStops !== null && maxStops !== undefined ? String(maxStops) : ''}
               onChange={e => onMaxStopsChange(e.target.value === '' ? null : parseInt(e.target.value, 10))}
-              className="w-full h-10 appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
+              className="w-full min-h-[44px] sm:min-h-[38px] appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
             >
               <option value="">Any</option>
               <option value="0">Nonstop</option>
@@ -107,7 +107,7 @@ export default function SearchPreferencesSection({
             step="900"
             value={earliestDeparture}
             onChange={e => onEarliestChange(e.target.value)}
-            className="w-full h-10 px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
+            className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
           />
         </div>
 
@@ -120,7 +120,7 @@ export default function SearchPreferencesSection({
             step="900"
             value={latestDeparture}
             onChange={e => onLatestChange(e.target.value)}
-            className="w-full h-10 px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
+            className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
           />
         </div>
       </div>
@@ -136,7 +136,7 @@ export default function SearchPreferencesSection({
             <select
               value={maxLayoverMinutes !== null && maxLayoverMinutes !== undefined ? String(maxLayoverMinutes) : ''}
               onChange={e => onMaxLayoverChange?.(e.target.value === '' ? null : parseInt(e.target.value, 10))}
-              className="w-full h-10 appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
+              className="w-full min-h-[44px] sm:min-h-[38px] appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
             >
               <option value="">Any (No Layover Limit)</option>
               <option value="90">1.5 Hours (90 mins)</option>
@@ -163,7 +163,7 @@ export default function SearchPreferencesSection({
             <select
               value={maxTotalDurationMinutes !== null && maxTotalDurationMinutes !== undefined ? String(maxTotalDurationMinutes) : ''}
               onChange={e => onMaxTotalDurationChange?.(e.target.value === '' ? null : parseInt(e.target.value, 10))}
-              className="w-full h-10 appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
+              className="w-full min-h-[44px] sm:min-h-[38px] appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
             >
               <option value="">Any (No Trip Duration Limit)</option>
               <option value="240">4 Hours (240 mins)</option>
@@ -193,7 +193,7 @@ export default function SearchPreferencesSection({
           placeholder="e.g. ORD, DEN, MIA (comma-separated IATA codes)"
           value={excludedConnectingAirports}
           onChange={e => onExcludedConnectingAirportsChange?.(e.target.value.toUpperCase())}
-          className="w-full h-10 border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm font-mono uppercase"
+          className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm font-mono uppercase"
         />
         <span className="text-[11px] text-gunmetal-muted block mt-1">
           Flights connecting through any of these intermediate airport hubs will be excluded.

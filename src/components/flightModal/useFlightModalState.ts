@@ -1,26 +1,15 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import {
-  FareTier,
-  CabinClass,
-  SearchMode,
-  PriceTrackingDirection,
-  Flight,
-  Settings,
-  TrackedFlightLeg,
-} from '@/types';
+import { FareTier, CabinClass, SearchMode, PriceTrackingDirection, Flight, Settings, TrackedFlightLeg } from '@/types';
 import { useRouteLookup } from '@/hooks/useRouteLookup';
 import { getDataSourceStatus, isValidAirlineCode, normalizeAirlineCode } from '@/utils/airline';
 import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { isPointsCurrency } from '@/utils/format';
 import { parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
-import {
-  buildFlightContextLabel,
-  notifySearchFinished,
-  notifySearchStarted,
-} from '@/utils/searchEvents';
+import { sanitizeSingleAirportCode, normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
+import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 
 export type TrackingOption = 'route_watch' | 'flight_watch' | 'flight_booked';
 export type PaymentType = 'cash' | 'points';
@@ -409,27 +398,13 @@ export function useFlightModalState({
     if (error) setError(null);
   }, [lookupFailed, error]);
 
-  const sanitizeSingleAirport = (code: string): string => {
-    const firstToken = code.split(',')[0]?.trim().toUpperCase() || '';
-    if (/^[A-Z]{3}$/.test(firstToken) && !isMetroCode(firstToken)) {
-      return firstToken;
-    }
-    return '';
-  };
+  const sanitizeSingleAirport = sanitizeSingleAirportCode;
 
   const syncTopLevelFromLegs = (legs: TrackedFlightLeg[], prev: FlightFormState): Partial<FlightFormState> => {
     if (legs.length < 2) {
       return { legs: [] };
     }
-    const normalized: TrackedFlightLeg[] = legs.map((leg, idx) => ({
-      airline: (leg.airline || '').trim().toUpperCase(),
-      bookingAirline: leg.bookingAirline ? leg.bookingAirline.trim().toUpperCase() : null,
-      flightNumber: (leg.flightNumber || '').trim().replace(/\D/g, ''),
-      origin: idx === 0
-        ? (leg.origin || '').replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase()
-        : (legs[idx - 1]?.destination || leg.origin || '').replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase(),
-      destination: (leg.destination || '').replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase(),
-    }));
+    const normalized = normalizeLegsChain(legs);
     const first = normalized[0];
     const last = normalized[normalized.length - 1];
     return {
@@ -447,24 +422,13 @@ export function useFlightModalState({
       if (prev.legs.length >= 2) return prev;
       const carryAirline = resolveCarrierInput(prev.airline, draftAirline);
       const carryBooking = resolveCarrierInput(prev.bookingAirline, draftBookingAirline);
-      const firstOrigin = sanitizeSingleAirport(prev.origin) || detectedRoute?.origin || '';
-      const finalDest = sanitizeSingleAirport(prev.destination) || detectedRoute?.destination || '';
-      const initialLegs: TrackedFlightLeg[] = [
-        {
-          airline: carryAirline,
-          bookingAirline: carryBooking || null,
-          flightNumber: prev.flightNumber.trim().replace(/\D/g, ''),
-          origin: firstOrigin,
-          destination: '',
-        },
-        {
-          airline: '',
-          bookingAirline: null,
-          flightNumber: '',
-          origin: '',
-          destination: finalDest,
-        },
-      ];
+      const initialLegs = createInitialConnectingLegs({
+        airline: carryAirline,
+        bookingAirline: carryBooking || null,
+        flightNumber: prev.flightNumber,
+        origin: sanitizeSingleAirport(prev.origin) || detectedRoute?.origin || '',
+        destination: sanitizeSingleAirport(prev.destination) || detectedRoute?.destination || '',
+      });
       return {
         ...prev,
         bookingAirline: carryBooking || prev.bookingAirline,
@@ -477,18 +441,8 @@ export function useFlightModalState({
 
   const handleAddLayoverLeg = useCallback(() => {
     setFormData(prev => {
-      if (prev.legs.length < 2 || prev.legs.length >= 4) return prev;
-      const priorLast = prev.legs[prev.legs.length - 1];
-      const nextLegs: TrackedFlightLeg[] = [
-        ...prev.legs,
-        {
-          airline: '',
-          bookingAirline: null,
-          flightNumber: '',
-          origin: priorLast.destination || '',
-          destination: '',
-        },
-      ];
+      const nextLegs = appendConnectingLeg(prev.legs);
+      if (nextLegs === prev.legs) return prev;
       return {
         ...prev,
         ...syncTopLevelFromLegs(nextLegs, prev),
@@ -501,19 +455,7 @@ export function useFlightModalState({
     (index: number, patch: Partial<TrackedFlightLeg>) => {
       setFormData(prev => {
         if (index < 0 || index >= prev.legs.length) return prev;
-        const nextLegs = prev.legs.map((leg, i) => (i === index ? { ...leg, ...patch } : leg));
-        if (patch.destination !== undefined && index + 1 < nextLegs.length) {
-          nextLegs[index + 1] = {
-            ...nextLegs[index + 1],
-            origin: patch.destination,
-          };
-        }
-        if (patch.origin !== undefined && index > 0 && !nextLegs[index - 1].destination) {
-          nextLegs[index - 1] = {
-            ...nextLegs[index - 1],
-            destination: patch.origin,
-          };
-        }
+        const nextLegs = patchConnectingLeg(prev.legs, index, patch);
         return {
           ...prev,
           ...syncTopLevelFromLegs(nextLegs, prev),
@@ -540,10 +482,7 @@ export function useFlightModalState({
             destination: last?.destination || prev.destination,
           };
         }
-        const filtered = prev.legs.filter((_, i) => i !== index);
-        for (let i = 0; i < filtered.length - 1; i++) {
-          filtered[i + 1] = { ...filtered[i + 1], origin: filtered[i].destination };
-        }
+        const filtered = removeConnectingLegAt(prev.legs, index);
         return {
           ...prev,
           ...syncTopLevelFromLegs(filtered, prev),

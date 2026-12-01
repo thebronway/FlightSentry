@@ -1,4 +1,4 @@
-import { PriceHistory, SearchMode } from '@/types';
+import { PriceHistory, SearchMode, TimeFormat } from '@/types';
 import { StopPriceBreakdown } from '@/utils/routeIntelligence';
 
 export interface PriceChartProps {
@@ -8,6 +8,8 @@ export interface PriceChartProps {
   purchasePrice?: number | null;
   searchMode?: SearchMode;
   currency?: string | null;
+  timezone?: string | null;
+  timeFormat?: TimeFormat;
   overlayRouteFloor?: boolean;
   showStopComparison?: boolean;
   flightMaxStops?: number | null;

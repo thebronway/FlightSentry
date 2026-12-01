@@ -10,6 +10,7 @@ import {
 } from '@/utils/searchEvents';
 
 const AUTO_DISMISS_DELAY_MS = 1000;
+const FAILED_AUTO_DISMISS_DELAY_MS = 5000;
 const FAST_POLL_INTERVAL_MS = 350;
 const BACKGROUND_POLL_INTERVAL_MS = 4000;
 
@@ -85,7 +86,9 @@ export function useSearchProgress(disabled: boolean = false) {
           seenAt = nowMs;
           completionSeen.set(item.id, seenAt);
         }
-        if (nowMs - seenAt >= AUTO_DISMISS_DELAY_MS) {
+        const dismissDelay =
+          item.status === 'failed' ? FAILED_AUTO_DISMISS_DELAY_MS : AUTO_DISMISS_DELAY_MS;
+        if (nowMs - seenAt >= dismissDelay) {
           dismissed.add(item.id);
           continue;
         }
@@ -118,7 +121,10 @@ export function useSearchProgress(disabled: boolean = false) {
         return;
       }
       if (opt.completedAtMs !== null) {
-        if (nowMs - opt.completedAtMs >= AUTO_DISMISS_DELAY_MS) {
+        const dismissDelay = opt.failedMessage
+          ? FAILED_AUTO_DISMISS_DELAY_MS
+          : AUTO_DISMISS_DELAY_MS;
+        if (nowMs - opt.completedAtMs >= dismissDelay) {
           dismissed.add(token);
           tokensToDelete.push(token);
           return;
@@ -154,9 +160,38 @@ export function useSearchProgress(disabled: boolean = false) {
       optimisticMap.delete(token);
     }
 
-    setVisibleSearches(prev =>
-      JSON.stringify(prev) === JSON.stringify(nextList) ? prev : nextList
-    );
+    // Evict stale IDs no longer present in backend or optimistic entries to bound memory
+    const activeIds = new Set<string>();
+    for (const item of backendItems) activeIds.add(item.id);
+    optimisticMap.forEach((_opt, token) => activeIds.add(token));
+
+    dismissed.forEach(id => {
+      if (!activeIds.has(id)) dismissed.delete(id);
+    });
+    completionSeen.forEach((_ts, id) => {
+      if (!activeIds.has(id)) completionSeen.delete(id);
+    });
+
+    setVisibleSearches(prev => {
+      if (prev.length !== nextList.length) return nextList;
+      for (let i = 0; i < prev.length; i++) {
+        const a = prev[i];
+        const b = nextList[i];
+        if (
+          a.id !== b.id ||
+          a.status !== b.status ||
+          a.providerLabel !== b.providerLabel ||
+          a.failoverReason !== b.failoverReason ||
+          a.previousProviderLabel !== b.previousProviderLabel ||
+          a.attemptNumber !== b.attemptNumber ||
+          a.totalProviders !== b.totalProviders ||
+          a.context !== b.context
+        ) {
+          return nextList;
+        }
+      }
+      return prev;
+    });
   }, []);
 
   const pollTelemetry = useCallback(async () => {
@@ -227,31 +262,67 @@ export function useSearchProgress(disabled: boolean = false) {
     window.addEventListener('focus', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
-    void pollTelemetry();
+    let cancelled = false;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let dismissTimer: ReturnType<typeof setTimeout> | null = null;
 
-    let lastPollMs = Date.now();
-    const tickInterval = setInterval(() => {
+    const scheduleTimers = () => {
+      if (cancelled) return;
+      if (pollTimer) clearTimeout(pollTimer);
+      if (dismissTimer) clearTimeout(dismissTimer);
+
       const nowMs = Date.now();
-      recomputeVisible();
-
       const hasInFlight =
         optimisticEntriesRef.current.size > 0 ||
         backendSearchesRef.current.some(s => s.status === 'searching' || s.status === 'failover') ||
         nowMs < fastPollUntilRef.current;
 
-      const targetGap = hasInFlight ? FAST_POLL_INTERVAL_MS : BACKGROUND_POLL_INTERVAL_MS;
-      if (nowMs - lastPollMs >= targetGap) {
-        lastPollMs = nowMs;
-        void pollTelemetry();
+      const hasPendingDismiss =
+        completionSeenAtRef.current.size > 0 ||
+        Array.from(optimisticEntriesRef.current.values()).some(opt => opt.completedAtMs !== null);
+
+      if (hasPendingDismiss) {
+        dismissTimer = setTimeout(() => {
+          recomputeVisible();
+          scheduleTimers();
+        }, 250);
       }
-    }, 200);
+
+      const nextPollDelay = hasInFlight ? FAST_POLL_INTERVAL_MS : BACKGROUND_POLL_INTERVAL_MS;
+      pollTimer = setTimeout(() => {
+        void pollTelemetry().finally(() => {
+          scheduleTimers();
+        });
+      }, nextPollDelay);
+    };
+
+    const onStartAndSchedule = (event: Event) => {
+      handleSearchStarted(event);
+      scheduleTimers();
+    };
+
+    const onFinishAndSchedule = (event: Event) => {
+      handleSearchFinished(event);
+      scheduleTimers();
+    };
+
+    window.removeEventListener(SEARCH_STARTED_EVENT, handleSearchStarted);
+    window.removeEventListener(SEARCH_FINISHED_EVENT, handleSearchFinished);
+    window.addEventListener(SEARCH_STARTED_EVENT, onStartAndSchedule);
+    window.addEventListener(SEARCH_FINISHED_EVENT, onFinishAndSchedule);
+
+    void pollTelemetry().finally(() => {
+      scheduleTimers();
+    });
 
     return () => {
-      window.removeEventListener(SEARCH_STARTED_EVENT, handleSearchStarted);
-      window.removeEventListener(SEARCH_FINISHED_EVENT, handleSearchFinished);
+      cancelled = true;
+      window.removeEventListener(SEARCH_STARTED_EVENT, onStartAndSchedule);
+      window.removeEventListener(SEARCH_FINISHED_EVENT, onFinishAndSchedule);
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-      clearInterval(tickInterval);
+      if (pollTimer) clearTimeout(pollTimer);
+      if (dismissTimer) clearTimeout(dismissTimer);
     };
   }, [disabled, pollTelemetry, recomputeVisible]);
 

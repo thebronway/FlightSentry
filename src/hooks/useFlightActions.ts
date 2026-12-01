@@ -22,7 +22,10 @@ export const CONDENSED_CABIN_LABEL_MAP: Record<string, string> = {
   first: 'F',
 };
 
-export function useFlightActions(onRefresh: () => void) {
+export function useFlightActions(
+  onRefresh: () => void,
+  onError?: (message: string) => void
+) {
   const [loadingFlightId, setLoadingFlightId] = useState<number | null>(null);
 
   const toggleStatus = useCallback(
@@ -40,15 +43,17 @@ export function useFlightActions(onRefresh: () => void) {
         if (res.ok) {
           onRefresh();
         } else {
-          console.error(`Failed to update flight status: ${res.statusText}`);
+          const data = await res.json().catch(() => ({}));
+          onError?.(data.error || `Failed to update flight status: ${res.statusText}`);
         }
       } catch (err) {
         console.error('Failed to toggle flight status:', err);
+        onError?.('Failed to update flight status.');
       } finally {
         setLoadingFlightId(null);
       }
     },
-    [onRefresh]
+    [onRefresh, onError]
   );
 
   const deleteFlight = useCallback(
@@ -59,15 +64,17 @@ export function useFlightActions(onRefresh: () => void) {
         if (res.ok) {
           onRefresh();
         } else {
-          console.error(`Failed to delete flight: ${res.statusText}`);
+          const data = await res.json().catch(() => ({}));
+          onError?.(data.error || `Failed to delete flight: ${res.statusText}`);
         }
       } catch (err) {
         console.error('Failed to delete flight:', err);
+        onError?.('Failed to delete flight.');
       } finally {
         setLoadingFlightId(null);
       }
     },
-    [onRefresh]
+    [onRefresh, onError]
   );
 
   const checkNow = useCallback(
@@ -97,19 +104,20 @@ export function useFlightActions(onRefresh: () => void) {
           onRefresh();
         } else {
           const data = await res.json().catch(() => ({}));
-          checkError = data.error || 'Check failed. Ensure API quota is not exceeded.';
-          alert(checkError);
+          checkError =
+            typeof data.error === 'string' && data.error.trim()
+              ? data.error
+              : 'Check failed. Ensure API quota is not exceeded.';
         }
       } catch (err) {
         console.error('Failed to trigger manual flight check:', err);
         checkError = 'Check request encountered an unexpected error.';
-        alert(checkError);
       } finally {
         notifySearchFinished(searchToken, { ok: checkOk, errorMessage: checkError });
         setLoadingFlightId(null);
       }
     },
-    [onRefresh]
+    [onRefresh, onError]
   );
 
   return {

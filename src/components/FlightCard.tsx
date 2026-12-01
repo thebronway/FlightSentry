@@ -16,6 +16,7 @@ interface Props {
   flight: Flight;
   settings?: Settings | null;
   onRefresh: () => void;
+  onActionError?: (message: string) => void;
   onShowHistory: () => void;
   onEdit: (flight: Flight) => void;
   onConvertToBooked?: (flight: Flight) => void;
@@ -28,6 +29,7 @@ export default function FlightCard({
   flight,
   settings,
   onRefresh,
+  onActionError,
   onShowHistory,
   onEdit,
   onConvertToBooked,
@@ -35,6 +37,7 @@ export default function FlightCard({
   onRebook,
   onDelete,
 }: Props) {
+  const effectiveCurrency = flight.currency || settings?.currency || 'USD';
   const [isTopHovered, setIsTopHovered] = useState(false);
 
   const isPurchased = flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
@@ -102,7 +105,7 @@ export default function FlightCard({
               <p className="text-[11px] text-gunmetal-muted uppercase tracking-wider font-semibold">Current Price</p>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <span className="text-3xl font-black text-slate-100 whitespace-nowrap">
-                  {formatCurrency(flight.currentPrice, flight.currency)}
+                  {formatCurrency(flight.currentPrice, effectiveCurrency)}
                 </span>
                 {flight.currency && isPointsCurrency(flight.currency) && (
                   <>
@@ -130,11 +133,11 @@ export default function FlightCard({
             <div className="text-right flex-shrink-0">
               <p className="text-sm font-bold text-slate-200 whitespace-nowrap">
                 <span className="text-gunmetal-muted font-semibold">{benchmarkLabel}:</span>{' '}
-                {formatCurrency(benchmarkPrice, flight.currency)}
+                {formatCurrency(benchmarkPrice, effectiveCurrency)}
               </p>
               {delta !== 0 && (
                 <div className={`text-sm font-bold flex items-center justify-end whitespace-nowrap ${isDrop ? 'text-emerald-400' : 'text-rose-400'}`}>
-                  {isDrop ? '▼' : '▲'} {formatCurrency(Math.abs(delta), flight.currency)}
+                  {isDrop ? '▼' : '▲'} {formatCurrency(Math.abs(delta), effectiveCurrency)}
                 </div>
               )}
               {!isPast && (
@@ -152,6 +155,7 @@ export default function FlightCard({
         flight={flight}
         settings={settings}
         onRefresh={onRefresh}
+        onActionError={onActionError}
         onShowHistory={onShowHistory}
         onEdit={onEdit}
         onConvertToBooked={onConvertToBooked}

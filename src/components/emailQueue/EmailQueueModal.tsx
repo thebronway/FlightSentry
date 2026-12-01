@@ -10,6 +10,7 @@ import EmailQueueEditModal from './EmailQueueEditModal';
 interface Props {
   isOpen: boolean;
   highlightedItemId?: number | null;
+  refreshTrigger?: number;
   onClose: () => void;
   onQueueMutated: () => void;
 }
@@ -17,6 +18,7 @@ interface Props {
 export default function EmailQueueModal({
   isOpen,
   highlightedItemId,
+  refreshTrigger = 0,
   onClose,
   onQueueMutated,
 }: Props) {
@@ -60,7 +62,7 @@ export default function EmailQueueModal({
       setItemErrors({});
       void fetchQueue();
     }
-  }, [isOpen, fetchQueue]);
+  }, [isOpen, refreshTrigger, fetchQueue]);
 
   useEffect(() => {
     if (!isOpen || editingItem) return;
