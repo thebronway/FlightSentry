@@ -1,25 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-01*  
-*Current Version: v1.0.7*
+*Current Version: v1.0.8*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.8
-- **Eliminate Settings & Onboarding Initial Load / Tab-Switch Flicker**
-  - *Problem:* `src/app/settings/layout.tsx` renders `<SettingsForm />` with `null` initial state while child tabs (`GeneralTab`, `DataSourcesTab`, `SchedulingTab`, `EmailScannerTab`, `SecurityTab`) and Onboarding steps (`CompletionStep`, `EmailScannerStep`, `SecurityStep`) fire independent client-side `useEffect` fetches on mount (`Loading...` placeholders, delayed scraper telemetry, and secondary layout shifts), unlike `dashboard/layout.tsx` which preloads state on the server.
-  - *Solution:* Preload sanitized settings and tab/onboarding server snapshots in RSC layouts (`settings/layout.tsx` and `dashboard/layout.tsx`) and pass initial props down through `SettingsForm`, all Settings tabs/cards, and Onboarding steps so every element renders synchronously on first paint without loading flashes or duplicate mount fetches.
-- **Extend Settings & Onboarding Toast Duration & Dismissal Controls**
-  - *Problem:* Settings floating toasts and Onboarding feedback banners auto-dismiss after `3,500ms` (`3.5s`) with no manual close button or hover pause, cutting off longer validation and error messages before they can be read.
-  - *Solution:* Increase auto-dismissal duration to `5,000ms` (`5s`) for success confirmations and `8,000ms` (`8s`) for error alerts, pause the dismissal timer on pointer hover/focus, and add a manual `X` dismiss button.
-- **Render Footer Version Number Inside a Styled Pill**
-  - *Problem:* `Footer.tsx` renders `FlightSentry vX.Y.Z` as plain muted link text, making the active build version blend into the footer bar rather than reading like a distinct status badge.  
-  - *Solution:* Style the version link in `Footer.tsx` as a compact monochrome `DESIGN_GUIDE.md` pill (`bg-gunmetal-canvas border border-gunmetal-border rounded-md px-2.5 py-1 font-mono text-xs`) with hover states preserved.
-  - Also, make the pill on the general settings pages. Stylize the pills. If Major out of date, make it red, if minor or patch out of date, make it yellow. on the footer, if clicked go to the general settings page, not the chanelog. Update the Design Guide for these new styles (following the current one for reds and yellows)
-- While we are updaing the Design Guide, should we make it that ALL imports arent stacked? it bothers me that sometimes you stack them and other times you dont. WHY? what is the purpose? what is standard? what is best practice? Need discussion and reasearch done.
 
 ### Release v1.0.9: Production Prep
 - **Add Google Flights Deep Links to Dev API Provider Tester**

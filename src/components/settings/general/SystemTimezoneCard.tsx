@@ -12,31 +12,36 @@ interface Props {
   onChangeTimeFormat: (format: TimeFormat) => void;
 }
 
+function formatConfiguredClock(timezone: string, timeFormat: TimeFormat): string {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: timeFormat !== '24h',
+    }).format(new Date());
+  } catch {
+    return new Date().toUTCString();
+  }
+}
+
 export default function SystemTimezoneCard({
   timezone,
   timeFormat,
   onChangeTimeFormat,
 }: Props) {
-  const [currentTime, setCurrentTime] = useState<string>('');
+  const [currentTime, setCurrentTime] = useState<string>(() =>
+    formatConfiguredClock(timezone, timeFormat)
+  );
 
   useEffect(() => {
     const updateClock = () => {
-      try {
-        const formatted = new Intl.DateTimeFormat('en-US', {
-          timeZone: timezone,
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-          hour: 'numeric',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: timeFormat !== '24h',
-        }).format(new Date());
-        setCurrentTime(formatted);
-      } catch {
-        setCurrentTime(new Date().toUTCString());
-      }
+      setCurrentTime(formatConfiguredClock(timezone, timeFormat));
     };
 
     updateClock();
@@ -67,8 +72,11 @@ export default function SystemTimezoneCard({
           <span className="text-[11px] font-semibold text-gunmetal-muted block uppercase tracking-wider">
             Current Configured Time
           </span>
-          <span className="text-sm font-bold text-sky-400 font-mono mt-0.5 block">
-            {currentTime || 'Resolving clock...'}
+          <span
+            suppressHydrationWarning
+            className="text-sm font-bold text-sky-400 font-mono mt-0.5 block"
+          >
+            {currentTime}
           </span>
           <span className="text-[10px] text-gunmetal-muted block mt-1">
             Synchronized reference time used for scheduling cadences.

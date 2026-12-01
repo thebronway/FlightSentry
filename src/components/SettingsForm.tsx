@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { Settings as SettingsType } from '@/types';
 import type { ScraperHealthResponse } from '@/services/openFareScraper';
+import type { SettingsPreloadData } from '@/services/settings/serverPreload';
 import { DEFAULT_SETTINGS_TAB, normalizeSettingsTab, SETTINGS_TABS, SettingsTabId } from './settings/settingsTabs';
 import GeneralTab from './settings/GeneralTab';
 import DataSourcesTab from './settings/DataSourcesTab';
@@ -16,18 +17,22 @@ import SecurityTab from './settings/SecurityTab';
 
 interface SettingsFormProps {
   initialTab?: SettingsTabId;
+  initialData?: SettingsPreloadData | null;
 }
 
 export default function SettingsForm({
   initialTab = DEFAULT_SETTINGS_TAB,
+  initialData = null,
 }: SettingsFormProps) {
   const router = useRouter();
   const params = useParams<{ tab?: string }>();
   const resolvedTab = normalizeSettingsTab(params?.tab) ?? initialTab;
 
-  const [settings, setSettings] = useState<SettingsType | null>(null);
+  const [settings, setSettings] = useState<SettingsType | null>(initialData?.settings ?? null);
   const [activeTab, setActiveTab] = useState<SettingsTabId>(resolvedTab);
-  const [cachedScraperHealth, setCachedScraperHealth] = useState<ScraperHealthResponse | null>(null);
+  const [cachedScraperHealth, setCachedScraperHealth] = useState<ScraperHealthResponse | null>(
+    initialData?.scraperHealth ?? null
+  );
 
   useEffect(() => {
     setActiveTab(resolvedTab);
@@ -46,8 +51,11 @@ export default function SettingsForm({
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastRemainingRef = useRef<number>(0);
+  const toastStartedAtRef = useRef<number>(0);
+  const toastPausedRef = useRef<boolean>(false);
   const statusTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-  const lastSavedRef = useRef<SettingsType | null>(null);
+  const lastSavedRef = useRef<SettingsType | null>(initialData?.settings ?? null);
 
   useEffect(() => {
     return () => {
@@ -71,16 +79,51 @@ export default function SettingsForm({
     return fallback;
   };
 
+  const dismissToast = () => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    toastRemainingRef.current = 0;
+    toastPausedRef.current = false;
+    setToast(null);
+  };
+
+  const scheduleToastDismiss = (durationMs: number) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastRemainingRef.current = durationMs;
+    toastStartedAtRef.current = Date.now();
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      toastRemainingRef.current = 0;
+      toastPausedRef.current = false;
+      setToast(null);
+    }, durationMs);
+  };
+
+  const pauseToastTimer = () => {
+    if (!toastTimerRef.current) return;
+    clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = null;
+    const elapsed = Date.now() - toastStartedAtRef.current;
+    toastRemainingRef.current = Math.max(500, toastRemainingRef.current - elapsed);
+    toastPausedRef.current = true;
+  };
+
+  const resumeToastTimer = () => {
+    if (!toastPausedRef.current || !toast) return;
+    toastPausedRef.current = false;
+    scheduleToastDismiss(toastRemainingRef.current > 0 ? toastRemainingRef.current : 1500);
+  };
+
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => {
-      setToast(null);
-      toastTimerRef.current = null;
-    }, 3500);
+    toastPausedRef.current = false;
+    scheduleToastDismiss(type === 'error' ? 8000 : 5000);
   };
 
   useEffect(() => {
+    if (initialData?.settings) return;
     fetch('/api/settings', { cache: 'no-store' })
       .then(res => {
         if (res.status === 401) {
@@ -295,6 +338,8 @@ export default function SettingsForm({
       {activeTab === 'general' && (
         <GeneralTab
           settings={settings}
+          initialFlights={initialData?.flights}
+          initialUpdateStatus={initialData?.updateStatus}
           onChange={setSettings}
           onAutoSave={handleAutoSave}
         />
@@ -315,6 +360,7 @@ export default function SettingsForm({
       {activeTab === 'scheduling' && (
         <SchedulingTab
           settings={settings}
+          initialPastSummary={initialData?.pastFlightsSummary}
           onChange={setSettings}
           onAutoSave={handleAutoSave}
         />
@@ -342,6 +388,8 @@ export default function SettingsForm({
       {activeTab === 'email-scanner' && (
         <EmailScannerTab
           settings={settings}
+          initialAccounts={initialData?.imapAccounts}
+          initialScanLogs={initialData?.emailScanLogs}
           onChange={setSettings}
           onAutoSave={handleAutoSave}
           onNotify={showToast}
@@ -349,25 +397,43 @@ export default function SettingsForm({
       )}
 
       {activeTab === 'security' && (
-        <SecurityTab onNotify={showToast} />
+        <SecurityTab
+          initialSecurity={initialData?.security}
+          onNotify={showToast}
+        />
       )}
 
       {/* Floating In-App Toast */}
       {toast && (
-        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div
+          role={toast.type === 'error' ? 'alert' : 'status'}
+          onMouseEnter={pauseToastTimer}
+          onMouseLeave={resumeToastTimer}
+          onFocus={pauseToastTimer}
+          onBlur={resumeToastTimer}
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200"
+        >
           <div
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg border shadow-2xl shadow-black/80 backdrop-blur-md text-sm font-semibold max-w-full sm:max-w-md ${
+            className={`flex items-start gap-3 px-4 py-3 rounded-xl border shadow-2xl shadow-black/80 backdrop-blur-md text-sm font-semibold max-w-full sm:max-w-md ${
               toast.type === 'success'
                 ? 'bg-gunmetal-card/95 border-emerald-500/80 text-slate-100 ring-1 ring-emerald-500/40'
                 : 'bg-gunmetal-card/95 border-rose-500/80 text-slate-100 ring-1 ring-rose-500/40'
             }`}
           >
             {toast.type === 'success' ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+              <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
             ) : (
-              <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0" />
+              <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
             )}
-            <span className="min-w-0 break-words">{toast.message}</span>
+            <span className="min-w-0 flex-1 break-words">{toast.message}</span>
+            <button
+              type="button"
+              onClick={dismissToast}
+              aria-label="Dismiss notification"
+              className="min-h-[36px] min-w-[36px] -mr-1.5 -my-1.5 inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas transition-colors flex-shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
       )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Archive, Trash2, AlertTriangle, X, Loader2 } from 'lucide-react';
 import SettingsCard from '../shared/SettingsCard';
 import SettingsSelect from '../shared/SettingsSelect';
@@ -16,6 +16,7 @@ export const RETENTION_OPTIONS: { value: string; label: string }[] = [
 
 interface Props {
   retentionDays: number | null;
+  initialSummary?: PastSummary;
   onSelectRetentionDays: (days: number | null) => Promise<void>;
 }
 
@@ -27,13 +28,18 @@ interface PastSummary {
 
 export default function PastFlightsRetentionCard({
   retentionDays,
+  initialSummary,
   onSelectRetentionDays,
 }: Props) {
-  const [summary, setSummary] = useState<PastSummary>({
-    totalPastCount: 0,
-    eligibleCount: 0,
-    cutoffDate: null,
-  });
+  const [summary, setSummary] = useState<PastSummary>(
+    initialSummary ?? {
+      totalPastCount: 0,
+      eligibleCount: 0,
+      cutoffDate: null,
+    }
+  );
+  const initialRetentionRef = useRef<number | null>(retentionDays);
+  const skippedInitialFetchRef = useRef(false);
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [cleanupScope, setCleanupScope] = useState<'retention' | 'all'>('all');
@@ -62,8 +68,16 @@ export default function PastFlightsRetentionCard({
   }, []);
 
   useEffect(() => {
+    if (
+      initialSummary &&
+      !skippedInitialFetchRef.current &&
+      retentionDays === initialRetentionRef.current
+    ) {
+      skippedInitialFetchRef.current = true;
+      return;
+    }
     void fetchSummary(retentionDays);
-  }, [retentionDays, fetchSummary]);
+  }, [retentionDays, initialSummary, fetchSummary]);
 
   useEffect(() => {
     if (!showConfirmModal) return;

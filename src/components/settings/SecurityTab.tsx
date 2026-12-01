@@ -2,12 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import {
-  ApiKeyPublic,
-  AuthPasskeyPublic,
-  AuthSessionPublic,
-  AuthStatusResponse,
-} from '@/types';
+import { ApiKeyPublic, AuthPasskeyPublic, AuthSessionPublic, AuthStatusResponse } from '@/types';
+import type { SecurityPreloadSnapshot } from '@/services/settings/serverPreload';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import AuthStatusCard from './security/AuthStatusCard';
 import CredentialsCard from './security/CredentialsCard';
@@ -17,15 +13,16 @@ import ApiKeysCard from './security/ApiKeysCard';
 import DisableAuthModal from './security/DisableAuthModal';
 
 interface Props {
+  initialSecurity?: SecurityPreloadSnapshot;
   onNotify: (message: string, type?: 'success' | 'error') => void;
 }
 
-export default function SecurityTab({ onNotify }: Props) {
-  const [status, setStatus] = useState<AuthStatusResponse | null>(null);
-  const [passkeys, setPasskeys] = useState<AuthPasskeyPublic[]>([]);
-  const [sessions, setSessions] = useState<AuthSessionPublic[]>([]);
-  const [apiKeys, setApiKeys] = useState<ApiKeyPublic[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function SecurityTab({ initialSecurity, onNotify }: Props) {
+  const [status, setStatus] = useState<AuthStatusResponse | null>(initialSecurity?.status ?? null);
+  const [passkeys, setPasskeys] = useState<AuthPasskeyPublic[]>(initialSecurity?.passkeys ?? []);
+  const [sessions, setSessions] = useState<AuthSessionPublic[]>(initialSecurity?.sessions ?? []);
+  const [apiKeys, setApiKeys] = useState<ApiKeyPublic[]>(initialSecurity?.apiKeys ?? []);
+  const [loading, setLoading] = useState(!initialSecurity);
   const [showDisableModal, setShowDisableModal] = useState(false);
 
   const loadSecurityData = useCallback(async () => {
@@ -61,8 +58,9 @@ export default function SecurityTab({ onNotify }: Props) {
   }, [onNotify]);
 
   useEffect(() => {
+    if (initialSecurity) return;
     void loadSecurityData();
-  }, [loadSecurityData]);
+  }, [initialSecurity, loadSecurityData]);
 
   if (loading || !status) {
     return (

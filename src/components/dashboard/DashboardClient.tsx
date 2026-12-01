@@ -3,8 +3,9 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Flight, Settings } from '@/types';
+import { AuthStatusResponse, Flight, ImapAccountPublic, Settings } from '@/types';
 import type { ScraperHealthResponse } from '@/services/openFareScraper';
+import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
 import FlightCard from '@/components/FlightCard';
 import FlightCardCondensed from '@/components/FlightCardCondensed';
 import QuotaRibbon from '@/components/QuotaRibbon';
@@ -29,6 +30,9 @@ interface DashboardClientProps {
   initialSettings?: Settings | null;
   initialFlights?: Flight[];
   initialScraperHealth?: ScraperHealthResponse | null;
+  initialImapAccounts?: ImapAccountPublic[];
+  initialAuthStatus?: AuthStatusResponse | null;
+  initialPastSummary?: PastFlightsSummarySnapshot;
   initialViewMode?: ViewMode;
   initialFilterBy?: FilterOption;
   initialSortBy?: SortOption;
@@ -40,6 +44,9 @@ export default function DashboardClient({
   initialSettings = null,
   initialFlights,
   initialScraperHealth = null,
+  initialImapAccounts,
+  initialAuthStatus = null,
+  initialPastSummary,
   initialViewMode,
   initialFilterBy,
   initialSortBy,
@@ -71,7 +78,7 @@ export default function DashboardClient({
     actionErrorTimerRef.current = setTimeout(() => {
       setActionError(null);
       actionErrorTimerRef.current = null;
-    }, 6000);
+    }, 8000);
   }, []);
 
   useEffect(() => {
@@ -754,6 +761,10 @@ export default function DashboardClient({
         isOpen={routeModal.type === 'onboarding'}
         activeStepId={routeModal.type === 'onboarding' ? routeModal.stepId : 'welcome'}
         settings={settings}
+        initialScraperHealth={initialScraperHealth}
+        initialImapAccounts={initialImapAccounts}
+        initialAuthStatus={initialAuthStatus}
+        initialPastSummary={initialPastSummary}
         onSettingsUpdated={setSettings}
         onStepChange={handleOnboardingStepChange}
         onComplete={handleOnboardingComplete}

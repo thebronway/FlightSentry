@@ -1,20 +1,53 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import { Globe, Github, Coffee } from 'lucide-react';
 import packageInfo from '../../package.json';
+import VersionPill from './common/VersionPill';
+import { UPDATES_CHANGED_EVENT } from './SystemBanners';
 
-export default function Footer() {
+interface FooterProps {
+  initialLatestVersion?: string | null;
+}
+
+export default function Footer({ initialLatestVersion = null }: FooterProps) {
+  const [latestVersion, setLatestVersion] = useState<string | null>(initialLatestVersion);
+
+  useEffect(() => {
+    setLatestVersion(initialLatestVersion);
+  }, [initialLatestVersion]);
+
+  useEffect(() => {
+    const syncLatestVersion = async () => {
+      try {
+        const res = await fetch('/api/updates', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          setLatestVersion(data?.latestVersion ?? null);
+        }
+      } catch {
+        // Silent offline fallback
+      }
+    };
+
+    window.addEventListener(UPDATES_CHANGED_EVENT, syncLatestVersion);
+    return () => {
+      window.removeEventListener(UPDATES_CHANGED_EVENT, syncLatestVersion);
+    };
+  }, []);
+
   return (
     <footer className="mt-auto py-6 border-t border-gunmetal-border bg-gunmetal-nav transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between text-sm text-gunmetal-muted">
         
         <div className="mb-4 md:mb-0">
-          <a 
-            href="https://github.com/thebronway/FlightSentry/blob/main/CHANGELOG.md" 
-            target="_blank" 
-            rel="noopener noreferrer" 
-            className="hover:text-white transition-colors font-medium"
-          >
-            FlightSentry v{packageInfo.version}
-          </a>
+          <VersionPill
+            prefix="FlightSentry"
+            version={packageInfo.version}
+            latestVersion={latestVersion}
+            href="/settings/general"
+            size="sm"
+          />
         </div>
 
         <div className="flex flex-wrap justify-center items-center gap-x-6 gap-y-3">

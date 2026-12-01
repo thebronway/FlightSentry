@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { Plus, Mail } from 'lucide-react';
-import { ImapAccountPublic, Settings } from '@/types';
+import { EmailScanLog, ImapAccountPublic, Settings } from '@/types';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import EmailScannerPollingCard from './emailScanner/EmailScannerPollingCard';
 import ImapAccountCard from './emailScanner/ImapAccountCard';
@@ -13,6 +13,8 @@ import EmailScanLogsCard from './emailScanner/EmailScanLogsCard';
 
 interface Props {
   settings: Settings;
+  initialAccounts?: ImapAccountPublic[];
+  initialScanLogs?: EmailScanLog[];
   onChange: (settings: Settings) => void;
   onAutoSave?: (
     updatedSettings: Settings,
@@ -25,12 +27,14 @@ interface Props {
 
 export default function EmailScannerTab({
   settings,
+  initialAccounts,
+  initialScanLogs,
   onChange,
   onAutoSave,
   onNotify,
 }: Props) {
-  const [accounts, setAccounts] = useState<ImapAccountPublic[]>([]);
-  const [loadingAccounts, setLoadingAccounts] = useState(true);
+  const [accounts, setAccounts] = useState<ImapAccountPublic[]>(initialAccounts ?? []);
+  const [loadingAccounts, setLoadingAccounts] = useState(initialAccounts === undefined);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<ImapAccountPublic | null>(null);
   const [testingAccountId, setTestingAccountId] = useState<number | null>(null);
@@ -56,8 +60,9 @@ export default function EmailScannerTab({
   }, []);
 
   useEffect(() => {
+    if (initialAccounts !== undefined) return;
     void fetchAccounts();
-  }, [fetchAccounts]);
+  }, [initialAccounts, fetchAccounts]);
 
   const handleToggleAccountEnabled = async (account: ImapAccountPublic, enabled: boolean) => {
     try {
@@ -294,7 +299,7 @@ export default function EmailScannerTab({
         onImported={() => setLogsRefreshKey((k) => k + 1)}
       />
 
-      <EmailScanLogsCard refreshTrigger={logsRefreshKey} />
+      <EmailScanLogsCard initialLogs={initialScanLogs} refreshTrigger={logsRefreshKey} />
 
       <ImapAccountModal
         isOpen={isModalOpen}

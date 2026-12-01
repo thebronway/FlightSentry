@@ -8,9 +8,19 @@ import EmailScannerPollingCard from '@/components/settings/emailScanner/EmailSca
 import ImapAccountModal from '@/components/settings/emailScanner/ImapAccountModal';
 import { OnboardingStepProps } from '../types';
 
-export default function EmailScannerStep({ settings, onChange }: OnboardingStepProps) {
-  const [accounts, setAccounts] = useState<ImapAccountPublic[]>([]);
-  const [loadingAccounts, setLoadingAccounts] = useState(true);
+interface EmailScannerStepProps extends OnboardingStepProps {
+  initialAccounts?: ImapAccountPublic[];
+  onAccountsChange?: (accounts: ImapAccountPublic[]) => void;
+}
+
+export default function EmailScannerStep({
+  settings,
+  onChange,
+  initialAccounts,
+  onAccountsChange,
+}: EmailScannerStepProps) {
+  const [accounts, setAccounts] = useState<ImapAccountPublic[]>(initialAccounts ?? []);
+  const [loadingAccounts, setLoadingAccounts] = useState(initialAccounts === undefined);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
 
   const loadAccounts = useCallback(async () => {
@@ -18,18 +28,21 @@ export default function EmailScannerStep({ settings, onChange }: OnboardingStepP
       const res = await fetch('/api/email-scanner/accounts', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
-        setAccounts(Array.isArray(data.accounts) ? data.accounts : []);
+        const nextAccounts = Array.isArray(data.accounts) ? data.accounts : [];
+        setAccounts(nextAccounts);
+        onAccountsChange?.(nextAccounts);
       }
     } catch {
       // Ignore transient errors
     } finally {
       setLoadingAccounts(false);
     }
-  }, []);
+  }, [onAccountsChange]);
 
   useEffect(() => {
+    if (initialAccounts !== undefined) return;
     void loadAccounts();
-  }, [loadAccounts]);
+  }, [initialAccounts, loadAccounts]);
 
   return (
     <div className="space-y-4">
@@ -112,7 +125,11 @@ export default function EmailScannerStep({ settings, onChange }: OnboardingStepP
         editingAccount={null}
         onClose={() => setIsAccountModalOpen(false)}
         onSaved={(savedAcc) => {
-          setAccounts((prev) => [...prev, savedAcc]);
+          setAccounts((prev) => {
+            const next = [...prev, savedAcc];
+            onAccountsChange?.(next);
+            return next;
+          });
           if (settings.emailScannerEnabled !== 1) {
             onChange({ ...settings, emailScannerEnabled: 1 });
           }

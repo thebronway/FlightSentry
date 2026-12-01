@@ -1,12 +1,21 @@
 'use client';
 
+import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
 import CheckStartTimeCard from '@/components/settings/scheduling/CheckStartTimeCard';
 import ProximityCadenceCard from '@/components/settings/scheduling/ProximityCadenceCard';
 import PastFlightsRetentionCard from '@/components/settings/scheduling/PastFlightsRetentionCard';
 import { computeCheckSchedule } from '@/components/settings/shared/cadenceOptions';
 import { OnboardingStepProps } from '../types';
 
-export default function SchedulingStep({ settings, onChange }: OnboardingStepProps) {
+interface SchedulingStepProps extends OnboardingStepProps {
+  initialPastSummary?: PastFlightsSummarySnapshot;
+}
+
+export default function SchedulingStep({
+  settings,
+  onChange,
+  initialPastSummary,
+}: SchedulingStepProps) {
   const startTime = settings.checkStartTime || '06:00';
 
   return (
@@ -45,6 +54,7 @@ export default function SchedulingStep({ settings, onChange }: OnboardingStepPro
 
       <PastFlightsRetentionCard
         retentionDays={settings.pastFlightRetentionDays ?? null}
+        initialSummary={initialPastSummary}
         onSelectRetentionDays={async (days) =>
           onChange({ ...settings, pastFlightRetentionDays: days })
         }

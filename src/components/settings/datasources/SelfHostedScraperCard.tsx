@@ -121,9 +121,9 @@ export default function SelfHostedScraperCard({
     [onHealthUpdated]
   );
 
-  // Automatically load live health & rolling quota telemetry when opening Data Sources
+  // Automatically load live health & rolling quota telemetry when not preloaded
   useEffect(() => {
-    if (scraperUrl.trim() && (scraperApiKey.trim() || hasApiKey)) {
+    if (!initialHealth && scraperUrl.trim() && (scraperApiKey.trim() || hasApiKey)) {
       void fetchHealthStatus(scraperUrl, scraperApiKey, false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

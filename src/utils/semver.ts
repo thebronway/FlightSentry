@@ -45,9 +45,28 @@ export function compareSemver(a: string, b: string): number | null {
   return 0;
 }
 
+export type VersionUpdateSeverity = 'none' | 'patch' | 'minor' | 'major';
+
 export function isNewerVersion(candidate: string | null | undefined, current: string | null | undefined): boolean {
   if (!candidate || !current) return false;
   return compareSemver(candidate, current) === 1;
+}
+
+export function getVersionUpdateSeverity(
+  current: string | null | undefined,
+  latest: string | null | undefined
+): VersionUpdateSeverity {
+  if (!current || !latest) return 'none';
+  const parsedCurrent = parseSemver(current);
+  const parsedLatest = parseSemver(latest);
+  if (!parsedCurrent || !parsedLatest) return 'none';
+
+  if (parsedLatest.major > parsedCurrent.major) return 'major';
+  if (parsedLatest.major < parsedCurrent.major) return 'none';
+  if (parsedLatest.minor > parsedCurrent.minor) return 'minor';
+  if (parsedLatest.minor < parsedCurrent.minor) return 'none';
+  if (parsedLatest.patch > parsedCurrent.patch) return 'patch';
+  return 'none';
 }
 
 export function isVersionAtOrBelow(current: string | null | undefined, maxVersion: string | null | undefined): boolean {

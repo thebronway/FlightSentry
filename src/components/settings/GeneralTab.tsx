@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { Compass } from 'lucide-react';
-import { Settings, Flight } from '@/types';
+import { Settings, Flight, UpdateBannerStatus } from '@/types';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import SettingsCard from './shared/SettingsCard';
 import DisplayCurrencyCard, { SUPPORTED_CURRENCIES } from './general/DisplayCurrencyCard';
@@ -16,6 +16,8 @@ export { SUPPORTED_CURRENCIES, POPULAR_POINTS_PRESETS };
 
 interface Props {
   settings: Settings;
+  initialFlights?: Flight[];
+  initialUpdateStatus?: UpdateBannerStatus | null;
   onChange: (settings: Settings) => void;
   onAutoSave?: (
     updatedSettings: Settings,
@@ -25,8 +27,14 @@ interface Props {
   ) => Promise<void>;
 }
 
-export default function GeneralTab({ settings, onChange, onAutoSave }: Props) {
-  const [flights, setFlights] = useState<Flight[]>([]);
+export default function GeneralTab({
+  settings,
+  initialFlights,
+  initialUpdateStatus = null,
+  onChange,
+  onAutoSave,
+}: Props) {
+  const [flights, setFlights] = useState<Flight[]>(initialFlights ?? []);
   const [pendingCurrency, setPendingCurrency] = useState<string | null>(null);
   const [showWarningModal, setShowWarningModal] = useState(false);
 
@@ -78,13 +86,14 @@ export default function GeneralTab({ settings, onChange, onAutoSave }: Props) {
   const timezone = settings.timezone || 'UTC';
 
   useEffect(() => {
+    if (initialFlights !== undefined) return;
     fetch('/api/flights')
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) setFlights(data);
       })
       .catch(() => setFlights([]));
-  }, []);
+  }, [initialFlights]);
 
   const executeCurrencyChange = async (newCurrency: string) => {
     const updated = { ...settings, currency: newCurrency };
@@ -141,6 +150,7 @@ export default function GeneralTab({ settings, onChange, onAutoSave }: Props) {
 
       <AppVersionSupportCard
         githubSyncEnabled={(settings.githubSyncEnabled ?? 1) === 1}
+        initialUpdateStatus={initialUpdateStatus}
         onToggleGithubSync={handleToggleGithubSync}
       />
 

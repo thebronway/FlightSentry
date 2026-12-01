@@ -4,6 +4,7 @@ import Footer from '@/components/Footer';
 import SystemBanners from '@/components/SystemBanners';
 import SearchProgressPopup from '@/components/common/SearchProgressPopup';
 import { getServerAuthSnapshot } from '@/services/auth/serverSession';
+import { getUpdateBannerStatus } from '@/services/githubSync';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -20,9 +21,19 @@ export const metadata: Metadata = {
   manifest: '/favicon/site.webmanifest'
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const authSnapshot = getServerAuthSnapshot();
   const initialAuthEnabled = authSnapshot.authEnabled && authSnapshot.authenticated;
+
+  let initialLatestVersion: string | null = null;
+  if (!authSnapshot.authEnabled || authSnapshot.authenticated) {
+    try {
+      const updateStatus = await getUpdateBannerStatus({ triggerBackgroundRefresh: false });
+      initialLatestVersion = updateStatus.latestVersion;
+    } catch {
+      initialLatestVersion = null;
+    }
+  }
 
   return (
     <html lang="en" className="dark">
@@ -33,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
         </main>
         <SearchProgressPopup />
-        <Footer />
+        <Footer initialLatestVersion={initialLatestVersion} />
       </body>
     </html>
   );

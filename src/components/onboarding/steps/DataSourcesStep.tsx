@@ -1,12 +1,11 @@
 'use client';
 
 import { Compass } from 'lucide-react';
+import type { ScraperHealthResponse } from '@/services/openFareScraper';
 import SettingsCard from '@/components/settings/shared/SettingsCard';
 import QueryRoutingStrategyCard from '@/components/settings/datasources/QueryRoutingStrategyCard';
 import SelfHostedScraperCard from '@/components/settings/datasources/SelfHostedScraperCard';
-import MeteredProviderCard, {
-  MeteredProviderKey,
-} from '@/components/settings/datasources/MeteredProviderCard';
+import MeteredProviderCard, { MeteredProviderKey } from '@/components/settings/datasources/MeteredProviderCard';
 import { OnboardingStepProps } from '../types';
 
 type ProviderKey = MeteredProviderKey | 'openfarescraper';
@@ -17,7 +16,17 @@ const PROVIDER_NAMES: Record<ProviderKey, string> = {
   openfarescraper: 'OpenFareScraper',
 };
 
-export default function DataSourcesStep({ settings, onChange }: OnboardingStepProps) {
+interface DataSourcesStepProps extends OnboardingStepProps {
+  initialScraperHealth?: ScraperHealthResponse | null;
+  onScraperHealthUpdated?: (health: ScraperHealthResponse | null) => void;
+}
+
+export default function DataSourcesStep({
+  settings,
+  onChange,
+  initialScraperHealth = null,
+  onScraperHealthUpdated,
+}: DataSourcesStepProps) {
   const allKeys: ProviderKey[] = ['serpapi', 'searchapi', 'openfarescraper'];
   const providerOrder = (settings.dataSourceStrategy || 'serpapi,searchapi,openfarescraper')
     .split(',')
@@ -74,6 +83,8 @@ export default function DataSourcesStep({ settings, onChange }: OnboardingStepPr
                 scraperUrl={settings.openfareScraperUrl || ''}
                 scraperApiKey={settings.openfareScraperApiKey || ''}
                 hasApiKey={Boolean(settings.hasOpenfareScraperApiKey)}
+                initialHealth={initialScraperHealth}
+                onHealthUpdated={onScraperHealthUpdated}
                 onToggleEnabled={(checked) =>
                   onChange({ ...settings, openfareScraperEnabled: checked ? 1 : 0 })
                 }

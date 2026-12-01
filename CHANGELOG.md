@@ -1,9 +1,14 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-01*  
-*Current Version: v1.0.7*
+*Current Version: v1.0.8*
 
 ## Changelog
+
+### Release v1.0.8
+- Preloaded sanitized Settings and Onboarding snapshots on the server (`settings/layout.tsx` and `dashboard/layout.tsx`) and initialized the configured clock synchronously to eliminate initial load, tab-switch, and clock flicker.
+- Extended Settings, Onboarding, and Dashboard toast durations to 5s for success and 8s for errors, added hover/focus timer pause, and added manual `X` dismiss buttons.
+- Styled the active version number as a rounded pill in the Footer (linking to `/settings/general`) and Settings → General with `amber` (minor/patch) and `rose` (major) out-of-date indicators, and updated `DESIGN_GUIDE.md` with version pill styles and single-line import conventions.
 
 ### Release v1.0.7
 - Automatically fall back to the responsive flight card grid on screens narrower than 1287px when Condensed view is active, hiding the view toggle on smaller viewports while preserving your saved layout preference.

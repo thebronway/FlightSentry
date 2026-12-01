@@ -1,7 +1,7 @@
 # FlightSentry Design System & Brand Guide
 
-*Last updated: 2026-11-30*  
-*Version: 1.2*  
+*Last updated: 2026-12-01*  
+*Version: 1.3* 
 
 ## 1. Purpose & Brand Philosophy
 
@@ -154,7 +154,7 @@ Every page inherits this exact outer frame (except standalone auth screens like 
   - Rendered directly below `Navbar` inside `max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-3` for update notifications and global announcements.
 - **Footer (`Footer.tsx`):**
   - Surface: `mt-auto py-6 border-t border-gunmetal-border bg-gunmetal-nav`.
-  - Left: Version link (`AppName vX.Y.Z`) pointing to `CHANGELOG.md`.
+  - Left: Plain app name followed by a rounded `VersionPill` (`vX.Y.Z`) linking to `/settings/general`.
   - Right: Compact external links (`Developer's Website`, `Report An Issue`, `Support`).
 
 ### 4.2 Primary Workspace / Dashboard Blueprint
@@ -241,9 +241,15 @@ All modals render via portal (`SettingsModalPortal` or root overlay) with `role=
 - **Segmented Controls & Toggle Tracks:**
   - Outer track: `inline-flex items-center p-0.5 rounded-lg bg-gunmetal-canvas border border-gunmetal-border`.
   - Active option uses Toolbar Active (`bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm`); inactive options use `border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70`.
+- **Version Pills (`VersionPill.tsx`):**
+  - Layout: Plain app name text paired with a `rounded-full border font-mono` version badge (`vX.Y.Z`) in the Footer (`px-2.5 py-0.5 text-xs`) and Settings → General (`px-3 py-0.5 text-sm`).
+  - Up to date: `bg-gunmetal-canvas border-gunmetal-border text-slate-200` (hover: `hover:border-slate-500 hover:text-white hover:bg-gunmetal-border/60`).
+  - Minor or Patch out of date: `bg-amber-950/60 border-amber-800/60 text-amber-300` (hover: `hover:bg-amber-900/70 hover:border-amber-700/80 hover:text-amber-100`).
+  - Major out of date: `bg-rose-950/60 border-rose-800/60 text-rose-300` (hover: `hover:bg-rose-900/75 hover:border-rose-700/80 hover:text-rose-100`).
 - **Floating Toasts & Search Progress Popups:**
   - Container: `fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 max-w-full sm:max-w-md`.
-  - Card surface: `bg-gunmetal-card/95 backdrop-blur-md border rounded-xl shadow-2xl shadow-black/80 px-4 py-3 text-sm font-semibold text-slate-100` with `w-5 h-5` semantic status icons (`emerald-400`, `amber-400`, `rose-400`, `sky-400`).
+  - Card surface: `bg-gunmetal-card/95 backdrop-blur-md border rounded-xl shadow-2xl shadow-black/80 px-4 py-3 text-sm font-semibold text-slate-100` with `w-5 h-5` semantic status icons (`emerald-400`, `amber-400`, `rose-400`, `sky-400`) and a manual `X` dismiss button.
+  - Timing: Auto-dismiss after `5,000ms` for success confirmations and `8,000ms` for error alerts, pausing the timer on pointer hover or focus.
 - **Tooltips & Quota Progress Bars:**
   - Tooltips (`Tooltip.tsx`): `bg-gunmetal-card/95 text-slate-100 text-[11px] font-sans font-semibold px-2.5 py-1 rounded shadow-2xl border border-slate-600 backdrop-blur-sm z-50`.
   - Quota bars: `w-full bg-gunmetal-card border border-gunmetal-border rounded-full h-1.5` (or `h-2`) with `bg-sky-500` (normal), `bg-amber-400` (warning), `bg-amber-600` (paused), and `bg-rose-500` (critical).
@@ -275,8 +281,8 @@ All modals render via portal (`SettingsModalPortal` or root overlay) with `role=
 
 ---
 
-## 7. Code & Import Conventions for Sister Apps
+## 7. Code & Import Conventions
 
-- **Single-Line Icon Imports:** Import all icons from `lucide-react` on a single line per file (`import {{ Plus, X, Check }} from 'lucide-react';`) rather than vertically stacked multi-line blocks.
+- **Single-Line Imports:** Keep all named `import` statements on a single line per module (`import {{ Foo, Bar, Baz }} from '...';`) rather than vertically stacked multi-line blocks.
 - **Domain-Driven Component Folders:** Keep modal and settings sub-sections split into single-responsibility components (`Header`, `Card`, `Section`, `Modal`, `types.ts`) rather than monolithic files.
 - **Theme Token Discipline:** Reference `bg-gunmetal-*`, `border-gunmetal-border`, `text-gunmetal-muted`, `slate-*`, and the four semantic palettes (`sky`, `emerald`, `amber`, `rose`)—never raw hex codes or deprecated `gray-*` / `indigo-*` / `blue-*` classes.

@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react
 import Image from 'next/image';
 import Link from 'next/link';
 import { X, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, ExternalLink, SlidersHorizontal } from 'lucide-react';
-import { Settings } from '@/types';
+import { AuthStatusResponse, ImapAccountPublic, Settings } from '@/types';
+import type { ScraperHealthResponse } from '@/services/openFareScraper';
+import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
 import { ONBOARDING_STEPS, OnboardingStepId } from './types';
 import WelcomeStep from './steps/WelcomeStep';
 import GeneralStep from './steps/GeneralStep';
@@ -20,6 +22,10 @@ interface Props {
   isOpen: boolean;
   activeStepId?: OnboardingStepId;
   settings: Settings | null;
+  initialScraperHealth?: ScraperHealthResponse | null;
+  initialImapAccounts?: ImapAccountPublic[];
+  initialAuthStatus?: AuthStatusResponse | null;
+  initialPastSummary?: PastFlightsSummarySnapshot;
   onSettingsUpdated: (updated: Settings) => void;
   onStepChange?: (stepId: OnboardingStepId) => void;
   onComplete: (updatedSettings?: Settings) => Promise<void> | void;
@@ -29,10 +35,23 @@ export default function OnboardingModal({
   isOpen,
   activeStepId,
   settings,
+  initialScraperHealth = null,
+  initialImapAccounts,
+  initialAuthStatus = null,
+  initialPastSummary,
   onSettingsUpdated,
   onStepChange,
   onComplete,
 }: Props) {
+  const [cachedScraperHealth, setCachedScraperHealth] = useState<ScraperHealthResponse | null>(
+    initialScraperHealth
+  );
+  const [cachedImapAccounts, setCachedImapAccounts] = useState<ImapAccountPublic[] | undefined>(
+    initialImapAccounts
+  );
+  const [cachedAuthStatus, setCachedAuthStatus] = useState<AuthStatusResponse | null>(
+    initialAuthStatus
+  );
   const [stepIndex, setStepIndex] = useState(() => {
     if (!activeStepId) return 0;
     const found = ONBOARDING_STEPS.findIndex((s) => s.id === activeStepId);
@@ -50,6 +69,9 @@ export default function OnboardingModal({
   const lastPersistedJsonRef = useRef<string>(settings ? JSON.stringify(settings) : '');
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackRemainingRef = useRef<number>(0);
+  const feedbackStartedAtRef = useRef<number>(0);
+  const feedbackPausedRef = useRef<boolean>(false);
   const wasOpenRef = useRef(false);
   const prevActiveStepIdRef = useRef<OnboardingStepId | undefined>(activeStepId);
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
@@ -125,16 +147,52 @@ export default function OnboardingModal({
     };
   }, []);
 
+  const dismissFeedback = useCallback(() => {
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = null;
+    }
+    feedbackRemainingRef.current = 0;
+    feedbackPausedRef.current = false;
+    setBannerFeedback(null);
+  }, []);
+
+  const scheduleFeedbackDismiss = useCallback((durationMs: number) => {
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    feedbackRemainingRef.current = durationMs;
+    feedbackStartedAtRef.current = Date.now();
+    feedbackTimerRef.current = setTimeout(() => {
+      feedbackTimerRef.current = null;
+      feedbackRemainingRef.current = 0;
+      feedbackPausedRef.current = false;
+      setBannerFeedback(null);
+    }, durationMs);
+  }, []);
+
+  const pauseFeedbackTimer = useCallback(() => {
+    if (!feedbackTimerRef.current) return;
+    clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = null;
+    const elapsed = Date.now() - feedbackStartedAtRef.current;
+    feedbackRemainingRef.current = Math.max(500, feedbackRemainingRef.current - elapsed);
+    feedbackPausedRef.current = true;
+  }, []);
+
+  const resumeFeedbackTimer = useCallback(() => {
+    if (!feedbackPausedRef.current) return;
+    feedbackPausedRef.current = false;
+    scheduleFeedbackDismiss(
+      feedbackRemainingRef.current > 0 ? feedbackRemainingRef.current : 1500
+    );
+  }, [scheduleFeedbackDismiss]);
+
   const showFeedback = useCallback(
     (message: string, type: 'success' | 'error' = 'success') => {
       setBannerFeedback({ message, type });
-      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
-      feedbackTimerRef.current = setTimeout(() => {
-        setBannerFeedback(null);
-        feedbackTimerRef.current = null;
-      }, 3500);
+      feedbackPausedRef.current = false;
+      scheduleFeedbackDismiss(type === 'error' ? 8000 : 5000);
     },
-    []
+    [scheduleFeedbackDismiss]
   );
 
   const persistSettings = useCallback(
@@ -303,21 +361,45 @@ export default function OnboardingModal({
       case 'general':
         return <GeneralStep {...sharedProps} />;
       case 'data-sources':
-        return <DataSourcesStep {...sharedProps} />;
+        return (
+          <DataSourcesStep
+            {...sharedProps}
+            initialScraperHealth={cachedScraperHealth}
+            onScraperHealthUpdated={setCachedScraperHealth}
+          />
+        );
       case 'scheduling':
-        return <SchedulingStep {...sharedProps} />;
+        return (
+          <SchedulingStep
+            {...sharedProps}
+            initialPastSummary={initialPastSummary}
+          />
+        );
       case 'search-preferences':
         return <SearchPreferencesStep {...sharedProps} />;
       case 'notifications':
         return <NotificationsStep {...sharedProps} />;
       case 'email-scanner':
-        return <EmailScannerStep {...sharedProps} />;
+        return (
+          <EmailScannerStep
+            {...sharedProps}
+            initialAccounts={cachedImapAccounts}
+            onAccountsChange={setCachedImapAccounts}
+          />
+        );
       case 'security':
-        return <SecurityStep />;
+        return (
+          <SecurityStep
+            initialAuthStatus={cachedAuthStatus}
+            onAuthStatusChange={setCachedAuthStatus}
+          />
+        );
       case 'summary':
         return (
           <CompletionStep
             settings={draftSettings}
+            initialAuthStatus={cachedAuthStatus}
+            initialImapCount={cachedImapAccounts?.length}
             onFinish={() => void markOnboardingCompleted()}
           />
         );
@@ -449,18 +531,31 @@ export default function OnboardingModal({
 
             {bannerFeedback && (
               <div
-                className={`p-3 rounded-xl border text-xs font-medium flex items-center gap-2 ${
+                role={bannerFeedback.type === 'error' ? 'alert' : 'status'}
+                onMouseEnter={pauseFeedbackTimer}
+                onMouseLeave={resumeFeedbackTimer}
+                onFocus={pauseFeedbackTimer}
+                onBlur={resumeFeedbackTimer}
+                className={`p-3 rounded-xl border text-xs font-medium flex items-start gap-2.5 ${
                   bannerFeedback.type === 'success'
                     ? 'bg-emerald-950/40 border-emerald-700/70 text-emerald-200'
                     : 'bg-rose-950/45 border-rose-700/70 text-rose-200'
                 }`}
               >
                 {bannerFeedback.type === 'success' ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
                 ) : (
-                  <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
                 )}
-                <span>{bannerFeedback.message}</span>
+                <span className="min-w-0 flex-1 break-words">{bannerFeedback.message}</span>
+                <button
+                  type="button"
+                  onClick={dismissFeedback}
+                  aria-label="Dismiss notification"
+                  className="min-h-[32px] min-w-[32px] -mr-1 -my-1 inline-flex items-center justify-center rounded-md text-current/70 hover:text-white hover:bg-black/20 transition-colors flex-shrink-0 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
             )}
 

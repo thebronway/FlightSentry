@@ -8,22 +8,42 @@ import { evaluateOnboardingSummary } from '../types';
 
 interface Props {
   settings: Settings;
+  initialAuthStatus?: AuthStatusResponse | null;
+  initialImapCount?: number;
   onFinish: () => Promise<void> | void;
 }
 
-export default function CompletionStep({ settings, onFinish }: Props) {
-  const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
-  const [imapCount, setImapCount] = useState(0);
+export default function CompletionStep({
+  settings,
+  initialAuthStatus = null,
+  initialImapCount,
+  onFinish,
+}: Props) {
+  const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(initialAuthStatus);
+  const [imapCount, setImapCount] = useState(initialImapCount ?? 0);
 
   useEffect(() => {
+    if (initialAuthStatus !== null) setAuthStatus(initialAuthStatus);
+  }, [initialAuthStatus]);
+
+  useEffect(() => {
+    if (initialImapCount !== undefined) setImapCount(initialImapCount);
+  }, [initialImapCount]);
+
+  useEffect(() => {
+    if (initialAuthStatus !== null && initialImapCount !== undefined) return;
     let active = true;
     Promise.all([
-      fetch('/api/auth/session', { cache: 'no-store' })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-      fetch('/api/email-scanner/accounts', { cache: 'no-store' })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
+      initialAuthStatus === null
+        ? fetch('/api/auth/session', { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        : Promise.resolve(null),
+      initialImapCount === undefined
+        ? fetch('/api/email-scanner/accounts', { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        : Promise.resolve(null),
     ]).then(([authData, accountsData]) => {
       if (!active) return;
       if (authData) setAuthStatus(authData);
@@ -34,7 +54,7 @@ export default function CompletionStep({ settings, onFinish }: Props) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialAuthStatus, initialImapCount]);
 
   const summaryItems = evaluateOnboardingSummary(settings, authStatus, imapCount);
 

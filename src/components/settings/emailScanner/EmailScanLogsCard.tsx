@@ -6,6 +6,7 @@ import { EmailScanLog, EmailScanLogOutcome } from '@/types';
 import SettingsCard from '../shared/SettingsCard';
 
 interface EmailScanLogsCardProps {
+  initialLogs?: EmailScanLog[];
   refreshTrigger?: number;
 }
 
@@ -24,9 +25,12 @@ const OUTCOME_BADGE: Record<EmailScanLogOutcome, { label: string; classes: strin
   },
 };
 
-export default function EmailScanLogsCard({ refreshTrigger = 0 }: EmailScanLogsCardProps) {
-  const [logs, setLogs] = useState<EmailScanLog[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function EmailScanLogsCard({
+  initialLogs,
+  refreshTrigger = 0,
+}: EmailScanLogsCardProps) {
+  const [logs, setLogs] = useState<EmailScanLog[]>(initialLogs ?? []);
+  const [loading, setLoading] = useState(initialLogs === undefined);
   const [clearing, setClearing] = useState(false);
 
   const fetchLogs = useCallback(async () => {
@@ -45,8 +49,9 @@ export default function EmailScanLogsCard({ refreshTrigger = 0 }: EmailScanLogsC
   }, []);
 
   useEffect(() => {
+    if (initialLogs !== undefined && refreshTrigger === 0) return;
     void fetchLogs();
-  }, [fetchLogs, refreshTrigger]);
+  }, [initialLogs, fetchLogs, refreshTrigger]);
 
   const handleClear = async () => {
     setClearing(true);

@@ -7,9 +7,17 @@ import SettingsCard from '@/components/settings/shared/SettingsCard';
 import AuthStatusCard from '@/components/settings/security/AuthStatusCard';
 import CredentialsCard from '@/components/settings/security/CredentialsCard';
 
-export default function SecurityStep() {
-  const [status, setStatus] = useState<AuthStatusResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+interface SecurityStepProps {
+  initialAuthStatus?: AuthStatusResponse | null;
+  onAuthStatusChange?: (status: AuthStatusResponse | null) => void;
+}
+
+export default function SecurityStep({
+  initialAuthStatus = null,
+  onAuthStatusChange,
+}: SecurityStepProps) {
+  const [status, setStatus] = useState<AuthStatusResponse | null>(initialAuthStatus);
+  const [loading, setLoading] = useState(!initialAuthStatus);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -21,17 +29,19 @@ export default function SecurityStep() {
       if (res.ok) {
         const data: AuthStatusResponse = await res.json();
         setStatus(data);
+        onAuthStatusChange?.(data);
       }
     } catch {
       // Ignore transient errors
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onAuthStatusChange]);
 
   useEffect(() => {
+    if (initialAuthStatus) return;
     void fetchAuthStatus();
-  }, [fetchAuthStatus]);
+  }, [initialAuthStatus, fetchAuthStatus]);
 
   return (
     <div className="space-y-4">

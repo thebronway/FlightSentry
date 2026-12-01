@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { Settings } from '@/types';
+import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import SettingsCard from './shared/SettingsCard';
 import CheckStartTimeCard from './scheduling/CheckStartTimeCard';
@@ -13,6 +14,7 @@ import { computeCheckSchedule } from './shared/cadenceOptions';
 
 interface Props {
   settings: Settings;
+  initialPastSummary?: PastFlightsSummarySnapshot;
   onChange: (settings: Settings) => void;
   onAutoSave?: (
     updatedSettings: Settings,
@@ -24,6 +26,7 @@ interface Props {
 
 export default function SchedulingTab({
   settings,
+  initialPastSummary,
   onChange,
   onAutoSave,
 }: Props) {
@@ -126,6 +129,7 @@ export default function SchedulingTab({
 
       <PastFlightsRetentionCard
         retentionDays={settings.pastFlightRetentionDays ?? null}
+        initialSummary={initialPastSummary}
         onSelectRetentionDays={handleRetentionDaysChange}
       />
 

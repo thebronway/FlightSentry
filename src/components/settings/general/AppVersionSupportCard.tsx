@@ -5,18 +5,21 @@ import { Globe, Github, Coffee, BookOpen, ExternalLink, RefreshCw, ArrowUpCircle
 import packageInfo from '../../../../package.json';
 import { UpdateBannerStatus } from '@/types';
 import { UPDATES_CHANGED_EVENT } from '@/components/SystemBanners';
+import VersionPill from '@/components/common/VersionPill';
 import SettingsCard from '../shared/SettingsCard';
 
 interface Props {
   githubSyncEnabled: boolean;
+  initialUpdateStatus?: UpdateBannerStatus | null;
   onToggleGithubSync: (enabled: boolean) => void;
 }
 
 export default function AppVersionSupportCard({
   githubSyncEnabled,
+  initialUpdateStatus = null,
   onToggleGithubSync,
 }: Props) {
-  const [updateStatus, setUpdateStatus] = useState<UpdateBannerStatus | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateBannerStatus | null>(initialUpdateStatus);
   const [checking, setChecking] = useState(false);
 
   const loadUpdateStatus = useCallback(async () => {
@@ -32,7 +35,9 @@ export default function AppVersionSupportCard({
   }, []);
 
   useEffect(() => {
-    void loadUpdateStatus();
+    if (!initialUpdateStatus) {
+      void loadUpdateStatus();
+    }
     const onUpdatesChanged = () => {
       void loadUpdateStatus();
     };
@@ -40,7 +45,7 @@ export default function AppVersionSupportCard({
     return () => {
       window.removeEventListener(UPDATES_CHANGED_EVENT, onUpdatesChanged);
     };
-  }, [loadUpdateStatus]);
+  }, [initialUpdateStatus, loadUpdateStatus]);
 
   const handleCheckNow = async () => {
     if (checking) return;
@@ -69,9 +74,12 @@ export default function AppVersionSupportCard({
             Application Version
           </h4>
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-base font-bold text-slate-100 font-mono">
-              FlightSentry v{packageInfo.version}
-            </span>
+            <VersionPill
+              prefix="FlightSentry"
+              version={packageInfo.version}
+              latestVersion={updateStatus?.latestVersion ?? null}
+              size="md"
+            />
             {updateStatus?.updateAvailable && updateStatus.latestVersion && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-700/70">
                 <ArrowUpCircle className="w-3.5 h-3.5 text-emerald-400" />
