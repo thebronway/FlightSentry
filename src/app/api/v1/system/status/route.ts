@@ -3,15 +3,30 @@ import packageInfo from '../../../../../../package.json';
 import { settingsDb } from '@/db/settings';
 import { flightDb } from '@/db/flights';
 import { emailQueueDb } from '@/db/emailQueue';
+import { logsDb } from '@/db/logs';
 import { checkAndResetQuota } from '@/services/quota';
+import { checkScraperHealth, redactScraperSecrets, ScraperHealthResponse } from '@/services/openFareScraper';
 import { parseConfiguredPointsCurrencies } from '@/services/emailScanner/pointsMatcher';
 import { requirePublicApiAuth } from '@/services/auth/apiGuard';
-import {
-  internalServerError,
-  publicApiJson,
-} from '@/services/publicApi/response';
+import { internalServerError, publicApiJson } from '@/services/publicApi/response';
+import { getDataSourceStatus } from '@/utils/airline';
+import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
 
 export const dynamic = 'force-dynamic';
+
+const SCRAPER_HEALTH_TIMEOUT_MS = 2500;
+
+function formatLastCheck(provider: 'serpapi' | 'searchapi' | 'openfarescraper') {
+  const latest = logsDb.getByProvider(provider, 1)[0];
+  if (!latest) return null;
+  return {
+    status: latest.status,
+    statusCode: latest.statusCode ?? null,
+    errorMessage: latest.errorMessage ? redactScraperSecrets(latest.errorMessage) : null,
+    durationMs: latest.durationMs ?? null,
+    queriedAt: latest.queriedAt,
+  };
+}
 
 export async function GET(req: NextRequest) {
   const authCheck = await requirePublicApiAuth(req, 'read');
@@ -57,6 +72,93 @@ export async function GET(req: NextRequest) {
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const dsStatus = getDataSourceStatus(settings);
+    const overallAvailable = dsStatus.available && !circuitBreakerActive;
+    const availabilityReason = !dsStatus.available
+      ? dsStatus.reason ?? null
+      : circuitBreakerActive
+      ? `Circuit breaker active until ${settings.circuitBreakerUntil}.`
+      : null;
+
+    const scraperUrl = (settings.openfareScraperUrl || '').trim();
+    const scraperKey = (settings.openfareScraperApiKey || '').trim();
+    const scraperEnabled = settings.openfareScraperEnabled === 1;
+    const scraperConfigured = Boolean(scraperUrl && scraperKey);
+
+    let scraperHealthPayload: Record<string, unknown> | null = null;
+    if (scraperEnabled && scraperConfigured) {
+      try {
+        const liveHealth = await Promise.race<ScraperHealthResponse>([
+          checkScraperHealth(scraperUrl, scraperKey),
+          new Promise<never>((_, reject) =>
+            setTimeout(
+              () => reject(new Error('OpenFareScraper health check timed out')),
+              SCRAPER_HEALTH_TIMEOUT_MS
+            )
+          ),
+        ]);
+
+        const versionEval = evaluateOpenFareScraperVersion(liveHealth.version);
+        const hourlyUsed = liveHealth.usage?.hourlyUsed ?? 0;
+        const hourlyLimit = liveHealth.usage?.hourlyLimit ?? 0;
+        const hourlyRemaining =
+          hourlyLimit > 0 ? Math.max(0, hourlyLimit - hourlyUsed) : null;
+        const dailyUsed = liveHealth.usage?.dailyUsed ?? 0;
+        const dailyLimit = liveHealth.usage?.dailyLimit ?? 0;
+        const dailyRemaining =
+          dailyLimit > 0 ? Math.max(0, dailyLimit - dailyUsed) : null;
+
+        scraperHealthPayload = {
+          reachable: true,
+          state: liveHealth.state,
+          status: liveHealth.status,
+          remotePaused: liveHealth.paused === true || liveHealth.state === 'paused',
+          circuitBreakerActive: liveHealth.circuitBreakerActive === true,
+          rateLimited: liveHealth.rateLimited === true,
+          statusReason: liveHealth.statusReason
+            ? redactScraperSecrets(liveHealth.statusReason)
+            : null,
+          retryAfter: liveHealth.retryAfter ?? null,
+          queueDepth: liveHealth.queueDepth ?? 0,
+          version: liveHealth.version,
+          versionStatus: versionEval.status,
+          versionMessage: versionEval.message,
+          rollingQuotas: {
+            hourly: {
+              used: hourlyUsed,
+              limit: hourlyLimit,
+              remaining: hourlyRemaining,
+            },
+            daily: {
+              used: dailyUsed,
+              limit: dailyLimit,
+              remaining: dailyRemaining,
+            },
+          },
+          error: null,
+        };
+      } catch (healthErr: any) {
+        scraperHealthPayload = {
+          reachable: false,
+          state: null,
+          status: null,
+          remotePaused: null,
+          circuitBreakerActive: null,
+          rateLimited: null,
+          statusReason: null,
+          retryAfter: null,
+          queueDepth: null,
+          version: null,
+          versionStatus: null,
+          versionMessage: null,
+          rollingQuotas: null,
+          error: redactScraperSecrets(
+            healthErr?.message || 'Unable to reach OpenFareScraper'
+          ),
+        };
+      }
+    }
+
     return authCheck.finish(
       publicApiJson(
         {
@@ -67,6 +169,13 @@ export async function GET(req: NextRequest) {
             settings.pointsCurrencies
           ),
           globalPause: settings.globalPause === 1,
+          availability: {
+            configured: dsStatus.configured,
+            available: overallAvailable,
+            allPaused: dsStatus.allPaused,
+            quotaExhausted: dsStatus.quotaExhausted,
+            reason: availabilityReason,
+          },
           circuitBreaker: {
             active: circuitBreakerActive,
             until: circuitBreakerActive
@@ -90,6 +199,7 @@ export async function GET(req: NextRequest) {
               used: serpUsed,
               remaining: serpRemaining,
               resetDate: settings.serpApiResetDate || settings.quotaResetDate,
+              lastCheck: formatLastCheck('serpapi'),
             },
             searchapi: {
               enabled: settings.searchApiEnabled === 1,
@@ -101,17 +211,17 @@ export async function GET(req: NextRequest) {
               remaining: searchRemaining,
               resetDate:
                 settings.searchApiResetDate || settings.quotaResetDate,
+              lastCheck: formatLastCheck('searchapi'),
             },
             openfareScraper: {
-              enabled: settings.openfareScraperEnabled === 1,
+              enabled: scraperEnabled,
               paused: settings.openfareScraperPaused === 1,
-              configured: Boolean(
-                (settings.openfareScraperUrl || '').trim() &&
-                  (settings.openfareScraperApiKey || '').trim()
-              ),
+              configured: scraperConfigured,
               prioritizeFirst:
                 (settings.openfareScraperPrioritizeFirst ?? 1) === 1,
               used: settings.openfareScraperUsed ?? 0,
+              lastCheck: formatLastCheck('openfarescraper'),
+              health: scraperHealthPayload,
             },
           },
         },

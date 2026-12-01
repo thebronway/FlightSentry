@@ -442,9 +442,9 @@ const ENDPOINTS: ApiEndpointDoc[] = [
     tag: 'System',
     method: 'GET',
     path: '/api/v1/system/status',
-    summary: 'Get instance status & provider quotas',
+    summary: 'Get instance status, data-source health & rolling quotas',
     description:
-      'Returns FlightSentry version, active currency, configured points currencies, global pause/circuit-breaker status, flight counts, and sanitized per-provider quota usage/remaining counts.',
+      'Returns FlightSentry version, active currency, configured points currencies, overall data-source availability, global pause/circuit-breaker status, flight counts, recent per-provider status/error summaries, and live OpenFareScraper health, version status, and rolling hourly/daily quotas.',
     requiredScope: 'read',
     parameters: [],
     responseCodes: [

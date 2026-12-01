@@ -93,8 +93,8 @@ export default function ProviderSelectionGrid({
                   : 'bg-gunmetal-canvas/35 border-gunmetal-border/70 opacity-75'
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+              <div className="space-y-2">
+                <label className="flex flex-wrap items-center gap-2.5 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     disabled={disabled}

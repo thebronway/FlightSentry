@@ -18,13 +18,24 @@ export interface ProviderParityInput {
   itineraries: RouteItinerary[];
 }
 
+export interface NormalizedParityLeg {
+  carrier: string;
+  flightNumber: string;
+  origin?: string;
+  destination?: string;
+}
+
 export interface NormalizedParityItinerary {
   provider: DataSourceProvider;
   carrier: string;
   airlineName?: string;
   flightNumber: string;
+  origin?: string;
+  destination?: string;
   price: number;
   stops: number;
+  layoverAirports?: string[];
+  legs?: NormalizedParityLeg[];
   departureTime: string;
   arrivalTime: string;
   duration?: string;
@@ -45,6 +56,10 @@ export interface ProviderParityReport {
   totalRows: number;
   matchedRowCount: number;
   mismatchedRowCount: number;
+  commonRowCount: number;
+  commonMatchedRowCount: number;
+  commonMismatchedRowCount: number;
+  missingOnlyRowCount: number;
   statusMismatch: boolean;
   statusSummary: string;
   lowestPriceSpread: {
@@ -100,13 +115,53 @@ function normalizeItinerary(
       ? 0
       : 0;
 
+  const rawOrigin = (it.origin || '').trim().toUpperCase();
+  const rawDestination = (it.destination || '').trim().toUpperCase();
+
+  const normalizedLegs: NormalizedParityLeg[] | undefined =
+    Array.isArray(it.legs) && it.legs.length > 0
+      ? it.legs.map((leg) => {
+          const legRawCarrier = (leg.airline || '').trim();
+          const legNormCode = normalizeAirlineCode(legRawCarrier, leg.flightNumber);
+          const legCarrier =
+            legNormCode && legNormCode !== 'UN'
+              ? legNormCode
+              : legRawCarrier.toUpperCase() || carrier;
+          const legCleanNum = cleanFlightNumber(leg.flightNumber || '', legCarrier);
+          const legOrig = (leg.origin || '').trim().toUpperCase();
+          const legDest = (leg.destination || '').trim().toUpperCase();
+          return {
+            carrier: legCarrier,
+            flightNumber: legCleanNum || (leg.flightNumber || '').trim().toUpperCase(),
+            origin: /^[A-Z]{3}$/.test(legOrig) ? legOrig : undefined,
+            destination: /^[A-Z]{3}$/.test(legDest) ? legDest : undefined,
+          };
+        })
+      : undefined;
+
+  const derivedLayovers =
+    Array.isArray(it.layoverAirports) && it.layoverAirports.length > 0
+      ? it.layoverAirports
+          .map((c) => c.trim().toUpperCase())
+          .filter((c) => /^[A-Z]{3}$/.test(c))
+      : normalizedLegs && normalizedLegs.length > 1
+      ? normalizedLegs
+          .slice(0, -1)
+          .map((l) => l.destination || '')
+          .filter((c) => /^[A-Z]{3}$/.test(c))
+      : [];
+
   return {
     provider,
     carrier,
     airlineName: it.airlineName,
     flightNumber,
+    origin: /^[A-Z]{3}$/.test(rawOrigin) ? rawOrigin : undefined,
+    destination: /^[A-Z]{3}$/.test(rawDestination) ? rawDestination : undefined,
     price: Number(it.price),
     stops,
+    layoverAirports: derivedLayovers.length > 0 ? derivedLayovers : undefined,
+    legs: normalizedLegs,
     departureTime: normalizeTimeForParity(it.departureTime),
     arrivalTime: normalizeTimeForParity(it.arrivalTime),
     duration: it.duration,
@@ -197,6 +252,10 @@ export function evaluateProviderParity(
       totalRows: 0,
       matchedRowCount: 0,
       mismatchedRowCount: 0,
+      commonRowCount: 0,
+      commonMatchedRowCount: 0,
+      commonMismatchedRowCount: 0,
+      missingOnlyRowCount: 0,
       statusMismatch,
       statusSummary,
       lowestPriceSpread: {
@@ -334,13 +393,20 @@ export function evaluateProviderParity(
 
   const mismatchedRowCount = rows.filter((r) => r.mismatchedFields.length > 0).length;
   const matchedRowCount = rows.filter((r) => r.isFullMatch).length;
+  const commonRows = rows.filter((r) => r.missingInProviders.length === 0);
+  const commonRowCount = commonRows.length;
+  const commonMatchedRowCount = commonRows.filter((r) => r.isFullMatch).length;
+  const commonMismatchedRowCount = commonRows.filter(
+    (r) => r.mismatchedFields.length > 0
+  ).length;
+  const missingOnlyRowCount = rows.length - commonRowCount;
 
   const hasAnyMismatch =
     statusMismatch ||
     mismatchedRowCount > 0 ||
     lowestPriceDiffers ||
     itineraryCountDiffers ||
-    rows.some((r) => r.missingInProviders.length > 0);
+    missingOnlyRowCount > 0;
 
   return {
     parityStatus: hasAnyMismatch ? 'mismatch' : 'consistent',
@@ -348,6 +414,10 @@ export function evaluateProviderParity(
     totalRows: rows.length,
     matchedRowCount,
     mismatchedRowCount,
+    commonRowCount,
+    commonMatchedRowCount,
+    commonMismatchedRowCount,
+    missingOnlyRowCount,
     statusMismatch,
     statusSummary,
     lowestPriceSpread: {

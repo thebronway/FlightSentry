@@ -1,9 +1,14 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-01*  
-*Current Version: v1.0.8*
+*Current Version: v1.0.9*
 
 ## Changelog
+
+### Release v1.0.9
+- Added Google Flights deep links via `buildGoogleFlightsUrl()` to `/api-test` (`ApiTestWorkspace.tsx` and `ParityComparisonPanel.tsx`) for the active query and individual physical airport pairs, aligned provider readiness badges onto line 2, and displayed all connecting segment flight numbers and layover airports.
+- Added common-flight parity metrics (`commonRowCount`, `commonMatchedRowCount`, `commonMismatchedRowCount`, `missingOnlyRowCount`) to `providerParity.ts` and a **Hide Missing-Provider Rows** toggle in `ParityComparisonPanel.tsx`.
+- Extended `GET /api/v1/system/status`, `openApiSpec.ts`, and `/api-docs` with overall data-source `availability`, per-provider `lastCheck` summaries, and live `openfareScraper.health` (pause/cooldown state, version status, and rolling hourly/daily quotas).
 
 ### Release v1.0.8
 - Preloaded sanitized Settings and Onboarding snapshots on the server (`settings/layout.tsx` and `dashboard/layout.tsx`) and initialized the configured clock synchronously to eliminate initial load, tab-switch, and clock flicker.

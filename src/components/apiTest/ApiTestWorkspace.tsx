@@ -1,16 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { FlaskConical, AlertCircle } from 'lucide-react';
 import { DataSourceProvider } from '@/services/datasource';
 import type { ProviderReadinessMap } from '@/app/api-test/page';
 import type { DevProviderTestResponse } from '@/services/devApiTester';
-import {
-  ALL_TEST_PROVIDERS,
-  ApiTestFormState,
-  ProviderOverrideDraft,
-  ProviderOverridesState,
-} from './types';
+import { buildGoogleFlightsUrl } from '@/utils/googleFlightsUrl';
+import GoogleIcon from '@/components/GoogleIcon';
+import { ALL_TEST_PROVIDERS, ApiTestFormState, ProviderOverrideDraft, ProviderOverridesState } from './types';
 import TestQueryForm from './TestQueryForm';
 import ProviderSelectionGrid from './ProviderSelectionGrid';
 import ProviderResultCards from './ProviderResultCards';
@@ -172,6 +169,21 @@ export default function ApiTestWorkspace({
     }
   };
 
+  const activeGoogleFlightsUrl = useMemo(() => {
+    const activeSource = report?.query ?? form;
+    return buildGoogleFlightsUrl(
+      {
+        origin: activeSource.origin,
+        destination: activeSource.destination,
+        departureDate: activeSource.departureDate,
+        cabinClass: activeSource.cabinClass,
+        fareTier: activeSource.fareTier,
+        currency: report?.currency || currency,
+      },
+      { fallbackCurrency: currency }
+    );
+  }, [report, form, currency]);
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -188,6 +200,17 @@ export default function ApiTestWorkspace({
             Execute FlightSentry&apos;s production provider adapters side-by-side to verify normalized field parity, latency, and raw upstream responses.
           </p>
         </div>
+
+        <a
+          href={activeGoogleFlightsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Verify active search query directly on Google Flights"
+          className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-gunmetal-card hover:bg-[#4285F4]/15 border border-gunmetal-border text-slate-200 hover:text-[#4285F4] shadow-sm transition-colors"
+        >
+          <GoogleIcon className="w-4 h-4 flex-shrink-0" />
+          <span>Verify on Google Flights</span>
+        </a>
       </div>
 
       {/* Query Inputs */}
@@ -228,6 +251,7 @@ export default function ApiTestWorkspace({
           <ParityComparisonPanel
             parity={report.parity}
             results={report.results}
+            query={report.query}
             currency={report.currency || currency}
           />
           <RawPayloadViewer results={report.results} />

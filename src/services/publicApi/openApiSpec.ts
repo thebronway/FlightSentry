@@ -646,9 +646,9 @@ export function buildOpenApiSpec(serverUrl = 'http://localhost:4000'): OpenApiDo
       '/api/v1/system/status': {
         get: {
           tags: ['System'],
-          summary: 'Get instance status & provider quota telemetry',
+          summary: 'Get instance status, data-source health & rolling quotas',
           description:
-            'Returns the FlightSentry version, active currency, configured points currencies, global pause/circuit-breaker state, flight counts, and sanitized per-provider quota usage/remaining counts.',
+            'Returns the FlightSentry version, active currency, configured points currencies, overall data-source availability, global pause/circuit-breaker state, flight counts, recent per-provider status/error summaries, and live OpenFareScraper health, version status, and rolling hourly/daily quotas.',
           'x-required-scope': 'read',
           responses: {
             '200': {
@@ -983,6 +983,49 @@ export function buildOpenApiSpec(serverUrl = 'http://localhost:4000'): OpenApiDo
             departureDate: { type: 'string', format: 'date' },
           },
         },
+        ProviderLastCheck: {
+          type: ['object', 'null'],
+          properties: {
+            status: { type: 'string' },
+            statusCode: { type: ['integer', 'null'] },
+            errorMessage: { type: ['string', 'null'] },
+            durationMs: { type: ['integer', 'null'] },
+            queriedAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        RollingQuotaWindow: {
+          type: 'object',
+          properties: {
+            used: { type: 'integer' },
+            limit: { type: 'integer' },
+            remaining: { type: ['integer', 'null'] },
+          },
+        },
+        OpenFareScraperHealth: {
+          type: ['object', 'null'],
+          properties: {
+            reachable: { type: 'boolean' },
+            state: { type: ['string', 'null'], enum: ['ready', 'rate_limited', 'cooldown', 'paused', null] },
+            status: { type: ['string', 'null'], enum: ['ok', 'rate_limited', 'cooldown', 'paused', null] },
+            remotePaused: { type: ['boolean', 'null'] },
+            circuitBreakerActive: { type: ['boolean', 'null'] },
+            rateLimited: { type: ['boolean', 'null'] },
+            statusReason: { type: ['string', 'null'] },
+            retryAfter: { type: ['string', 'null'] },
+            queueDepth: { type: ['integer', 'null'] },
+            version: { type: ['string', 'null'] },
+            versionStatus: { type: ['string', 'null'], enum: ['supported', 'outdated', 'unsupported', null] },
+            versionMessage: { type: ['string', 'null'] },
+            rollingQuotas: {
+              type: ['object', 'null'],
+              properties: {
+                hourly: { $ref: '#/components/schemas/RollingQuotaWindow' },
+                daily: { $ref: '#/components/schemas/RollingQuotaWindow' },
+              },
+            },
+            error: { type: ['string', 'null'] },
+          },
+        },
         SystemStatus: {
           type: 'object',
           properties: {
@@ -991,10 +1034,66 @@ export function buildOpenApiSpec(serverUrl = 'http://localhost:4000'): OpenApiDo
             activeCurrency: { type: 'string' },
             pointsCurrencies: { type: 'array', items: { type: 'string' } },
             globalPause: { type: 'boolean' },
+            availability: {
+              type: 'object',
+              properties: {
+                configured: { type: 'boolean' },
+                available: { type: 'boolean' },
+                allPaused: { type: 'boolean' },
+                quotaExhausted: { type: 'boolean' },
+                reason: { type: ['string', 'null'] },
+              },
+            },
             circuitBreaker: { type: 'object' },
             flightCounts: { type: 'object' },
             emailQueue: { type: 'object' },
-            providers: { type: 'object' },
+            providers: {
+              type: 'object',
+              properties: {
+                strategyMode: { type: 'string' },
+                priorityOrder: { type: 'array', items: { type: 'string' } },
+                serpapi: {
+                  type: 'object',
+                  properties: {
+                    enabled: { type: 'boolean' },
+                    paused: { type: 'boolean' },
+                    configured: { type: 'boolean' },
+                    quotaMode: { type: 'string' },
+                    quota: { type: 'integer' },
+                    used: { type: 'integer' },
+                    remaining: { type: ['integer', 'null'] },
+                    resetDate: { type: ['string', 'null'] },
+                    lastCheck: { $ref: '#/components/schemas/ProviderLastCheck' },
+                  },
+                },
+                searchapi: {
+                  type: 'object',
+                  properties: {
+                    enabled: { type: 'boolean' },
+                    paused: { type: 'boolean' },
+                    configured: { type: 'boolean' },
+                    quotaMode: { type: 'string' },
+                    quota: { type: 'integer' },
+                    used: { type: 'integer' },
+                    remaining: { type: ['integer', 'null'] },
+                    resetDate: { type: ['string', 'null'] },
+                    lastCheck: { $ref: '#/components/schemas/ProviderLastCheck' },
+                  },
+                },
+                openfareScraper: {
+                  type: 'object',
+                  properties: {
+                    enabled: { type: 'boolean' },
+                    paused: { type: 'boolean' },
+                    configured: { type: 'boolean' },
+                    prioritizeFirst: { type: 'boolean' },
+                    used: { type: 'integer' },
+                    lastCheck: { $ref: '#/components/schemas/ProviderLastCheck' },
+                    health: { $ref: '#/components/schemas/OpenFareScraperHealth' },
+                  },
+                },
+              },
+            },
           },
         },
       },

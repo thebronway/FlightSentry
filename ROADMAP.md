@@ -1,23 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-01*  
-*Current Version: v1.0.8*
+*Current Version: v1.0.9*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.9: Production Prep
-- **Add Google Flights Deep Links to Dev API Provider Tester**
-  - *Problem:* `/api-test` (`ApiTestWorkspace.tsx` and `ParityComparisonPanel.tsx`) displays normalized fares and cross-provider comparisons without a direct link to verify the live search on Google Flights.
-  - *Solution:* Generate Google Flights deep links via `buildGoogleFlightsUrl()` for the active test query (and individual route pairs when testing metro/multi-airport codes) so results can be verified directly against Google Flights in one click.
-- **Exclude or Filter Missing-Provider Rows in Parity Comparisons**
-  - *Problem:* `evaluateProviderParity()` and `ParityComparisonPanel.tsx` treat itineraries omitted by providers with smaller result sets (such as SearchApi.io) as parity failures, cluttering real field-level discrepancies (`price`, `stops`, `carrier`, `departureTime`, `arrivalTime`) with `Missing in <Provider>` rows.
-  - *Solution:* Add a toggle in `ParityComparisonPanel.tsx` (and corresponding summary metrics) to hide or exclude rows missing from one or more providers so parity checks can focus strictly on flights returned in common across providers.
-- **Expose Live Data Source Health, Availability & Rolling Quotas on Public Status API**
-  - *Problem:* `GET /api/v1/system/status` only returns static configuration flags and basic usage counts, omitting overall routing availability, recent provider error states, and live OpenFareScraper health and rolling hourly/daily quota limits needed by external apps.
-  - *Solution:* Extend `GET /api/v1/system/status` (and its OpenAPI schema) to pass through overall data-source availability, recent per-provider status/error summaries, and live OpenFareScraper health, pause/cooldown state, version status, and rolling hourly/daily remaining quotas.
 
 ### Release v1.0.10: Monolithic File Breakup, Shared Flight Domain Service & Folder Reorganization
 *Scope: `src/services/**`, `src/app/api/flights/**`, `src/app/api/history/**`, `src/app/api/v1/**`, `src/components/**`, `src/utils/**`, `CHANGELOG.md`, `.github/announcements.json`*
