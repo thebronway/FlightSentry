@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
-    "version": "1.0.9",
+    "version": "1.0.10",
     "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, managing the email review queue, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
@@ -1381,34 +1381,40 @@
             "enum": [
               "Route",
               "FlightNumber"
-            ]
+            ],
+            "description": "Track an entire route or a specific flight number."
           },
           "origin": {
             "type": "string",
-            "example": "JFK"
+            "example": "JFK",
+            "description": "3-letter IATA airport or metro code (e.g. JFK, WAS)."
           },
           "destination": {
             "type": "string",
-            "example": "LAX"
+            "example": "LAX",
+            "description": "3-letter IATA airport or metro code (e.g. LAX, NYC)."
           },
           "departureDate": {
             "type": "string",
             "format": "date",
-            "example": "2026-12-20"
+            "example": "2026-12-20",
+            "description": "Outbound departure date (YYYY-MM-DD)."
           },
           "departureTime": {
             "type": [
               "string",
               "null"
             ],
-            "example": "08:30"
+            "example": "08:30",
+            "description": "Optional scheduled departure time (HH:MM)."
           },
           "arrivalTime": {
             "type": [
               "string",
               "null"
             ],
-            "example": "11:45"
+            "example": "11:45",
+            "description": "Optional scheduled arrival time (HH:MM)."
           },
           "arrivalDayOffset": {
             "type": [
@@ -1417,18 +1423,22 @@
             ],
             "minimum": 0,
             "maximum": 5,
-            "example": 0
+            "example": 0,
+            "description": "Days after departure when the flight arrives (0 = same day, 1 = next day)."
           },
           "airline": {
             "type": "string",
-            "example": "DL"
+            "example": "DL",
+            "description": "2-character IATA carrier code (required for FlightNumber)."
           },
           "bookingAirline": {
-            "type": "string"
+            "type": "string",
+            "description": "Optional ticketing/codeshare 2-character IATA carrier code."
           },
           "flightNumber": {
             "type": "string",
-            "example": "452"
+            "example": "452",
+            "description": "Numeric flight number (required for FlightNumber)."
           },
           "legs": {
             "type": "array",
@@ -1445,7 +1455,8 @@
               "Basic Economy",
               "Standard"
             ],
-            "default": "Standard"
+            "default": "Standard",
+            "description": "Basic Economy or Standard fare restriction."
           },
           "cabinClass": {
             "type": "string",
@@ -1455,41 +1466,50 @@
               "business",
               "first"
             ],
-            "default": "economy"
+            "default": "economy",
+            "description": "Cabin class (economy, premium_economy, business, first)."
           },
           "baselinePrice": {
-            "type": "number"
+            "type": "number",
+            "description": "Initial benchmark fare or points cost."
           },
           "purchasePrice": {
-            "type": "number"
+            "type": "number",
+            "description": "Paid fare (automatically creates as Booked)."
           },
           "targetPrice": {
-            "type": "number"
+            "type": "number",
+            "description": "Target alert threshold price."
           },
           "pnr": {
-            "type": "string"
+            "type": "string",
+            "description": "Optional booking confirmation / PNR code."
           },
           "currency": {
-            "type": "string"
+            "type": "string",
+            "description": "Fiat currency code or configured points currency name."
           },
           "taxesAmount": {
             "type": [
               "number",
               "null"
-            ]
+            ],
+            "description": "Cash taxes and fees paid on a points booking."
           },
           "taxesCurrency": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Fiat currency code for taxesAmount (defaults to instance currency)."
           },
           "isManual": {
             "type": "integer",
             "enum": [
               0,
               1
-            ]
+            ],
+            "description": "Set to 1 to disable automated polling (Manual Mode)."
           },
           "maxStops": {
             "type": [
@@ -1501,55 +1521,64 @@
               1,
               2,
               null
-            ]
+            ],
+            "description": "Maximum allowed stops (0 = nonstop)."
           },
           "noRedeye": {
             "type": "integer",
             "enum": [
               0,
               1
-            ]
+            ],
+            "description": "Exclude overnight redeye flights when set to 1."
           },
           "includedAirlines": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Comma-separated IATA carrier codes or alliances to include."
           },
           "excludedAirlines": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Comma-separated IATA carrier codes or alliances to exclude."
           },
           "includedAlliances": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Comma-separated alliances to include."
           },
           "excludedAlliances": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Comma-separated alliances to exclude."
           },
           "monitorRouteAlternatives": {
             "type": "integer",
             "enum": [
               0,
               1
-            ]
+            ],
+            "description": "Monitor competing flights on the same route when set to 1."
           },
           "notes": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Optional flight notes (up to 2,000 characters)."
           },
           "runInitialCheck": {
             "type": "boolean",
-            "default": true
+            "default": true,
+            "description": "Whether to run a live provider lookup on creation (default true)."
           }
         }
       },
@@ -1678,25 +1707,31 @@
         "properties": {
           "price": {
             "type": "number",
-            "example": 315
+            "example": 315,
+            "description": "Observed cash price or points amount."
           },
           "airline": {
             "type": "string",
-            "example": "B6"
+            "example": "B6",
+            "description": "2-character IATA carrier code."
           },
           "flightNumber": {
             "type": "string",
-            "example": "123"
+            "example": "123",
+            "description": "Numeric flight number."
           },
           "origin": {
-            "type": "string"
+            "type": "string",
+            "description": "Origin airport code override."
           },
           "destination": {
-            "type": "string"
+            "type": "string",
+            "description": "Destination airport code override."
           },
           "date": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Observation timestamp (defaults to now)."
           }
         }
       },
@@ -1710,34 +1745,41 @@
         "properties": {
           "purchasePrice": {
             "type": "number",
-            "example": 315
+            "example": 315,
+            "description": "Confirmed ticket price or points paid."
           },
           "airline": {
             "type": "string",
-            "example": "B6"
+            "example": "B6",
+            "description": "2-character IATA carrier code."
           },
           "flightNumber": {
             "type": "string",
-            "example": "123"
+            "example": "123",
+            "description": "Numeric flight number."
           },
           "pnr": {
             "type": "string",
-            "example": "ABC123"
+            "example": "ABC123",
+            "description": "Booking confirmation / PNR code."
           },
           "currency": {
-            "type": "string"
+            "type": "string",
+            "description": "Fiat currency code or configured points currency name."
           },
           "taxesAmount": {
             "type": [
               "number",
               "null"
-            ]
+            ],
+            "description": "Cash taxes and fees paid on a points booking."
           },
           "taxesCurrency": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Fiat currency code for taxesAmount (defaults to instance currency)."
           },
           "monitorRouteAlternatives": {
             "type": "integer",
@@ -1745,7 +1787,8 @@
               0,
               1
             ],
-            "default": 1
+            "default": 1,
+            "description": "Continue monitoring competing flights on the route."
           }
         }
       },
@@ -1757,29 +1800,37 @@
         "properties": {
           "newPrice": {
             "type": "number",
-            "example": 279
+            "example": 279,
+            "description": "New rebooked fare or points cost."
           },
           "airline": {
-            "type": "string"
+            "type": "string",
+            "description": "Updated 2-character IATA carrier code."
           },
           "flightNumber": {
-            "type": "string"
+            "type": "string",
+            "description": "Updated numeric flight number."
           },
           "origin": {
-            "type": "string"
+            "type": "string",
+            "description": "Updated 3-letter origin airport code."
           },
           "destination": {
-            "type": "string"
+            "type": "string",
+            "description": "Updated 3-letter destination airport code."
           },
           "pnr": {
-            "type": "string"
+            "type": "string",
+            "description": "Updated PNR confirmation code."
           },
           "notes": {
-            "type": "string"
+            "type": "string",
+            "description": "Updated flight notes."
           },
           "checkedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Optional rebooking timestamp."
           }
         }
       },
@@ -1794,12 +1845,14 @@
             "enum": [
               "all",
               "retention"
-            ]
+            ],
+            "description": "Purge all past flights or only those older than retentionDays."
           },
           "retentionDays": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 3650
+            "maximum": 3650,
+            "description": "Required when scope is \"retention\" (1-3650 days)."
           }
         }
       },
@@ -1812,15 +1865,18 @@
         "properties": {
           "airline": {
             "type": "string",
-            "example": "DL"
+            "example": "DL",
+            "description": "2-character IATA carrier code (e.g. DL)."
           },
           "flightNumber": {
             "type": "string",
-            "example": "452"
+            "example": "452",
+            "description": "Numeric flight number (e.g. 452)."
           },
           "departureDate": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Optional departure date hint (YYYY-MM-DD)."
           }
         }
       },
