@@ -1,6 +1,7 @@
 import { EmailQueueItem } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
+import { escapeHtml, resolveBaseUrl } from './shared';
 
 export interface EmailQueueAlertPayload {
   title: string;
@@ -14,19 +15,6 @@ const EVENT_TYPE_LABELS: Record<EmailQueueItem['eventType'], string> = {
   schedule_change: 'Flight Schedule Change',
   cancellation: 'Flight Cancellation Notice',
 };
-
-function resolveBaseUrl(appBaseUrl?: string | null): string {
-  const cleaned = (appBaseUrl || '').trim().replace(/\/+$/, '');
-  return cleaned || 'http://localhost:4000';
-}
-
-function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 export function formatEmailQueueAlert(
   items: EmailQueueItem[],

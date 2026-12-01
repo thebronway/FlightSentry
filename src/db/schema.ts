@@ -375,4 +375,12 @@ CREATE TABLE IF NOT EXISTS search_telemetry (
 
 CREATE INDEX IF NOT EXISTS idx_search_telemetry_updated
     ON search_telemetry(updatedAt DESC);
+
+CREATE TABLE IF NOT EXISTS flight_check_leases (
+    flightId INTEGER PRIMARY KEY,
+    owner TEXT NOT NULL,
+    leasedAt TEXT NOT NULL,
+    expiresAt TEXT NOT NULL,
+    FOREIGN KEY (flightId) REFERENCES flights(id) ON DELETE CASCADE
+);
 `;

@@ -4,7 +4,6 @@ import DashboardClient from '@/components/dashboard/DashboardClient';
 import { initDb } from '@/db/init';
 import { settingsDb } from '@/db/settings';
 import { flightDb } from '@/db/flights';
-import { expireOldFlights } from '@/services/scheduler';
 import { checkScraperHealth, ScraperHealthResponse } from '@/services/openFareScraper';
 import { requireServerAuth } from '@/services/auth/serverSession';
 import { Flight, Settings } from '@/types';
@@ -35,7 +34,6 @@ export default async function DashboardLayout({
   try {
     initDb();
     initialSettings = settingsDb.get();
-    expireOldFlights(initialSettings.timezone);
     initialFlights = flightDb.getAll();
 
     const scraperUrl = (initialSettings.openfareScraperUrl || '').trim();

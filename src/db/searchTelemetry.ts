@@ -117,29 +117,34 @@ export const searchTelemetryDb = {
   getActiveAndRecent: (recentWindowMs: number = 8000): SearchTelemetryItem[] => {
     ensureTelemetryTable();
     const nowMs = Date.now();
+    const staleInFlightCutoff = new Date(nowMs - 120_000).toISOString();
+    const recentCompletedCutoff = new Date(nowMs - recentWindowMs).toISOString();
+
+    return db
+      .prepare(`
+        SELECT * FROM search_telemetry
+        WHERE (completedAt IS NULL AND updatedAt >= @staleInFlightCutoff)
+           OR completedAt >= @recentCompletedCutoff
+        ORDER BY startedAt ASC
+      `)
+      .all({ staleInFlightCutoff, recentCompletedCutoff }) as SearchTelemetryItem[];
+  },
+
+  pruneStale: (): void => {
+    ensureTelemetryTable();
+    const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const staleInFlightCutoff = new Date(nowMs - 120_000).toISOString();
     const pruneCutoff = new Date(nowMs - 300_000).toISOString();
-    const recentCompletedCutoff = new Date(nowMs - recentWindowMs).toISOString();
 
-    // Auto-expire orphaned searches if a worker restarted mid-query
     db.prepare(`
       UPDATE search_telemetry
       SET status = 'failed', completedAt = @nowIso, updatedAt = @nowIso
       WHERE completedAt IS NULL AND updatedAt < @staleInFlightCutoff
     `).run({ nowIso, staleInFlightCutoff });
 
-    // Prune entries older than 5 minutes
     db.prepare(`
       DELETE FROM search_telemetry WHERE updatedAt < @pruneCutoff
     `).run({ pruneCutoff });
-
-    return db
-      .prepare(`
-        SELECT * FROM search_telemetry
-        WHERE completedAt IS NULL OR completedAt >= @recentCompletedCutoff
-        ORDER BY startedAt ASC
-      `)
-      .all({ recentCompletedCutoff }) as SearchTelemetryItem[];
   },
 };

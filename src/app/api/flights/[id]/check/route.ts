@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { flightDb } from '@/db/flights';
 import { settingsDb } from '@/db/settings';
@@ -43,6 +44,15 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return NextResponse.json({ error: `Circuit breaker active until ${settings.circuitBreakerUntil}` }, { status: 429 });
     }
 
+    const leaseOwner = `web:${process.pid}:${crypto.randomUUID()}`;
+    if (!flightDb.acquireCheckLease(flight.id, leaseOwner)) {
+      return NextResponse.json(
+        { error: 'A price check for this flight is already in progress.' },
+        { status: 409 }
+      );
+    }
+
+    try {
     const result = await executeSearchStrategy(flight, settings);
 
     if (result.status === 'RateLimited' && result.sourceUsed !== 'openfarescraper') {
@@ -96,6 +106,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
 
     return NextResponse.json({ success: false, status: result.status });
+    } finally {
+      flightDb.releaseCheckLease(flight.id, leaseOwner);
+    }
   } catch (error) {
     
     console.error('Error in manual check:', error);

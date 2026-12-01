@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-11-30*  
-*Current Version: v1.0.3*
+*Current Version: v1.0.4*
 
 ## Changelog
+
+### Release v1.0.4
+- Added `AbortSignal.timeout()` budgets to `serpapi.ts`, `searchapi.ts`, and webhook channels (`discord.ts`, `slack.ts`, `generic.ts`), and configured Nodemailer connection, greeting, and socket timeouts in `smtp.ts`.
+- Extracted shared itinerary matching and filtering (`src/services/providers/itineraryMatcher.ts`), typed upstream SerpAPI and SearchApi.io payloads, centralized URL/token secret redaction (`src/services/providers/secretRedaction.ts`), and named Protobuf wire-field constants in `googleFlightsUrl.ts`.
+- Removed the DuckDuckGo HTML and Flightradar24 web scrapers from `flightLookup.ts`, using HexDB v2 and ADSBDB with manual-entry fallback messaging.
+- Added atomic SQLite flight check leasing (`flight_check_leases`), wrapped `evaluatePrice()` writes in a transaction, moved expiration and telemetry pruning out of `GET` routes and RSC renders into `background.ts`, cleaned up imports, and retired `src/services/apprise.ts`.
+- Extracted shared HTML escaping, base URL, and competitor-table helpers (`src/services/notifications/templates/shared.ts`), escaped HTML email interpolations, and passed explicit `currency` parameters to all `formatCurrency()` calls in drop and surge alert templates.
 
 ### Release v1.0.3
 - Restricted internal `/api/*` routes to browser session cookies (or local disabled mode), keeping `fss_live_...` Bearer API keys scoped exclusively to `/api/v1/*`.

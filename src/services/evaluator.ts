@@ -1,4 +1,5 @@
 import { Flight, Settings, RouteItinerary } from '../types';
+import db from '../db';
 import { flightDb } from '../db/flights';
 import { historyDb } from '../db/history';
 import { sendPriceDropAlert, sendPriceIncreaseAlert } from './notifications';
@@ -17,16 +18,17 @@ export const evaluatePrice = async (
   settings: Settings,
   details?: EvaluationDetails
 ): Promise<void> => {
-  // 1. Update the database with the new current price
-  flightDb.updatePrice(flight.id, newPrice);
-
-  // 2. Add to price history with full route metadata
-  historyDb.insert(flight.id, newPrice, 'Success', {
-    airline: details?.airline,
-    flightNumber: details?.flightNumber,
-    metadata: details?.metadata,
-    sourceUsed: details?.sourceUsed,
+  // 1 & 2. Atomically update current price and append price history
+  const persistTx = db.transaction(() => {
+    flightDb.updatePrice(flight.id, newPrice);
+    historyDb.insert(flight.id, newPrice, 'Success', {
+      airline: details?.airline,
+      flightNumber: details?.flightNumber,
+      metadata: details?.metadata,
+      sourceUsed: details?.sourceUsed,
+    });
   });
+  persistTx();
 
   // 3. Evaluate threshold rules using active benchmark
   const previousPrice = flight.currentPrice;

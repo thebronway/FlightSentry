@@ -18,7 +18,6 @@ export async function GET(req: NextRequest) {
 
   try {
     const settings = settingsDb.get();
-    expireOldFlights(settings.timezone);
 
     const { searchParams } = new URL(req.url);
     const retentionParam = searchParams.get('retentionDays');

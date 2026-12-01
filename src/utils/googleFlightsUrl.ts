@@ -39,13 +39,44 @@ function encodeVarint(value: number): number[] {
   return bytes;
 }
 
+// Protobuf wire types for Google Flights `tfs` URL payload encoding
+const WIRE_TYPE_VARINT = 0;
+const WIRE_TYPE_LENGTH_DELIMITED = 2;
+
+// Google Flights `tfs` root message field numbers & enum values
+const ROOT_FIELD_VERSION = 1;
+const ROOT_FIELD_TRIP_TYPE = 2;
+const ROOT_FIELD_FLIGHT_SLICE = 3;
+const ROOT_FIELD_ADULT_PASSENGERS = 8;
+const ROOT_FIELD_CABIN_CLASS = 9;
+const ROOT_FIELD_SORT_OR_MODE = 19;
+const ROOT_FIELD_EXCLUDE_BASIC_ECONOMY = 25;
+
+const TFS_SCHEMA_VERSION = 28;
+const TRIP_TYPE_ONE_WAY = 2;
+const DEFAULT_ADULT_COUNT = 1;
+const DEFAULT_MODE_VALUE = 2;
+
+// FlightSlice message field numbers
+const SLICE_FIELD_DEPARTURE_DATE = 2;
+const SLICE_FIELD_ORIGIN_AIRPORT = 13;
+const SLICE_FIELD_DESTINATION_AIRPORT = 14;
+
+// AirportLocation message field numbers
+const AIRPORT_FIELD_TYPE = 1;
+const AIRPORT_FIELD_IATA_CODE = 2;
+const AIRPORT_TYPE_IATA = 1;
+
+// Native Google Flights `tfu` token enabling "Economy (exclude Basic)" filter
+const EXCLUDE_BASIC_TFU_TOKEN = 'EgYIABAAGAA';
+
 function fieldVarint(fieldNumber: number, value: number): number[] {
-  return [...encodeVarint((fieldNumber << 3) | 0), ...encodeVarint(value)];
+  return [...encodeVarint((fieldNumber << 3) | WIRE_TYPE_VARINT), ...encodeVarint(value)];
 }
 
 function fieldBytes(fieldNumber: number, payload: number[]): number[] {
   return [
-    ...encodeVarint((fieldNumber << 3) | 2),
+    ...encodeVarint((fieldNumber << 3) | WIRE_TYPE_LENGTH_DELIMITED),
     ...encodeVarint(payload.length),
     ...payload,
   ];
@@ -118,40 +149,47 @@ export function buildGoogleFlightsUrl(
     options?.excludeBasicEconomy ??
     (normalizedCabin === 'economy' && !isBasicFare);
 
-  const flightSliceParts: number[] = [...fieldString(2, departureDate)];
+  const flightSliceParts: number[] = [
+    ...fieldString(SLICE_FIELD_DEPARTURE_DATE, departureDate),
+  ];
 
   for (const originCode of originAirports) {
     flightSliceParts.push(
-      ...fieldBytes(13, [...fieldVarint(1, 1), ...fieldString(2, originCode)])
+      ...fieldBytes(SLICE_FIELD_ORIGIN_AIRPORT, [
+        ...fieldVarint(AIRPORT_FIELD_TYPE, AIRPORT_TYPE_IATA),
+        ...fieldString(AIRPORT_FIELD_IATA_CODE, originCode),
+      ])
     );
   }
 
   for (const destCode of destAirports) {
     flightSliceParts.push(
-      ...fieldBytes(14, [...fieldVarint(1, 1), ...fieldString(2, destCode)])
+      ...fieldBytes(SLICE_FIELD_DESTINATION_AIRPORT, [
+        ...fieldVarint(AIRPORT_FIELD_TYPE, AIRPORT_TYPE_IATA),
+        ...fieldString(AIRPORT_FIELD_IATA_CODE, destCode),
+      ])
     );
   }
 
   const rootParts: number[] = [
-    ...fieldVarint(1, 28),
-    ...fieldVarint(2, 2), // One-way trip
-    ...fieldBytes(3, flightSliceParts),
-    ...fieldVarint(8, 1), // 1 adult passenger
-    ...fieldVarint(9, encodeCabinEnum(normalizedCabin)),
+    ...fieldVarint(ROOT_FIELD_VERSION, TFS_SCHEMA_VERSION),
+    ...fieldVarint(ROOT_FIELD_TRIP_TYPE, TRIP_TYPE_ONE_WAY),
+    ...fieldBytes(ROOT_FIELD_FLIGHT_SLICE, flightSliceParts),
+    ...fieldVarint(ROOT_FIELD_ADULT_PASSENGERS, DEFAULT_ADULT_COUNT),
+    ...fieldVarint(ROOT_FIELD_CABIN_CLASS, encodeCabinEnum(normalizedCabin)),
   ];
 
-  // Encode Google Flights native "Economy (exclude Basic)" flag (field 25 = 1)
   if (excludeBasic) {
-    rootParts.push(...fieldVarint(25, 1));
+    rootParts.push(...fieldVarint(ROOT_FIELD_EXCLUDE_BASIC_ECONOMY, 1));
   }
 
-  rootParts.push(...fieldVarint(19, 2));
+  rootParts.push(...fieldVarint(ROOT_FIELD_SORT_OR_MODE, DEFAULT_MODE_VALUE));
 
   const tfsToken = toBase64Url(rootParts);
   const url = new URL('https://www.google.com/travel/flights/search');
   url.searchParams.set('tfs', tfsToken);
   if (excludeBasic) {
-    url.searchParams.set('tfu', 'EgYIABAAGAA');
+    url.searchParams.set('tfu', EXCLUDE_BASIC_TFU_TOKEN);
   }
   url.searchParams.set('hl', 'en');
   url.searchParams.set('curr', resolveFiatCurrency(req.currency, options?.fallbackCurrency));

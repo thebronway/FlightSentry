@@ -4,7 +4,6 @@ import { settingsDb } from '@/db/settings';
 import { flightDb } from '@/db/flights';
 import { emailQueueDb } from '@/db/emailQueue';
 import { checkAndResetQuota } from '@/services/quota';
-import { expireOldFlights } from '@/services/scheduler';
 import { parseConfiguredPointsCurrencies } from '@/services/emailScanner/pointsMatcher';
 import { requirePublicApiAuth } from '@/services/auth/apiGuard';
 import {
@@ -21,7 +20,6 @@ export async function GET(req: NextRequest) {
   try {
     let settings = settingsDb.get();
     settings = checkAndResetQuota(settings);
-    expireOldFlights(settings.timezone);
 
     const allFlights = flightDb.getAll();
     const flightCounts = {

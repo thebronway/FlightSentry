@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { Flight, SearchTelemetryKind } from '../types';
 import { searchTelemetryDb } from '../db/searchTelemetry';
-import { redactScraperSecrets } from './openFareScraper';
+import { redactProviderSecrets } from './providers/secretRedaction';
 
 const PROVIDER_DISPLAY_LABELS: Record<string, string> = {
   openfarescraper: 'OpenFareScraper',
@@ -19,9 +19,7 @@ export function formatProviderLabel(provider: string): string {
 
 export function sanitizeTelemetryMessage(raw?: string | null): string | null {
   if (!raw) return null;
-  let cleaned = redactScraperSecrets(String(raw));
-  cleaned = cleaned.replace(/([?&](?:api_key|apikey|token|key)=)[^&\s"']+/gi, '$1[REDACTED]');
-  cleaned = cleaned.replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED]');
+  let cleaned = redactProviderSecrets(String(raw));
   cleaned = cleaned.replace(/\s+/g, ' ').trim();
   if (cleaned.length > 220) {
     cleaned = `${cleaned.slice(0, 217)}...`;

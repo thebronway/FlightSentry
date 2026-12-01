@@ -4,7 +4,6 @@ import { flightDb } from '@/db/flights';
 import { releaseSyncDb } from '@/db/releaseSync';
 import { imapAccountsDb } from '@/db/imapAccounts';
 import { checkAndResetQuota, canMakeApiCall } from '@/services/quota';
-import { expireOldFlights } from '@/services/scheduler';
 import { isPointsCurrency } from '@/utils/format';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 
@@ -82,7 +81,6 @@ export async function GET(req: NextRequest) {
   try {
     let settings = settingsDb.get();
     settings = checkAndResetQuota(settings);
-    expireOldFlights(settings.timezone);
 
     const now = new Date();
     const allFlights = flightDb.getAll().filter((f) => f.status !== 'Past');

@@ -1,10 +1,9 @@
-import { Flight, Settings, RouteItinerary } from '@/types';
-import { NotificationChannel, ChannelDispatchResult } from './types';
+import { Flight, Settings, RouteItinerary, EmailQueueItem } from '@/types';
+import { ChannelDispatchResult } from './types';
 import { sendDiscordWebhook } from './channels/discord';
 import { sendSlackWebhook } from './channels/slack';
 import { sendGenericWebhook } from './channels/generic';
 import { sendSmtpEmail } from './channels/smtp';
-import { EmailQueueItem } from '@/types';
 import { formatPriceDropAlert } from './templates/priceDropAlert';
 import { formatPriceIncreaseAlert } from './templates/priceIncreaseAlert';
 import { formatEmailQueueAlert } from './templates/emailQueueAlert';

@@ -34,6 +34,74 @@ export const flightDb = {
       ORDER BY nextCheckAt ASC LIMIT 1
     `).get({ now }) as Flight | undefined;
   },
+  acquireCheckLease: (
+    flightId: number,
+    owner: string,
+    ttlMs: number = 180_000
+  ): boolean => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + ttlMs).toISOString();
+
+    const tx = db.transaction((): boolean => {
+      db.prepare('DELETE FROM flight_check_leases WHERE expiresAt <= ?').run(nowIso);
+      const result = db.prepare(`
+        INSERT OR IGNORE INTO flight_check_leases (flightId, owner, leasedAt, expiresAt)
+        VALUES (@flightId, @owner, @leasedAt, @expiresAt)
+      `).run({ flightId, owner, leasedAt: nowIso, expiresAt });
+      return result.changes > 0;
+    });
+
+    return tx();
+  },
+  releaseCheckLease: (flightId: number, owner?: string): void => {
+    if (owner) {
+      db.prepare('DELETE FROM flight_check_leases WHERE flightId = ? AND owner = ?').run(
+        flightId,
+        owner
+      );
+    } else {
+      db.prepare('DELETE FROM flight_check_leases WHERE flightId = ?').run(flightId);
+    }
+  },
+  claimNextDueFlight: (
+    owner: string,
+    ttlMs: number = 180_000
+  ): Flight | undefined => {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + ttlMs).toISOString();
+
+    const tx = db.transaction((): Flight | undefined => {
+      db.prepare('DELETE FROM flight_check_leases WHERE expiresAt <= ?').run(nowIso);
+      const candidate = db.prepare(`
+        SELECT f.* FROM flights f
+        LEFT JOIN flight_check_leases l ON l.flightId = f.id AND l.expiresAt > @now
+        WHERE f.status IN ('Watching', 'Booked')
+          AND COALESCE(f.isManual, 0) = 0
+          AND f.nextCheckAt <= @now
+          AND l.flightId IS NULL
+        ORDER BY f.nextCheckAt ASC
+        LIMIT 1
+      `).get({ now: nowIso }) as Flight | undefined;
+
+      if (!candidate) return undefined;
+
+      const claimed = db.prepare(`
+        INSERT OR IGNORE INTO flight_check_leases (flightId, owner, leasedAt, expiresAt)
+        VALUES (@flightId, @owner, @leasedAt, @expiresAt)
+      `).run({
+        flightId: candidate.id,
+        owner,
+        leasedAt: nowIso,
+        expiresAt,
+      });
+
+      return claimed.changes > 0 ? candidate : undefined;
+    });
+
+    return tx();
+  },
   updateNextCheckAt: (id: number, nextCheckAt: string): void => {
     db.prepare('UPDATE flights SET nextCheckAt = @nextCheckAt, updatedAt = @now WHERE id = @id')
       .run({ id, nextCheckAt, now: new Date().toISOString() });

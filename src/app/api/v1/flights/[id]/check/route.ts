@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextRequest } from 'next/server';
 import { flightDb } from '@/db/flights';
 import { settingsDb } from '@/db/settings';
@@ -98,6 +99,19 @@ export async function POST(
       );
     }
 
+    const leaseOwner = `api-v1:${process.pid}:${crypto.randomUUID()}`;
+    if (!flightDb.acquireCheckLease(flight.id, leaseOwner)) {
+      return authCheck.finish(
+        publicApiError({
+          status: 409,
+          code: 'check_in_progress',
+          message: 'A price check for this flight is already in progress.',
+          rateLimit: authCheck.rateLimit,
+        })
+      );
+    }
+
+    try {
     const previousPrice = flight.currentPrice;
     const result = await executeSearchStrategy(flight, settings);
 
@@ -182,6 +196,9 @@ export async function POST(
         { rateLimit: authCheck.rateLimit }
       )
     );
+    } finally {
+      flightDb.releaseCheckLease(flight.id, leaseOwner);
+    }
   } catch (error) {
     console.error('[PublicAPI] POST /api/v1/flights/[id]/check failed:', error);
     return authCheck.finish(

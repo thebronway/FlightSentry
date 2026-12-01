@@ -3,11 +3,7 @@ import { flightDb } from '@/db/flights';
 import { historyDb } from '@/db/history';
 import { settingsDb } from '@/db/settings';
 import { requirePublicApiAuth } from '@/services/auth/apiGuard';
-import {
-  badRequestError,
-  internalServerError,
-  publicApiJson,
-} from '@/services/publicApi/response';
+import { badRequestError, internalServerError, publicApiJson } from '@/services/publicApi/response';
 import { serializePublicFlightSummary } from '@/services/publicApi/flightSerializer';
 import { publicFlightCreateSchema } from '@/utils/validation';
 import { executeSearchStrategy } from '@/services/datasource';
@@ -15,7 +11,6 @@ import { getDataSourceStatus } from '@/utils/airline';
 import { isPointsCurrency } from '@/utils/format';
 import { checkAndResetQuota } from '@/services/quota';
 import { calculateNextCheck } from '@/utils/queue';
-import { expireOldFlights } from '@/services/scheduler';
 import { getTodayDateString } from '@/utils/date';
 import { serializeFlightLegs } from '@/utils/flightLegs';
 import { Flight, FlightStatus } from '@/types';
@@ -31,7 +26,6 @@ export async function GET(req: NextRequest) {
 
   try {
     const settings = settingsDb.get();
-    expireOldFlights(settings.timezone);
 
     const { searchParams } = new URL(req.url);
     const statusParam = (searchParams.get('status') || '').trim().toLowerCase();

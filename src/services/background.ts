@@ -1,12 +1,12 @@
 import cron from 'node-cron';
 import { settingsDb } from '../db/settings';
 import { initDb } from '../db/init';
-import { getCurrentLocalHour } from '../utils/date';
 import { processNextFlight, expireOldFlights } from './scheduler';
 import { syncGitHubMetadata } from './githubSync';
 import { scanAllEnabledAccounts } from './emailScanner';
 import { sendEmailQueueAlert } from './notifications';
 import { emailQueueDb } from '../db/emailQueue';
+import { searchTelemetryDb } from '../db/searchTelemetry';
 
 // 1. Ensure DB exists before background worker starts querying it
 initDb();
@@ -101,3 +101,12 @@ cron.schedule('30 0 * * *', () => {
     console.error('[EmailScanner] Error pruning old seen messages:', error);
   }
 });
+
+// 7. Prune stale search telemetry entries every 5 minutes
+setInterval(() => {
+  try {
+    searchTelemetryDb.pruneStale();
+  } catch (error) {
+    console.error('[SearchTelemetry] Error pruning stale entries:', error);
+  }
+}, 5 * 60 * 1000);

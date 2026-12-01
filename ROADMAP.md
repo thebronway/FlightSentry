@@ -1,31 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-11-30*  
-*Current Version: v1.0.3*
+*Current Version: v1.0.4*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.4: Provider Adapters, Search Router, Scheduler & Notifications
-*Scope: `src/services/datasource.ts`, `src/services/serpapi.ts`, `src/services/searchapi.ts`, `src/services/openFareScraper.ts`, `src/services/flightLookup.ts`, `src/services/scheduler.ts`, `src/services/background.ts`, `src/services/evaluator.ts`, `src/services/searchTelemetry.ts`, `src/services/notifications/**`, `src/utils/googleFlightsUrl.ts`*
-
-- **Outbound Request Timeouts Across All Providers & Notification Channels**
-  - *Problem:* `serpapi.ts`, `searchapi.ts`, webhook channels (`discord.ts`, `slack.ts`, `generic.ts`), and `smtp.ts` make network requests without timeouts, allowing a single unresponsive upstream socket to hang the sequential background worker indefinitely.
-  - *Solution:* Add explicit `AbortSignal.timeout()` budgets to `serpapi.ts`, `searchapi.ts`, and all webhook `fetch` calls, and configure `connectionTimeout`, `greetingTimeout`, and `socketTimeout` on the Nodemailer transport in `smtp.ts`.
-- **Provider Adapter Deduplication & Secret Redaction**
-  - *Problem:* `serpapi.ts`, `searchapi.ts`, and `openFareScraper.ts` triplicate ~250 lines of `FlightNumber` leg matching, `monitorRouteAlternatives` filtering, and `Route` candidate post-filtering; `serpapi.ts` and `searchapi.ts` also use loose `any` payload types and do not scrub `?api_key=` query parameters from thrown network errors before writing to `datasource_logs`.
-  - *Solution:* Extract a shared, strongly typed post-query itinerary matching and filtering pipeline used by all three adapters, centralize URL/token secret redaction across all provider error paths, and document named wire-field constants in `googleFlightsUrl.ts`.
-- **Supported Route Lookup Providers Only (`flightLookup.ts`)**
-  - *Problem:* `flightLookup.ts` spoofs a Chrome User-Agent to scrape DuckDuckGo HTML search snippets with regexes and query undocumented Flightradar24 internal web endpoints.
-  - *Solution:* Remove the DuckDuckGo HTML scraper and spoofed-UA FR24 web scrape from `flightLookup.ts`, relying strictly on legitimate keyless aviation APIs (HexDB v2 and ADSBDB) with clean fallback messaging when a route must be entered manually.
-- **Cross-Process Check Leasing, Transactional Evaluation & Side-Effect-Free `GET`s**
-  - *Problem:* `getNextDueFlight()` and manual `/check` routes do not atomically claim/lock in-flight checks (risking duplicate simultaneous checks between `web` and `worker`); `evaluatePrice()` updates `flights` and inserts `price_history` outside a transaction; `GET` endpoints and `DashboardLayout` mutate DB state by running `expireOldFlights()` and telemetry pruning on read requests.
-  - *Solution:* Add an atomic in-flight check lease/guard so manual and scheduled checks cannot collide on the same flight, wrap `evaluatePrice()` writes in a SQLite transaction, move expiration and `search_telemetry` pruning strictly to background/scheduled maintenance tasks so `GET` routes and RSC renders are read-only, and clean up unused/mid-file imports in `scheduler.ts`, `background.ts`, and `notifications/index.ts` (retiring the `src/services/apprise.ts` shim).
-- **Notification Template Escaping, Currency Bug Fix & Deduplication**
-  - *Problem:* `priceDropAlert.ts` and `priceIncreaseAlert.ts` omit the `currency` argument on multiple `formatCurrency()` calls (causing server-dispatched alerts for EUR/GBP/CAD flights to render as `$` USD), interpolate airline/route/PNR strings into HTML emails without escaping (`escapeHtml`), and duplicate 80% of their competitor-table and `resolveBaseUrl` logic.
-  - *Solution:* Extract shared HTML-escaping, `resolveBaseUrl`, and competitor-summary helpers across `notifications/templates/`, and pass explicit `currency` parameters to every `formatCurrency()` call.
 
 ### Release v1.0.5: Settings, Encrypted Secrets at Rest, SSRF Guards & Onboarding Reuse
 *Scope: `src/components/SettingsForm.tsx`, `src/components/settings/**`, `src/components/onboarding/**`, `src/app/api/settings/**`, `src/services/emailScanner/crypto.ts`, `public/favicon/site.webmanifest`*
@@ -107,7 +88,20 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* `email_seen_messages` and `search_telemetry` lack foreign keys; hot queries on `flights`, `datasource_logs`, `email_seen_messages`, and `auth_webauthn_challenges` lack composite indexes; `flightDb.getAll()` runs 3 correlated subqueries per row; `historyDb.getByFlightId()` loads unbounded history into memory before JS slicing; log tables run `NOT IN` subqueries on every insert; and `/app/data` path resolution is duplicated across `db/index.ts`, `crypto.ts`, and `session.ts`.
   - *Solution:* Add missing `ON DELETE CASCADE` foreign keys, enum/boolean/`json_valid()` `CHECK` constraints, and composite indexes (dropping redundant `idx_api_keys_hash`); optimize `flightDb.getAll()`, SQL `LIMIT/OFFSET` pagination in `historyDb`, and indexed log pruning; split `src/types/index.ts` into domain type modules with strict `0 | 1` / `boolean` typing; and centralize `/app/data` + `DATABASE_PATH` resolution in a shared `src/utils/dataDir.ts` helper.
 
-### Release v1.0.10: Production Prep
+### Release v1.1.1: Production Prep
+- Blinking of UI on Settings pages, Dashboard was fixed, look at those, apply the same changes.
+
+### Release v1.1.2: Production Prep
+- Add google flights deep links to api-test page
+- Add a way to filter out "missing" or exclude it, as Searchapi gets lets results sometimes. 
+
+### Release v1.1.3: Production Prep
+-
+
+### Release v1.1.4: Production Prep
+-
+
+### Release v1.1.5: Production Prep
 - **Single-Container Consolidation & Entrypoint**
   - Combine `web` and `worker` into one container via a startup entrypoint script (`ENTRYPOINT` / `CMD` baked into `Dockerfile` so `docker run`, Unraid, and Portainer work out of the box) with automatic worker restart on unexpected exit, compiling the worker cleanly during build so `devDependencies` (`tsx`) are not required in the runtime image.
   - Respect dynamic `PORT` environment variables.
@@ -121,14 +115,23 @@ This document tracks planned security hardening, stability fixes, component dedu
   - Update `docker-compose.yml` to a standard single-service example (`thebronway/flightsentry:latest`, `./data:/app/data`, port `4000:4000`).
   - Update `.env.example` to document optional self-hosted overrides (`PORT`, `TZ`, `DATABASE_PATH`, `TRUST_PROXY`, `ENCRYPTION_SECRET`, `AUTH_SESSION_SECRET`, `AUTH_USERNAME`, `AUTH_PASSWORD`).
 
-### Release v1.0.11: Multi-Architecture Docker Builds & Core Regression Tests
+### Release v1.1.6: Multi-Architecture Docker Builds & Core Regression Tests
 - **Automated Multi-Arch CI/CD (`linux/amd64` & `linux/arm64`)**
   - Add a GitHub Actions workflow using `docker/setup-qemu-action`, `docker/setup-buildx-action`, and `docker/build-push-action` to build and push multi-architecture images (`linux/amd64`, `linux/arm64`) to Docker Hub (`thebronway/flightsentry`) on version tags.
   - Validate native `better-sqlite3` compilation and startup health checks on ARM64 (Raspberry Pi / ARM servers).
 - **Automated Core Unit Test Suite**
   - Add lightweight unit tests (`node:test` or `vitest`) covering deterministic high-risk logic: 3-tier Email Scanner parsing, `evaluatePrice` threshold math, `calculateNextCheck` timezone scheduling, `googleFlightsUrl` encoding, and Zod validation schemas.
 
-### Release v1.1.0: Public Release & Documentation Site Launch
+### Release v1.1.7: Field Test
+-
+
+### Release v1.1.8: Field Test Remediation
+-
+
+### Release v1.1.9: Final Fixes
+-
+
+### Release v1.2.0: Public Release & Documentation Site Launch
 - README finalize (logos, organization, link to website, concise overview)
 - Final Pre-Launch Security Audit
 - GitHub & Docker Hub `v1.1.0` Release

@@ -1,12 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { settingsDb } from '@/db/settings';
-import {
-  sendDiscordWebhook,
-  sendSlackWebhook,
-  sendGenericWebhook,
-  sendSmtpEmail,
-  NotificationChannel,
-} from '@/services/apprise';
+import { sendDiscordWebhook, sendSlackWebhook, sendGenericWebhook, sendSmtpEmail, NotificationChannel } from '@/services/notifications';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 
 export async function POST(req: NextRequest) {

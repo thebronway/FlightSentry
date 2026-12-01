@@ -1,11 +1,7 @@
 import packageInfo from '../../package.json';
 import { normalizeAirlineCode, isValidAirlineCode, getIcaoAirlineCode } from '../utils/airline';
 import { isMetroCode } from '../utils/coLocations';
-import {
-  beginSearchTelemetry,
-  finishSearchTelemetry,
-  recordSearchFailover,
-} from './searchTelemetry';
+import { beginSearchTelemetry, finishSearchTelemetry } from './searchTelemetry';
 
 const USER_AGENT = `FlightSentry/${packageInfo.version}`;
 
@@ -13,7 +9,7 @@ export interface DetectedRouteCandidate {
   origin: string;
   destination: string;
   airlineName?: string;
-  source?: 'adsbdb' | 'schedule_api' | 'web_search';
+  source?: 'adsbdb' | 'schedule_api';
 }
 
 export interface RouteLookupResult {
@@ -23,7 +19,7 @@ export interface RouteLookupResult {
   airlineName?: string;
   airlineCode?: string;
   flightNumber?: string;
-  source?: 'adsbdb' | 'schedule_api' | 'web_search';
+  source?: 'adsbdb' | 'schedule_api';
   routes?: DetectedRouteCandidate[];
   error?: string;
 }
@@ -39,15 +35,6 @@ const NON_AIRPORT_TOKENS = new Set([
   'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC', 'ETA', 'ETD', 'STD', 'STA', 'ATD',
   'ATA', 'PNR', 'PAX', 'USA', 'USD', 'EUR', 'GBP', 'CAD', 'AUD',
 ]);
-
-function normalizeFlightDesignator(raw: string): string {
-  const cleaned = raw.trim().toUpperCase().replace(/\s+/g, '');
-  const match = cleaned.match(/^([A-Z0-9]{2,3})0*(\d+)$/);
-  if (match) {
-    return `${match[1]}${match[2]}`;
-  }
-  return cleaned;
-}
 
 export const lookupFlightRoute = async (
   airline: string,
@@ -73,7 +60,7 @@ export const lookupFlightRoute = async (
     flightNumber: `${cleanAirline} ${cleanFlightNumber}`,
     departureDate: departureDate || null,
     activeProvider: 'aviation_db',
-    totalProviders: 2,
+    totalProviders: 1,
   });
 
   const candidates: DetectedRouteCandidate[] = [];
@@ -217,71 +204,13 @@ export const lookupFlightRoute = async (
     return found;
   };
 
-  // 3. Flightradar24 Schedule & Live Search (matches IATA and ICAO designators)
-  const fetchFr24LiveRoutes = async (): Promise<DetectedRouteCandidate[]> => {
-    const found: DetectedRouteCandidate[] = [];
-    const expectedKeys = new Set([
-      normalizeFlightDesignator(flightKey),
-      normalizeFlightDesignator(icaoKey),
-    ]);
-    try {
-      const fr24Url = `https://www.flightradar24.com/v1/search/web/find?query=${encodeURIComponent(flightKey)}&limit=15`;
-      const res = await fetch(fr24Url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          Accept: 'application/json',
-        },
-        signal: AbortSignal.timeout(4000),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const results: any[] = Array.isArray(data?.results) ? data.results : [];
-        for (const item of results) {
-          if (item?.detail?.schd_from && item?.detail?.schd_to) {
-            const candidateDesignators = [
-              item.detail?.flight,
-              item.detail?.callsign,
-              item.id,
-            ]
-              .filter(Boolean)
-              .map((val: unknown) => normalizeFlightDesignator(String(val)));
-
-            const matchesDesignator =
-              candidateDesignators.length === 0 ||
-              candidateDesignators.some(d => expectedKeys.has(d));
-
-            if (!matchesDesignator) {
-              continue;
-            }
-
-            const origin = String(item.detail.schd_from).trim().toUpperCase();
-            const destination = String(item.detail.schd_to).trim().toUpperCase();
-            found.push({
-              origin,
-              destination,
-              airlineName: item.label?.split('-')?.[1]?.trim(),
-              source: 'schedule_api',
-            });
-          }
-        }
-      }
-    } catch (error: any) {
-      console.warn(`[FlightLookup] Flightradar24 search error for ${flightKey}:`, error.message);
-    }
-    return found;
-  };
-
-  const [hexDbRoutes, adsbRoutes, fr24Routes] = await Promise.all([
+  const [hexDbRoutes, adsbRoutes] = await Promise.all([
     fetchHexDbRoutes(),
     fetchAdsbRoutes(),
-    fetchFr24LiveRoutes(),
   ]);
 
   hexDbRoutes.forEach(addCandidate);
   adsbRoutes.forEach(addCandidate);
-  fr24Routes.forEach(addCandidate);
 
   if (candidates.length > 0) {
     const primary = candidates[0];
@@ -301,88 +230,6 @@ export const lookupFlightRoute = async (
       source: primary.source,
       routes: candidates,
     };
-  }
-
-  recordSearchFailover(telemetryId, {
-    previousProvider: 'aviation_db',
-    nextProvider: 'web_search',
-    failoverReason: 'No route match in aviation databases — checking web search fallback',
-    attemptNumber: 2,
-    totalProviders: 2,
-  });
-
-  // 4. Zero-Quota Public Web Search Scraper (DuckDuckGo HTML, strictly uppercase IATA pairs)
-  try {
-    const dateQueryPart = departureDate ? ` ${departureDate}` : '';
-    const ddgQuery = `"${cleanAirline} ${cleanFlightNumber}" OR "${flightKey}"${dateQueryPart} flight route`;
-    const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(ddgQuery)}`;
-    console.log(`[FlightLookup] Querying DuckDuckGo HTML: ${ddgUrl}`);
-    const ddgRes = await fetch(ddgUrl, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      },
-      signal: AbortSignal.timeout(4500),
-    });
-
-    if (ddgRes.ok) {
-      const html = await ddgRes.text();
-      const plainText = html
-        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/&rarr;|&#8594;|&#x2192;/gi, ' → ')
-        .replace(/&ndash;|&#8211;|&mdash;|&#8212;/gi, ' - ')
-        .replace(/&amp;/gi, '&')
-        .replace(/\s+/g, ' ');
-
-      const flightContextRegex = new RegExp(
-        `\\b(?:${cleanAirline}\\s*0*${cleanFlightNumber}|${icaoCode}\\s*0*${cleanFlightNumber})\\b`,
-        'i'
-      );
-
-      const patterns = [
-        /\(([A-Z]{3})\)\s*(?:to|→|-)\s*\(([A-Z]{3})\)/g,
-        /\bfrom\s+([A-Z]{3})\s+to\s+([A-Z]{3})\b/g,
-        /\b([A-Z]{3})\s*(?:→|-)\s*([A-Z]{3})\b/g,
-      ];
-
-      for (const pattern of patterns) {
-        let match: RegExpExecArray | null;
-        while ((match = pattern.exec(plainText)) !== null) {
-          const origin = match[1].toUpperCase();
-          const destination = match[2].toUpperCase();
-          if (origin === destination) continue;
-          const windowStart = Math.max(0, match.index - 140);
-          const windowEnd = Math.min(plainText.length, match.index + match[0].length + 140);
-          const surrounding = plainText.slice(windowStart, windowEnd);
-          if (!flightContextRegex.test(surrounding)) {
-            continue;
-          }
-          addCandidate({ origin, destination, source: 'web_search' });
-        }
-        if (candidates.length > 0) {
-          const primary = candidates[0];
-          console.log(
-            `[FlightLookup] Resolved via search scraper: ${candidates
-              .map(c => `${c.origin} -> ${c.destination}`)
-              .join(', ')}`
-          );
-          finishSearchTelemetry(telemetryId, 'completed');
-          return {
-            success: true,
-            origin: primary.origin,
-            destination: primary.destination,
-            airlineCode: cleanAirline,
-            flightNumber: cleanFlightNumber,
-            source: 'web_search',
-            routes: candidates,
-          };
-        }
-      }
-    }
-  } catch (ddgErr: any) {
-    console.warn(`[FlightLookup] Search scraper fallback error:`, ddgErr.message);
   }
 
   console.warn(`[FlightLookup] Route could not be resolved automatically for ${cleanAirline} ${cleanFlightNumber}.`);

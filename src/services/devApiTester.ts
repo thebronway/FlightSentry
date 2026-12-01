@@ -5,10 +5,8 @@ import { checkAndResetQuota } from './quota';
 import { DataSourceProvider, DataSourceResult } from './datasource';
 import { checkFlightPrice as querySerpApi } from './serpapi';
 import { checkSearchApiPrice as querySearchApi } from './searchapi';
-import {
-  checkOpenFareScraperPrice as queryOpenFareScraper,
-  redactScraperSecrets,
-} from './openFareScraper';
+import { checkOpenFareScraperPrice as queryOpenFareScraper } from './openFareScraper';
+import { redactProviderSecrets } from './providers/secretRedaction';
 import { DevProviderTestInput } from '@/utils/validation';
 import { normalizeAirlineCode, cleanFlightNumber } from '@/utils/airline';
 import { evaluateProviderParity, ProviderParityReport } from './providerParity';
@@ -55,16 +53,7 @@ const PROVIDER_LABELS: Record<DataSourceProvider, string> = {
 const SENSITIVE_KEY_PATTERN = /api[_-]?key|token|secret|authorization|password/i;
 
 function scrubStringSecrets(value: string, secretValues: string[]): string {
-  let scrubbed = redactScraperSecrets(value);
-  scrubbed = scrubbed.replace(/([?&](?:api_key|apikey|token|key)=)[^&\s"']+/gi, '$1[REDACTED]');
-  scrubbed = scrubbed.replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED]');
-
-  for (const secret of secretValues) {
-    if (secret && secret.length >= 6 && scrubbed.includes(secret)) {
-      scrubbed = scrubbed.split(secret).join('[REDACTED]');
-    }
-  }
-  return scrubbed;
+  return redactProviderSecrets(value, secretValues);
 }
 
 export function redactSecretsFromUnknown(

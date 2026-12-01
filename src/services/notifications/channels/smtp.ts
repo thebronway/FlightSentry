@@ -16,6 +16,9 @@ export const sendSmtpEmail = async (
       host: settings.smtpHost,
       port: settings.smtpPort,
       secure: settings.smtpPort === 465,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
       auth: (settings.smtpUser && settings.smtpPass)
         ? { user: settings.smtpUser, pass: settings.smtpPass }
         : undefined,

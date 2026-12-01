@@ -9,7 +9,6 @@ import { isPointsCurrency } from '@/utils/format';
 import { checkAndResetQuota } from '@/services/quota';
 import { calculateNextCheck } from '@/utils/queue';
 import { Flight, FlightStatus } from '@/types';
-import { expireOldFlights } from '@/services/scheduler';
 import { getTodayDateString } from '@/utils/date';
 import { serializeFlightLegs } from '@/utils/flightLegs';
 import { requireApiAuth } from '@/services/auth/apiGuard';
@@ -21,8 +20,6 @@ export async function GET(req: NextRequest) {
   if (authCheck.response) return authCheck.response;
 
   try {
-    const settings = settingsDb.get();
-    expireOldFlights(settings.timezone);
     const flights = flightDb.getAll();
     return NextResponse.json(flights);
   } catch (error) {

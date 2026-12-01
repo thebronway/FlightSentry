@@ -3,19 +3,10 @@ import { settingsDb } from '../db/settings';
 import { logsDb } from '../db/logs';
 import { checkFlightPrice as querySerpApi } from './serpapi';
 import { checkSearchApiPrice as querySearchApi } from './searchapi';
-import {
-  checkOpenFareScraperPrice as queryOpenFareScraper,
-  checkScraperHealth,
-  redactScraperSecrets,
-} from './openFareScraper';
+import { checkOpenFareScraperPrice as queryOpenFareScraper, checkScraperHealth } from './openFareScraper';
+import { redactProviderSecrets } from './providers/secretRedaction';
 import { ensureStopCategoryRepresentation } from '../utils/routeIntelligence';
-import {
-  beginSearchTelemetry,
-  finishSearchTelemetry,
-  formatProviderLabel,
-  recordSearchAttempt,
-  recordSearchFailover,
-} from './searchTelemetry';
+import { beginSearchTelemetry, finishSearchTelemetry, formatProviderLabel, recordSearchAttempt, recordSearchFailover } from './searchTelemetry';
 
 export type DataSourceProvider = 'serpapi' | 'searchapi' | 'openfarescraper';
 
@@ -102,7 +93,7 @@ export const executeSearchStrategy = async (flight: Flight, settings: Settings):
         };
       }
     } catch (error: any) {
-      failureReason = redactScraperSecrets(error?.message || 'Unhandled provider exception');
+      failureReason = redactProviderSecrets(error?.message || 'Unhandled provider exception');
       console.error(`[Router] Strategy ${strategy} threw an exception:`, failureReason);
     }
 
@@ -131,7 +122,7 @@ export const executeSearchStrategy = async (flight: Flight, settings: Settings):
       failureReason = result.errorMessage || `${strategy} query failed or returned an unparseable response`;
     }
 
-    const safeFailureReason = failureReason ? redactScraperSecrets(failureReason) : null;
+    const safeFailureReason = failureReason ? redactProviderSecrets(failureReason) : null;
 
     // Persist execution log for diagnostics
     try {
