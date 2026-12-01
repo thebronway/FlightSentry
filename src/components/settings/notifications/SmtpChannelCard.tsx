@@ -62,6 +62,7 @@ interface Props {
   port: number | null | undefined;
   user: string;
   pass: string;
+  hasPass?: boolean;
   from: string;
   to: string;
   testing: boolean;
@@ -79,6 +80,7 @@ export default function SmtpChannelCard({
   port,
   user,
   pass,
+  hasPass = false,
   from,
   to,
   testing,
@@ -130,12 +132,12 @@ export default function SmtpChannelCard({
             type="checkbox"
             checked={enabled}
             onChange={e => onToggleEnabled(e.target.checked)}
-            className="w-4 h-4 accent-slate-500 rounded"
+            className="w-4 h-4 accent-slate-500 rounded cursor-pointer"
           />
           <span>SMTP Email</span>
         </label>
         {!enabled && (
-          <span className="text-[10px] uppercase font-bold text-gunmetal-muted bg-gunmetal-canvas px-1.5 py-0.5 rounded border border-gunmetal-border">
+          <span className="text-xs uppercase font-bold text-gunmetal-muted bg-gunmetal-canvas px-2 py-0.5 rounded border border-gunmetal-border">
             Disabled
           </span>
         )}
@@ -154,7 +156,7 @@ export default function SmtpChannelCard({
                   type="button"
                   disabled={!enabled}
                   onClick={() => handleSelectPreset(preset)}
-                  className={`min-h-[34px] px-2.5 py-1.5 rounded-md text-xs font-semibold border transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-md text-xs font-semibold border transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
                     matched
                       ? 'bg-sky-950/60 border-sky-700/80 text-sky-200'
                       : 'bg-gunmetal-canvas border-gunmetal-border text-slate-300 hover:text-white hover:border-slate-500'
@@ -184,7 +186,7 @@ export default function SmtpChannelCard({
               onKeyDown={e => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
-              className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
+              className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
               placeholder="smtp.gmail.com"
             />
           </div>
@@ -199,7 +201,7 @@ export default function SmtpChannelCard({
               onKeyDown={e => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
-              className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
+              className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
               placeholder="587"
             />
           </div>
@@ -225,12 +227,13 @@ export default function SmtpChannelCard({
               type="password"
               disabled={!enabled}
               value={pass}
+              placeholder={hasPass ? '••••••••••••' : ''}
               onChange={e => onFieldChange('smtpPass', e.target.value)}
               onBlur={() => onFieldBlur('SMTP password saved')}
               onKeyDown={e => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
-              className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
+              className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
             />
           </div>
         </div>
@@ -246,7 +249,7 @@ export default function SmtpChannelCard({
               onKeyDown={e => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
-              className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
+              className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
               placeholder="alerts@flightsentry.local"
             />
           </div>
@@ -261,7 +264,7 @@ export default function SmtpChannelCard({
               onKeyDown={e => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
-              className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
+              className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
               placeholder="you@email.com"
             />
           </div>

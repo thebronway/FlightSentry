@@ -14,6 +14,7 @@ interface Props {
   prioritizeFirst: boolean;
   scraperUrl: string;
   scraperApiKey: string;
+  hasApiKey?: boolean;
   initialHealth?: ScraperHealthResponse | null;
   onHealthUpdated?: (health: ScraperHealthResponse | null) => void;
   status?: { type: 'success' | 'error'; message: string } | null;
@@ -21,10 +22,10 @@ interface Props {
   onTogglePrioritizeFirst: (checked: boolean) => void;
   onMove: (direction: -1 | 1) => void;
   onUrlChange: (val: string) => void;
-  onUrlBlur: () => void;
+  onUrlBlur: (val: string) => void;
   onApiKeyChange: (val: string) => void;
-  onApiKeyBlur: () => void;
-  onOpenLogs: () => void;
+  onApiKeyBlur: (val: string) => void;
+  onOpenLogs?: () => void;
 }
 
 const STATE_DISPLAY: Record<
@@ -57,6 +58,7 @@ export default function SelfHostedScraperCard({
   prioritizeFirst,
   scraperUrl,
   scraperApiKey,
+  hasApiKey = false,
   initialHealth = null,
   onHealthUpdated,
   status,
@@ -75,7 +77,7 @@ export default function SelfHostedScraperCard({
 
   const fetchHealthStatus = useCallback(
     async (urlToTest: string, keyToTest: string, showErrors: boolean) => {
-      if (!urlToTest.trim() || !keyToTest.trim()) {
+      if (!urlToTest.trim() || (!keyToTest.trim() && !hasApiKey)) {
         setHealthResult(null);
         if (!showErrors) setTestError(null);
         return;
@@ -90,7 +92,7 @@ export default function SelfHostedScraperCard({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             openfareScraperUrl: urlToTest,
-            openfareScraperApiKey: keyToTest,
+            ...(keyToTest.trim() ? { openfareScraperApiKey: keyToTest } : {}),
           }),
         });
         const data = await res.json();
@@ -121,7 +123,7 @@ export default function SelfHostedScraperCard({
 
   // Automatically load live health & rolling quota telemetry when opening Data Sources
   useEffect(() => {
-    if (scraperUrl.trim() && scraperApiKey.trim()) {
+    if (scraperUrl.trim() && (scraperApiKey.trim() || hasApiKey)) {
       void fetchHealthStatus(scraperUrl, scraperApiKey, false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -145,7 +147,7 @@ export default function SelfHostedScraperCard({
               type="checkbox"
               checked={isEnabled}
               onChange={e => onToggleEnabled(e.target.checked)}
-              className="w-4 h-4 accent-slate-500 rounded"
+              className="w-4 h-4 accent-slate-500 rounded cursor-pointer"
             />
             <Image
               src="/OpenFareScraper-icon-sm.png"
@@ -158,16 +160,16 @@ export default function SelfHostedScraperCard({
               {providerName}
             </span>
           </label>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded border bg-amber-950/40 text-amber-400 border-amber-800/40">
+          <span className="text-xs font-semibold px-2 py-0.5 rounded border bg-amber-950/40 text-amber-400 border-amber-800/40">
             Self-Hosted Scraper
           </span>
           {isEnabled && prioritizeFirst && (
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded border bg-sky-950/40 text-sky-300 border-sky-800/40">
+            <span className="text-xs font-semibold px-2 py-0.5 rounded border bg-sky-950/40 text-sky-300 border-sky-800/40">
               Prioritized First
             </span>
           )}
           {!isEnabled && (
-            <span className="text-[10px] uppercase font-bold text-gunmetal-muted bg-gunmetal-canvas px-1.5 py-0.5 rounded border border-gunmetal-border">
+            <span className="text-xs uppercase font-bold text-gunmetal-muted bg-gunmetal-canvas px-2 py-0.5 rounded border border-gunmetal-border">
               Disabled
             </span>
           )}
@@ -198,22 +200,24 @@ export default function SelfHostedScraperCard({
           <button
             type="button"
             onClick={() => fetchHealthStatus(scraperUrl, scraperApiKey, true)}
-            disabled={testing || !scraperUrl.trim() || !scraperApiKey.trim()}
+            disabled={testing || !scraperUrl.trim() || (!scraperApiKey.trim() && !hasApiKey)}
             title="Test connection and refresh live health, pause state, queue depth, and rolling quotas"
             className="min-h-[44px] sm:min-h-[34px] flex items-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1 text-xs font-semibold bg-gunmetal-canvas border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border rounded-md shadow-sm transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${testing ? 'animate-spin' : ''}`} />
             <span>{testing ? 'Checking...' : 'Test & Refresh'}</span>
           </button>
-          <button
-            type="button"
-            onClick={onOpenLogs}
-            title={`View recent query logs for ${providerName}`}
-            className="min-h-[44px] sm:min-h-[34px] flex items-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1 text-xs font-semibold bg-gunmetal-canvas border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border rounded-md shadow-sm transition-colors cursor-pointer"
-          >
-            <FileText className="w-3.5 h-3.5 text-slate-400" />
-            <span>Logs</span>
-          </button>
+          {onOpenLogs && (
+            <button
+              type="button"
+              onClick={onOpenLogs}
+              title={`View recent query logs for ${providerName}`}
+              className="min-h-[44px] sm:min-h-[34px] flex items-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1 text-xs font-semibold bg-gunmetal-canvas border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border rounded-md shadow-sm transition-colors cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5 text-slate-400" />
+              <span>Logs</span>
+            </button>
+          )}
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -221,7 +225,7 @@ export default function SelfHostedScraperCard({
               disabled={rankIndex === 0}
               title="Move up in priority"
               aria-label={`Move ${providerName} up in priority`}
-              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm cursor-pointer"
             >
               <ChevronUp className="w-4 h-4" />
             </button>
@@ -231,7 +235,7 @@ export default function SelfHostedScraperCard({
               disabled={rankIndex === totalCount - 1}
               title="Move down in priority"
               aria-label={`Move ${providerName} down in priority`}
-              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm cursor-pointer"
             >
               <ChevronDown className="w-4 h-4" />
             </button>
@@ -254,10 +258,11 @@ export default function SelfHostedScraperCard({
               disabled={!isEnabled}
               value={scraperUrl}
               onChange={e => onUrlChange(e.target.value)}
-              onBlur={() => {
-                onUrlBlur();
-                if (scraperUrl.trim() && scraperApiKey.trim()) {
-                  void fetchHealthStatus(scraperUrl, scraperApiKey, false);
+              onBlur={e => {
+                const nextUrl = e.target.value;
+                onUrlBlur(nextUrl);
+                if (nextUrl.trim() && (scraperApiKey.trim() || hasApiKey)) {
+                  void fetchHealthStatus(nextUrl, scraperApiKey, false);
                 }
               }}
               onKeyDown={e => {
@@ -281,16 +286,17 @@ export default function SelfHostedScraperCard({
               disabled={!isEnabled}
               value={scraperApiKey}
               onChange={e => onApiKeyChange(e.target.value)}
-              onBlur={() => {
-                onApiKeyBlur();
-                if (scraperUrl.trim() && scraperApiKey.trim()) {
-                  void fetchHealthStatus(scraperUrl, scraperApiKey, false);
+              onBlur={e => {
+                const nextKey = e.target.value;
+                onApiKeyBlur(nextKey);
+                if (scraperUrl.trim() && (nextKey.trim() || hasApiKey)) {
+                  void fetchHealthStatus(scraperUrl, nextKey, false);
                 }
               }}
               onKeyDown={e => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
-              placeholder="ofs_..."
+              placeholder={hasApiKey ? '••••••••••••' : 'ofs_...'}
               className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 disabled:opacity-50 text-sm font-mono"
             />
             <span className="text-[11px] text-gunmetal-muted block mt-1">

@@ -2,11 +2,6 @@
 
 import { Plane, Database, Clock, Mail, Bell, ShieldCheck } from 'lucide-react';
 
-interface Props {
-  onStartTour: () => void;
-  onSkipAll: () => void;
-}
-
 const HIGHLIGHTS = [
   {
     icon: Plane,
@@ -52,7 +47,7 @@ const HIGHLIGHTS = [
   },
 ];
 
-export default function WelcomeStep({ onStartTour, onSkipAll }: Props) {
+export default function WelcomeStep() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

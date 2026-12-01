@@ -1,16 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 import { Settings as SettingsType } from '@/types';
 import type { ScraperHealthResponse } from '@/services/openFareScraper';
-import {
-  DEFAULT_SETTINGS_TAB,
-  normalizeSettingsTab,
-  SETTINGS_TABS,
-  SettingsTabId,
-} from './settings/settingsTabs';
+import { DEFAULT_SETTINGS_TAB, normalizeSettingsTab, SETTINGS_TABS, SettingsTabId } from './settings/settingsTabs';
 import GeneralTab from './settings/GeneralTab';
 import DataSourcesTab from './settings/DataSourcesTab';
 import SearchPreferencesTab from './settings/SearchPreferencesTab';
@@ -50,10 +45,38 @@ export default function SettingsForm({
   const [channelStatus, setChannelStatus] = useState<Record<string, { type: 'success' | 'error'; message: string } | null>>({});
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const statusTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const lastSavedRef = useRef<SettingsType | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      Object.values(statusTimersRef.current).forEach(clearTimeout);
+    };
+  }, []);
+
+  const formatApiError = (errorField: unknown, fallback: string): string => {
+    if (typeof errorField === 'string' && errorField.trim()) return errorField;
+    if (Array.isArray(errorField)) {
+      const msgs = errorField
+        .map((item: any) => (typeof item === 'string' ? item : item?.message))
+        .filter(Boolean);
+      if (msgs.length > 0) return msgs.join('; ');
+    }
+    if (errorField && typeof errorField === 'object' && 'message' in errorField) {
+      const msg = (errorField as { message?: unknown }).message;
+      if (typeof msg === 'string' && msg.trim()) return msg;
+    }
+    return fallback;
+  };
+
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
-    setTimeout(() => {
-      setToast(prev => (prev?.message === message ? null : prev));
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
     }, 3500);
   };
 
@@ -84,26 +107,42 @@ export default function SettingsForm({
         });
         const full = { ...data, dataSourceStrategy: existing.join(',') };
         setSettings(full);
+        lastSavedRef.current = full;
       });
   }, []);
 
   const persistSettings = async (updatedSettings: SettingsType): Promise<boolean> => {
     try {
+      const prev = lastSavedRef.current;
+      const patch: Record<string, unknown> = {};
+      if (prev) {
+        for (const [key, val] of Object.entries(updatedSettings)) {
+          if (key.startsWith('has') || key.startsWith('masked') || key === 'id') continue;
+          if ((prev as any)[key] !== val) {
+            patch[key] = val;
+          }
+        }
+      }
+      if (prev && Object.keys(patch).length === 0) {
+        return true;
+      }
+
       const res = await fetch('/api/settings', {
-        method: 'PUT',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedSettings),
+        body: JSON.stringify(prev ? patch : updatedSettings),
       });
       if (res.ok) {
         const saved = await res.json();
         setSettings(saved);
+        lastSavedRef.current = saved;
         return true;
       }
-      const data = await res.json();
-      showToast('Error saving settings: ' + (data.error || 'Failed to save'), 'error');
+      const data = await res.json().catch(() => ({}));
+      showToast('Error saving settings: ' + formatApiError(data.error, 'Failed to save'), 'error');
       return false;
     } catch (err: any) {
-      showToast('Network error saving settings: ' + err.message, 'error');
+      showToast('Network error saving settings: ' + (err?.message || 'Network error'), 'error');
       return false;
     }
   };
@@ -125,7 +164,13 @@ export default function SettingsForm({
           ...prev,
           [statusKey]: { type: 'success', message: pillMessage },
         }));
-        setTimeout(() => setProviderStatus(prev => ({ ...prev, [statusKey]: null })), 3500);
+        if (statusTimersRef.current[statusKey]) {
+          clearTimeout(statusTimersRef.current[statusKey]);
+        }
+        statusTimersRef.current[statusKey] = setTimeout(() => {
+          setProviderStatus(prev => ({ ...prev, [statusKey]: null }));
+          delete statusTimersRef.current[statusKey];
+        }, 3500);
       }
       showToast(toastMessage || 'Settings saved', 'success');
     }
@@ -158,11 +203,18 @@ export default function SettingsForm({
       const data = await res.json();
       if (res.ok) {
         setSettings(data);
+        lastSavedRef.current = data;
         setProviderStatus(prev => ({
           ...prev,
           [provider]: { type: 'success', message: 'Saved!' },
         }));
-        setTimeout(() => setProviderStatus(prev => ({ ...prev, [provider]: null })), 3500);
+        if (statusTimersRef.current[provider]) {
+          clearTimeout(statusTimersRef.current[provider]);
+        }
+        statusTimersRef.current[provider] = setTimeout(() => {
+          setProviderStatus(prev => ({ ...prev, [provider]: null }));
+          delete statusTimersRef.current[provider];
+        }, 3500);
         const label = providerLabels[provider];
         const msg =
           mode === 'increment'
@@ -170,7 +222,7 @@ export default function SettingsForm({
             : `${label}: queries used set to ${value}`;
         showToast(msg, 'success');
       } else {
-        showToast('Error updating usage: ' + (data.error || 'Failed to update'), 'error');
+        showToast('Error updating usage: ' + formatApiError(data.error, 'Failed to update'), 'error');
       }
     } catch (err: any) {
       showToast('Network error updating usage: ' + err.message, 'error');
@@ -315,7 +367,7 @@ export default function SettingsForm({
             ) : (
               <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0" />
             )}
-            <span>{toast.message}</span>
+            <span className="min-w-0 break-words">{toast.message}</span>
           </div>
         </div>
       )}

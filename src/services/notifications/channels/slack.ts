@@ -19,8 +19,15 @@ export const sendSlackWebhook = async (
       return { success: true };
     }
 
-    const errText = await res.text();
-    return { success: false, error: `Slack HTTP ${res.status}: ${errText}` };
+    const errText = (await res.text()).trim();
+    const isHtml = /^<!doctype\s+html|^<html\b/i.test(errText);
+    const detail = isHtml
+      ? res.statusText || 'Endpoint rejected request (HTML error page returned)'
+      : errText.replace(/\s+/g, ' ').slice(0, 200);
+    return {
+      success: false,
+      error: detail ? `Slack HTTP ${res.status}: ${detail}` : `Slack HTTP ${res.status}`,
+    };
   } catch (err: any) {
     return { success: false, error: err.message || 'Slack request failed' };
   }

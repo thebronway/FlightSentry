@@ -119,10 +119,6 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
 export interface OnboardingStepProps {
   settings: Settings;
   onChange: (updated: Settings) => void;
-  onSaveSettings: (updated: Settings, toastMessage?: string) => Promise<boolean>;
-  onSkipToSettingsLater: () => void;
-  onNext: () => void;
-  onBack: () => void;
 }
 
 export interface OnboardingChecklistItem {
@@ -150,23 +146,40 @@ export function evaluateOnboardingSummary(
     pointsCount = 0;
   }
 
-  const serpReady = settings.serpApiEnabled === 1 && Boolean((settings.serpApiKey || '').trim());
-  const searchReady = settings.searchApiEnabled === 1 && Boolean((settings.searchApiKey || '').trim());
+  const serpReady =
+    settings.serpApiEnabled === 1 &&
+    Boolean(settings.hasSerpApiKey || (settings.serpApiKey || '').trim());
+  const searchReady =
+    settings.searchApiEnabled === 1 &&
+    Boolean(settings.hasSearchApiKey || (settings.searchApiKey || '').trim());
   const scraperReady =
     settings.openfareScraperEnabled === 1 &&
     Boolean((settings.openfareScraperUrl || '').trim()) &&
-    Boolean((settings.openfareScraperApiKey || '').trim());
+    Boolean(settings.hasOpenfareScraperApiKey || (settings.openfareScraperApiKey || '').trim());
   const activeProviders: string[] = [];
   if (scraperReady) activeProviders.push('OpenFareScraper');
   if (serpReady) activeProviders.push('SerpAPI');
   if (searchReady) activeProviders.push('SearchApi.io');
 
   const activeChannels: string[] = [];
-  if (settings.discordEnabled === 1 && (settings.discordWebhookUrl || '').trim()) activeChannels.push('Discord');
-  if (settings.slackEnabled === 1 && (settings.slackWebhookUrl || '').trim()) activeChannels.push('Slack');
+  if (
+    settings.discordEnabled === 1 &&
+    Boolean(settings.hasDiscordWebhookUrl || (settings.discordWebhookUrl || '').trim())
+  ) {
+    activeChannels.push('Discord');
+  }
+  if (
+    settings.slackEnabled === 1 &&
+    Boolean(settings.hasSlackWebhookUrl || (settings.slackWebhookUrl || '').trim())
+  ) {
+    activeChannels.push('Slack');
+  }
   if (
     settings.genericWebhookEnabled === 1 &&
-    (settings.genericWebhookUrl || settings.appriseUrl || '').trim()
+    Boolean(
+      settings.hasGenericWebhookUrl ||
+        (settings.genericWebhookUrl || settings.appriseUrl || '').trim()
+    )
   ) {
     activeChannels.push('Webhook');
   }

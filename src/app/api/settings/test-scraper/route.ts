@@ -19,12 +19,24 @@ export async function POST(req: NextRequest) {
     }
 
     const stored = settingsDb.get();
-    const candidateUrl = (parsed.data.openfareScraperUrl ?? stored.openfareScraperUrl ?? '').trim();
-    const candidateKey = (parsed.data.openfareScraperApiKey ?? stored.openfareScraperApiKey ?? '').trim();
+    const savedUrl = (stored.openfareScraperUrl || '').trim().replace(/\/+$/, '');
+    const suppliedUrl = (parsed.data.openfareScraperUrl || '').trim().replace(/\/+$/, '');
+    const suppliedKey = (parsed.data.openfareScraperApiKey || '').trim();
 
+    const candidateUrl = suppliedUrl || savedUrl;
     if (!candidateUrl) {
       return NextResponse.json({ error: 'Scraper Base URL is required.' }, { status: 400 });
     }
+
+    const urlDiffersFromSaved = Boolean(suppliedUrl && suppliedUrl !== savedUrl);
+    if (urlDiffersFromSaved && !suppliedKey) {
+      return NextResponse.json(
+        { error: 'Please enter the Scraper API Key when testing an unsaved Scraper URL.' },
+        { status: 400 }
+      );
+    }
+
+    const candidateKey = suppliedKey || (stored.openfareScraperApiKey || '').trim();
     if (!candidateKey) {
       return NextResponse.json({ error: 'Scraper API Key is required.' }, { status: 400 });
     }

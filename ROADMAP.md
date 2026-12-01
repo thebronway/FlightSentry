@@ -1,31 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-11-30*  
-*Current Version: v1.0.4*
+*Current Version: v1.0.5*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.5: Settings, Encrypted Secrets at Rest, SSRF Guards & Onboarding Reuse
-*Scope: `src/components/SettingsForm.tsx`, `src/components/settings/**`, `src/components/onboarding/**`, `src/app/api/settings/**`, `src/services/emailScanner/crypto.ts`, `public/favicon/site.webmanifest`*
-
-- **Encrypt Settings Credentials at Rest & Mask Secrets in Client Responses**
-  - *Problem:* `serpApiKey`, `searchApiKey`, `openfareScraperApiKey`, `smtpPass`, and webhook URLs are stored in plaintext in SQLite and returned unmasked by `GET /api/settings` (and serialized into `dashboard/layout.tsx` RSC HTML); `crypto.ts` also accepts 1-character `ENCRYPTION_SECRET` values.
-  - *Solution:* Generalize the AES-256-GCM utility (enforcing minimum entropy when `ENCRYPTION_SECRET` is provided) to encrypt sensitive provider keys, webhook URLs, and `smtpPass` at rest; return masked secret indicators (`hasSerpApiKey`, masked placeholders, etc.) from `GET /api/settings` and SSR preloads while decrypting secrets strictly inside server-side services.
-- **SSRF & Credential-Leak Validation on Settings & Test Endpoints**
-  - *Problem:* Webhook URL fields in `settingsSchema` only check `z.string().url()` (permitting non-HTTP schemes and cloud metadata IPs), `POST /api/settings/test-notification` bypasses Zod validation completely, and `POST /api/settings/test-scraper` forwards the saved scraper API key if a caller supplies a different `openfareScraperUrl` without a new key.
-  - *Solution:* Validate `POST /api/settings/test-notification` with Zod, enforce HTTPS and official hostnames on Discord/Slack webhooks, enforce `safeHttpUrlSchema` + cloud-metadata/self-loopback IP blocking on `genericWebhookUrl`, `openfareScraperUrl`, `appBaseUrl`, SMTP hosts, and IMAP hosts, and require re-entering the API key whenever testing an unsaved scraper URL.
-- **Partial `PATCH` Autosaves, Stale-Blur Fix & Toast Error Formatting**
-  - *Problem:* `SettingsForm.tsx` and `QuotaRibbon.tsx` `PUT` the entire 50-field `settings` object on every toggle (clobbering concurrent worker updates like `circuitBreakerUntil` or `roundRobinIndex`), child `onBlur` handlers pass stale `settings` props before state commits, toast `setTimeout`s are not cleaned up on unmount, and Zod validation arrays render as `[object Object]` in error toasts.
-  - *Solution:* Support partial field updates (`PATCH` / partial `SET` clauses in `settingsDb.update`) so autosaves only send modified fields, pass committed values directly into save callbacks on blur/change, track toast timers via refs, normalize API error messages to strings, and relocate `PastFlightsRetentionCard.tsx` from `settings/general/` to `settings/scheduling/`.
-- **Consolidate Onboarding Wizard Steps Onto Shared Settings Card Components**
-  - *Problem:* `DataSourcesStep.tsx`, `NotificationsStep.tsx`, `SearchPreferencesStep.tsx`, `SchedulingStep.tsx`, `GeneralStep.tsx`, and `SecurityStep.tsx` duplicate ~1,500 lines of provider cards, SMTP presets, `$`/`%` threshold toggles, cadence schedule calculators, points chips, and password rules already built in `src/components/settings/**`, and declare unused props (`onSkipToSettingsLater`, `onStartTour`, `onSkipAll`).
-  - *Solution:* Refactor the Onboarding steps to compose and reuse the existing `src/components/settings/**` card components (with optional compact/onboarding props where helpful), deleting the duplicated onboarding form implementations and unused step props.
-- **Asset Fixes & `DESIGN_GUIDE.md` Compliance Across Settings & Onboarding**
-  - *Problem:* `OnboardingModal.tsx` references non-existent `/FlightSentry-Main-icon-sm.png`; `public/favicon/site.webmanifest` has broken icon paths and blank app names; Settings and Onboarding inputs/badges contain `placeholder-zinc-500`, sub-`44px` mobile controls, `text-[10px]` inline status pills beside `text-sm` labels, and missing `cursor-pointer` classes.
-  - *Solution:* Point `OnboardingModal.tsx` to `/FlightSentry-icon-sm.png`, fix paths and metadata in `site.webmanifest`, delete unused `UnsavedChangesModal.tsx`, and standardize all Settings and Onboarding inputs, buttons, and inline status badges to `DESIGN_GUIDE.md` v1.2.
 
 ### Release v1.0.6: Email Scanner, `.eml` Import & Review Queue
 *Scope: `src/services/emailScanner/**`, `src/components/emailQueue/**`, `src/components/emailImport/**`, `src/components/settings/emailScanner/**`, `src/app/api/email-scanner/**`, `src/app/api/email-queue/**`*
@@ -89,11 +70,15 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Solution:* Add missing `ON DELETE CASCADE` foreign keys, enum/boolean/`json_valid()` `CHECK` constraints, and composite indexes (dropping redundant `idx_api_keys_hash`); optimize `flightDb.getAll()`, SQL `LIMIT/OFFSET` pagination in `historyDb`, and indexed log pruning; split `src/types/index.ts` into domain type modules with strict `0 | 1` / `boolean` typing; and centralize `/app/data` + `DATABASE_PATH` resolution in a shared `src/utils/dataDir.ts` helper.
 
 ### Release v1.1.1: Production Prep
-- Blinking of UI on Settings pages, Dashboard was fixed, look at those, apply the same changes.
+- UI/UX /settings
+  - Blinking of UI on all settings pages (incl onboarding), Dashboard had this problem but was fixed, look at those, apply the same changes. No hacks. Look at ALL elements. 
+  - Make Toasts last longer (what is it currently set at, what should we set it at)
+  - Put version number in footer in pill
 
 ### Release v1.1.2: Production Prep
-- Add google flights deep links to api-test page
-- Add a way to filter out "missing" or exclude it, as Searchapi gets lets results sometimes. 
+- API Test Page
+  - Add google flights deep links to api-test page
+  - Add a way to filter out "missing" or exclude it, as Searchapi gets lets results sometimes. 
 
 ### Release v1.1.3: Production Prep
 -

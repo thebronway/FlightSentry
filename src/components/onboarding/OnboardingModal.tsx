@@ -46,11 +46,14 @@ export default function OnboardingModal({
     message: string;
   } | null>(null);
 
+  const lastPersistedSettingsRef = useRef<Settings | null>(settings);
   const lastPersistedJsonRef = useRef<string>(settings ? JSON.stringify(settings) : '');
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wasOpenRef = useRef(false);
   const prevActiveStepIdRef = useRef<OnboardingStepId | undefined>(activeStepId);
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
+  const stepButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     if (activeStepId && activeStepId !== prevActiveStepIdRef.current) {
@@ -73,14 +76,26 @@ export default function OnboardingModal({
       setAutoSavedPulse(false);
       if (settings) {
         setDraftSettings(settings);
+        lastPersistedSettingsRef.current = settings;
         lastPersistedJsonRef.current = JSON.stringify(settings);
       }
     } else if (isOpen && !draftSettings && settings) {
       setDraftSettings(settings);
+      lastPersistedSettingsRef.current = settings;
       lastPersistedJsonRef.current = JSON.stringify(settings);
     }
     wasOpenRef.current = isOpen;
   }, [isOpen, activeStepId, settings, draftSettings]);
+
+  // Lock background page scroll while modal is open to prevent double vertical scrollbars
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
 
   // Synchronously reset scroll position to top before paint when opening or switching steps
   useLayoutEffect(() => {
@@ -90,11 +105,33 @@ export default function OnboardingModal({
     }
   }, [stepIndex, isOpen]);
 
+  // Auto-scroll the active step pill into view on mobile/tablet single-row stepper
+  useEffect(() => {
+    if (!isOpen) return;
+    const activeBtn = stepButtonRefs.current[stepIndex];
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    }
+  }, [stepIndex, isOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    };
+  }, []);
+
   const showFeedback = useCallback(
     (message: string, type: 'success' | 'error' = 'success') => {
       setBannerFeedback({ message, type });
-      setTimeout(() => {
-        setBannerFeedback((prev) => (prev?.message === message ? null : prev));
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = setTimeout(() => {
+        setBannerFeedback(null);
+        feedbackTimerRef.current = null;
       }, 3500);
     },
     []
@@ -102,15 +139,30 @@ export default function OnboardingModal({
 
   const persistSettings = useCallback(
     async (updated: Settings, toastMessage?: string): Promise<boolean> => {
+      const prev = lastPersistedSettingsRef.current;
+      const patch: Record<string, unknown> = {};
+      if (prev) {
+        for (const [key, val] of Object.entries(updated)) {
+          if (key.startsWith('has') || key.startsWith('masked') || key === 'id') continue;
+          if ((prev as any)[key] !== val) {
+            patch[key] = val;
+          }
+        }
+      }
+      if (prev && Object.keys(patch).length === 0) {
+        return true;
+      }
+
       setSaving(true);
       try {
         const res = await fetch('/api/settings', {
-          method: 'PUT',
+          method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updated),
+          body: JSON.stringify(prev ? patch : updated),
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
+          lastPersistedSettingsRef.current = data;
           lastPersistedJsonRef.current = JSON.stringify(data);
           setDraftSettings(data);
           onSettingsUpdated(data);
@@ -243,20 +295,11 @@ export default function OnboardingModal({
     const sharedProps = {
       settings: draftSettings,
       onChange: setDraftSettings,
-      onSaveSettings: persistSettings,
-      onSkipToSettingsLater: goNext,
-      onNext: goNext,
-      onBack: goBack,
     };
 
     switch (stepId) {
       case 'welcome':
-        return (
-          <WelcomeStep
-            onStartTour={goNext}
-            onSkipAll={() => void handleFinishAndClose()}
-          />
-        );
+        return <WelcomeStep />;
       case 'general':
         return <GeneralStep {...sharedProps} />;
       case 'data-sources':
@@ -270,7 +313,7 @@ export default function OnboardingModal({
       case 'email-scanner':
         return <EmailScannerStep {...sharedProps} />;
       case 'security':
-        return <SecurityStep {...sharedProps} />;
+        return <SecurityStep />;
       case 'summary':
         return (
           <CompletionStep
@@ -286,23 +329,21 @@ export default function OnboardingModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="onboarding-modal-title"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4 md:p-6 transition-all"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4 md:p-6 transition-all overflow-hidden"
       >
-        <div className="bg-gunmetal-card w-full h-full sm:h-auto sm:max-h-[90vh] sm:rounded-2xl shadow-2xl border border-gunmetal-border flex flex-col overflow-hidden max-w-4xl lg:max-w-5xl xl:max-w-6xl">
+        <div className="bg-gunmetal-card w-full max-w-full sm:max-w-4xl lg:max-w-5xl xl:max-w-6xl h-[100dvh] sm:h-auto sm:max-h-[90vh] rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border border-gunmetal-border flex flex-col overflow-hidden">
           {/* Top Header & Stepper */}
           <div className="bg-gunmetal-nav/90 border-b border-gunmetal-border px-4 sm:px-6 pt-3.5 pb-3 space-y-3 flex-shrink-0">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-gunmetal-canvas border border-gunmetal-border flex items-center justify-center flex-shrink-0">
-                  <Image
-                    src="/FlightSentry-Main-icon-sm.png"
-                    alt="FlightSentry"
-                    width={28}
-                    height={28}
-                    className="w-6 h-6 object-contain"
-                  />
-                </div>
-                <div className="min-w-0">
+            <div className="flex items-start justify-between gap-2 sm:gap-3 min-w-0">
+              <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
+                <Image
+                  src="/FlightSentry-icon-sm.png"
+                  alt="FlightSentry"
+                  width={36}
+                  height={36}
+                  className="h-9 w-auto object-contain flex-shrink-0"
+                />
+                <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[11px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-950/60 border border-sky-800/60 text-sky-300">
                       Step {currentStep.stepNumber} of {ONBOARDING_STEPS.length}
@@ -345,7 +386,7 @@ export default function OnboardingModal({
                   onClick={() => void handleFinishAndClose()}
                   aria-label="Close setup wizard and configure in Settings later"
                   title="Close setup wizard (configure in Settings later)"
-                  className="min-h-[40px] min-w-[40px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-border/60 transition-colors cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-border/60 transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -366,16 +407,19 @@ export default function OnboardingModal({
                 />
               </div>
 
-              <div className="flex flex-wrap lg:grid lg:grid-cols-9 gap-1.5">
+              <div className="flex flex-nowrap overflow-x-auto lg:grid lg:grid-cols-9 lg:overflow-visible gap-1.5 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {ONBOARDING_STEPS.map((s, idx) => {
                   const isActive = idx === stepIndex;
                   const isVisited = idx < stepIndex;
                   return (
                     <button
                       key={s.id}
+                      ref={(el) => {
+                        stepButtonRefs.current[idx] = el;
+                      }}
                       type="button"
                       onClick={() => void handleSelectStep(idx)}
-                      className={`min-h-[34px] lg:min-h-0 px-2.5 lg:px-1.5 py-1.5 rounded-md text-[11px] lg:text-[10px] xl:text-[11px] font-semibold border transition-colors cursor-pointer inline-flex items-center justify-center gap-1 min-w-0 ${
+                      className={`flex-shrink-0 lg:flex-shrink min-h-[44px] sm:min-h-[34px] lg:min-h-0 px-3 lg:px-1.5 py-1.5 rounded-md text-xs sm:text-[11px] lg:text-[10px] xl:text-[11px] font-semibold border transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap lg:min-w-0 ${
                         isActive
                           ? 'bg-gunmetal-border border-sky-500/80 border-b-2 border-b-sky-400 text-slate-100 shadow-sm'
                           : isVisited
@@ -397,7 +441,7 @@ export default function OnboardingModal({
           {/* Scrollable Step Body */}
           <div
             ref={bodyScrollRef}
-            className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-5 min-h-0"
+            className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none] p-4 sm:p-6 space-y-5 min-h-0"
           >
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed bg-gunmetal-canvas/50 border border-gunmetal-border/80 rounded-xl p-3.5">
               {currentStep.subtitle}
@@ -424,14 +468,14 @@ export default function OnboardingModal({
           </div>
 
           {/* Sticky Footer */}
-          <div className="bg-gunmetal-card border-t border-gunmetal-border px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 z-20 flex-shrink-0">
+          <div className="bg-gunmetal-card border-t border-gunmetal-border px-4 sm:px-6 pt-3.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 z-20 flex-shrink-0">
             <div className="flex items-center justify-between sm:justify-start gap-3">
               {!isFirstStep && (
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => void goBack()}
-                  className="min-h-[42px] sm:min-h-[38px] px-3.5 py-2 text-xs font-semibold text-slate-200 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 text-xs font-semibold text-slate-200 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <ChevronLeft className="w-4 h-4" />
                   <span>Previous</span>
@@ -450,7 +494,7 @@ export default function OnboardingModal({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleFinishAndClose()}
-                className="sm:hidden min-h-[38px] px-3 py-1.5 text-xs font-semibold text-gunmetal-muted hover:text-slate-100 bg-gunmetal-canvas border border-gunmetal-border rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer"
+                className="sm:hidden min-h-[44px] px-3 py-1.5 text-xs font-semibold text-gunmetal-muted hover:text-slate-100 bg-gunmetal-canvas border border-gunmetal-border rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer"
               >
                 Set up later
               </button>

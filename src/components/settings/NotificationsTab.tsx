@@ -111,7 +111,9 @@ export default function NotificationsTab({
           <WebhookChannelCard
             title="Discord Webhook"
             inputLabel="Webhook URL"
-            placeholder="https://discord.com/api/webhooks/..."
+            placeholder={
+              settings.maskedDiscordWebhookUrl || 'https://discord.com/api/webhooks/...'
+            }
             enabled={settings.discordEnabled === 1}
             url={settings.discordWebhookUrl || ''}
             testing={testingChannel === 'discord'}
@@ -125,8 +127,15 @@ export default function NotificationsTab({
               }
             }}
             onUrlChange={val => onChange({ ...settings, discordWebhookUrl: val })}
-            onUrlBlur={() => {
-              if (onAutoSave) onAutoSave(settings, 'discord', undefined, 'Discord webhook URL saved');
+            onUrlBlur={val => {
+              if (onAutoSave && val.trim()) {
+                onAutoSave(
+                  { ...settings, discordWebhookUrl: val },
+                  'discord',
+                  undefined,
+                  'Discord webhook URL saved'
+                );
+              }
             }}
             onTest={() => onTestChannel('discord')}
           />
@@ -134,7 +143,9 @@ export default function NotificationsTab({
           <WebhookChannelCard
             title="Slack Webhook"
             inputLabel="Webhook URL"
-            placeholder="https://hooks.slack.com/services/..."
+            placeholder={
+              settings.maskedSlackWebhookUrl || 'https://hooks.slack.com/services/...'
+            }
             enabled={settings.slackEnabled === 1}
             url={settings.slackWebhookUrl || ''}
             testing={testingChannel === 'slack'}
@@ -148,8 +159,15 @@ export default function NotificationsTab({
               }
             }}
             onUrlChange={val => onChange({ ...settings, slackWebhookUrl: val })}
-            onUrlBlur={() => {
-              if (onAutoSave) onAutoSave(settings, 'slack', undefined, 'Slack webhook URL saved');
+            onUrlBlur={val => {
+              if (onAutoSave && val.trim()) {
+                onAutoSave(
+                  { ...settings, slackWebhookUrl: val },
+                  'slack',
+                  undefined,
+                  'Slack webhook URL saved'
+                );
+              }
             }}
             onTest={() => onTestChannel('slack')}
           />
@@ -157,7 +175,10 @@ export default function NotificationsTab({
           <WebhookChannelCard
             title="Generic Webhook (Custom / Apprise / Automation)"
             inputLabel="Webhook Endpoint URL"
-            placeholder="https://webhook.site/... or https://apprise.local/notify/..."
+            placeholder={
+              settings.maskedGenericWebhookUrl ||
+              'https://webhook.site/... or https://apprise.local/notify/...'
+            }
             enabled={settings.genericWebhookEnabled === 1}
             url={settings.genericWebhookUrl || settings.appriseUrl || ''}
             testing={testingChannel === 'generic'}
@@ -173,8 +194,15 @@ export default function NotificationsTab({
             onUrlChange={val =>
               onChange({ ...settings, genericWebhookUrl: val, appriseUrl: val })
             }
-            onUrlBlur={() => {
-              if (onAutoSave) onAutoSave(settings, 'generic', undefined, 'Generic webhook URL saved');
+            onUrlBlur={val => {
+              if (onAutoSave && val.trim()) {
+                onAutoSave(
+                  { ...settings, genericWebhookUrl: val, appriseUrl: val },
+                  'generic',
+                  undefined,
+                  'Generic webhook URL saved'
+                );
+              }
             }}
             onTest={() => onTestChannel('generic')}
           />
@@ -185,6 +213,7 @@ export default function NotificationsTab({
             port={settings.smtpPort}
             user={settings.smtpUser || ''}
             pass={settings.smtpPass || ''}
+            hasPass={Boolean(settings.hasSmtpPass)}
             from={settings.smtpFrom || ''}
             to={settings.smtpTo || ''}
             testing={testingChannel === 'smtp'}

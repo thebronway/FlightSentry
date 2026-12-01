@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isMetroCode } from './coLocations';
 import { isValidAirlineCode } from './airline';
 import { isAllianceKey } from './airlineThemes';
+import { isBlockedSsrfHost, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl, isSafeOutboundHttpUrl } from './ssrfValidation';
 
 export const INVALID_AIRLINE_MESSAGE =
   "Carrier must be a valid 2-character IATA code (e.g. DL, B6, 9W) and cannot be 'XX' or 'UN'";
@@ -231,18 +232,51 @@ const safeHttpUrlSchema = z
   .string()
   .trim()
   .url('Must be a valid URL')
-  .refine((val) => {
-    try {
-      const parsed = new URL(val);
-      return (
-        (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-        !parsed.username &&
-        !parsed.password
-      );
-    } catch {
-      return false;
-    }
-  }, 'URL must use http or https protocol without embedded credentials');
+  .refine(
+    (val) => isSafeOutboundHttpUrl(val),
+    'URL must use http or https without embedded credentials, loopback, or cloud metadata hosts'
+  );
+
+const discordWebhookUrlSchema = z
+  .string()
+  .trim()
+  .url('Must be a valid URL')
+  .refine(
+    (val) => isOfficialDiscordWebhookUrl(val),
+    'Discord webhook URL must use https://discord.com/api/webhooks/...'
+  )
+  .optional()
+  .nullable()
+  .or(z.literal(''));
+
+const slackWebhookUrlSchema = z
+  .string()
+  .trim()
+  .url('Must be a valid URL')
+  .refine(
+    (val) => isOfficialSlackWebhookUrl(val),
+    'Slack webhook URL must use https://hooks.slack.com/services/...'
+  )
+  .optional()
+  .nullable()
+  .or(z.literal(''));
+
+const genericWebhookUrlSchema = safeHttpUrlSchema
+  .optional()
+  .nullable()
+  .or(z.literal(''));
+
+const smtpHostSchema = z
+  .string()
+  .trim()
+  .max(255)
+  .refine(
+    (val) => !val || (/^[a-zA-Z0-9.-]+$/.test(val) && !isBlockedSsrfHost(val)),
+    'SMTP host must be a valid hostname or non-loopback/non-metadata IP address'
+  )
+  .optional()
+  .nullable()
+  .or(z.literal(''));
 
 const scraperUrlSchema = safeHttpUrlSchema
   .transform((val) => val.replace(/\/+$/, ''))
@@ -263,26 +297,40 @@ export const testScraperSchema = z.object({
   openfareScraperApiKey: scraperApiKeySchema,
 });
 
+export const testNotificationSchema = z.object({
+  channel: z.enum(['discord', 'slack', 'generic', 'smtp']),
+  discordWebhookUrl: discordWebhookUrlSchema,
+  slackWebhookUrl: slackWebhookUrlSchema,
+  genericWebhookUrl: genericWebhookUrlSchema,
+  appriseUrl: genericWebhookUrlSchema,
+  smtpHost: smtpHostSchema,
+  smtpPort: z.number().int().min(1).max(65535).optional().nullable(),
+  smtpUser: z.string().max(255).optional().nullable().or(z.literal('')),
+  smtpPass: z.string().max(512).optional().nullable().or(z.literal('')),
+  smtpFrom: z.string().max(255).optional().nullable().or(z.literal('')),
+  smtpTo: z.string().max(255).optional().nullable().or(z.literal('')),
+});
+
 export const settingsSchema = z.object({
   serpApiKey: z.string().optional().nullable().or(z.literal('')),
   searchApiKey: z.string().optional().nullable().or(z.literal('')),
   dataSourceStrategy: z.string().optional(),
   notificationsEnabled: z.number().min(0).max(1).optional(),
   discordEnabled: z.number().min(0).max(1).optional(),
-  discordWebhookUrl: z.string().url().optional().nullable().or(z.literal('')),
+  discordWebhookUrl: discordWebhookUrlSchema,
   slackEnabled: z.number().min(0).max(1).optional(),
-  slackWebhookUrl: z.string().url().optional().nullable().or(z.literal('')),
+  slackWebhookUrl: slackWebhookUrlSchema,
   genericWebhookEnabled: z.number().min(0).max(1).optional(),
-  genericWebhookUrl: z.string().url().optional().nullable().or(z.literal('')),
+  genericWebhookUrl: genericWebhookUrlSchema,
   smtpEnabled: z.number().min(0).max(1).optional(),
   serpApiResetDate: z.string().optional().nullable().or(z.literal('')),
   searchApiResetDate: z.string().optional().nullable().or(z.literal('')),
   quotaResetDay: z.number().int().min(1).max(31).optional(),
   serpApiResetDay: z.number().int().min(1).max(31).optional().nullable(),
   searchApiResetDay: z.number().int().min(1).max(31).optional().nullable(),
-  appriseUrl: z.string().url().optional().nullable().or(z.literal('')),
-  smtpHost: z.string().optional().nullable().or(z.literal('')),
-  smtpPort: z.number().optional().nullable(),
+  appriseUrl: genericWebhookUrlSchema,
+  smtpHost: smtpHostSchema,
+  smtpPort: z.number().int().min(1).max(65535).optional().nullable(),
   smtpUser: z.string().optional().nullable().or(z.literal('')),
   smtpPass: z.string().optional().nullable().or(z.literal('')),
   smtpFrom: z.string().optional().nullable().or(z.literal('')),
@@ -343,12 +391,18 @@ export const settingsSchema = z.object({
   timeFormat: z.enum(['12h', '24h']).optional(),
 });
 
+export const settingsPatchSchema = settingsSchema.partial();
+
 const imapHostSchema = z
   .string()
   .trim()
   .min(1, 'IMAP host is required')
   .max(255)
-  .regex(/^[a-zA-Z0-9.-]+$/, 'IMAP host must be a valid hostname or IP address');
+  .regex(/^[a-zA-Z0-9.-]+$/, 'IMAP host must be a valid hostname or IP address')
+  .refine(
+    (val) => !isBlockedSsrfHost(val),
+    'IMAP host cannot target loopback or cloud metadata addresses'
+  );
 
 const imapFolderSchema = z
   .string()

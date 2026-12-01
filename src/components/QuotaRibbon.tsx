@@ -36,7 +36,7 @@ export default function QuotaRibbon({
     return (
       initialSettings.openfareScraperEnabled === 1 &&
       Boolean((initialSettings.openfareScraperUrl || '').trim()) &&
-      Boolean((initialSettings.openfareScraperApiKey || '').trim())
+      Boolean(initialSettings.hasOpenfareScraperApiKey || (initialSettings.openfareScraperApiKey || '').trim())
     );
   });
 
@@ -80,7 +80,9 @@ export default function QuotaRibbon({
   const fetchRemoteScraperHealth = async (currentSettings: SettingsType) => {
     const enabled = currentSettings.openfareScraperEnabled === 1;
     const hasUrl = Boolean((currentSettings.openfareScraperUrl || '').trim());
-    const hasKey = Boolean((currentSettings.openfareScraperApiKey || '').trim());
+    const hasKey = Boolean(
+      currentSettings.hasOpenfareScraperApiKey || (currentSettings.openfareScraperApiKey || '').trim()
+    );
     if (!enabled || !hasUrl || !hasKey) {
       setScraperHealth(null);
       setIsHealthLoading(false);
@@ -213,8 +215,7 @@ export default function QuotaRibbon({
 
   const toggleGlobalPause = async () => {
     const nextPauseState = isAllPaused ? 0 : 1;
-    const payload = {
-      ...settings,
+    const patch = {
       globalPause: nextPauseState,
       serpApiPaused: nextPauseState,
       searchApiPaused: nextPauseState,
@@ -222,9 +223,9 @@ export default function QuotaRibbon({
     };
 
     const res = await fetch('/api/settings', {
-      method: 'PUT',
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(patch),
     });
     if (res.ok) {
       const updated = await res.json();
@@ -249,12 +250,14 @@ export default function QuotaRibbon({
     ].filter(s => s.enabled === 1);
 
     const willAllBePaused = checkSources.length > 0 && checkSources.every(s => s.paused === 1);
-    updatedDraft.globalPause = willAllBePaused ? 1 : 0;
 
     const res = await fetch('/api/settings', {
-      method: 'PUT',
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updatedDraft),
+      body: JSON.stringify({
+        [pauseKey]: nextSourceState,
+        globalPause: willAllBePaused ? 1 : 0,
+      }),
     });
     if (res.ok) {
       const updated = await res.json();

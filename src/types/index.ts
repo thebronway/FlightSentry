@@ -217,6 +217,16 @@ export interface Settings {
   appBaseUrl?: string | null;
   onboardingCompleted?: number; // 0 (false) or 1 (true)
   timeFormat?: TimeFormat;
+  hasSerpApiKey?: boolean;
+  hasSearchApiKey?: boolean;
+  hasOpenfareScraperApiKey?: boolean;
+  hasSmtpPass?: boolean;
+  hasDiscordWebhookUrl?: boolean;
+  hasSlackWebhookUrl?: boolean;
+  hasGenericWebhookUrl?: boolean;
+  maskedDiscordWebhookUrl?: string;
+  maskedSlackWebhookUrl?: string;
+  maskedGenericWebhookUrl?: string;
 }
 
 export interface ImapAccount {

@@ -6,6 +6,7 @@ import { settingsDb } from '@/db/settings';
 import { flightDb } from '@/db/flights';
 import { checkScraperHealth, ScraperHealthResponse } from '@/services/openFareScraper';
 import { requireServerAuth } from '@/services/auth/serverSession';
+import { sanitizeSettingsForClient } from '@/services/settings/secretMasking';
 import { Flight, Settings } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -33,12 +34,13 @@ export default async function DashboardLayout({
 
   try {
     initDb();
-    initialSettings = settingsDb.get();
+    const rawSettings = settingsDb.get();
+    initialSettings = sanitizeSettingsForClient(rawSettings);
     initialFlights = flightDb.getAll();
 
-    const scraperUrl = (initialSettings.openfareScraperUrl || '').trim();
-    const scraperKey = (initialSettings.openfareScraperApiKey || '').trim();
-    if (initialSettings.openfareScraperEnabled === 1 && scraperUrl && scraperKey) {
+    const scraperUrl = (rawSettings.openfareScraperUrl || '').trim();
+    const scraperKey = (rawSettings.openfareScraperApiKey || '').trim();
+    if (rawSettings.openfareScraperEnabled === 1 && scraperUrl && scraperKey) {
       try {
         initialScraperHealth = await Promise.race([
           checkScraperHealth(scraperUrl, scraperKey),

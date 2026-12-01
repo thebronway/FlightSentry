@@ -16,6 +16,7 @@ interface Props {
   totalCount: number;
   isEnabled: boolean;
   apiKey: string;
+  hasApiKey?: boolean;
   quotaMode: QuotaResetMode;
   monthlyQuota: number;
   resetDay: number;
@@ -25,12 +26,12 @@ interface Props {
   status?: { type: 'success' | 'error'; message: string } | null;
   onToggleEnabled: (checked: boolean) => void;
   onMove: (direction: -1 | 1) => void;
-  onOpenLogs: () => void;
+  onOpenLogs?: () => void;
   onApiKeyChange: (val: string) => void;
-  onApiKeyBlur: () => void;
+  onApiKeyBlur: (val: string) => void;
   onQuotaModeChange: (mode: QuotaResetMode) => void;
   onQuotaChange: (val: number) => void;
-  onQuotaBlur: () => void;
+  onQuotaBlur: (val: number) => void;
   onResetDayChange: (day: number, nextReset: string) => void;
   onAdjustUsage?: (
     provider: MeteredProviderKey,
@@ -46,6 +47,7 @@ export default function MeteredProviderCard({
   totalCount,
   isEnabled,
   apiKey,
+  hasApiKey = false,
   quotaMode,
   monthlyQuota,
   resetDay,
@@ -112,17 +114,17 @@ export default function MeteredProviderCard({
               type="checkbox"
               checked={isEnabled}
               onChange={e => onToggleEnabled(e.target.checked)}
-              className="w-4 h-4 accent-slate-500 rounded"
+              className="w-4 h-4 accent-slate-500 rounded cursor-pointer"
             />
             <span className={`font-bold text-sm ${isEnabled ? 'text-slate-100' : 'text-gunmetal-muted'}`}>
               {providerName}
             </span>
           </label>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded border bg-sky-950/40 text-sky-400 border-sky-800/40">
+          <span className="text-xs font-semibold px-2 py-0.5 rounded border bg-sky-950/40 text-sky-400 border-sky-800/40">
             Metered API
           </span>
           <span
-            className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
+            className={`text-xs font-semibold px-2 py-0.5 rounded border ${
               isOneTime
                 ? 'bg-amber-950/40 text-amber-300 border-amber-800/40'
                 : 'bg-gunmetal-canvas text-slate-300 border-gunmetal-border'
@@ -131,7 +133,7 @@ export default function MeteredProviderCard({
             {isOneTime ? 'One-Time Credits' : 'Monthly Quota'}
           </span>
           {!isEnabled && (
-            <span className="text-[10px] uppercase font-bold text-gunmetal-muted bg-gunmetal-canvas px-1.5 py-0.5 rounded border border-gunmetal-border">
+            <span className="text-xs uppercase font-bold text-gunmetal-muted bg-gunmetal-canvas px-2 py-0.5 rounded border border-gunmetal-border">
               Disabled
             </span>
           )}
@@ -162,15 +164,17 @@ export default function MeteredProviderCard({
             <span>Get API Key</span>
             <ExternalLink className="w-3 h-3" />
           </a>
-          <button
-            type="button"
-            onClick={onOpenLogs}
-            title={`View recent query logs for ${providerName}`}
-            className="min-h-[44px] sm:min-h-[34px] flex items-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1 text-xs font-semibold bg-gunmetal-canvas border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border rounded-md shadow-sm transition-colors cursor-pointer"
-          >
-            <FileText className="w-3.5 h-3.5 text-slate-400" />
-            <span>Logs</span>
-          </button>
+          {onOpenLogs && (
+            <button
+              type="button"
+              onClick={onOpenLogs}
+              title={`View recent query logs for ${providerName}`}
+              className="min-h-[44px] sm:min-h-[34px] flex items-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1 text-xs font-semibold bg-gunmetal-canvas border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border rounded-md shadow-sm transition-colors cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5 text-slate-400" />
+              <span>Logs</span>
+            </button>
+          )}
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -178,7 +182,7 @@ export default function MeteredProviderCard({
               disabled={rankIndex === 0}
               title="Move up in priority"
               aria-label={`Move ${providerName} up in priority`}
-              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm cursor-pointer"
             >
               <ChevronUp className="w-4 h-4" />
             </button>
@@ -188,7 +192,7 @@ export default function MeteredProviderCard({
               disabled={rankIndex === totalCount - 1}
               title="Move down in priority"
               aria-label={`Move ${providerName} down in priority`}
-              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm"
+              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm cursor-pointer"
             >
               <ChevronDown className="w-4 h-4" />
             </button>
@@ -207,11 +211,11 @@ export default function MeteredProviderCard({
               disabled={!isEnabled}
               value={apiKey}
               onChange={e => onApiKeyChange(e.target.value)}
-              onBlur={onApiKeyBlur}
+              onBlur={e => onApiKeyBlur(e.target.value)}
               onKeyDown={e => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
-              placeholder="Enter API Key"
+              placeholder={hasApiKey ? '••••••••••••' : 'Enter API Key'}
               className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 disabled:opacity-50 text-sm"
             />
             <span className="text-[11px] text-gunmetal-muted block mt-1">
@@ -246,7 +250,7 @@ export default function MeteredProviderCard({
               disabled={!isEnabled}
               value={monthlyQuota}
               onChange={e => onQuotaChange(e.target.value === '' ? 0 : Number(e.target.value))}
-              onBlur={onQuotaBlur}
+              onBlur={e => onQuotaBlur(e.target.value === '' ? 0 : Number(e.target.value))}
               onKeyDown={e => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
@@ -288,6 +292,7 @@ export default function MeteredProviderCard({
         </div>
 
         {/* Manual Query Usage Tracking & Adjustment */}
+        {onAdjustUsage && (
         <div className="pt-3 border-t border-gunmetal-border/70 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div className="space-y-1">
             <label
@@ -354,6 +359,7 @@ export default function MeteredProviderCard({
             </button>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ import SettingsCard from '../shared/SettingsCard';
 interface Props {
   startTime: string;
   onChangeStartTime: (val: string) => void;
-  onBlurStartTime: () => void;
+  onBlurStartTime: (val: string) => void;
 }
 
 export default function CheckStartTimeCard({
@@ -25,7 +25,7 @@ export default function CheckStartTimeCard({
           type="time"
           value={startTime}
           onChange={e => onChangeStartTime(e.target.value)}
-          onBlur={onBlurStartTime}
+          onBlur={e => onBlurStartTime(e.target.value)}
           onKeyDown={e => {
             if (e.key === 'Enter') e.currentTarget.blur();
           }}

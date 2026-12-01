@@ -1,101 +1,73 @@
 import db from './index';
 import { Settings } from '../types';
+import { decryptIfEncrypted, encryptIfPlaintext } from '../services/crypto';
+import {
+  resolveSecretUpdateValue,
+  SETTINGS_SECRET_FIELDS,
+} from '../services/settings/secretMasking';
 
 export const settingsDb = {
   get: (): Settings => {
-    return db.prepare('SELECT * FROM settings WHERE id = 1').get() as Settings;
+    const row = db.prepare('SELECT * FROM settings WHERE id = 1').get() as Settings;
+    if (!row) return row;
+    for (const field of SETTINGS_SECRET_FIELDS) {
+      row[field] = decryptIfEncrypted(row[field]);
+    }
+    return row;
   },
   update: (settings: Partial<Omit<Settings, 'id' | 'serpApiUsed' | 'searchApiUsed' | 'openfareScraperUsed'>>): void => {
-    const current = settingsDb.get();
-    const updated = { ...current, ...settings };
-    
-    // Safeguard: SQLite crashes if any bind parameter is explicitly undefined.
-    // This converts any missing/undefined fields to null.
-    Object.keys(updated).forEach(key => {
-      if ((updated as any)[key] === undefined) {
-        (updated as any)[key] = null;
+    const WRITABLE_COLUMNS = new Set([
+      'serpApiKey', 'searchApiKey', 'dataSourceStrategy', 'fallbackStrategyMode',
+      'roundRobinIndex', 'serpApiEnabled', 'searchApiEnabled', 'openfareScraperEnabled',
+      'openfareScraperPrioritizeFirst', 'openfareScraperUrl', 'openfareScraperApiKey',
+      'fliEnabled', 'serpApiQuota', 'searchApiQuota', 'serpApiQuotaMode', 'searchApiQuotaMode',
+      'serpApiResetDate', 'searchApiResetDate', 'quotaResetDay', 'serpApiResetDay',
+      'searchApiResetDay', 'serpApiPaused', 'searchApiPaused', 'openfareScraperPaused',
+      'fliPaused', 'notificationsEnabled', 'discordEnabled', 'discordWebhookUrl',
+      'slackEnabled', 'slackWebhookUrl', 'genericWebhookEnabled', 'genericWebhookUrl',
+      'smtpEnabled', 'appriseUrl', 'smtpHost', 'smtpPort', 'smtpUser', 'smtpPass',
+      'smtpFrom', 'smtpTo', 'timezone', 'circuitBreakerUntil', 'scheduleFarOut',
+      'scheduleStandard', 'scheduleFinalStretch', 'checkStartTime', 'operatingHoursStart',
+      'operatingHoursEnd', 'minDropDollar', 'minDropPercent', 'currency',
+      'minIncreaseDollar', 'minIncreasePercent', 'pointsCurrencies', 'globalPause',
+      'defaultCabinClass', 'defaultFareTier', 'defaultNoRedeye', 'defaultMaxStops',
+      'defaultIncludedAirlines', 'defaultExcludedAirlines', 'maxStoredItineraries',
+      'carrierDiversityEnabled', 'defaultMaxLayoverMinutes',
+      'defaultExcludedConnectingAirports', 'defaultMaxTotalDurationMinutes',
+      'githubSyncEnabled', 'pastFlightRetentionDays', 'emailScannerEnabled',
+      'emailScannerPollIntervalMinutes', 'emailScannerNotifyEnabled', 'appBaseUrl',
+      'onboardingCompleted', 'timeFormat',
+    ]);
+
+    const secretFieldSet = new Set<string>(SETTINGS_SECRET_FIELDS);
+    const providedEntries = Object.entries(settings).filter(
+      ([key, val]) => WRITABLE_COLUMNS.has(key) && val !== undefined
+    );
+
+    if (providedEntries.length === 0) return;
+
+    const needsCurrentSecrets = providedEntries.some(([key]) => secretFieldSet.has(key));
+    const current = needsCurrentSecrets ? settingsDb.get() : null;
+
+    const setClauses: string[] = [];
+    const params: Record<string, unknown> = {};
+
+    for (const [key, rawVal] of providedEntries) {
+      if (secretFieldSet.has(key)) {
+        const secretKey = key as (typeof SETTINGS_SECRET_FIELDS)[number];
+        const resolvedPlaintext = resolveSecretUpdateValue(
+          rawVal as string | null | undefined,
+          current ? current[secretKey] : null
+        );
+        params[key] = encryptIfPlaintext(resolvedPlaintext);
+      } else {
+        params[key] = rawVal === undefined ? null : rawVal;
       }
-    });
-    
-    const stmt = db.prepare(`
-      UPDATE settings SET 
-        serpApiKey = @serpApiKey,
-        searchApiKey = @searchApiKey,
-        dataSourceStrategy = @dataSourceStrategy,
-        fallbackStrategyMode = @fallbackStrategyMode,
-        roundRobinIndex = @roundRobinIndex,
-        serpApiEnabled = @serpApiEnabled,
-        searchApiEnabled = @searchApiEnabled,
-        openfareScraperEnabled = @openfareScraperEnabled,
-        openfareScraperPrioritizeFirst = @openfareScraperPrioritizeFirst,
-        openfareScraperUrl = @openfareScraperUrl,
-        openfareScraperApiKey = @openfareScraperApiKey,
-        fliEnabled = @fliEnabled,
-        serpApiQuota = @serpApiQuota,
-        searchApiQuota = @searchApiQuota,
-        serpApiQuotaMode = @serpApiQuotaMode,
-        searchApiQuotaMode = @searchApiQuotaMode,
-        serpApiResetDate = @serpApiResetDate,
-        searchApiResetDate = @searchApiResetDate,
-        quotaResetDay = @quotaResetDay,
-        serpApiResetDay = @serpApiResetDay,
-        searchApiResetDay = @searchApiResetDay,
-        serpApiPaused = @serpApiPaused,
-        searchApiPaused = @searchApiPaused,
-        openfareScraperPaused = @openfareScraperPaused,
-        fliPaused = @fliPaused,
-        notificationsEnabled = @notificationsEnabled,
-        discordEnabled = @discordEnabled,
-        discordWebhookUrl = @discordWebhookUrl,
-        slackEnabled = @slackEnabled,
-        slackWebhookUrl = @slackWebhookUrl,
-        genericWebhookEnabled = @genericWebhookEnabled,
-        genericWebhookUrl = @genericWebhookUrl,
-        smtpEnabled = @smtpEnabled,
-        appriseUrl = @appriseUrl,
-        smtpHost = @smtpHost,
-        smtpPort = @smtpPort,
-        smtpUser = @smtpUser,
-        smtpPass = @smtpPass,
-        smtpFrom = @smtpFrom,
-        smtpTo = @smtpTo,
-        timezone = @timezone,
-        circuitBreakerUntil = @circuitBreakerUntil,
-        scheduleFarOut = @scheduleFarOut,
-        scheduleStandard = @scheduleStandard,
-        scheduleFinalStretch = @scheduleFinalStretch,
-        checkStartTime = @checkStartTime,
-        operatingHoursStart = @operatingHoursStart,
-        operatingHoursEnd = @operatingHoursEnd,
-        minDropDollar = @minDropDollar,
-        minDropPercent = @minDropPercent,
-        currency = @currency,
-        minIncreaseDollar = @minIncreaseDollar,
-        minIncreasePercent = @minIncreasePercent,
-        pointsCurrencies = @pointsCurrencies,
-        globalPause = @globalPause,
-        defaultCabinClass = @defaultCabinClass,
-        defaultFareTier = @defaultFareTier,
-        defaultNoRedeye = @defaultNoRedeye,
-        defaultMaxStops = @defaultMaxStops,
-        defaultIncludedAirlines = @defaultIncludedAirlines,
-        defaultExcludedAirlines = @defaultExcludedAirlines,
-        maxStoredItineraries = @maxStoredItineraries,
-        carrierDiversityEnabled = @carrierDiversityEnabled,
-        defaultMaxLayoverMinutes = @defaultMaxLayoverMinutes,
-        defaultExcludedConnectingAirports = @defaultExcludedConnectingAirports,
-        defaultMaxTotalDurationMinutes = @defaultMaxTotalDurationMinutes,
-        githubSyncEnabled = @githubSyncEnabled,
-        pastFlightRetentionDays = @pastFlightRetentionDays,
-        emailScannerEnabled = @emailScannerEnabled,
-        emailScannerPollIntervalMinutes = @emailScannerPollIntervalMinutes,
-        emailScannerNotifyEnabled = @emailScannerNotifyEnabled,
-        appBaseUrl = @appBaseUrl,
-        onboardingCompleted = @onboardingCompleted,
-        timeFormat = @timeFormat
-      WHERE id = 1
-    `);
-    stmt.run(updated);
+      setClauses.push(`${key} = @${key}`);
+    }
+
+    const stmt = db.prepare(`UPDATE settings SET ${setClauses.join(', ')} WHERE id = 1`);
+    stmt.run(params);
   },
   getNextRoundRobinIndex: (activeCount: number): number => {
     if (activeCount <= 0) return 0;

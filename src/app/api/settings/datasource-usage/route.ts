@@ -4,6 +4,7 @@ import { logsDb } from '@/db/logs';
 import { checkAndResetQuota } from '@/services/quota';
 import { manualUsageSchema } from '@/utils/validation';
 import { requireApiAuth } from '@/services/auth/apiGuard';
+import { sanitizeSettingsForClient } from '@/services/settings/secretMasking';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
     }
 
     const updatedSettings = settingsDb.get();
-    return NextResponse.json(updatedSettings, {
+    return NextResponse.json(sanitizeSettingsForClient(updatedSettings), {
       headers: {
         'Cache-Control': 'no-store, no-cache, must-revalidate',
       },

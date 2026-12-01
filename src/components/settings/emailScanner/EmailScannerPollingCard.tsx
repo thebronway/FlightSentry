@@ -7,15 +7,15 @@ import SettingsSelect from '../shared/SettingsSelect';
 
 interface Props {
   settings: Settings;
-  scanningNow: boolean;
-  lastScanSummary: string | null;
-  enabledAccountCount: number;
+  scanningNow?: boolean;
+  lastScanSummary?: string | null;
+  enabledAccountCount?: number;
   onToggleScannerEnabled: (checked: boolean) => void;
   onPollIntervalChange: (minutes: number) => void;
   onToggleNotifyEnabled: (checked: boolean) => void;
   onAppBaseUrlChange: (url: string) => void;
-  onAppBaseUrlBlur: () => void;
-  onScanNow: () => void;
+  onAppBaseUrlBlur?: () => void;
+  onScanNow?: () => void;
 }
 
 const POLL_OPTIONS = [
@@ -28,9 +28,9 @@ const POLL_OPTIONS = [
 
 export default function EmailScannerPollingCard({
   settings,
-  scanningNow,
-  lastScanSummary,
-  enabledAccountCount,
+  scanningNow = false,
+  lastScanSummary = null,
+  enabledAccountCount = 0,
   onToggleScannerEnabled,
   onPollIntervalChange,
   onToggleNotifyEnabled,
@@ -63,20 +63,22 @@ export default function EmailScannerPollingCard({
           </div>
         </label>
 
-        <button
-          type="button"
-          onClick={onScanNow}
-          disabled={scanningNow || enabledAccountCount === 0}
-          title={
-            enabledAccountCount === 0
-              ? 'Add and enable at least one IMAP account first'
-              : 'Poll all enabled IMAP accounts now'
-          }
-          className="min-h-[44px] sm:min-h-[38px] px-4 py-2 bg-gunmetal-border hover:bg-slate-700 text-slate-100 border border-slate-500 rounded-md text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer flex-shrink-0"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${scanningNow ? 'animate-spin' : ''}`} />
-          <span>{scanningNow ? 'Scanning Inboxes...' : 'Scan Now'}</span>
-        </button>
+        {onScanNow && (
+          <button
+            type="button"
+            onClick={onScanNow}
+            disabled={scanningNow || enabledAccountCount === 0}
+            title={
+              enabledAccountCount === 0
+                ? 'Add and enable at least one IMAP account first'
+                : 'Poll all enabled IMAP accounts now'
+            }
+            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 bg-gunmetal-border hover:bg-slate-700 text-slate-100 border border-slate-500 rounded-md text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer flex-shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${scanningNow ? 'animate-spin' : ''}`} />
+            <span>{scanningNow ? 'Scanning Inboxes...' : 'Scan Now'}</span>
+          </button>
+        )}
       </div>
 
       {lastScanSummary && (
@@ -126,7 +128,7 @@ export default function EmailScannerPollingCard({
               if (e.key === 'Enter') e.currentTarget.blur();
             }}
             placeholder="http://localhost:4000"
-            className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm font-mono"
+            className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm font-mono"
           />
         </div>
       </div>

@@ -89,7 +89,7 @@ export default function LayoverDurationDefaultsCard({
           onKeyDown={e => {
             if (e.key === 'Enter') e.currentTarget.blur();
           }}
-          className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm font-mono uppercase"
+          className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm font-mono uppercase"
         />
         <p className="text-[11px] text-gunmetal-muted mt-1">
           Itineraries connecting through any of these intermediate airport hubs will be excluded by default.

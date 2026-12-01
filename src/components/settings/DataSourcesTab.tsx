@@ -175,6 +175,7 @@ export default function DataSourcesTab({
                 prioritizeFirst={settings.openfareScraperPrioritizeFirst !== 0}
                 scraperUrl={settings.openfareScraperUrl || ''}
                 scraperApiKey={settings.openfareScraperApiKey || ''}
+                hasApiKey={Boolean(settings.hasOpenfareScraperApiKey)}
                 initialHealth={cachedScraperHealth}
                 onHealthUpdated={onScraperHealthUpdated}
                 status={providerStatus['openfarescraper']}
@@ -182,10 +183,10 @@ export default function DataSourcesTab({
                 onTogglePrioritizeFirst={toggleScraperPrioritizeFirst}
                 onMove={dir => move(index, dir)}
                 onUrlChange={val => onChange({ ...settings, openfareScraperUrl: val })}
-                onUrlBlur={() => {
+                onUrlBlur={val => {
                   if (onAutoSave) {
                     onAutoSave(
-                      settings,
+                      { ...settings, openfareScraperUrl: val },
                       'openfarescraper',
                       'Saved!',
                       'OpenFareScraper URL saved'
@@ -193,10 +194,10 @@ export default function DataSourcesTab({
                   }
                 }}
                 onApiKeyChange={val => onChange({ ...settings, openfareScraperApiKey: val })}
-                onApiKeyBlur={() => {
-                  if (onAutoSave) {
+                onApiKeyBlur={val => {
+                  if (onAutoSave && val.trim()) {
                     onAutoSave(
-                      settings,
+                      { ...settings, openfareScraperApiKey: val },
                       'openfarescraper',
                       'Saved!',
                       'OpenFareScraper API key saved'
@@ -218,6 +219,7 @@ export default function DataSourcesTab({
               totalCount={providerOrder.length}
               isEnabled={props.isEnabled}
               apiKey={props.apiKey}
+              hasApiKey={key === 'serpapi' ? Boolean(settings.hasSerpApiKey) : Boolean(settings.hasSearchApiKey)}
               quotaMode={props.quotaMode}
               monthlyQuota={props.monthlyQuota}
               resetDay={props.resetDay}
@@ -232,9 +234,13 @@ export default function DataSourcesTab({
                 if (key === 'serpapi') onChange({ ...settings, serpApiKey: val });
                 if (key === 'searchapi') onChange({ ...settings, searchApiKey: val });
               }}
-              onApiKeyBlur={() => {
-                if (onAutoSave) {
-                  onAutoSave(settings, key, 'Saved!', `${PROVIDER_NAMES[key]} API key saved`);
+              onApiKeyBlur={val => {
+                if (onAutoSave && val.trim()) {
+                  const updated =
+                    key === 'serpapi'
+                      ? { ...settings, serpApiKey: val }
+                      : { ...settings, searchApiKey: val };
+                  onAutoSave(updated, key, 'Saved!', `${PROVIDER_NAMES[key]} API key saved`);
                 }
               }}
               onQuotaModeChange={async mode => {
@@ -258,9 +264,13 @@ export default function DataSourcesTab({
                 if (key === 'serpapi') onChange({ ...settings, serpApiQuota: val });
                 if (key === 'searchapi') onChange({ ...settings, searchApiQuota: val });
               }}
-              onQuotaBlur={() => {
+              onQuotaBlur={val => {
                 if (onAutoSave) {
-                  onAutoSave(settings, key, 'Saved!', `${PROVIDER_NAMES[key]} monthly quota updated`);
+                  const updated =
+                    key === 'serpapi'
+                      ? { ...settings, serpApiQuota: val }
+                      : { ...settings, searchApiQuota: val };
+                  onAutoSave(updated, key, 'Saved!', `${PROVIDER_NAMES[key]} monthly quota updated`);
                 }
               }}
               onResetDayChange={async (day, nextReset) => {

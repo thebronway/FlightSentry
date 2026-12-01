@@ -337,10 +337,9 @@ export default function DashboardClient({
   const handleUnpauseAll = async () => {
     if (!settings) return;
     const res = await fetch('/api/settings', {
-      method: 'PUT',
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        ...settings,
         globalPause: 0,
         serpApiPaused: 0,
         searchApiPaused: 0,

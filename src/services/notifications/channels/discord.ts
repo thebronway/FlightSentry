@@ -27,8 +27,15 @@ export const sendDiscordWebhook = async (
       return { success: true };
     }
 
-    const errText = await res.text();
-    return { success: false, error: `Discord HTTP ${res.status}: ${errText}` };
+    const errText = (await res.text()).trim();
+    const isHtml = /^<!doctype\s+html|^<html\b/i.test(errText);
+    const detail = isHtml
+      ? res.statusText || 'Endpoint rejected request (HTML error page returned)'
+      : errText.replace(/\s+/g, ' ').slice(0, 200);
+    return {
+      success: false,
+      error: detail ? `Discord HTTP ${res.status}: ${detail}` : `Discord HTTP ${res.status}`,
+    };
   } catch (err: any) {
     return { success: false, error: err.message || 'Discord request failed' };
   }

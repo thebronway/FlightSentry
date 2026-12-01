@@ -44,3 +44,37 @@ export function formatCustomCadenceLabel(hours: number): string {
   if (hours < 24) return `Every ${hours} hours (${hours} hrs)`;
   return `Every ${Math.round(hours / 24)} days (${hours} hrs)`;
 }
+
+export function computeCheckSchedule(startTime: string, cadenceHours: number): string[] {
+  if (!startTime || !cadenceHours || cadenceHours <= 0) return [];
+  const [hStr, mStr] = startTime.split(':');
+  const startH = parseInt(hStr || '6', 10);
+  const startM = parseInt(mStr || '0', 10);
+
+  if (cadenceHours >= 24) {
+    const period = startH >= 12 ? 'PM' : 'AM';
+    const displayH = startH % 12 || 12;
+    const formatted = `${displayH}:${startM.toString().padStart(2, '0')} ${period}`;
+    const days = Math.round(cadenceHours / 24);
+    return [`Runs every ${days === 1 ? 'day' : `${days} days`} at ${formatted}`];
+  }
+
+  const times: string[] = [];
+  const stepMinutes = Math.round(cadenceHours * 60);
+  let totalMinutes = 0;
+  let currentMinutes = startH * 60 + startM;
+
+  while (totalMinutes < 24 * 60) {
+    const normalized = ((currentMinutes % (24 * 60)) + 24 * 60) % (24 * 60);
+    const hour24 = Math.floor(normalized / 60);
+    const min = normalized % 60;
+    const period = hour24 >= 12 ? 'PM' : 'AM';
+    const hour12 = hour24 % 12 || 12;
+    times.push(`${hour12}:${min.toString().padStart(2, '0')} ${period}`);
+
+    totalMinutes += stepMinutes;
+    currentMinutes += stepMinutes;
+  }
+
+  return times;
+}

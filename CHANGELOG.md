@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-11-30*  
-*Current Version: v1.0.4*
+*Current Version: v1.0.5*
 
 ## Changelog
+
+### Release v1.0.5
+- Generalized AES-256-GCM encryption (`src/services/crypto.ts`) enforcing `>= 16`-character `ENCRYPTION_SECRET` entropy, encrypted Settings provider keys, webhook URLs, and `smtpPass` at rest, and masked secrets in `GET`/`PUT`/`PATCH /api/settings`, `POST /api/settings/datasource-usage`, and `dashboard/layout.tsx` RSC preloads (`has*` flags and redacted webhook URL previews).
+- Added SSRF and host validation (`src/utils/ssrfValidation.ts`) blocking loopback and cloud metadata targets on outbound URLs, SMTP hosts, and IMAP hosts, enforced official HTTPS hostnames on Discord/Slack webhooks, validated `POST /api/settings/test-notification` with Zod, required re-entering credentials when testing unsaved scraper URLs or SMTP hosts, and sanitized HTML error responses from webhook channels.
+- Switched Settings, QuotaRibbon, Dashboard, and Onboarding autosaves to partial `PATCH /api/settings` updates with dynamic SQLite `SET` clauses, passed committed values on blur, cleaned up toast/status timers via refs, formatted API/Zod errors as strings, and relocated `PastFlightsRetentionCard.tsx` to `src/components/settings/scheduling/`.
+- Consolidated Onboarding wizard steps (`General`, `Data Sources`, `Scheduling`, `Search Preferences`, `Notifications`, `Email Scanner`, `Security`) onto shared `src/components/settings/**` card components and removed unused step props.
+- Fixed `OnboardingModal.tsx` logo path (`/FlightSentry-icon-sm.png`) and mobile layout (single-row auto-scrolling stepper, `overflow-x: clip`, `100dvh`, safe-area footer padding), fixed `public/favicon/site.webmanifest`, deleted unused `UnsavedChangesModal.tsx`, and aligned Settings and Onboarding controls/badges to `DESIGN_GUIDE.md` v1.2.
 
 ### Release v1.0.4
 - Added `AbortSignal.timeout()` budgets to `serpapi.ts`, `searchapi.ts`, and webhook channels (`discord.ts`, `slack.ts`, `generic.ts`), and configured Nodemailer connection, greeting, and socket timeouts in `smtp.ts`.

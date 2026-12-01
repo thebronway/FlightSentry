@@ -15,7 +15,7 @@ export default function RouteAutoDetectionCard({ onOpenLogs }: Props) {
             <span className="font-bold text-sm text-slate-100">
               Route Auto-Detection Activity
             </span>
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded border bg-emerald-950/40 text-emerald-400 border-emerald-800/40">
+            <span className="text-xs font-semibold px-2 py-0.5 rounded border bg-emerald-950/40 text-emerald-400 border-emerald-800/40">
               Zero Quota
             </span>
           </div>

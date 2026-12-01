@@ -7,8 +7,9 @@ import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import SettingsCard from './shared/SettingsCard';
 import CheckStartTimeCard from './scheduling/CheckStartTimeCard';
 import ProximityCadenceCard from './scheduling/ProximityCadenceCard';
-import PastFlightsRetentionCard from './general/PastFlightsRetentionCard';
+import PastFlightsRetentionCard from './scheduling/PastFlightsRetentionCard';
 import ScheduledTasksModal from './scheduling/ScheduledTasksModal';
+import { computeCheckSchedule } from './shared/cadenceOptions';
 
 interface Props {
   settings: Settings;
@@ -19,40 +20,6 @@ interface Props {
     pillMessage?: string,
     toastMessage?: string
   ) => Promise<void>;
-}
-
-function computeCheckSchedule(startTime: string, cadenceHours: number): string[] {
-  if (!startTime || !cadenceHours || cadenceHours <= 0) return [];
-  const [hStr, mStr] = startTime.split(':');
-  const startH = parseInt(hStr || '6', 10);
-  const startM = parseInt(mStr || '0', 10);
-
-  if (cadenceHours >= 24) {
-    const period = startH >= 12 ? 'PM' : 'AM';
-    const displayH = startH % 12 || 12;
-    const formatted = `${displayH}:${startM.toString().padStart(2, '0')} ${period}`;
-    const days = Math.round(cadenceHours / 24);
-    return [`Runs every ${days === 1 ? 'day' : `${days} days`} at ${formatted}`];
-  }
-
-  const times: string[] = [];
-  const stepMinutes = Math.round(cadenceHours * 60);
-  let totalMinutes = 0;
-  let currentMinutes = startH * 60 + startM;
-
-  while (totalMinutes < 24 * 60) {
-    const normalized = (currentMinutes % (24 * 60) + (24 * 60)) % (24 * 60);
-    const hour24 = Math.floor(normalized / 60);
-    const min = normalized % 60;
-    const period = hour24 >= 12 ? 'PM' : 'AM';
-    const hour12 = hour24 % 12 || 12;
-    times.push(`${hour12}:${min.toString().padStart(2, '0')} ${period}`);
-
-    totalMinutes += stepMinutes;
-    currentMinutes += stepMinutes;
-  }
-
-  return times;
 }
 
 export default function SchedulingTab({
@@ -92,8 +59,10 @@ export default function SchedulingTab({
       <CheckStartTimeCard
         startTime={startTime}
         onChangeStartTime={val => onChange({ ...settings, checkStartTime: val })}
-        onBlurStartTime={() => {
-          if (onAutoSave) onAutoSave(settings, 'schedule', undefined, 'Daily check start time updated');
+        onBlurStartTime={val => {
+          if (onAutoSave) {
+            onAutoSave({ ...settings, checkStartTime: val }, 'schedule', undefined, 'Daily check start time updated');
+          }
         }}
       />
 

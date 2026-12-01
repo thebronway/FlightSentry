@@ -10,7 +10,7 @@ interface Props {
   status?: { type: 'success' | 'error'; message: string } | null;
   onToggleEnabled: (checked: boolean) => void;
   onUrlChange: (val: string) => void;
-  onUrlBlur: () => void;
+  onUrlBlur: (val: string) => void;
   onTest: () => void;
 }
 
@@ -41,12 +41,12 @@ export default function WebhookChannelCard({
             type="checkbox"
             checked={enabled}
             onChange={e => onToggleEnabled(e.target.checked)}
-            className="w-4 h-4 accent-slate-500 rounded"
+            className="w-4 h-4 accent-slate-500 rounded cursor-pointer"
           />
           <span>{title}</span>
         </label>
         {!enabled && (
-          <span className="text-[10px] uppercase font-bold text-gunmetal-muted bg-gunmetal-canvas px-1.5 py-0.5 rounded border border-gunmetal-border">
+          <span className="text-xs uppercase font-bold text-gunmetal-muted bg-gunmetal-canvas px-2 py-0.5 rounded border border-gunmetal-border">
             Disabled
           </span>
         )}
@@ -58,16 +58,16 @@ export default function WebhookChannelCard({
           disabled={!enabled}
           value={url}
           onChange={e => onUrlChange(e.target.value)}
-          onBlur={onUrlBlur}
+          onBlur={e => onUrlBlur(e.target.value)}
           onKeyDown={e => {
             if (e.key === 'Enter') e.currentTarget.blur();
           }}
           placeholder={placeholder}
-          className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
+          className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
         />
       </div>
       <div className="mt-3 pt-3 border-t border-gunmetal-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="text-xs">
+        <div className="text-xs min-w-0 break-words">
           {status && (
             <span className={status.type === 'success' ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
               {status.message}
