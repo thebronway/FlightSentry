@@ -1,7 +1,7 @@
 # FlightSentry Design System & Brand Guide
 
-*Last updated: 2026-12-01*  
-*Version: 1.3* 
+*Last updated: 2026-12-02*  
+*Version: 1.4* 
 
 ## 1. Purpose & Brand Philosophy
 
@@ -92,7 +92,7 @@ Because `gunmetal-nav` and `gunmetal-card` share `#0f0f11` while `gunmetal-canva
 | **Primary Heading / Value** | `text-slate-100` | Page titles (`h1`), modal titles, card headlines, primary metrics, active tab text. |
 | **Secondary Label / Body** | `text-slate-200` / `text-slate-300` | Form labels, table values, button labels, inactive tab hover text. |
 | **Muted Metadata / Helper** | `text-gunmetal-muted` (`#9aa0a6`) | Subtitles, timestamps, field descriptions, inactive nav items. |
-| **Placeholder Text** | `placeholder-zinc-500` or `placeholder-slate-500` | Input placeholder hints. |
+| **Placeholder Text** | `placeholder-slate-500` | Input placeholder hints. |
 
 ### 2.3 Canonical Semantic Color System
 
@@ -208,7 +208,7 @@ Every button across the application must use one of **five standardized variants
 
 ### 5.2 Modal System (3 Desktop Width Tiers + Mobile Standard)
 
-All modals render via portal (`SettingsModalPortal` or root overlay) with `role="dialog"`, `aria-modal="true"`, `Escape` key dismissal, and backdrop `fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm`.
+All modals render via the shared `ModalShell` (`src/components/common/ModalShell.tsx`) with `document.body` portaling, `role="dialog"`, `aria-modal="true"`, `Escape` key dismissal, and backdrop `fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm`.
 
 #### Desktop Width Tiers (Content-Driven)
 
@@ -228,7 +228,7 @@ All modals render via portal (`SettingsModalPortal` or root overlay) with `role=
 ### 5.3 Form Controls, Inputs & Badges
 
 - **Text, Number, URL & Password Inputs:**
-  - `w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-md bg-gunmetal-canvas border border-gunmetal-border text-slate-100 placeholder-zinc-500 text-sm focus:outline-none focus:border-slate-500 disabled:opacity-50`
+  - `w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-md bg-gunmetal-canvas border border-gunmetal-border text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-slate-500 disabled:opacity-50`
 - **Select Dropdowns (`SettingsSelect`):**
   - Custom `appearance-none` `<select>` with right-aligned `ChevronDown` (`pointer-events-none right-3`) and matching `min-h-[44px] sm:min-h-[38px]` height.
 - **Checkboxes & Radio Controls:**
@@ -246,8 +246,9 @@ All modals render via portal (`SettingsModalPortal` or root overlay) with `role=
   - Up to date: `bg-gunmetal-canvas border-gunmetal-border text-slate-200` (hover: `hover:border-slate-500 hover:text-white hover:bg-gunmetal-border/60`).
   - Minor or Patch out of date: `bg-amber-950/60 border-amber-800/60 text-amber-300` (hover: `hover:bg-amber-900/70 hover:border-amber-700/80 hover:text-amber-100`).
   - Major out of date: `bg-rose-950/60 border-rose-800/60 text-rose-300` (hover: `hover:bg-rose-900/75 hover:border-rose-700/80 hover:text-rose-100`).
-- **Floating Toasts & Search Progress Popups:**
-  - Container: `fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 max-w-full sm:max-w-md`.
+- **Floating Toasts & Search Progress Popups (Universal Feedback Standard):**
+  - Usage: Floating toasts are the standard feedback mechanism across Settings, Onboarding, and Dashboard actions—do not use native browser `alert()`/`confirm()` dialogs or ad-hoc inline save/test status banners.
+  - Container: `fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 max-w-full sm:max-w-md` (use `z-[60]` when triggered from inside an active modal such as `OnboardingModal`).
   - Card surface: `bg-gunmetal-card/95 backdrop-blur-md border rounded-xl shadow-2xl shadow-black/80 px-4 py-3 text-sm font-semibold text-slate-100` with `w-5 h-5` semantic status icons (`emerald-400`, `amber-400`, `rose-400`, `sky-400`) and a manual `X` dismiss button.
   - Timing: Auto-dismiss after `5,000ms` for success confirmations and `8,000ms` for error alerts, pausing the timer on pointer hover or focus.
 - **Tooltips & Quota Progress Bars:**

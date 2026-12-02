@@ -126,7 +126,7 @@ export default function RouteSection({
               min={minDepartureDate}
               value={departureDate}
               onChange={e => onDepartureDateChange(e.target.value)}
-              className="w-full h-10 px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
+              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
             />
           </div>
         )}
@@ -143,7 +143,7 @@ export default function RouteSection({
             placeholder={isRouteWatch ? "e.g. DCA, WAS, or DFW, DAL" : "e.g. DCA"}
             value={origin}
             onChange={e => handleAirportInput(e.target.value, onOriginChange)}
-            className="w-full h-10 px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+            className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
           />
           {originInfo && (
             <div className="flex flex-wrap items-center justify-between gap-1.5 mt-1 text-[11px]">
@@ -173,7 +173,7 @@ export default function RouteSection({
             placeholder={isRouteWatch ? "e.g. LAX, NYC, or MIA, FLL" : "e.g. LAX"}
             value={destination}
             onChange={e => handleAirportInput(e.target.value, onDestinationChange)}
-            className="w-full h-10 px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+            className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
           />
           {destInfo && (
             <div className="flex flex-wrap items-center justify-between gap-1.5 mt-1 text-[11px]">

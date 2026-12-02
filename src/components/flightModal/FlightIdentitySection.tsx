@@ -278,7 +278,7 @@ export default function FlightIdentitySection({
                       onManualLookup();
                     }
                   }}
-                  className="w-full min-h-[44px] sm:min-h-[38px] pl-3 pr-10 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] pl-3 pr-10 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                 />
                 <button
                   type="button"

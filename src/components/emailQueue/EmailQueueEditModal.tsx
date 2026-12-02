@@ -6,7 +6,7 @@ import { CabinClass, EmailQueueEventType, EmailQueueItem, FareTier } from '@/typ
 import { getCurrencySymbol, isPointsCurrency } from '@/utils/format';
 import { isValidAirlineCode } from '@/utils/airline';
 import { notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
-import SettingsModalPortal from '../settings/shared/SettingsModalPortal';
+import ModalShell from '@/components/common/ModalShell';
 import SettingsSelect from '../settings/shared/SettingsSelect';
 import { ActiveFlightSummary } from './EmailQueueItemCard';
 
@@ -82,17 +82,6 @@ export default function EmailQueueEditModal({
     setCabinClass(item.cabinClass || 'economy');
     setFareTier(item.fareTier || 'Standard');
   }, [isOpen, item, pointsCurrencies, defaultFiatCurrency]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, submitting, onClose]);
 
   if (!isOpen || !item) return null;
 
@@ -208,13 +197,13 @@ export default function EmailQueueEditModal({
   };
 
   return (
-    <SettingsModalPortal>
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4"
-      >
-        <div className="bg-gunmetal-card w-full h-full sm:h-auto sm:max-h-[90vh] rounded-none sm:rounded-2xl shadow-2xl border border-gunmetal-border flex flex-col overflow-hidden max-w-2xl">
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      tier="tier2"
+      zIndexClass="z-[60]"
+      disableEscape={submitting}
+    >
           <div className="px-4 sm:px-6 py-4 border-b border-gunmetal-border flex items-center justify-between bg-gunmetal-card">
             <div className="flex items-center gap-2">
               <Pencil className="w-4 h-4 text-sky-400" />
@@ -637,8 +626,6 @@ export default function EmailQueueEditModal({
               </button>
             </div>
           </form>
-        </div>
-      </div>
-    </SettingsModalPortal>
+        </ModalShell>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { CalendarClock, RefreshCw, X, Plane, Server, AlertTriangle, ArrowRight } from 'lucide-react';
-import SettingsModalPortal from '../shared/SettingsModalPortal';
+import ModalShell from '@/components/common/ModalShell';
 import { formatCustomCadenceLabel } from '../shared/cadenceOptions';
 import type { ScheduledFlightTask, ScheduledSystemTask } from '@/app/api/settings/scheduled-tasks/route';
 
@@ -101,17 +101,6 @@ export default function ScheduledTasksModal({
     }
   }, [isOpen, fetchTasks]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
   if (!isOpen) return null;
 
   const activeTimezone = data?.timezone || timezone || 'UTC';
@@ -126,13 +115,7 @@ export default function ScheduledTasksModal({
       !queueStatus.canMakeApiCall);
 
   return (
-    <SettingsModalPortal>
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 md:p-6"
-      >
-        <div className="bg-gunmetal-card border-0 sm:border border-gunmetal-border rounded-none sm:rounded-2xl shadow-2xl max-w-4xl lg:max-w-5xl xl:max-w-6xl w-full h-full sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden">
+    <ModalShell isOpen={isOpen} onClose={onClose} tier="tier3">
           {/* Sticky Header */}
           <div className="px-4 sm:px-6 py-4 border-b border-gunmetal-border bg-gunmetal-card flex items-center justify-between gap-2 flex-shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -395,8 +378,6 @@ export default function ScheduledTasksModal({
               Close
             </button>
           </div>
-        </div>
-      </div>
-    </SettingsModalPortal>
+        </ModalShell>
   );
 }

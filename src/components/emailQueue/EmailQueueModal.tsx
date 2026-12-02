@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { X, Mail, CheckCheck, Trash2, RefreshCw, Inbox } from 'lucide-react';
 import { EmailQueueItem } from '@/types';
-import SettingsModalPortal from '../settings/shared/SettingsModalPortal';
+import ModalShell from '@/components/common/ModalShell';
 import EmailQueueItemCard, { ActiveFlightSummary } from './EmailQueueItemCard';
 import EmailQueueEditModal from './EmailQueueEditModal';
 
@@ -63,17 +63,6 @@ export default function EmailQueueModal({
       void fetchQueue();
     }
   }, [isOpen, refreshTrigger, fetchQueue]);
-
-  useEffect(() => {
-    if (!isOpen || editingItem) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, editingItem, onClose]);
 
   if (!isOpen) return null;
 
@@ -183,13 +172,13 @@ export default function EmailQueueModal({
   };
 
   return (
-    <SettingsModalPortal>
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 md:p-6"
+    <>
+      <ModalShell
+        isOpen={isOpen}
+        onClose={onClose}
+        tier="tier3"
+        disableEscape={Boolean(editingItem)}
       >
-        <div className="bg-gunmetal-card w-full h-full sm:h-auto sm:max-h-[90vh] rounded-none sm:rounded-2xl shadow-2xl border border-gunmetal-border flex flex-col overflow-hidden max-w-4xl lg:max-w-5xl xl:max-w-6xl">
           {/* Header */}
           <div className="px-4 sm:px-6 py-4 border-b border-gunmetal-border flex items-center justify-between bg-gunmetal-nav/80">
             <div className="flex items-center gap-2.5">
@@ -306,8 +295,7 @@ export default function EmailQueueModal({
               })
             )}
           </div>
-        </div>
-      </div>
+        </ModalShell>
 
       <EmailQueueEditModal
         isOpen={Boolean(editingItem)}
@@ -322,6 +310,6 @@ export default function EmailQueueModal({
           onQueueMutated();
         }}
       />
-    </SettingsModalPortal>
+    </>
   );
 }

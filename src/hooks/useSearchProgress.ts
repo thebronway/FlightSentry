@@ -2,12 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { SearchTelemetryItem } from '@/types';
-import {
-  SEARCH_STARTED_EVENT,
-  SEARCH_FINISHED_EVENT,
-  ClientSearchStartPayload,
-  ClientSearchFinishPayload,
-} from '@/utils/searchEvents';
+import { SEARCH_STARTED_EVENT, SEARCH_FINISHED_EVENT, ClientSearchStartPayload, ClientSearchFinishPayload } from '@/utils/searchEvents';
 
 const AUTO_DISMISS_DELAY_MS = 1000;
 const FAILED_AUTO_DISMISS_DELAY_MS = 8000;

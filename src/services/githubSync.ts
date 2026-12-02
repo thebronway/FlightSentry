@@ -3,11 +3,7 @@ import { settingsDb } from '../db/settings';
 import { releaseSyncDb } from '../db/releaseSync';
 import { AnnouncementItem, ReleaseSyncState, UpdateBannerStatus } from '../types';
 import { announcementsFileSchema } from '../utils/validation';
-import {
-  extractLatestChangelogVersion,
-  isNewerVersion,
-  isVersionAtOrBelow,
-} from '../utils/semver';
+import { extractLatestChangelogVersion, isNewerVersion, isVersionAtOrBelow } from '../utils/semver';
 
 const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/thebronway/FlightSentry/main';
 const CHANGELOG_URL = `${GITHUB_RAW_BASE}/CHANGELOG.md`;

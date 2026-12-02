@@ -2,12 +2,7 @@
 
 import { Flight, Settings } from '@/types';
 import { Bell, BellOff, TrendingDown, TrendingUp } from 'lucide-react';
-import {
-  formatCurrency,
-  formatCompactCurrency,
-  computeAlertTargets,
-  computeIncreaseAlertTargets,
-} from '@/utils/format';
+import { formatCurrency, formatCompactCurrency, computeAlertTargets, computeIncreaseAlertTargets } from '@/utils/format';
 
 interface FlightTargetAlertChipProps {
   flight: Flight;

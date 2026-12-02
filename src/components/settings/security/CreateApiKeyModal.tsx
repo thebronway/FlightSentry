@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, FormEvent } from 'react';
+import { useEffect, useState, FormEvent } from 'react';
 import { KeyRound, X, Copy, Check, AlertTriangle, Loader2, ShieldCheck } from 'lucide-react';
 import { ApiKeyPublic, ApiKeyScope } from '@/types';
-import SettingsModalPortal from '../shared/SettingsModalPortal';
+import ModalShell from '@/components/common/ModalShell';
 
 interface Props {
   isOpen: boolean;
@@ -55,11 +55,6 @@ export default function CreateApiKeyModal({
   const [createdRawKey, setCreatedRawKey] = useState<string | null>(null);
   const [createdKeyMeta, setCreatedKeyMeta] = useState<ApiKeyPublic | null>(null);
   const [copied, setCopied] = useState(false);
-  const onCloseRef = useRef(onClose);
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -70,15 +65,6 @@ export default function CreateApiKeyModal({
     setCreatedRawKey(null);
     setCreatedKeyMeta(null);
     setCopied(false);
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -130,13 +116,12 @@ export default function CreateApiKeyModal({
   };
 
   return (
-    <SettingsModalPortal>
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
-      >
-        <div className="bg-gunmetal-card border-0 sm:border border-gunmetal-border rounded-none sm:rounded-2xl shadow-2xl max-w-2xl w-full h-full sm:h-auto sm:max-h-[90vh] overflow-hidden flex flex-col">
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      tier="tier2"
+      disableEscape={submitting}
+    >
           <div className="px-4 sm:px-6 py-4 border-b border-gunmetal-border flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="p-2 rounded-lg bg-sky-950/60 border border-sky-800/60 flex-shrink-0">
@@ -333,8 +318,6 @@ export default function CreateApiKeyModal({
               </div>
             </form>
           )}
-        </div>
-      </div>
-    </SettingsModalPortal>
+        </ModalShell>
   );
 }

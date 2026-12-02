@@ -1,16 +1,6 @@
 import { EmailQueueEventType } from '../../../types';
-import {
-  detectAirlineInText,
-  isValidAirlineCode,
-  normalizeAirlineCode,
-  resolveAirlineFromDomain,
-} from '../../../utils/airline';
-import {
-  INTERNATIONAL_AIRLINE_DOMAINS,
-  MONTH_MAP,
-  OTA_DOMAINS,
-  PNR_STOPWORDS,
-} from './constants';
+import { detectAirlineInText, isValidAirlineCode, normalizeAirlineCode, resolveAirlineFromDomain } from '../../../utils/airline';
+import { INTERNATIONAL_AIRLINE_DOMAINS, MONTH_MAP, OTA_DOMAINS, PNR_STOPWORDS } from './constants';
 import { isValidIataAirline } from './aviationValidator';
 
 export function resolveSenderDomain(fromAddress?: string | null): string {

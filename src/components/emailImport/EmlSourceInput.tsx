@@ -173,7 +173,7 @@ export default function EmlSourceInput({
               setRawSource(e.target.value);
             }}
             placeholder="Paste raw RFC 822 email source (including headers: From, Subject, Date, Content-Type, and MIME body)..."
-            className="w-full p-3 rounded-lg bg-gunmetal-canvas border border-gunmetal-border text-slate-200 placeholder-zinc-500 font-mono text-xs focus:outline-none focus:border-slate-500"
+            className="w-full p-3 rounded-lg bg-gunmetal-canvas border border-gunmetal-border text-slate-200 placeholder-slate-500 font-mono text-xs focus:outline-none focus:border-slate-500"
           />
           <div className="flex justify-end">
             <button

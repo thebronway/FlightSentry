@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
 import { X, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, ExternalLink, SlidersHorizontal } from 'lucide-react';
@@ -8,7 +9,7 @@ import { AuthStatusResponse, ImapAccountPublic, Settings } from '@/types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
 import { SettingsTabId } from '@/components/settings/settingsTabs';
-import SettingsModalPortal from '@/components/settings/shared/SettingsModalPortal';
+import ModalShell from '@/components/common/ModalShell';
 import { ONBOARDING_STEPS, OnboardingStepId } from './types';
 import WelcomeStep from './steps/WelcomeStep';
 import GeneralStep from './steps/GeneralStep';
@@ -333,17 +334,6 @@ export default function OnboardingModal({
     [saving, flushPendingChanges, onNavigateToSettingsTab]
   );
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        void handleDismiss();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleDismiss]);
-
   if (!isOpen || !draftSettings) return null;
 
   const currentStep = ONBOARDING_STEPS[stepIndex] || ONBOARDING_STEPS[0];
@@ -457,14 +447,14 @@ export default function OnboardingModal({
     launchContext === 'settings' ? 'Back' : 'Set up later';
 
   return (
-    <SettingsModalPortal>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="onboarding-modal-title"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4 md:p-6 transition-all overflow-hidden"
+    <>
+      <ModalShell
+        isOpen={isOpen}
+        onClose={() => void handleDismiss()}
+        tier="tier3"
+        ariaLabelledBy="onboarding-modal-title"
+        disableEscape={saving}
       >
-        <div className="bg-gunmetal-card w-full max-w-full sm:max-w-4xl lg:max-w-5xl xl:max-w-6xl h-[100dvh] sm:h-auto sm:max-h-[90vh] rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border border-gunmetal-border flex flex-col overflow-hidden">
           {/* Top Header & Stepper */}
           <div className="bg-gunmetal-nav/90 border-b border-gunmetal-border px-4 sm:px-6 pt-3.5 pb-3 space-y-3 flex-shrink-0">
             <div className="flex items-start justify-between gap-2 sm:gap-3 min-w-0">
@@ -654,42 +644,44 @@ export default function OnboardingModal({
               {!isLastStep && <ChevronRight className="w-4 h-4" />}
             </button>
           </div>
-        </div>
-      </div>
+        </ModalShell>
 
-      {bannerFeedback && (
-        <div
-          role={bannerFeedback.type === 'error' ? 'alert' : 'status'}
-          onMouseEnter={pauseFeedbackTimer}
-          onMouseLeave={resumeFeedbackTimer}
-          onFocus={pauseFeedbackTimer}
-          onBlur={resumeFeedbackTimer}
-          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-[60] animate-in fade-in slide-in-from-bottom-2 duration-200"
-        >
+      {bannerFeedback &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className={`flex items-start gap-3 px-4 py-3 rounded-xl border shadow-2xl shadow-black/80 backdrop-blur-md text-sm font-semibold max-w-full sm:max-w-md ${
-              bannerFeedback.type === 'success'
-                ? 'bg-gunmetal-card/95 border-emerald-500/80 text-slate-100 ring-1 ring-emerald-500/40'
-                : 'bg-gunmetal-card/95 border-rose-500/80 text-slate-100 ring-1 ring-rose-500/40'
-            }`}
+            role={bannerFeedback.type === 'error' ? 'alert' : 'status'}
+            onMouseEnter={pauseFeedbackTimer}
+            onMouseLeave={resumeFeedbackTimer}
+            onFocus={pauseFeedbackTimer}
+            onBlur={resumeFeedbackTimer}
+            className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-[60] animate-in fade-in slide-in-from-bottom-2 duration-200"
           >
-            {bannerFeedback.type === 'success' ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
-            ) : (
-              <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
-            )}
-            <span className="min-w-0 flex-1 break-words">{bannerFeedback.message}</span>
-            <button
-              type="button"
-              onClick={dismissFeedback}
-              aria-label="Dismiss notification"
-              className="min-h-[36px] min-w-[36px] -mr-1.5 -my-1.5 inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas transition-colors flex-shrink-0 cursor-pointer"
+            <div
+              className={`flex items-start gap-3 px-4 py-3 rounded-xl border shadow-2xl shadow-black/80 backdrop-blur-md text-sm font-semibold max-w-full sm:max-w-md ${
+                bannerFeedback.type === 'success'
+                  ? 'bg-gunmetal-card/95 border-emerald-500/80 text-slate-100 ring-1 ring-emerald-500/40'
+                  : 'bg-gunmetal-card/95 border-rose-500/80 text-slate-100 ring-1 ring-rose-500/40'
+              }`}
             >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
-    </SettingsModalPortal>
+              {bannerFeedback.type === 'success' ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
+              )}
+              <span className="min-w-0 flex-1 break-words">{bannerFeedback.message}</span>
+              <button
+                type="button"
+                onClick={dismissFeedback}
+                aria-label="Dismiss notification"
+                className="min-h-[36px] min-w-[36px] -mr-1.5 -my-1.5 inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas transition-colors flex-shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
   );
 }

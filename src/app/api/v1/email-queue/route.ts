@@ -4,10 +4,7 @@ import { flightDb } from '@/db/flights';
 import { settingsDb } from '@/db/settings';
 import { parseConfiguredPointsCurrencies } from '@/services/emailScanner/pointsMatcher';
 import { requirePublicApiAuth } from '@/services/auth/apiGuard';
-import {
-  internalServerError,
-  publicApiJson,
-} from '@/services/publicApi/response';
+import { internalServerError, publicApiJson } from '@/services/publicApi/response';
 
 export const dynamic = 'force-dynamic';
 

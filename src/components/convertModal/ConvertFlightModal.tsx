@@ -554,7 +554,7 @@ export default function ConvertFlightModal({
                   id="convertCurrencySelect"
                   value={currency}
                   onChange={e => setCurrency(e.target.value)}
-                  className="min-h-[36px] text-xs font-semibold rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border px-2.5 py-1.5 focus:border-slate-500 focus:outline-none cursor-pointer"
+                  className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border px-2.5 py-1.5 focus:border-slate-500 focus:outline-none cursor-pointer"
                 >
                   <option value={fiatCurrency}>
                     {fiatCurrency} ({getCurrencySymbol(fiatCurrency)})

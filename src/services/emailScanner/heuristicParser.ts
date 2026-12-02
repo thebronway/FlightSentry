@@ -1,25 +1,7 @@
 import { ParsedFlightEmailEvent } from '../../types';
-import {
-  extractItineraryWindow,
-  extractPaymentWindow,
-  preprocessEmailContent,
-  segmentItineraryBlocks,
-} from './parser/textPreprocessor';
-import {
-  classifyEventType,
-  detectCarrierFromDomain,
-  detectCarrierFromText,
-  extractFlightIdentity,
-  extractPnr,
-  isKnownTravelSender,
-  resolveSenderDomain,
-} from './parser/identityExtractor';
-import {
-  extractCabinAndFare,
-  extractDepartureDate,
-  extractRoute,
-  extractTimes,
-} from './parser/itineraryExtractor';
+import { extractItineraryWindow, extractPaymentWindow, preprocessEmailContent, segmentItineraryBlocks } from './parser/textPreprocessor';
+import { classifyEventType, detectCarrierFromDomain, detectCarrierFromText, extractFlightIdentity, extractPnr, isKnownTravelSender, resolveSenderDomain } from './parser/identityExtractor';
+import { extractCabinAndFare, extractDepartureDate, extractRoute, extractTimes } from './parser/itineraryExtractor';
 import { extractPaymentDetails } from './parser/paymentExtractor';
 
 export function extractHeuristicFlightEvents(params: {

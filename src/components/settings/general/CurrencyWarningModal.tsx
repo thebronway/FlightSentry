@@ -1,8 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
-import SettingsModalPortal from '../shared/SettingsModalPortal';
+import ModalShell from '@/components/common/ModalShell';
 
 interface Props {
   isOpen: boolean;
@@ -21,27 +20,10 @@ export default function CurrencyWarningModal({
   onConfirm,
   onCancel,
 }: Props) {
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onCancel]);
-
   if (!isOpen || !pendingCurrency) return null;
 
   return (
-    <SettingsModalPortal>
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
-      >
-        <div className="bg-gunmetal-card border border-gunmetal-border rounded-xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col">
+    <ModalShell isOpen={isOpen} onClose={onCancel} tier="tier1">
           <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-gunmetal-border flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 text-amber-400 min-w-0">
               <div className="p-2 rounded-lg bg-amber-950/60 border border-amber-800/60 flex-shrink-0">
@@ -101,8 +83,6 @@ export default function CurrencyWarningModal({
               </button>
             </div>
           </div>
-        </div>
-      </div>
-    </SettingsModalPortal>
+        </ModalShell>
   );
 }

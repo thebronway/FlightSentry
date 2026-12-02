@@ -1,12 +1,7 @@
 import { NextRequest } from 'next/server';
 import { emailQueueDb } from '@/db/emailQueue';
 import { requirePublicApiAuth } from '@/services/auth/apiGuard';
-import {
-  badRequestError,
-  internalServerError,
-  notFoundError,
-  publicApiJson,
-} from '@/services/publicApi/response';
+import { badRequestError, internalServerError, notFoundError, publicApiJson } from '@/services/publicApi/response';
 
 export const dynamic = 'force-dynamic';
 

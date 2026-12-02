@@ -70,7 +70,7 @@ export default function BookingDetailsSection({
               placeholder={isPoints ? "e.g. 35000" : "e.g. 349.00"}
               value={purchasePrice}
               onChange={e => onPurchasePriceChange(e.target.value)}
-              className={`w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono ${
+              className={`w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono ${
                 isPurchasePriceLocked ? 'opacity-60 cursor-not-allowed bg-gunmetal-card border-gunmetal-border/80' : ''
               }`}
             />
@@ -101,7 +101,7 @@ export default function BookingDetailsSection({
                 placeholder="e.g. 5.60"
                 value={taxesAmount}
                 onChange={e => onTaxesAmountChange(e.target.value)}
-                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
               />
             </div>
             <span className="text-[11px] text-gunmetal-muted block mt-1">
@@ -140,7 +140,7 @@ export default function BookingDetailsSection({
             placeholder="e.g. K9XZ4B"
             value={pnr}
             onChange={e => onPnrChange(e.target.value.toUpperCase())}
-            className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+            className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
           />
           <span className="text-[11px] text-gunmetal-muted block mt-1">
             Optional airline confirmation locator.

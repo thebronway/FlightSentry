@@ -136,7 +136,7 @@ export default function TrackingModeSelector({
             <button
               type="button"
               onClick={() => onPaymentTypeChange('cash')}
-              className={`min-h-[36px] px-3 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-[36px] px-3 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 paymentType === 'cash'
                   ? 'bg-gunmetal-border text-slate-100 shadow-sm border border-slate-500'
                   : 'text-gunmetal-muted hover:text-slate-300'
@@ -148,7 +148,7 @@ export default function TrackingModeSelector({
             <button
               type="button"
               onClick={() => onPaymentTypeChange('points')}
-              className={`min-h-[36px] px-3 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-[36px] px-3 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 paymentType === 'points'
                   ? 'bg-amber-950/60 text-amber-300 shadow-sm border border-amber-700/60'
                   : 'text-gunmetal-muted hover:text-slate-300'
@@ -165,7 +165,7 @@ export default function TrackingModeSelector({
               value={currency}
               onChange={e => onCurrencyChange(e.target.value)}
               aria-label="Currency"
-              className="min-h-[36px] text-xs font-semibold rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border px-2.5 py-1.5 focus:border-slate-500 focus:outline-none cursor-pointer"
+              className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border px-2.5 py-1.5 focus:border-slate-500 focus:outline-none cursor-pointer"
             >
               <option value={fiatCurrency}>
                 {fiatCurrency} ({getCurrencySymbol(fiatCurrency)})

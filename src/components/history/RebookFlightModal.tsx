@@ -237,7 +237,7 @@ export default function RebookFlightModal({
                   placeholder={flight.currentPrice ? String(flight.currentPrice) : (isPoints ? '35000' : '249.00')}
                   value={price}
                   onChange={e => setPrice(e.target.value)}
-                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                 />
               </div>
             </div>
@@ -297,7 +297,7 @@ export default function RebookFlightModal({
                 placeholder="e.g. 523"
                 value={flightNumber}
                 onChange={e => setFlightNumber(e.target.value)}
-                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
               />
             </div>
           </div>
@@ -312,7 +312,7 @@ export default function RebookFlightModal({
                 placeholder="e.g. ORD or MSP, ORD"
                 value={origin}
                 onChange={e => setOrigin(e.target.value.toUpperCase())}
-                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
               />
             </div>
 
@@ -324,7 +324,7 @@ export default function RebookFlightModal({
                 placeholder="e.g. LAX"
                 value={destination}
                 onChange={e => setDestination(e.target.value.toUpperCase())}
-                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
               />
             </div>
 
@@ -337,7 +337,7 @@ export default function RebookFlightModal({
                 placeholder="e.g. K9XZ4B"
                 value={pnr}
                 onChange={e => setPnr(e.target.value.toUpperCase())}
-                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
               />
             </div>
           </div>
@@ -352,7 +352,7 @@ export default function RebookFlightModal({
               value={notes}
               onChange={e => setNotes(e.target.value)}
               placeholder="e.g. Claimed $45 travel credit via airline app..."
-              className="w-full p-2.5 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500"
+              className="w-full p-2.5 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500"
             />
           </div>
 

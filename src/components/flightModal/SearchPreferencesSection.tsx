@@ -193,7 +193,7 @@ export default function SearchPreferencesSection({
           placeholder="e.g. ORD, DEN, MIA (comma-separated IATA codes)"
           value={excludedConnectingAirports}
           onChange={e => onExcludedConnectingAirportsChange?.(e.target.value.toUpperCase())}
-          className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-zinc-500 focus:outline-none focus:border-slate-500 text-sm font-mono uppercase"
+          className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm font-mono uppercase"
         />
         <span className="text-[11px] text-gunmetal-muted block mt-1">
           Flights connecting through any of these intermediate airport hubs will be excluded.

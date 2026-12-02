@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authDb } from '@/db/auth';
-import {
-  SESSION_COOKIE_NAME,
-  clearSessionCookie,
-  verifySignedSessionToken,
-} from '@/services/auth/session';
+import { SESSION_COOKIE_NAME, clearSessionCookie, verifySignedSessionToken } from '@/services/auth/session';
 import { validateInternalMutationRequest } from '@/services/auth/apiGuard';
 
 export const dynamic = 'force-dynamic';

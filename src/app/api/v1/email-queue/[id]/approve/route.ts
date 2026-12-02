@@ -5,11 +5,7 @@ import { emailQueueDb } from '@/db/emailQueue';
 import { flightDb } from '@/db/flights';
 import { settingsDb } from '@/db/settings';
 import { requirePublicApiAuth } from '@/services/auth/apiGuard';
-import {
-  badRequestError,
-  notFoundError,
-  publicApiJson,
-} from '@/services/publicApi/response';
+import { badRequestError, notFoundError, publicApiJson } from '@/services/publicApi/response';
 import { serializePublicFlightSummary } from '@/services/publicApi/flightSerializer';
 
 export const dynamic = 'force-dynamic';

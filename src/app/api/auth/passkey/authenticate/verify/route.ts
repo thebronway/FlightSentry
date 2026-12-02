@@ -1,11 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { bootstrapAuthFromEnv } from '@/services/auth/bootstrap';
-import {
-  checkLoginRateLimit,
-  getClientIp,
-  recordFailedLogin,
-  resetLoginRateLimit,
-} from '@/services/auth/rateLimit';
+import { checkLoginRateLimit, getClientIp, recordFailedLogin, resetLoginRateLimit } from '@/services/auth/rateLimit';
 import { verifyPasskeyAuthentication } from '@/services/auth/webauthn';
 import { issueSessionAndAttachCookie } from '@/services/auth/session';
 import { validateInternalMutationRequest } from '@/services/auth/apiGuard';

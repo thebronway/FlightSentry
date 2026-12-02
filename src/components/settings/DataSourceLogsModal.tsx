@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { X, RefreshCw, CheckCircle2, AlertTriangle, AlertCircle, Clock, SlidersHorizontal } from 'lucide-react';
 import { TimeFormat } from '@/types';
 import { formatTimeInTimezone } from '@/utils/date';
-import SettingsModalPortal from './shared/SettingsModalPortal';
+import ModalShell from '@/components/common/ModalShell';
 
 interface DataSourceLog {
   id: number;
@@ -63,27 +63,10 @@ export default function DataSourceLogsModal({
     }
   }, [isOpen, providerKey]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
   if (!isOpen || !providerKey) return null;
 
   return (
-    <SettingsModalPortal>
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
-      >
-        <div className="bg-gunmetal-card border-0 sm:border border-gunmetal-border rounded-none sm:rounded-2xl shadow-2xl max-w-2xl w-full h-full sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden">
+    <ModalShell isOpen={isOpen} onClose={onClose} tier="tier2">
           <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-gunmetal-border flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
               <h3 className="font-bold text-base text-slate-100 truncate">
@@ -212,8 +195,6 @@ export default function DataSourceLogsModal({
               })
             )}
           </div>
-        </div>
-      </div>
-    </SettingsModalPortal>
+        </ModalShell>
   );
 }

@@ -2,9 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { Clock } from 'lucide-react';
-import SettingsCard from '../shared/SettingsCard';
-
 import { TimeFormat } from '@/types';
+import SettingsCard from '../shared/SettingsCard';
 
 interface Props {
   timezone: string;

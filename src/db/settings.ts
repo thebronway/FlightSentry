@@ -1,10 +1,7 @@
 import db from './index';
 import { Settings } from '../types';
 import { decryptIfEncrypted, encryptIfPlaintext } from '../services/crypto';
-import {
-  resolveSecretUpdateValue,
-  SETTINGS_SECRET_FIELDS,
-} from '../services/settings/secretMasking';
+import { resolveSecretUpdateValue, SETTINGS_SECRET_FIELDS } from '../services/settings/secretMasking';
 
 export const settingsDb = {
   get: (): Settings => {

@@ -2,11 +2,7 @@
 
 import { useState, useCallback } from 'react';
 import { Flight } from '@/types';
-import {
-  buildFlightContextLabel,
-  notifySearchFinished,
-  notifySearchStarted,
-} from '@/utils/searchEvents';
+import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 
 export const CABIN_LABEL_MAP: Record<string, string> = {
   economy: 'Economy',

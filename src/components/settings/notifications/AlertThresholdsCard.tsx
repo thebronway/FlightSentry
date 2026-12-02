@@ -129,7 +129,7 @@ export default function AlertThresholdsCard({
             <button
               type="button"
               onClick={() => handleDropUnitChange('percent')}
-              className={`min-h-[32px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-[32px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                 dropUnit === 'percent'
                   ? 'bg-gunmetal-border text-emerald-300 border border-emerald-500/60 shadow-sm'
                   : 'text-gunmetal-muted hover:text-slate-200'
@@ -187,7 +187,7 @@ export default function AlertThresholdsCard({
             <button
               type="button"
               onClick={() => handleIncreaseUnitChange('dollar')}
-              className={`min-h-[32px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-[32px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                 increaseUnit === 'dollar'
                   ? 'bg-gunmetal-border text-rose-300 border border-rose-500/60 shadow-sm'
                   : 'text-gunmetal-muted hover:text-slate-200'
@@ -198,7 +198,7 @@ export default function AlertThresholdsCard({
             <button
               type="button"
               onClick={() => handleIncreaseUnitChange('percent')}
-              className={`min-h-[32px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-[32px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                 increaseUnit === 'percent'
                   ? 'bg-gunmetal-border text-rose-300 border border-rose-500/60 shadow-sm'
                   : 'text-gunmetal-muted hover:text-slate-200'

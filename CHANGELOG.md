@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-02*  
-*Current Version: v1.0.13*
+*Current Version: v1.0.14*
 
 ## Changelog
+
+### Release v1.0.14
+- Migrated all remaining Settings, Email Queue, and Onboarding modals (`CurrencyWarningModal`, `PastFlightsRetentionCard`, `DisableAuthModal`, `CreateApiKeyModal`, `DataSourceLogsModal`, `ImapAccountModal`, `EmailQueueEditModal`, `ScheduledTasksModal`, `EmailQueueModal`, and `OnboardingModal`) onto `ModalShell` and retired `SettingsModalPortal.tsx`.
+- Standardized mobile `44px` touch targets across `RouteSection`, `AlertThresholdsCard`, `PricingAndAlertsSection`, `TrackingModeSelector`, `ConvertFlightModal`, and `AirlineTagInput`.
+- Replaced remaining `placeholder-zinc-500`, `bg-zinc-900`, and `bg-[#0a0a0c]` utilities with canonical `placeholder-slate-500` and `bg-gunmetal-*` tokens, collapsed remaining multi-line named imports to single-line statements, and updated `DESIGN_GUIDE.md` to v1.4.
+
+### Release v1.0.13
 
 ### Release v1.0.13
 - Removed `GET /api/settings` and `preloadSettingsData()` timezone write mutations and added read-only quota evaluation (`evaluateQuotaReadOnly()`) for `GET /api/v1/system/status` and `GET /api/settings/scheduled-tasks`.

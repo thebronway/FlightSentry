@@ -226,7 +226,7 @@ export default function PricingAndAlertsSection({
                   placeholder="e.g. 25000"
                   value={baselinePrice}
                   onChange={e => onBaselinePriceChange(e.target.value)}
-                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                 />
               </div>
               <p className="text-[11px] text-gunmetal-muted">
@@ -245,7 +245,7 @@ export default function PricingAndAlertsSection({
                   placeholder="e.g. 289.00"
                   value={baselinePrice}
                   onChange={e => onBaselinePriceChange(e.target.value)}
-                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                 />
               </div>
               <p className="text-[11px] text-gunmetal-muted">
@@ -334,7 +334,7 @@ export default function PricingAndAlertsSection({
                   <button
                     type="button"
                     onClick={() => handleDropUnitSwitch('dollar')}
-                    className={`min-h-[30px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[32px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                       dropUnit === 'dollar'
                         ? 'bg-gunmetal-border text-emerald-300 border border-emerald-500/60 shadow-sm'
                         : 'text-gunmetal-muted hover:text-slate-200'
@@ -345,7 +345,7 @@ export default function PricingAndAlertsSection({
                   <button
                     type="button"
                     onClick={() => handleDropUnitSwitch('percent')}
-                    className={`min-h-[30px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[32px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                       dropUnit === 'percent'
                         ? 'bg-gunmetal-border text-emerald-300 border border-emerald-500/60 shadow-sm'
                         : 'text-gunmetal-muted hover:text-slate-200'
@@ -381,7 +381,7 @@ export default function PricingAndAlertsSection({
                     }
                     value={dropUnit === 'dollar' ? (hasCustomDropDollar ? minDropDollar : '') : (hasCustomDropPercent ? minDropPercent : '')}
                     onChange={e => handleDropValueChange(e.target.value)}
-                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                   />
                 </div>
               </div>
@@ -412,7 +412,7 @@ export default function PricingAndAlertsSection({
                   <button
                     type="button"
                     onClick={() => handleIncreaseUnitSwitch('dollar')}
-                    className={`min-h-[30px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[32px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                       increaseUnit === 'dollar'
                         ? 'bg-gunmetal-border text-rose-300 border border-rose-500/60 shadow-sm'
                         : 'text-gunmetal-muted hover:text-slate-200'
@@ -423,7 +423,7 @@ export default function PricingAndAlertsSection({
                   <button
                     type="button"
                     onClick={() => handleIncreaseUnitSwitch('percent')}
-                    className={`min-h-[30px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[32px] px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                       increaseUnit === 'percent'
                         ? 'bg-gunmetal-border text-rose-300 border border-rose-500/60 shadow-sm'
                         : 'text-gunmetal-muted hover:text-slate-200'
@@ -459,7 +459,7 @@ export default function PricingAndAlertsSection({
                     }
                     value={increaseUnit === 'dollar' ? (hasCustomIncDollar ? minIncreaseDollar : '') : (hasCustomIncPercent ? minIncreasePercent : '')}
                     onChange={e => handleIncreaseValueChange(e.target.value)}
-                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                   />
                 </div>
               </div>

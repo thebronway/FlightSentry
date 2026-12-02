@@ -1,9 +1,5 @@
 import { redirect } from 'next/navigation';
-import {
-  DEFAULT_SETTINGS_TAB,
-  isValidSettingsTab,
-  normalizeSettingsTab,
-} from '@/components/settings/settingsTabs';
+import { DEFAULT_SETTINGS_TAB, isValidSettingsTab, normalizeSettingsTab } from '@/components/settings/settingsTabs';
 
 interface SettingsTabPageProps {
   params: {

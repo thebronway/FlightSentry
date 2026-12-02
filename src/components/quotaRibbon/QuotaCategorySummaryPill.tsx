@@ -2,11 +2,7 @@
 
 import { Pause } from 'lucide-react';
 import Tooltip from '@/components/common/Tooltip';
-import {
-  getQuotaThresholdLevel,
-  QuotaCategorySummary,
-  QuotaThresholdLevel,
-} from './types';
+import { getQuotaThresholdLevel, QuotaCategorySummary, QuotaThresholdLevel } from './types';
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
 
 interface QuotaCategorySummaryPillProps {

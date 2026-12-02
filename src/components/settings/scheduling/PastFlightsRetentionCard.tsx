@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Archive, Trash2, AlertTriangle, X, Loader2 } from 'lucide-react';
 import SettingsCard from '../shared/SettingsCard';
 import SettingsSelect from '../shared/SettingsSelect';
-import SettingsModalPortal from '../shared/SettingsModalPortal';
+import ModalShell from '@/components/common/ModalShell';
 
 export const RETENTION_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Keep Forever (Archive All)' },
@@ -79,17 +79,6 @@ export default function PastFlightsRetentionCard({
     }
     void fetchSummary(retentionDays);
   }, [retentionDays, initialSummary, fetchSummary]);
-
-  useEffect(() => {
-    if (!showConfirmModal) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !purging) {
-        setShowConfirmModal(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showConfirmModal, purging]);
 
   const handleOpenCleanupModal = () => {
     setErrorMsg(null);
@@ -211,14 +200,12 @@ export default function PastFlightsRetentionCard({
 
         </SettingsCard>
 
-      {showConfirmModal && (
-        <SettingsModalPortal>
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
-          >
-            <div className="bg-gunmetal-card border border-gunmetal-border rounded-xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col">
+      <ModalShell
+        isOpen={showConfirmModal}
+        onClose={() => setShowConfirmModal(false)}
+        tier="tier1"
+        disableEscape={purging}
+      >
               <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-gunmetal-border flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 text-rose-400 min-w-0">
                   <div className="p-2 rounded-lg bg-rose-950/60 border border-rose-800/60 flex-shrink-0">
@@ -341,10 +328,7 @@ export default function PastFlightsRetentionCard({
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
-        </SettingsModalPortal>
-      )}
+            </ModalShell>
     </>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, FormEvent } from 'react';
 import { ShieldOff, X, Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react';
-import SettingsModalPortal from '../shared/SettingsModalPortal';
+import ModalShell from '@/components/common/ModalShell';
 
 interface Props {
   isOpen: boolean;
@@ -22,13 +22,7 @@ export default function DisableAuthModal({ isOpen, onClose, onDisabled }: Props)
     setShowPassword(false);
     setError('');
     setSubmitting(false);
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -60,13 +54,12 @@ export default function DisableAuthModal({ isOpen, onClose, onDisabled }: Props)
   };
 
   return (
-    <SettingsModalPortal>
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
-      >
-        <div className="bg-gunmetal-card border border-gunmetal-border rounded-xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-hidden flex flex-col">
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      tier="tier1"
+      disableEscape={submitting}
+    >
           <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-gunmetal-border flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 text-rose-400 min-w-0">
               <div className="p-2 rounded-lg bg-rose-950/60 border border-rose-800/60 flex-shrink-0">
@@ -151,8 +144,6 @@ export default function DisableAuthModal({ isOpen, onClose, onDisabled }: Props)
               </button>
             </div>
           </form>
-        </div>
-      </div>
-    </SettingsModalPortal>
+        </ModalShell>
   );
 }

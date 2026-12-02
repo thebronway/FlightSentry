@@ -323,7 +323,7 @@ export default function ManualPriceEntryModal({
                   placeholder={isPoints ? "e.g. 25000" : "e.g. 189.00"}
                   value={price}
                   onChange={e => setPrice(e.target.value)}
-                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
                 />
               </div>
             </div>
@@ -390,7 +390,7 @@ export default function ManualPriceEntryModal({
                     setEntryScope(sameCarrier && sameNum ? 'tracked' : 'alternative');
                   }
                 }}
-                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500 font-mono"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
               />
             </div>
           </div>
@@ -433,7 +433,7 @@ export default function ManualPriceEntryModal({
               value={notes}
               onChange={e => setNotes(e.target.value)}
               placeholder="e.g. Checked direct on airline app, flash sale price..."
-              className="w-full p-2.5 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-zinc-500"
+              className="w-full p-2.5 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500"
             />
           </div>
 

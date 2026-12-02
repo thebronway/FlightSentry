@@ -128,7 +128,7 @@ function ProviderRawAccordion({ item }: ProviderRawAccordionProps) {
       </div>
 
       {expanded && formattedJson && (
-        <div className="border-t border-gunmetal-border bg-[#0a0a0c] p-3.5">
+        <div className="border-t border-gunmetal-border bg-gunmetal-nav p-3.5">
           <pre className="text-[11px] font-mono text-slate-200 overflow-x-auto max-h-[460px] overflow-y-auto leading-relaxed whitespace-pre">
             {formattedJson}
           </pre>

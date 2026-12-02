@@ -3,7 +3,7 @@
 import { useEffect, useState, FormEvent } from 'react';
 import { X, Mail, Eye, EyeOff, RefreshCw, ShieldCheck, Info } from 'lucide-react';
 import { ImapAccountPublic } from '@/types';
-import SettingsModalPortal from '../shared/SettingsModalPortal';
+import ModalShell from '@/components/common/ModalShell';
 import ImapConnectionTestBanner, { ImapTestFeedback } from './ImapConnectionTestBanner';
 
 interface Props {
@@ -121,17 +121,6 @@ export default function ImapAccountModal({
     }
   }, [isOpen, editingAccount]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, saving, onClose]);
-
   if (!isOpen) return null;
 
   const applyPreset = (preset: ProviderPreset) => {
@@ -233,13 +222,12 @@ export default function ImapAccountModal({
   };
 
   return (
-    <SettingsModalPortal>
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
-      >
-        <div className="bg-gunmetal-card w-full h-full sm:h-auto sm:max-h-[90vh] rounded-none sm:rounded-2xl shadow-2xl border border-gunmetal-border flex flex-col overflow-hidden max-w-2xl">
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      tier="tier2"
+      disableEscape={saving}
+    >
           <div className="px-4 sm:px-6 py-4 border-b border-gunmetal-border flex items-center justify-between bg-gunmetal-card">
             <div className="flex items-center gap-2.5">
               <Mail className="w-5 h-5 text-sky-400" />
@@ -441,8 +429,6 @@ export default function ImapAccountModal({
               </div>
             </div>
           </form>
-        </div>
-      </div>
-    </SettingsModalPortal>
+        </ModalShell>
   );
 }

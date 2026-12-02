@@ -1,30 +1,8 @@
-import {
-  CabinClass,
-  FareTier,
-  Flight,
-  FlightStatus,
-  PriceHistory,
-  PriceTrackingDirection,
-  RouteItinerary,
-  SearchMode,
-  Settings,
-  TrackedFlightLeg,
-} from '@/types';
+import { CabinClass, FareTier, Flight, FlightStatus, PriceHistory, PriceTrackingDirection, RouteItinerary, SearchMode, Settings, TrackedFlightLeg } from '@/types';
 import { getLayoverAirports, parseFlightLegs } from '@/utils/flightLegs';
-import {
-  CoLocationInfo,
-  getActiveCoLocationBadge,
-  getCoLocationInfo,
-} from '@/utils/coLocations';
+import { CoLocationInfo, getActiveCoLocationBadge, getCoLocationInfo } from '@/utils/coLocations';
 import { resolveAllianceKey } from '@/utils/airlineThemes';
-import {
-  CarrierMatrixRow,
-  StopComparisonMetrics,
-  computeCarrierMatrix,
-  computeStopComparisonMetrics,
-  isConnectingItinerary,
-  isNonstopItinerary,
-} from '@/utils/routeIntelligence';
+import { CarrierMatrixRow, StopComparisonMetrics, computeCarrierMatrix, computeStopComparisonMetrics, isConnectingItinerary, isNonstopItinerary } from '@/utils/routeIntelligence';
 
 export interface PublicFlightStopBreakdown {
   nonstop: number | null;

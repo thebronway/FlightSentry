@@ -3,12 +3,7 @@ import { authDb } from '@/db/auth';
 import { loginSchema } from '@/utils/authValidation';
 import { verifyPassword } from '@/services/auth/password';
 import { issueSessionAndAttachCookie } from '@/services/auth/session';
-import {
-  checkLoginRateLimit,
-  getClientIp,
-  recordFailedLogin,
-  resetLoginRateLimit,
-} from '@/services/auth/rateLimit';
+import { checkLoginRateLimit, getClientIp, recordFailedLogin, resetLoginRateLimit } from '@/services/auth/rateLimit';
 import { bootstrapAuthFromEnv } from '@/services/auth/bootstrap';
 import { validateInternalMutationRequest } from '@/services/auth/apiGuard';
 

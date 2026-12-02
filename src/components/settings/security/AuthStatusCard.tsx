@@ -35,7 +35,7 @@ export default function AuthStatusCard({ status, onRequestDisable }: Props) {
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
                   status.authEnabled
                     ? 'bg-emerald-950/70 border-emerald-700/70 text-emerald-300'
-                    : 'bg-zinc-900 border-gunmetal-border text-gunmetal-muted'
+                    : 'bg-gunmetal-canvas border-gunmetal-border text-gunmetal-muted'
                 }`}
               >
                 {status.authEnabled ? 'Enabled (Locked)' : 'Disabled (Unlocked)'}

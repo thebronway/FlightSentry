@@ -1,24 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-02*  
-*Current Version: v1.0.13*
+*Current Version: v1.0.14*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.14: Modal Shell Unification & `DESIGN_GUIDE.md` Strict Compliance
-- **Migrate Remaining Settings, Email Queue & Onboarding Modals to `<ModalShell>`**
-  - *Problem:* While core flight modals now use the shared portaled `ModalShell`, `EmailQueueModal`, `EmailQueueEditModal`, `ImapAccountModal`, `DataSourceLogsModal`, `ScheduledTasksModal`, `CreateApiKeyModal`, `DisableAuthModal`, `CurrencyWarningModal`, and `PastFlightsRetentionCard`'s confirmation dialog still duplicate legacy `SettingsModalPortal` + `!mt-0` backdrop markup, and `OnboardingModal` renders inline without a `document.body` portal.
-  - *Proposed Solution:* Migrate all remaining Tier 1, Tier 2, and Tier 3 modals (including `OnboardingModal`) onto `src/components/common/ModalShell.tsx` with proper `z-50` / `z-[60]` nested layering, retiring `SettingsModalPortal.tsx` and all `!mt-0` CSS overrides.
-- **Mobile `44px` Touch-Target Floor Across Remaining Modal & Card Controls**
-  - *Problem:* Several controls still fall below the `44px` mobile (`< 640px`) minimum height defined in `DESIGN_GUIDE.md` Section 6: `RouteSection.tsx` uses `h-10` (`40px`) on Departure Date, Origin, and Destination inputs; `AlertThresholdsCard.tsx` and `PricingAndAlertsSection.tsx` use `min-h-[30px]` / `min-h-[32px]` on `$`/`%` unit toggle buttons; `TrackingModeSelector.tsx` and `ConvertFlightModal.tsx` use `min-h-[36px]` on Cash/Points toggles and currency selects; and `AirlineTagInput.tsx` uses `min-h-[42px]` with micro remove buttons.
-  - *Proposed Solution:* Standardize these inputs, segmented toggles, and selects to `min-h-[44px] sm:min-h-[38px]` (or `min-h-[44px] sm:min-h-[32px]` for compact segmented pills) so every interactive control meets the `44px` mobile touch-target floor without inflating desktop density.
-- **Canonical Color Tokens & Single-Line Import Formatting**
-  - *Problem:* Eight form/modal files still use `placeholder-zinc-500`, `AuthStatusCard.tsx` uses `bg-zinc-900`, `RawPayloadViewer.tsx` uses raw hex `bg-[#0a0a0c]`, and roughly two dozen TypeScript/React files still use vertically stacked multi-line `import { ... }` blocks (plus a mid-file import in `SystemTimezoneCard.tsx`) instead of `DESIGN_GUIDE.md` Section 7's single-line import convention.
-  - *Proposed Solution:* Replace remaining `zinc-*` and `#0a0a0c` classes with canonical `placeholder-slate-500` and `bg-gunmetal-*` tokens (tightening `DESIGN_GUIDE.md` Section 2.2 to `placeholder-slate-500`), and collapse remaining multi-line named imports to single-line statements at the top of each module.
-- While updating the design guide, lets also update the fact that toasts are now used everywhere? hopefully. I think most other type of things were removed. 
 
 ### Release v1.0.15: In-App Workflow Guide (`/guide`) & Help / FAQ Center (`/help`)
 - **In-App Workflow & Feature Guide (`/guide`)**

@@ -2,12 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import { X, Globe } from 'lucide-react';
-import {
-  getAirlineTheme,
-  AIRLINE_ALLIANCES,
-  AirlineAllianceKey,
-  resolveAllianceKey,
-} from '@/utils/airlineThemes';
+import { getAirlineTheme, AIRLINE_ALLIANCES, AirlineAllianceKey, resolveAllianceKey } from '@/utils/airlineThemes';
 import { normalizeAirlineCode, isValidAirlineCode } from '@/utils/airline';
 import Tooltip from './Tooltip';
 
@@ -202,7 +197,7 @@ export default function AirlineTagInput({
     <div className="space-y-1.5">
       <div
         onClick={() => inputRef.current?.focus()}
-        className={`min-h-[42px] px-2.5 py-1.5 rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus-within:border-slate-500 flex flex-wrap items-center gap-1.5 cursor-text transition-colors ${
+        className={`min-h-[44px] sm:min-h-[42px] px-2.5 py-1.5 rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus-within:border-slate-500 flex flex-wrap items-center gap-1.5 cursor-text transition-colors ${
           disabled ? 'opacity-50 cursor-not-allowed' : ''
         } ${className}`}
       >
@@ -236,7 +231,7 @@ export default function AirlineTagInput({
                       e.stopPropagation();
                       removeTag(idx);
                     }}
-                    className="p-0.5 text-sky-300 hover:text-white hover:bg-sky-900/70 rounded transition-colors"
+                    className="min-h-[32px] min-w-[32px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1 sm:p-0.5 text-sky-300 hover:text-white hover:bg-sky-900/70 rounded transition-colors"
                     title={`Remove ${alliance.name}`}
                   >
                     <X className="w-3 h-3" />
@@ -267,7 +262,7 @@ export default function AirlineTagInput({
                   e.stopPropagation();
                   removeTag(idx);
                 }}
-                className="p-0.5 text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas rounded transition-colors"
+                className="min-h-[32px] min-w-[32px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center p-1 sm:p-0.5 text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas rounded transition-colors"
                 title={`Remove ${code}`}
               >
                 <X className="w-3 h-3" />
@@ -331,7 +326,7 @@ export default function AirlineTagInput({
                       onChange([...tags, key].join(', '));
                     }
                   }}
-                  className={`text-[10px] font-semibold px-2 py-0.5 rounded border transition-colors flex items-center gap-1 cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-[28px] text-xs sm:text-[10px] font-semibold px-2.5 sm:px-2 py-1.5 sm:py-0.5 rounded border transition-colors flex items-center gap-1 cursor-pointer ${
                     isSelected
                       ? 'bg-sky-950/60 text-sky-300 border-sky-600 shadow-sm'
                       : 'bg-gunmetal-canvas text-slate-300 border-gunmetal-border hover:border-slate-500 hover:text-white'
