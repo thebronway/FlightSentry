@@ -1,6 +1,6 @@
 # FlightSentry Roadmap
 
-*Last updated: 2026-12-01*  
+*Last updated: 2026-12-02*  
 *Current Version: v1.0.11*
 
 ## Overview
@@ -8,19 +8,24 @@ This document tracks planned security hardening, stability fixes, component dedu
 
 ## Release Roadmap
 
-### Release v1.0.12: Production Prep
+### Release v1.0.12: Onboarding UX, Context-Aware Wizard Navigation & Provider Key Verification
 - **Feature-Focused Onboarding Splash Page**
   - *Problem:* The current onboarding welcome screen focuses too heavily on listing the settings tabs users are about to configure rather than explaining what FlightSentry actually does and how the core workflow operates.
-  - *Proposed Solution:* Redesign the onboarding splash page to walk new users through FlightSentry's core value and lifecycle—tracking routes or specific flights, converting watched flights to booked, catching post-purchase rebooking savings, and importing confirmations via email. Keep the setup preview brief, simply noting that the following steps will walk through key settings (data sources, scheduling, alerts, and optional integrations) to get the most out of the app.
+  - *Proposed Solution:* Redesign the onboarding splash page (`WelcomeStep.tsx`) to walk new users through FlightSentry's core value and lifecycle—tracking routes or specific flights, converting watched flights to booked, catching post-purchase rebooking savings, and importing confirmations via email. Keep the setup preview brief, simply noting that the following steps will walk through key settings (data sources, scheduling, alerts, and optional integrations) to get the most out of the app.
+- **In-Place Onboarding Launch & Context-Aware Exit / Navigation (`Settings` vs. `Dashboard`)**
+  - *Problem:* Clicking **Launch Setup Wizard** in **Settings → General** currently navigates to `/dashboard/onboarding`, forcing Next.js to unmount the Settings layout and visibly flash the Dashboard in the background before `OnboardingModal` appears. Additionally, first-run instances visiting `/dashboard` wait for a client-side `useEffect` before redirecting to `/dashboard/onboarding`, and closing the modal always routes to `/dashboard` regardless of where the user opened it.
+  - *Proposed Solution:* Allow `OnboardingModal` to open directly in-place over `SettingsForm` using its already-preloaded settings, scraper health, IMAP, and security state with zero background route swap, and make exit controls context-aware:
+    - When opened from **Settings**: clicking `X` or **Back to Settings** closes the modal in place and stays on `/settings/*` (syncing any auto-saved edits), clicking a step's `Settings → ...` header link switches directly to that Settings tab and closes the modal, and clicking **Finish & Open Dashboard** on the final step navigates to `/dashboard`.
+    - When opened from **Dashboard** (or first-run boot): perform the `onboardingCompleted === 0` redirect server-side in `dashboard/layout.tsx` to eliminate first-run flash, keep `X` and **Set up in Settings later** exiting cleanly to `/dashboard` (with **Set up in Settings later** navigating to `/settings/general` if desired or dismissing to `/dashboard`), and have **Finish & Open Dashboard** close onto `/dashboard`.
 - **Zero-Quota Data Source Connection & API Key Testing**
-  - *Problem:* Users currently have no way to verify that their SerpAPI or SearchApi.io API keys are valid without running a live flight search and burning a query credit. Additionally, the OpenFareScraper "Test & Refresh" button inside the onboarding modal does not respond when clicked.
-  - *Proposed Solution:* Add a zero-quota "Test" action to SerpAPI and SearchApi.io in both **Settings → Data Sources** and the **Onboarding** wizard, modeled after the existing notification webhook test flow—providing a dedicated inline Test button with immediate pass/fail status feedback on the card using each provider's free account-info endpoint (without consuming search quota). Fix the OpenFareScraper "Test & Refresh" action in the onboarding modal so all three providers share a consistent, reliable connection-testing experience during initial setup and in Settings. And for onbaording, use the same vetify and add like email.
+  - *Problem:* Users currently have no way to verify that their SerpAPI or SearchApi.io API keys are valid without running a live flight search and burning a query credit. Additionally, the OpenFareScraper "Test & Refresh" button inside the onboarding modal does not respond reliably when clicked before blur/save.
+  - *Proposed Solution:* Add a zero-quota connection test endpoint and inline **Test** / **Verify** action for SerpAPI and SearchApi.io in both **Settings → Data Sources** and the **Onboarding** wizard using each provider's free account-info endpoint (verifying key validity and remaining account searches without consuming search quota), modeled after the notification webhook and IMAP verify flows. Fix the OpenFareScraper "Test & Refresh" action inside Onboarding so all three providers share a consistent, responsive verify-and-save experience in both Onboarding and Settings.
 - **Eliminate API Key Masking Flicker**
-  - *Problem:* When entering or editing API keys in Onboarding and **Settings → Data Sources**, the input immediately swaps the entered key for a fixed-length placeholder of masked dots on save/blur, causing a jarring visual length flicker.
-  - *Proposed Solution:* Stabilize the API key input state so that saved keys display a consistent masked indicator without visibly jumping between the real key length and placeholder dots during typing, saving, or re-rendering.
+  - *Problem:* When entering or editing API keys in Onboarding and **Settings → Data Sources**, the input immediately swaps the entered key for a fixed-length placeholder of masked dots on save/blur, causing a jarring visual length jump.
+  - *Proposed Solution:* Stabilize masked secret input state across provider and credential cards so saved keys display a consistent masked state without visibly jumping between the raw key length and placeholder dots during typing, blur-saving, or parent re-renders.
 - **Require Starting Points Rate for Manual / Points Watched Flights**
   - *Problem:* When creating a watched flight in Points / Miles mode, the "Baseline / Starting Points Rate" field is currently optional, allowing flights to be created with a `0 pts` baseline and no usable benchmark for tracking price changes.
-  - *Proposed Solution:* Make the "Baseline / Starting Points Rate" field required when watching a points/miles flight—matching the existing requirement for manual cash watches—so every tracked points flight starts with a valid benchmark.
+  - *Proposed Solution:* Make "Baseline / Starting Points Rate" required (`> 0`) in both client validation (`FlightModal` / `PricingAndAlertsSection`) and server validation (`createFlight` / Zod schemas) when watching a points/miles flight—matching manual cash watches so every tracked points flight starts with a valid benchmark.
 
 ### Release v1.0.13: Read-Path Purity, Status Consistency & Dead Code Cleanup
 - **Eliminate Database Writes Inside Read-Only `GET` Routes & SSR Preloads**
@@ -34,7 +39,7 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Proposed Solution:* Map all four `EmailParserSource` values (`schema_org`, `schema_org_microdata`, `ics`, `heuristic`) to accurate display labels in `EmailQueueItemCard.tsx`, matching `ParsedEmailPreview.tsx`.
 - **Remove Remaining Unused Imports, Dead Helpers & Stale Props**
   - *Problem:* Several unused imports and orphaned helpers remain across the codebase: `isValidAirlineCode` and `normalizeAirlineCode` in `DashboardClient.tsx`, `parseHistoryItineraries` in `corridorCalculator.ts`, unused `getNextMonthString()` and `getNextMonthResetDate()` in `date.ts`, unused `getEffectiveFlightLegs()` in `flightLegs.ts`, unused `resetApiUsage()` in `db/settings.ts`, and the unused `onClearLayovers` prop on `ConnectingLegsSection.tsx`.
-  - *Proposed Solution:* Delete these unused imports, dead exported functions, and unreferenced component props, and fix the `"active devleopment"` typo in `README.md` along with the duplicate `v1.0.12` heading in `ROADMAP.md`.
+  - *Proposed Solution:* Delete these unused imports, dead exported functions, and unreferenced component props, and fix the `"active devleopment"` typo in `README.md`.
 
 ### Release v1.0.14: Modal Shell Unification & `DESIGN_GUIDE.md` Strict Compliance
 - **Migrate Remaining Settings, Email Queue & Onboarding Modals to `<ModalShell>`**
@@ -62,26 +67,30 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* Users need intuitive, uncluttered entry points to `/guide`, `/help`, `/api-docs`, and the external documentation site from both desktop and mobile viewports without crowding the primary `Navbar`.
   - *Proposed Solution:* Add clean navigation entry points in the `Navbar` / `Footer` (and contextual "Learn more" links from Onboarding, Settings, and `/api-docs`) connecting `/guide` and `/help` to each other and to the external FlightSentry & OpenFareScraper documentation site via a centralized docs URL constant.
 
-### Release v1.0.16: Production Prep
-- **Single-Container Consolidation & Entrypoint**
-  - Combine `web` and `worker` into one container via a startup entrypoint script (`ENTRYPOINT` / `CMD` baked into `Dockerfile` so `docker run`, Unraid, and Portainer work out of the box) with automatic worker restart on unexpected exit, compiling the worker cleanly during build so `devDependencies` (`tsx`) are not required in the runtime image.
-  - Respect dynamic `PORT` environment variables.
-- **Graceful Shutdown & SQLite Integrity**
-  - Handle `SIGTERM` and `SIGINT` across the entrypoint and `src/services/background.ts` to stop active loops/cron jobs, run `PRAGMA wal_checkpoint(TRUNCATE)`, and close SQLite cleanly without orphaned `-wal`/`-shm` files.
-- **Healthcheck & Multi-Stage Non-Root Image**
-  - Add an unauthenticated `GET /api/health` endpoint verifying SQLite read/write readiness and wire it to a `Dockerfile` `HEALTHCHECK`.
-  - Refactor `Dockerfile` to a multi-stage build that strips build toolchains (`python3`, `make`, `g++`, `sqlite-dev`) and `devDependencies` from the final runtime image and drops privileges from `root` to `node` after initializing `/app/data`.
-- **`/app/data` Permissions & Environment Config**
-  - Exclude placeholder `.gitkeep` files from the container image and ensure `/app/data` initializes with writable permissions on first boot using the centralized `DATABASE_PATH` / `DATA_DIR` helper.
-  - Update `docker-compose.yml` to a standard single-service example (`thebronway/flightsentry:latest`, `./data:/app/data`, port `4000:4000`).
-  - Update `.env.example` to document optional self-hosted overrides (`PORT`, `TZ`, `DATABASE_PATH`, `TRUST_PROXY`, `ENCRYPTION_SECRET`, `AUTH_SESSION_SECRET`, `AUTH_USERNAME`, `AUTH_PASSWORD`).
+### Release v1.0.16: Single-Container Production Packaging, Non-Root Hardening & Graceful Shutdown
+- **Single-Container Consolidation & Compiled Worker Entrypoint**
+  - *Problem:* `docker-compose.yml` currently requires running two separate containers (`flightsentry_web` and `flightsentry_worker`) sharing a volume, and `"worker": "tsx src/services/background.ts"` relies on `tsx` from `devDependencies` at runtime.
+  - *Proposed Solution:* Bundle/compile `src/services/background.ts` into a standalone production JS bundle during the Docker build stage (removing runtime dependence on `tsx` and `devDependencies`), and add a lightweight supervisor entrypoint script (`docker-entrypoint.sh`) baked into `Dockerfile` (`ENTRYPOINT` / `CMD`) that launches both Next.js standalone server (`HOSTNAME=0.0.0.0`, respecting dynamic `PORT`) and the background worker inside a single container—with automatic worker restart on unexpected exit—so `docker run`, Unraid, Portainer, and Compose work out of the box.
+- **Graceful Shutdown & SQLite WAL Integrity**
+  - *Problem:* Stopping or restarting the container abruptly terminates `background.ts` mid-iteration without stopping `node-cron` / `setInterval` timers, releasing active check/scan leases, or checkpointing SQLite's Write-Ahead Log (`-wal` / `-shm`).
+  - *Proposed Solution:* Trap `SIGTERM` and `SIGINT` in both the container entrypoint and `src/services/background.ts` (as well as Next.js shutdown hooks) to halt the worker loop after the current step, clear scheduled intervals/crons, run `PRAGMA wal_checkpoint(TRUNCATE)`, and close the `better-sqlite3` connection cleanly.
+- **Unauthenticated Healthcheck & Multi-Stage Non-Root Docker Image**
+  - *Problem:* The current single-stage `Dockerfile` ships `python3`, `make`, `g++`, `sqlite-dev`, full `node_modules` (`devDependencies`), and source files in the final image, runs processes as `root` (UID `0`), and has no container `HEALTHCHECK`.
+  - *Proposed Solution:* Add a lightweight unauthenticated `GET /api/health` endpoint (verifying SQLite read readiness and returning `{ status: "ok", version }` without leaking sensitive telemetry) wired to a `Dockerfile` `HEALTHCHECK`. Refactor `Dockerfile` into a multi-stage `node:20-alpine` build (`deps` → `builder` → minimal `runner` with `tzdata` and `su-exec`), bake `ENV NODE_ENV=production` and `ENV PORT=4000` directly into the runtime image, initialize `/app/data` ownership on startup, and drop privileges to the non-root `node` user.
+- **Environment Variable Hygiene & Single-Service `docker-compose.yml`**
+  - *Problem:* Having `NODE_ENV=production` inside `.env` interferes with local `npm run dev` workflows, `.dockerignore` copies placeholder `data/.gitkeep` behavior inconsistently if mounted, and `.env.example` does not yet document all production overrides.
+  - *Proposed Solution:* Move `NODE_ENV=production` strictly into `Dockerfile` (removing it from `.env` and `.env.example`), exclude `data/` and `config/` contents cleanly in `.dockerignore` while ensuring `dataDir.ts` / entrypoint creates `/app/data` with writable permissions on first boot, simplify `docker-compose.yml` to a clean single-service definition (`thebronway/flightsentry:latest`, port `4000:4000`, `./data:/app/data`), and document all optional overrides in `.env.example` (`TZ`, `PORT`, `DATA_DIR`, `DATABASE_PATH`, `TRUST_PROXY`, `API_RATE_LIMIT_PER_MIN`, `ENCRYPTION_SECRET`, `AUTH_SESSION_SECRET`, `AUTH_USERNAME`, `AUTH_PASSWORD`, and commented-out dev-only `ENABLE_API_TESTER`).
 
-### Release v1.0.17: Multi-Architecture Docker Builds & Core Regression Tests
-- **Automated Multi-Arch CI/CD (`linux/amd64` & `linux/arm64`)**
-  - Add a GitHub Actions workflow using `docker/setup-qemu-action`, `docker/setup-buildx-action`, and `docker/build-push-action` to build and push multi-architecture images (`linux/amd64`, `linux/arm64`) to Docker Hub (`thebronway/flightsentry`) on version tags.
-  - Validate native `better-sqlite3` compilation and startup health checks on ARM64 (Raspberry Pi / ARM servers).
-- **Automated Core Unit Test Suite**
-  - Add lightweight unit tests (`node:test` or `vitest`) covering deterministic high-risk logic: 3-tier Email Scanner parsing, `evaluatePrice` threshold math, `calculateNextCheck` timezone scheduling, `googleFlightsUrl` encoding, and Zod validation schemas.
+### Release v1.0.17: Multi-Architecture CI/CD & Core Regression Test Suite
+- **Automated Multi-Architecture Docker Hub Publishing (`linux/amd64` & `linux/arm64`)**
+  - *Problem:* FlightSentry does not yet have an automated release pipeline building and verifying native `better-sqlite3` Alpine bindings across both `x86_64` homelab servers and `ARM64` hardware (Raspberry Pi, Apple Silicon, Oracle/AWS Graviton).
+  - *Proposed Solution:* Add a GitHub Actions release workflow (`.github/workflows/docker-publish.yml`) triggered on `v*.*.*` tags (and manual `workflow_dispatch`) using `docker/setup-qemu-action`, `docker/setup-buildx-action`, and `docker/build-push-action` with GitHub Actions layer caching to build and push multi-arch manifests (`linux/amd64`, `linux/arm64`) to `thebronway/flightsentry` (`:<version>` and `:latest`), alongside a smoke-test job that boots the built container and verifies `GET /api/health` returns HTTP `200`.
+- **Automated Core Unit & Regression Test Suite**
+  - *Problem:* `package.json` currently has zero automated tests, leaving high-complexity deterministic logic—such as 3-tier Email Scanner extraction, price alert threshold math, timezone-aware cadence scheduling, SSRF host filtering, and Zod validation—vulnerable to silent regressions on future edits.
+  - *Proposed Solution:* Add a fast, zero-external-network test suite (`vitest` or Node's built-in `node:test` runner via `npm test`) and wire it as a required check in CI before Docker images publish, covering:
+    - *Email Scanner Parsers:* Schema.org JSON-LD/Microdata, `.ics`, and DOM-segmented heuristic parsing (including 6-field completeness gates, PNR stopword rejection, points/taxes extraction, and rebook/schedule-change correlation).
+    - *Pricing, Quotas & Scheduling:* `evaluatePrice` drop/surge threshold resolution, `calculateNextCheck` proximity windows and timezone/DST anchoring, `calculateNextResetDate` month-end clamping, and `itineraryMatcher` multi-leg/route filtering.
+    - *Security & Validation:* `ssrfValidation` loopback/cloud-metadata IPv4/IPv6 blocking, `googleFlightsUrl` `tfs`/`tfu` encoding, `crypto` round-trip AES-256-GCM encryption/masking, and flight/settings Zod schemas.
 
 ### Release v1.0.18
 - Look for hacks
