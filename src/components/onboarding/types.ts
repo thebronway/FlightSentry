@@ -34,7 +34,7 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
     title: 'Welcome to FlightSentry',
     shortTitle: 'Welcome',
     subtitle:
-      'A quick guided tour through every FlightSentry setting. Configure what you want now, or skip any section to set up in Settings later.',
+      'Your self-hosted flight price tracker for watching fares before you book and catching rebooking savings after you buy.',
   },
   {
     id: 'general',

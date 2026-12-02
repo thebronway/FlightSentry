@@ -19,6 +19,11 @@ export const testScraperSchema = z.object({
   openfareScraperApiKey: scraperApiKeySchema,
 });
 
+export const testProviderKeySchema = z.object({
+  provider: z.enum(['serpapi', 'searchapi']),
+  apiKey: z.string().trim().max(512).optional().nullable().or(z.literal('')),
+});
+
 export const testNotificationSchema = z.object({
   channel: z.enum(['discord', 'slack', 'generic', 'smtp']),
   discordWebhookUrl: discordWebhookUrlSchema,

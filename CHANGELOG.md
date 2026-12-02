@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-01*  
-*Current Version: v1.0.11*
+*Last updated: 2026-12-02*  
+*Current Version: v1.0.12*
 
 ## Changelog
+
+### Release v1.0.12
+- Redesigned the onboarding splash screen (`WelcomeStep.tsx`) around FlightSentry's core workflow (watching routes/flights, converting to booked, catching rebooking savings, and email imports) with notification channel highlights.
+- Launched `OnboardingModal` in-place over `SettingsForm` with context-aware exit and tab navigation (`Back to Settings` vs. `Set up in Settings later`) and moved first-run `/dashboard` onboarding redirects server-side into `dashboard/page.tsx`.
+- Added zero-quota API key verification (`POST /api/settings/test-provider`) for SerpAPI and SearchApi.io, separated OpenFareScraper **Test** from telemetry **Refresh**, and standardized floating toast notifications across Settings and Onboarding.
+- Added `MaskedSecretInput` to eliminate API key and webhook masking flicker and provide explicit clear (`X`) buttons for saved secrets.
+- Required a starting baseline (`> 0`) for watched Points/Miles and Manual flights across client validation, Zod schemas, and `createFlight`.
 
 ### Release v1.0.11
 - Replaced legacy `ALTER TABLE` migrations and duplicate `ensure*Table()` helpers with a greenfield `src/db/schema.ts`, single-entry `initDb()` seeding in `src/db/index.ts`, and centralized `/app/data` / `DATABASE_PATH` resolution in `src/utils/dataDir.ts`.

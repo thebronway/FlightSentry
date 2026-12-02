@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Clock, SlidersHorizontal, ExternalLink, Plane } from 'lucide-react';
 import { AuthStatusResponse, Settings } from '@/types';
+import { SettingsTabId } from '@/components/settings/settingsTabs';
 import { evaluateOnboardingSummary } from '../types';
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
   initialAuthStatus?: AuthStatusResponse | null;
   initialImapCount?: number;
   onFinish: () => Promise<void> | void;
+  onNavigateToSettingsTab?: (tab: SettingsTabId) => void;
 }
 
 export default function CompletionStep({
@@ -18,6 +20,7 @@ export default function CompletionStep({
   initialAuthStatus = null,
   initialImapCount,
   onFinish,
+  onNavigateToSettingsTab,
 }: Props) {
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(initialAuthStatus);
   const [imapCount, setImapCount] = useState(initialImapCount ?? 0);
@@ -80,15 +83,27 @@ export default function CompletionStep({
               </div>
             </div>
 
-            <Link
-              href={`/settings/${item.settingsTab}`}
-              onClick={() => void onFinish()}
-              className="flex-shrink-0 px-2.5 py-1 rounded-md bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1 transition-colors"
-            >
-              <SlidersHorizontal className="w-3 h-3 text-sky-400" />
-              <span>Edit</span>
-              <ExternalLink className="w-2.5 h-2.5 opacity-75" />
-            </Link>
+            {onNavigateToSettingsTab ? (
+              <button
+                type="button"
+                onClick={() => onNavigateToSettingsTab(item.settingsTab)}
+                className="flex-shrink-0 px-2.5 py-1 rounded-md bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3 h-3 text-sky-400" />
+                <span>Edit</span>
+                <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+              </button>
+            ) : (
+              <Link
+                href={`/settings/${item.settingsTab}`}
+                onClick={() => void onFinish()}
+                className="flex-shrink-0 px-2.5 py-1 rounded-md bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1 transition-colors"
+              >
+                <SlidersHorizontal className="w-3 h-3 text-sky-400" />
+                <span>Edit</span>
+                <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+              </Link>
+            )}
           </div>
         ))}
       </div>

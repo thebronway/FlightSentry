@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronUp, ChevronDown, FileText, Plus, ExternalLink } from 'lucide-react';
+import { ChevronUp, ChevronDown, FileText, Plus, ExternalLink, RefreshCw } from 'lucide-react';
 import { calculateNextResetDate, formatOrdinalDay } from '@/utils/date';
 import { getQuotaThresholdLevel } from '@/components/quotaRibbon/types';
 import SettingsSelect from '../shared/SettingsSelect';
+import MaskedSecretInput from '../shared/MaskedSecretInput';
 
 export type MeteredProviderKey = 'serpapi' | 'searchapi';
 export type QuotaResetMode = 'monthly' | 'one-time';
@@ -29,6 +30,7 @@ interface Props {
   onOpenLogs?: () => void;
   onApiKeyChange: (val: string) => void;
   onApiKeyBlur: (val: string) => void;
+  onApiKeyClear?: () => void;
   onQuotaModeChange: (mode: QuotaResetMode) => void;
   onQuotaChange: (val: number) => void;
   onQuotaBlur: (val: number) => void;
@@ -38,6 +40,7 @@ interface Props {
     mode: 'increment' | 'set',
     value: number
   ) => Promise<void>;
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
 export default function MeteredProviderCard({
@@ -60,15 +63,48 @@ export default function MeteredProviderCard({
   onOpenLogs,
   onApiKeyChange,
   onApiKeyBlur,
+  onApiKeyClear,
   onQuotaModeChange,
   onQuotaChange,
   onQuotaBlur,
   onResetDayChange,
   onAdjustUsage,
+  onNotify,
 }: Props) {
   const isOneTime = quotaMode === 'one-time';
   const [usageDraft, setUsageDraft] = useState<string | null>(null);
   const [isAdjusting, setIsAdjusting] = useState(false);
+  const [testingKey, setTestingKey] = useState(false);
+
+  const handleTestKey = async () => {
+    if (testingKey || (!apiKey.trim() && !hasApiKey)) return;
+    setTestingKey(true);
+    const startedAt = Date.now();
+    try {
+      const res = await fetch('/api/settings/test-provider', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: providerKey,
+          ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        onNotify?.(data.message || `${providerName} API key verified`, 'success');
+      } else {
+        onNotify?.(data.error || `Verification failed (HTTP ${res.status})`, 'error');
+      }
+    } catch (err: any) {
+      onNotify?.(err?.message || `Network error verifying ${providerName} key`, 'error');
+    } finally {
+      const remaining = 400 - (Date.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise(resolve => setTimeout(resolve, remaining));
+      }
+      setTestingKey(false);
+    }
+  };
 
   const remainingCount = monthlyQuota > 0 ? Math.max(0, monthlyQuota - usedCount) : null;
   const isExhausted = monthlyQuota > 0 && usedCount >= monthlyQuota;
@@ -164,6 +200,16 @@ export default function MeteredProviderCard({
             <span>Get API Key</span>
             <ExternalLink className="w-3 h-3" />
           </a>
+          <button
+            type="button"
+            onClick={() => void handleTestKey()}
+            disabled={testingKey || (!apiKey.trim() && !hasApiKey)}
+            title={`Verify ${providerName} API key without using search quota`}
+            className="min-h-[44px] sm:min-h-[34px] flex items-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1 text-xs font-semibold bg-gunmetal-canvas border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border rounded-md shadow-sm transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${testingKey ? 'animate-spin' : ''}`} />
+            <span>Test</span>
+          </button>
           {onOpenLogs && (
             <button
               type="button"
@@ -206,17 +252,16 @@ export default function MeteredProviderCard({
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
               API Key
             </label>
-            <input
+            <MaskedSecretInput
               type="password"
               disabled={!isEnabled}
               value={apiKey}
-              onChange={e => onApiKeyChange(e.target.value)}
-              onBlur={e => onApiKeyBlur(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') e.currentTarget.blur();
-              }}
-              placeholder={hasApiKey ? '••••••••••••' : 'Enter API Key'}
-              className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 disabled:opacity-50 text-sm"
+              hasSavedValue={hasApiKey}
+              placeholder="Enter API Key"
+              clearLabel={`Clear ${providerName} API key`}
+              onChange={onApiKeyChange}
+              onCommit={onApiKeyBlur}
+              onClear={() => onApiKeyClear?.()}
             />
             <span className="text-[11px] text-gunmetal-muted block mt-1">
               {providerKey === 'serpapi'

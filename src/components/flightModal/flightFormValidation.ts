@@ -85,6 +85,14 @@ export function validateFlightForm(params: {
     if (!hasLayoverLegs && !formData.origin.trim() && !detectedRoute?.origin) {
       return 'Origin airport is required. Please check "Specify Route Details" or ensure carrier and flight number are valid.';
     }
+    if (isPointsFlight || formData.isManual) {
+      const parsedBaseline = parseFloat(formData.baselinePrice);
+      if (!formData.baselinePrice.trim() || Number.isNaN(parsedBaseline) || parsedBaseline <= 0) {
+        return isPointsFlight
+          ? 'Please enter a starting points rate greater than 0.'
+          : 'Please enter an initial baseline fare greater than 0.';
+      }
+    }
   } else if (formData.trackingType === 'flight_booked') {
     if (!hasLayoverLegs) {
       if (!resolvedPrimaryAirline || !formData.flightNumber.trim()) {

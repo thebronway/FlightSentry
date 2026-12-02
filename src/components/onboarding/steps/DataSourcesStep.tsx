@@ -19,6 +19,7 @@ const PROVIDER_NAMES: Record<ProviderKey, string> = {
 interface DataSourcesStepProps extends OnboardingStepProps {
   initialScraperHealth?: ScraperHealthResponse | null;
   onScraperHealthUpdated?: (health: ScraperHealthResponse | null) => void;
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
 export default function DataSourcesStep({
@@ -26,6 +27,7 @@ export default function DataSourcesStep({
   onChange,
   initialScraperHealth = null,
   onScraperHealthUpdated,
+  onNotify,
 }: DataSourcesStepProps) {
   const allKeys: ProviderKey[] = ['serpapi', 'searchapi', 'openfarescraper'];
   const providerOrder = (settings.dataSourceStrategy || 'serpapi,searchapi,openfarescraper')
@@ -85,6 +87,7 @@ export default function DataSourcesStep({
                 hasApiKey={Boolean(settings.hasOpenfareScraperApiKey)}
                 initialHealth={initialScraperHealth}
                 onHealthUpdated={onScraperHealthUpdated}
+                onNotify={onNotify}
                 onToggleEnabled={(checked) =>
                   onChange({ ...settings, openfareScraperEnabled: checked ? 1 : 0 })
                 }
@@ -96,6 +99,9 @@ export default function DataSourcesStep({
                 onUrlBlur={(val) => onChange({ ...settings, openfareScraperUrl: val })}
                 onApiKeyChange={(val) => onChange({ ...settings, openfareScraperApiKey: val })}
                 onApiKeyBlur={(val) => onChange({ ...settings, openfareScraperApiKey: val })}
+                onApiKeyClear={() =>
+                  onChange({ ...settings, openfareScraperApiKey: null, hasOpenfareScraperApiKey: false })
+                }
               />
             );
           }
@@ -125,6 +131,7 @@ export default function DataSourcesStep({
               }
               timezone={settings.timezone}
               usedCount={isSerp ? settings.serpApiUsed ?? 0 : settings.searchApiUsed ?? 0}
+              onNotify={onNotify}
               onToggleEnabled={(checked) =>
                 onChange(
                   isSerp
@@ -141,6 +148,13 @@ export default function DataSourcesStep({
               onApiKeyBlur={(val) =>
                 onChange(
                   isSerp ? { ...settings, serpApiKey: val } : { ...settings, searchApiKey: val }
+                )
+              }
+              onApiKeyClear={() =>
+                onChange(
+                  isSerp
+                    ? { ...settings, serpApiKey: null, hasSerpApiKey: false }
+                    : { ...settings, searchApiKey: null, hasSearchApiKey: false }
                 )
               }
               onQuotaModeChange={(mode) =>

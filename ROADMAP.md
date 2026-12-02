@@ -1,31 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-02*  
-*Current Version: v1.0.11*
+*Current Version: v1.0.12*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.12: Onboarding UX, Context-Aware Wizard Navigation & Provider Key Verification
-- **Feature-Focused Onboarding Splash Page**
-  - *Problem:* The current onboarding welcome screen focuses too heavily on listing the settings tabs users are about to configure rather than explaining what FlightSentry actually does and how the core workflow operates.
-  - *Proposed Solution:* Redesign the onboarding splash page (`WelcomeStep.tsx`) to walk new users through FlightSentry's core value and lifecycle—tracking routes or specific flights, converting watched flights to booked, catching post-purchase rebooking savings, and importing confirmations via email. Keep the setup preview brief, simply noting that the following steps will walk through key settings (data sources, scheduling, alerts, and optional integrations) to get the most out of the app.
-- **In-Place Onboarding Launch & Context-Aware Exit / Navigation (`Settings` vs. `Dashboard`)**
-  - *Problem:* Clicking **Launch Setup Wizard** in **Settings → General** currently navigates to `/dashboard/onboarding`, forcing Next.js to unmount the Settings layout and visibly flash the Dashboard in the background before `OnboardingModal` appears. Additionally, first-run instances visiting `/dashboard` wait for a client-side `useEffect` before redirecting to `/dashboard/onboarding`, and closing the modal always routes to `/dashboard` regardless of where the user opened it.
-  - *Proposed Solution:* Allow `OnboardingModal` to open directly in-place over `SettingsForm` using its already-preloaded settings, scraper health, IMAP, and security state with zero background route swap, and make exit controls context-aware:
-    - When opened from **Settings**: clicking `X` or **Back to Settings** closes the modal in place and stays on `/settings/*` (syncing any auto-saved edits), clicking a step's `Settings → ...` header link switches directly to that Settings tab and closes the modal, and clicking **Finish & Open Dashboard** on the final step navigates to `/dashboard`.
-    - When opened from **Dashboard** (or first-run boot): perform the `onboardingCompleted === 0` redirect server-side in `dashboard/layout.tsx` to eliminate first-run flash, keep `X` and **Set up in Settings later** exiting cleanly to `/dashboard` (with **Set up in Settings later** navigating to `/settings/general` if desired or dismissing to `/dashboard`), and have **Finish & Open Dashboard** close onto `/dashboard`.
-- **Zero-Quota Data Source Connection & API Key Testing**
-  - *Problem:* Users currently have no way to verify that their SerpAPI or SearchApi.io API keys are valid without running a live flight search and burning a query credit. Additionally, the OpenFareScraper "Test & Refresh" button inside the onboarding modal does not respond reliably when clicked before blur/save.
-  - *Proposed Solution:* Add a zero-quota connection test endpoint and inline **Test** / **Verify** action for SerpAPI and SearchApi.io in both **Settings → Data Sources** and the **Onboarding** wizard using each provider's free account-info endpoint (verifying key validity and remaining account searches without consuming search quota), modeled after the notification webhook and IMAP verify flows. Fix the OpenFareScraper "Test & Refresh" action inside Onboarding so all three providers share a consistent, responsive verify-and-save experience in both Onboarding and Settings.
-- **Eliminate API Key Masking Flicker**
-  - *Problem:* When entering or editing API keys in Onboarding and **Settings → Data Sources**, the input immediately swaps the entered key for a fixed-length placeholder of masked dots on save/blur, causing a jarring visual length jump.
-  - *Proposed Solution:* Stabilize masked secret input state across provider and credential cards so saved keys display a consistent masked state without visibly jumping between the raw key length and placeholder dots during typing, blur-saving, or parent re-renders.
-- **Require Starting Points Rate for Manual / Points Watched Flights**
-  - *Problem:* When creating a watched flight in Points / Miles mode, the "Baseline / Starting Points Rate" field is currently optional, allowing flights to be created with a `0 pts` baseline and no usable benchmark for tracking price changes.
-  - *Proposed Solution:* Make "Baseline / Starting Points Rate" required (`> 0`) in both client validation (`FlightModal` / `PricingAndAlertsSection`) and server validation (`createFlight` / Zod schemas) when watching a points/miles flight—matching manual cash watches so every tracked points flight starts with a valid benchmark.
 
 ### Release v1.0.13: Read-Path Purity, Status Consistency & Dead Code Cleanup
 - **Eliminate Database Writes Inside Read-Only `GET` Routes & SSR Preloads**
@@ -85,6 +66,9 @@ This document tracks planned security hardening, stability fixes, component dedu
 - **Automated Multi-Architecture Docker Hub Publishing (`linux/amd64` & `linux/arm64`)**
   - *Problem:* FlightSentry does not yet have an automated release pipeline building and verifying native `better-sqlite3` Alpine bindings across both `x86_64` homelab servers and `ARM64` hardware (Raspberry Pi, Apple Silicon, Oracle/AWS Graviton).
   - *Proposed Solution:* Add a GitHub Actions release workflow (`.github/workflows/docker-publish.yml`) triggered on `v*.*.*` tags (and manual `workflow_dispatch`) using `docker/setup-qemu-action`, `docker/setup-buildx-action`, and `docker/build-push-action` with GitHub Actions layer caching to build and push multi-arch manifests (`linux/amd64`, `linux/arm64`) to `thebronway/flightsentry` (`:<version>` and `:latest`), alongside a smoke-test job that boots the built container and verifies `GET /api/health` returns HTTP `200`.
+- **Synchronize `docs/openapi.json` Generation Ahead of Version Tags**
+  - *Problem:* `.github/workflows/export-openapi.yml` regenerates and commits `docs/openapi.json` on `main` *after* a push, leaving every `vX.Y.Z` Git tag one commit behind `main` with the previous release's version number (and any last-minute `/api/v1/*` schema changes) stale inside that tag's `docs/openapi.json` snapshot.
+  - *Proposed Solution:* Wire `npm run openapi:export` into the version-bump lifecycle (`package.json` `"version"` script and release workflow) so `docs/openapi.json` is updated and staged *before* the release commit and Git tag are created—turning `export-openapi.yml` into a zero-diff no-op on tagged releases while keeping it active on `main` as a fallback safety net.
 - **Automated Core Unit & Regression Test Suite**
   - *Problem:* `package.json` currently has zero automated tests, leaving high-complexity deterministic logic—such as 3-tier Email Scanner extraction, price alert threshold math, timezone-aware cadence scheduling, SSRF host filtering, and Zod validation—vulnerable to silent regressions on future edits.
   - *Proposed Solution:* Add a fast, zero-external-network test suite (`vitest` or Node's built-in `node:test` runner via `npm test`) and wire it as a required check in CI before Docker images publish, covering:

@@ -111,9 +111,9 @@ export default function NotificationsTab({
           <WebhookChannelCard
             title="Discord Webhook"
             inputLabel="Webhook URL"
-            placeholder={
-              settings.maskedDiscordWebhookUrl || 'https://discord.com/api/webhooks/...'
-            }
+            placeholder="https://discord.com/api/webhooks/..."
+            maskedUrl={settings.maskedDiscordWebhookUrl}
+            hasUrl={Boolean(settings.hasDiscordWebhookUrl)}
             enabled={settings.discordEnabled === 1}
             url={settings.discordWebhookUrl || ''}
             testing={testingChannel === 'discord'}
@@ -137,15 +137,25 @@ export default function NotificationsTab({
                 );
               }
             }}
+            onUrlClear={() => {
+              if (onAutoSave) {
+                onAutoSave(
+                  { ...settings, discordWebhookUrl: null },
+                  'discord',
+                  undefined,
+                  'Discord webhook URL cleared'
+                );
+              }
+            }}
             onTest={() => onTestChannel('discord')}
           />
 
           <WebhookChannelCard
             title="Slack Webhook"
             inputLabel="Webhook URL"
-            placeholder={
-              settings.maskedSlackWebhookUrl || 'https://hooks.slack.com/services/...'
-            }
+            placeholder="https://hooks.slack.com/services/..."
+            maskedUrl={settings.maskedSlackWebhookUrl}
+            hasUrl={Boolean(settings.hasSlackWebhookUrl)}
             enabled={settings.slackEnabled === 1}
             url={settings.slackWebhookUrl || ''}
             testing={testingChannel === 'slack'}
@@ -169,16 +179,25 @@ export default function NotificationsTab({
                 );
               }
             }}
+            onUrlClear={() => {
+              if (onAutoSave) {
+                onAutoSave(
+                  { ...settings, slackWebhookUrl: null },
+                  'slack',
+                  undefined,
+                  'Slack webhook URL cleared'
+                );
+              }
+            }}
             onTest={() => onTestChannel('slack')}
           />
 
           <WebhookChannelCard
             title="Generic Webhook (Custom / Apprise / Automation)"
             inputLabel="Webhook Endpoint URL"
-            placeholder={
-              settings.maskedGenericWebhookUrl ||
-              'https://webhook.site/... or https://apprise.local/notify/...'
-            }
+            placeholder="https://webhook.site/... or https://apprise.local/notify/..."
+            maskedUrl={settings.maskedGenericWebhookUrl}
+            hasUrl={Boolean(settings.hasGenericWebhookUrl)}
             enabled={settings.genericWebhookEnabled === 1}
             url={settings.genericWebhookUrl || ''}
             testing={testingChannel === 'generic'}
@@ -201,6 +220,16 @@ export default function NotificationsTab({
                   'generic',
                   undefined,
                   'Generic webhook URL saved'
+                );
+              }
+            }}
+            onUrlClear={() => {
+              if (onAutoSave) {
+                onAutoSave(
+                  { ...settings, genericWebhookUrl: null },
+                  'generic',
+                  undefined,
+                  'Generic webhook URL cleared'
                 );
               }
             }}
@@ -249,6 +278,16 @@ export default function NotificationsTab({
             }}
             onFieldBlur={toastMessage => {
               if (onAutoSave) onAutoSave(settings, 'smtp', undefined, toastMessage);
+            }}
+            onClearPass={() => {
+              if (onAutoSave) {
+                onAutoSave(
+                  { ...settings, smtpPass: null },
+                  'smtp',
+                  undefined,
+                  'SMTP password cleared'
+                );
+              }
             }}
             onTest={() => onTestChannel('smtp')}
           />

@@ -205,7 +205,11 @@ export default function PricingAndAlertsSection({
       {!isBooked && (
         <div className="bg-gunmetal-canvas/60 border border-gunmetal-border rounded-xl p-4 sm:p-5 space-y-3">
           <label className="text-xs font-semibold uppercase tracking-wider text-slate-300 block">
-            {isPoints ? 'Baseline / Starting Points Rate' : 'Initial Baseline Fare'}
+            {isPoints
+              ? 'Baseline / Starting Points Rate *'
+              : isManual
+              ? 'Initial Baseline Fare *'
+              : 'Initial Baseline Fare'}
           </label>
 
           {isPoints ? (
@@ -215,6 +219,7 @@ export default function PricingAndAlertsSection({
                   <Coins className="w-3.5 h-3.5" /> pts
                 </span>
                 <input
+                  required
                   type="number"
                   step="1"
                   min="1"

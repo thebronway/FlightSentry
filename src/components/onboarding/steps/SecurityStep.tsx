@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Fingerprint, KeyRound, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Fingerprint, KeyRound } from 'lucide-react';
 import { AuthStatusResponse } from '@/types';
 import SettingsCard from '@/components/settings/shared/SettingsCard';
 import AuthStatusCard from '@/components/settings/security/AuthStatusCard';
@@ -10,18 +10,16 @@ import CredentialsCard from '@/components/settings/security/CredentialsCard';
 interface SecurityStepProps {
   initialAuthStatus?: AuthStatusResponse | null;
   onAuthStatusChange?: (status: AuthStatusResponse | null) => void;
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
 export default function SecurityStep({
   initialAuthStatus = null,
   onAuthStatusChange,
+  onNotify,
 }: SecurityStepProps) {
   const [status, setStatus] = useState<AuthStatusResponse | null>(initialAuthStatus);
   const [loading, setLoading] = useState(!initialAuthStatus);
-  const [feedback, setFeedback] = useState<{
-    type: 'success' | 'error';
-    message: string;
-  } | null>(null);
 
   const fetchAuthStatus = useCallback(async () => {
     try {
@@ -45,23 +43,6 @@ export default function SecurityStep({
 
   return (
     <div className="space-y-4">
-      {feedback && (
-        <div
-          className={`p-3 rounded-lg border text-xs flex items-center gap-2 ${
-            feedback.type === 'success'
-              ? 'bg-emerald-950/40 border-emerald-700/70 text-emerald-200'
-              : 'bg-rose-950/45 border-rose-700/70 text-rose-200'
-          }`}
-        >
-          {feedback.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
-          )}
-          <span>{feedback.message}</span>
-        </div>
-      )}
-
       {!loading && status && (
         <>
           <AuthStatusCard status={status} onRequestDisable={() => {}} />
@@ -69,9 +50,9 @@ export default function SecurityStep({
             status={status}
             onSaved={async (msg) => {
               await fetchAuthStatus();
-              setFeedback({ type: 'success', message: msg });
+              onNotify?.(msg, 'success');
             }}
-            onError={(msg) => setFeedback({ type: 'error', message: msg })}
+            onError={(msg) => onNotify?.(msg, 'error')}
           />
         </>
       )}

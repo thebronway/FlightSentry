@@ -18,6 +18,7 @@ interface Props {
   retentionDays: number | null;
   initialSummary?: PastSummary;
   onSelectRetentionDays: (days: number | null) => Promise<void>;
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
 interface PastSummary {
@@ -30,6 +31,7 @@ export default function PastFlightsRetentionCard({
   retentionDays,
   initialSummary,
   onSelectRetentionDays,
+  onNotify,
 }: Props) {
   const [summary, setSummary] = useState<PastSummary>(
     initialSummary ?? {
@@ -45,7 +47,6 @@ export default function PastFlightsRetentionCard({
   const [cleanupScope, setCleanupScope] = useState<'retention' | 'all'>('all');
   const [purging, setPurging] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
 
   const fetchSummary = useCallback(async (days: number | null) => {
     setLoadingSummary(true);
@@ -129,10 +130,11 @@ export default function PastFlightsRetentionCard({
 
       const deleted = Number(data.deletedCount || 0);
       setShowConfirmModal(false);
-      setStatusFeedback(
+      onNotify?.(
         deleted === 0
           ? 'No archived past flights matched cleanup criteria.'
-          : `Removed ${deleted} archived past ${deleted === 1 ? 'flight' : 'flights'} and associated price history.`
+          : `Removed ${deleted} archived past ${deleted === 1 ? 'flight' : 'flights'} and associated price history.`,
+        'success'
       );
       await fetchSummary(retentionDays);
     } catch (err: any) {
@@ -175,7 +177,6 @@ export default function PastFlightsRetentionCard({
               id="pastFlightRetentionDays"
               value={retentionDays !== null && retentionDays !== undefined ? String(retentionDays) : ''}
               onChange={e => {
-                setStatusFeedback(null);
                 const val = e.target.value;
                 void onSelectRetentionDays(val === '' ? null : parseInt(val, 10));
               }}
@@ -208,12 +209,7 @@ export default function PastFlightsRetentionCard({
           </p>
         )}
 
-        {statusFeedback && (
-          <p className="text-xs text-emerald-300 bg-emerald-950/30 border border-emerald-800/50 rounded-md px-3 py-2">
-            {statusFeedback}
-          </p>
-        )}
-      </SettingsCard>
+        </SettingsCard>
 
       {showConfirmModal && (
         <SettingsModalPortal>

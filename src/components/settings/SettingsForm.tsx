@@ -14,6 +14,7 @@ import SchedulingTab from './SchedulingTab';
 import NotificationsTab from './NotificationsTab';
 import EmailScannerTab from './EmailScannerTab';
 import SecurityTab from './SecurityTab';
+import OnboardingModal from '@/components/onboarding/OnboardingModal';
 
 interface SettingsFormProps {
   initialTab?: SettingsTabId;
@@ -30,6 +31,7 @@ export default function SettingsForm({
 
   const [settings, setSettings] = useState<SettingsType | null>(initialData?.settings ?? null);
   const [activeTab, setActiveTab] = useState<SettingsTabId>(resolvedTab);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [cachedScraperHealth, setCachedScraperHealth] = useState<ScraperHealthResponse | null>(
     initialData?.scraperHealth ?? null
   );
@@ -342,6 +344,7 @@ export default function SettingsForm({
           initialUpdateStatus={initialData?.updateStatus}
           onChange={setSettings}
           onAutoSave={handleAutoSave}
+          onLaunchOnboarding={() => setShowOnboarding(true)}
         />
       )}
 
@@ -354,6 +357,7 @@ export default function SettingsForm({
           onScraperHealthUpdated={setCachedScraperHealth}
           onAutoSave={handleAutoSave}
           onAdjustUsage={handleAdjustUsage}
+          onNotify={showToast}
         />
       )}
 
@@ -363,6 +367,7 @@ export default function SettingsForm({
           initialPastSummary={initialData?.pastFlightsSummary}
           onChange={setSettings}
           onAutoSave={handleAutoSave}
+          onNotify={showToast}
         />
       )}
 
@@ -402,6 +407,39 @@ export default function SettingsForm({
           onNotify={showToast}
         />
       )}
+
+      <OnboardingModal
+        isOpen={showOnboarding}
+        launchContext="settings"
+        settings={settings}
+        initialScraperHealth={cachedScraperHealth}
+        initialImapAccounts={initialData?.imapAccounts}
+        initialAuthStatus={initialData?.security?.status ?? null}
+        initialPastSummary={initialData?.pastFlightsSummary}
+        onSettingsUpdated={(updated) => {
+          setSettings(updated);
+          lastSavedRef.current = updated;
+        }}
+        onDismiss={(updated) => {
+          if (updated) {
+            setSettings(updated);
+            lastSavedRef.current = updated;
+          }
+          setShowOnboarding(false);
+        }}
+        onNavigateToSettingsTab={(tab) => {
+          setShowOnboarding(false);
+          handleTabChange(tab);
+        }}
+        onComplete={(updated) => {
+          if (updated) {
+            setSettings(updated);
+            lastSavedRef.current = updated;
+          }
+          setShowOnboarding(false);
+          router.push('/dashboard');
+        }}
+      />
 
       {/* Floating In-App Toast */}
       {toast && (

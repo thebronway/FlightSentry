@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { ChevronUp, ChevronDown, FileText, RefreshCw, CheckCircle2, AlertTriangle, AlertCircle, ExternalLink } from 'lucide-react';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
+import MaskedSecretInput from '../shared/MaskedSecretInput';
 
 interface Props {
   providerName: string;
@@ -17,6 +18,7 @@ interface Props {
   hasApiKey?: boolean;
   initialHealth?: ScraperHealthResponse | null;
   onHealthUpdated?: (health: ScraperHealthResponse | null) => void;
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
   status?: { type: 'success' | 'error'; message: string } | null;
   onToggleEnabled: (checked: boolean) => void;
   onTogglePrioritizeFirst: (checked: boolean) => void;
@@ -25,6 +27,7 @@ interface Props {
   onUrlBlur: (val: string) => void;
   onApiKeyChange: (val: string) => void;
   onApiKeyBlur: (val: string) => void;
+  onApiKeyClear?: () => void;
   onOpenLogs?: () => void;
 }
 
@@ -61,6 +64,7 @@ export default function SelfHostedScraperCard({
   hasApiKey = false,
   initialHealth = null,
   onHealthUpdated,
+  onNotify,
   status,
   onToggleEnabled,
   onTogglePrioritizeFirst,
@@ -69,22 +73,26 @@ export default function SelfHostedScraperCard({
   onUrlBlur,
   onApiKeyChange,
   onApiKeyBlur,
+  onApiKeyClear,
   onOpenLogs,
 }: Props) {
   const [testing, setTesting] = useState(false);
+  const [refreshingTelemetry, setRefreshingTelemetry] = useState(false);
   const [healthResult, setHealthResult] = useState<ScraperHealthResponse | null>(initialHealth);
-  const [testError, setTestError] = useState<string | null>(null);
 
   const fetchHealthStatus = useCallback(
-    async (urlToTest: string, keyToTest: string, showErrors: boolean) => {
+    async (urlToTest: string, keyToTest: string, mode: 'silent' | 'test' | 'refresh') => {
       if (!urlToTest.trim() || (!keyToTest.trim() && !hasApiKey)) {
         setHealthResult(null);
-        if (!showErrors) setTestError(null);
         return;
       }
 
-      setTesting(true);
-      if (showErrors) setTestError(null);
+      const startedAt = Date.now();
+      if (mode === 'refresh') {
+        setRefreshingTelemetry(true);
+      } else if (mode === 'test') {
+        setTesting(true);
+      }
 
       try {
         const res = await fetch('/api/settings/test-scraper', {
@@ -95,36 +103,54 @@ export default function SelfHostedScraperCard({
             ...(keyToTest.trim() ? { openfareScraperApiKey: keyToTest } : {}),
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok && data.health) {
           const nextHealth = data.health as ScraperHealthResponse;
           setHealthResult(nextHealth);
           onHealthUpdated?.(nextHealth);
-          setTestError(null);
+          if (mode === 'test') {
+            const stateLabel = STATE_DISPLAY[nextHealth.state]?.label || nextHealth.state;
+            onNotify?.(
+              `OpenFareScraper connection verified (v${nextHealth.version} · ${stateLabel})`,
+              'success'
+            );
+          } else if (mode === 'refresh') {
+            onNotify?.('OpenFareScraper telemetry refreshed', 'success');
+          }
         } else {
           setHealthResult(null);
           onHealthUpdated?.(null);
-          if (showErrors) {
-            setTestError(data.error || `Health check failed (HTTP ${res.status})`);
+          if (mode !== 'silent') {
+            onNotify?.(data.error || `Connection test failed (HTTP ${res.status})`, 'error');
           }
         }
       } catch (err: any) {
         setHealthResult(null);
         onHealthUpdated?.(null);
-        if (showErrors) {
-          setTestError(err?.message || 'Network error connecting to OpenFareScraper');
+        if (mode !== 'silent') {
+          onNotify?.(err?.message || 'Network error connecting to OpenFareScraper', 'error');
         }
       } finally {
-        setTesting(false);
+        if (mode !== 'silent') {
+          const remaining = 400 - (Date.now() - startedAt);
+          if (remaining > 0) {
+            await new Promise(resolve => setTimeout(resolve, remaining));
+          }
+        }
+        if (mode === 'refresh') {
+          setRefreshingTelemetry(false);
+        } else if (mode === 'test') {
+          setTesting(false);
+        }
       }
     },
-    [onHealthUpdated]
+    [hasApiKey, onHealthUpdated, onNotify]
   );
 
   // Automatically load live health & rolling quota telemetry when not preloaded
   useEffect(() => {
     if (!initialHealth && scraperUrl.trim() && (scraperApiKey.trim() || hasApiKey)) {
-      void fetchHealthStatus(scraperUrl, scraperApiKey, false);
+      void fetchHealthStatus(scraperUrl, scraperApiKey, 'silent');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -199,13 +225,13 @@ export default function SelfHostedScraperCard({
           </a>
           <button
             type="button"
-            onClick={() => fetchHealthStatus(scraperUrl, scraperApiKey, true)}
+            onClick={() => void fetchHealthStatus(scraperUrl, scraperApiKey, 'test')}
             disabled={testing || !scraperUrl.trim() || (!scraperApiKey.trim() && !hasApiKey)}
-            title="Test connection and refresh live health, pause state, queue depth, and rolling quotas"
+            title="Verify OpenFareScraper URL and API key"
             className="min-h-[44px] sm:min-h-[34px] flex items-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1 text-xs font-semibold bg-gunmetal-canvas border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border rounded-md shadow-sm transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${testing ? 'animate-spin' : ''}`} />
-            <span>{testing ? 'Checking...' : 'Test & Refresh'}</span>
+            <span>Test</span>
           </button>
           {onOpenLogs && (
             <button
@@ -259,11 +285,7 @@ export default function SelfHostedScraperCard({
               value={scraperUrl}
               onChange={e => onUrlChange(e.target.value)}
               onBlur={e => {
-                const nextUrl = e.target.value;
-                onUrlBlur(nextUrl);
-                if (nextUrl.trim() && (scraperApiKey.trim() || hasApiKey)) {
-                  void fetchHealthStatus(nextUrl, scraperApiKey, false);
-                }
+                onUrlBlur(e.target.value);
               }}
               onKeyDown={e => {
                 if (e.key === 'Enter') e.currentTarget.blur();
@@ -280,24 +302,18 @@ export default function SelfHostedScraperCard({
             >
               API Key
             </label>
-            <input
+            <MaskedSecretInput
               id="openfarescraper-apikey"
               type="password"
               disabled={!isEnabled}
               value={scraperApiKey}
-              onChange={e => onApiKeyChange(e.target.value)}
-              onBlur={e => {
-                const nextKey = e.target.value;
-                onApiKeyBlur(nextKey);
-                if (scraperUrl.trim() && (nextKey.trim() || hasApiKey)) {
-                  void fetchHealthStatus(scraperUrl, nextKey, false);
-                }
-              }}
-              onKeyDown={e => {
-                if (e.key === 'Enter') e.currentTarget.blur();
-              }}
-              placeholder={hasApiKey ? '••••••••••••' : 'ofs_...'}
-              className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 disabled:opacity-50 text-sm font-mono"
+              hasSavedValue={hasApiKey}
+              placeholder="ofs_..."
+              clearLabel="Clear OpenFareScraper API key"
+              className="font-mono"
+              onChange={onApiKeyChange}
+              onCommit={onApiKeyBlur}
+              onClear={() => onApiKeyClear?.()}
             />
             <span className="text-[11px] text-gunmetal-muted block mt-1">
               Deploy <span className="font-mono text-slate-300">thebronway/openfarescraper</span> and generate an <span className="font-mono text-slate-300">ofs_</span> key in its web UI.
@@ -325,13 +341,6 @@ export default function SelfHostedScraperCard({
             </div>
           </label>
         </div>
-
-        {testError && (
-          <div className="p-3 rounded-md bg-rose-950/45 border border-rose-700/70 flex items-start gap-2.5 text-xs text-rose-200">
-            <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
-            <div className="break-words">{testError}</div>
-          </div>
-        )}
 
         {healthResult && (() => {
           const versionCheck = evaluateOpenFareScraperVersion(healthResult.version);
@@ -380,9 +389,21 @@ export default function SelfHostedScraperCard({
                   {STATE_DISPLAY[healthResult.state]?.label || healthResult.state}
                 </span>
               </div>
-              <span className="text-xs font-mono text-gunmetal-muted">
-                Queue Depth: <strong className="text-slate-200">{healthResult.queueDepth}</strong>
-              </span>
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs font-mono text-gunmetal-muted">
+                  Queue Depth: <strong className="text-slate-200">{healthResult.queueDepth}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void fetchHealthStatus(scraperUrl, scraperApiKey, 'refresh')}
+                  disabled={refreshingTelemetry}
+                  title="Refresh live scraper telemetry"
+                  className="min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-300 hover:text-white transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                >
+                  <RefreshCw className={`w-3 h-3 text-sky-400 ${refreshingTelemetry ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono text-xs">

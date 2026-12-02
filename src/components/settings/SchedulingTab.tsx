@@ -22,6 +22,7 @@ interface Props {
     pillMessage?: string,
     toastMessage?: string
   ) => Promise<void>;
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
 export default function SchedulingTab({
@@ -29,6 +30,7 @@ export default function SchedulingTab({
   initialPastSummary,
   onChange,
   onAutoSave,
+  onNotify,
 }: Props) {
   const [showScheduledTasksModal, setShowScheduledTasksModal] = useState(false);
   const startTime = settings.checkStartTime || '06:00';
@@ -131,6 +133,7 @@ export default function SchedulingTab({
         retentionDays={settings.pastFlightRetentionDays ?? null}
         initialSummary={initialPastSummary}
         onSelectRetentionDays={handleRetentionDaysChange}
+        onNotify={onNotify}
       />
 
       <ScheduledTasksModal

@@ -1,9 +1,13 @@
 'use client';
 
+import MaskedSecretInput from '../shared/MaskedSecretInput';
+
 interface Props {
   title: string;
   inputLabel: string;
   placeholder: string;
+  maskedUrl?: string;
+  hasUrl?: boolean;
   enabled: boolean;
   url: string;
   testing: boolean;
@@ -11,6 +15,7 @@ interface Props {
   onToggleEnabled: (checked: boolean) => void;
   onUrlChange: (val: string) => void;
   onUrlBlur: (val: string) => void;
+  onUrlClear?: () => void;
   onTest: () => void;
 }
 
@@ -18,15 +23,18 @@ export default function WebhookChannelCard({
   title,
   inputLabel,
   placeholder,
+  maskedUrl,
+  hasUrl = false,
   enabled,
   url,
   testing,
-  status,
   onToggleEnabled,
   onUrlChange,
   onUrlBlur,
+  onUrlClear,
   onTest,
 }: Props) {
+
   return (
     <div
       className={`p-4 rounded-lg border transition-all ${
@@ -53,27 +61,20 @@ export default function WebhookChannelCard({
       </div>
       <div>
         <label className="block text-xs font-medium mb-1 text-slate-300">{inputLabel}</label>
-        <input
+        <MaskedSecretInput
           type="url"
           disabled={!enabled}
           value={url}
-          onChange={e => onUrlChange(e.target.value)}
-          onBlur={e => onUrlBlur(e.target.value)}
-          onKeyDown={e => {
-            if (e.key === 'Enter') e.currentTarget.blur();
-          }}
+          hasSavedValue={hasUrl}
+          maskedPreview={maskedUrl || '••••••••••••'}
           placeholder={placeholder}
-          className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
+          clearLabel={`Clear ${title} URL`}
+          onChange={onUrlChange}
+          onCommit={onUrlBlur}
+          onClear={() => onUrlClear?.()}
         />
       </div>
-      <div className="mt-3 pt-3 border-t border-gunmetal-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="text-xs min-w-0 break-words">
-          {status && (
-            <span className={status.type === 'success' ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
-              {status.message}
-            </span>
-          )}
-        </div>
+      <div className="mt-3 pt-3 border-t border-gunmetal-border flex items-center justify-end gap-2.5">
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"

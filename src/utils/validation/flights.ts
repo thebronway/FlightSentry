@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isMetroCode } from '../coLocations';
 import { isValidAirlineCode } from '../airline';
+import { isPointsCurrency } from '../format';
 import { airlineCodeSchema, commaSeparatedAirlinesOrAlliancesSchema, flightLegsInputSchema, HHMM_TIME_REGEX, IATA_CODE_OR_LIST_REGEX, INVALID_AIRLINE_MESSAGE } from './common';
 
 export const flightBaseObjectSchema = z.object({
@@ -113,6 +114,18 @@ export const flightSchema = flightBaseObjectSchema.superRefine((data, ctx) => {
         message: 'Destination must be a single 3-letter IATA airport code unless monitoring route alternatives',
       });
     }
+  }
+
+  const isBooked = Boolean((data.purchasePrice && data.purchasePrice > 0) || data.pnr);
+  const isPointsOrManual = data.isManual === 1 || isPointsCurrency(data.currency);
+  if (isPointsOrManual && !isBooked && (!data.baselinePrice || data.baselinePrice <= 0)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['baselinePrice'],
+      message: isPointsCurrency(data.currency)
+        ? 'Starting points rate must be greater than 0 when watching a points/miles flight'
+        : 'Initial baseline fare must be greater than 0 when watching a manual flight',
+    });
   }
 });
 

@@ -1,49 +1,39 @@
 'use client';
 
-import { Plane, Database, Clock, Mail, Bell, ShieldCheck } from 'lucide-react';
+import { Plane, ShoppingBag, TrendingDown, Mail } from 'lucide-react';
 
-const HIGHLIGHTS = [
+const WORKFLOW_STEPS = [
   {
     icon: Plane,
     accent: 'text-sky-400',
-    title: 'Route Watch & Booked Rebooking Credits',
+    badge: '1. Watch',
+    title: 'Track Routes or Specific Flights',
     description:
-      'Monitor entire city pairs before booking, or track specific booked flights with PNR logging to catch post-purchase credit drops.',
+      'Monitor entire city pairs, metro clusters, or exact nonstop and connecting flights, and get price drop or surge alerts via Discord, Slack, Webhooks, or SMTP email, plus manual and points/miles tracking.',
   },
   {
-    icon: Database,
+    icon: ShoppingBag,
     accent: 'text-emerald-400',
-    title: 'Multi-Source Quota Pooling',
+    badge: '2. Book',
+    title: 'Convert Watched Flights to Booked',
     description:
-      'Pair your self-hosted OpenFareScraper with metered APIs (SerpAPI, SearchApi.io) using Round-Robin, Balanced Usage, or Priority Failover.',
+      'Once you purchase a ticket, convert your watched route or flight in place with the price paid and PNR confirmation—preserving all historical price charts and benchmarks.',
   },
   {
-    icon: Clock,
+    icon: TrendingDown,
     accent: 'text-amber-400',
-    title: 'Smart Proximity Scheduling',
+    badge: '3. Save',
+    title: 'Catch Post-Purchase Rebooking Savings',
     description:
-      'Automatically scales check intervals based on days until departure so distant flights conserve quota while imminent trips are watched closely.',
+      'Keep monitoring booked flights and receive instant drop notifications the moment fares fall below what you paid so you can rebook, claim airline credits, and track your total savings.',
   },
   {
     icon: Mail,
     accent: 'text-purple-400',
-    title: 'IMAP Email Scanner & Review Queue',
+    badge: '4. Import',
+    title: 'Import Confirmations via Email',
     description:
-      'Detects newly arriving airline confirmations, schedule changes, and cancellations in memory and stages them for approval before changing flights.',
-  },
-  {
-    icon: Bell,
-    accent: 'text-rose-400',
-    title: 'Drop & Surge Alerts',
-    description:
-      'Delivers custom dollar or percentage drop and surge notifications via Discord, Slack, Generic Webhooks/Apprise, or SMTP email.',
-  },
-  {
-    icon: ShieldCheck,
-    accent: 'text-sky-400',
-    title: 'Optional Auth, Passkeys & REST API',
-    description:
-      'Unlocked by default for trusted local homelabs, or secured with scrypt passwords, WebAuthn passkeys, and scoped /api/v1/* bearer keys.',
+      'Optionally connect IMAP inboxes or upload .eml receipts to detect new bookings, schedule changes, and cancellations, staged in a review queue before changing any flights.',
   },
 ];
 
@@ -51,16 +41,23 @@ export default function WelcomeStep() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        {HIGHLIGHTS.map((item) => {
+        {WORKFLOW_STEPS.map((item) => {
           const Icon = item.icon;
           return (
             <div
               key={item.title}
-              className="p-4 rounded-xl bg-gunmetal-canvas/70 border border-gunmetal-border space-y-1.5"
+              className="p-4 rounded-xl bg-gunmetal-canvas/70 border border-gunmetal-border space-y-2"
             >
-              <div className="flex items-center gap-2">
-                <Icon className={`w-4 h-4 ${item.accent} flex-shrink-0`} />
-                <h3 className="text-xs sm:text-sm font-bold text-slate-100">{item.title}</h3>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Icon className={`w-4 h-4 ${item.accent} flex-shrink-0`} />
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-100 truncate">
+                    {item.title}
+                  </h3>
+                </div>
+                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-gunmetal-card border border-gunmetal-border text-gunmetal-muted flex-shrink-0">
+                  {item.badge}
+                </span>
               </div>
               <p className="text-xs text-gunmetal-muted leading-relaxed pl-6">
                 {item.description}
@@ -72,10 +69,10 @@ export default function WelcomeStep() {
 
       <div className="p-4 rounded-xl bg-sky-950/25 border border-sky-800/50 space-y-1">
         <p className="text-xs sm:text-sm font-bold text-sky-100">
-          Configure at your own pace
+          What&apos;s ahead in this setup
         </p>
         <p className="text-xs text-sky-200/80 leading-relaxed">
-          This walkthrough explains every setting across all 7 Settings tabs and auto-saves any changes you make. Every step is optional—leave anything untouched to configure it in <strong>Settings</strong> later.
+          The following steps walk through key settings—data sources, scheduling, alerts, and optional integrations—to get the most out of FlightSentry. Every step is optional and auto-saves; you can skip anything now and adjust it in <strong>Settings</strong> anytime.
         </p>
       </div>
     </div>

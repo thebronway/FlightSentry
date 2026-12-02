@@ -771,6 +771,7 @@ export default function DashboardClient({
 
       <OnboardingModal
         isOpen={routeModal.type === 'onboarding'}
+        launchContext="dashboard"
         activeStepId={routeModal.type === 'onboarding' ? routeModal.stepId : 'welcome'}
         settings={settings}
         initialScraperHealth={initialScraperHealth}

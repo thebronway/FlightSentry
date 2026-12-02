@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Info } from 'lucide-react';
+import MaskedSecretInput from '../shared/MaskedSecretInput';
 
 interface SmtpProviderPreset {
   id: string;
@@ -71,6 +72,7 @@ interface Props {
   onApplyPreset?: (host: string, port: number, providerName: string) => void;
   onFieldChange: (field: 'smtpHost' | 'smtpPort' | 'smtpUser' | 'smtpPass' | 'smtpFrom' | 'smtpTo', value: string | number | null) => void;
   onFieldBlur: (toastMessage: string) => void;
+  onClearPass?: () => void;
   onTest: () => void;
 }
 
@@ -89,6 +91,7 @@ export default function SmtpChannelCard({
   onApplyPreset,
   onFieldChange,
   onFieldBlur,
+  onClearPass,
   onTest,
 }: Props) {
   const [activeHint, setActiveHint] = useState<string | null>(null);
@@ -223,17 +226,16 @@ export default function SmtpChannelCard({
           </div>
           <div>
             <label className="block text-xs font-medium mb-1 text-slate-300">SMTP Password</label>
-            <input
+            <MaskedSecretInput
               type="password"
               disabled={!enabled}
               value={pass}
-              placeholder={hasPass ? '••••••••••••' : ''}
-              onChange={e => onFieldChange('smtpPass', e.target.value)}
-              onBlur={() => onFieldBlur('SMTP password saved')}
-              onKeyDown={e => {
-                if (e.key === 'Enter') e.currentTarget.blur();
-              }}
-              className="w-full min-h-[44px] border border-gunmetal-border p-2.5 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 text-sm disabled:opacity-50"
+              hasSavedValue={hasPass}
+              placeholder="Enter SMTP password"
+              clearLabel="Clear SMTP password"
+              onChange={val => onFieldChange('smtpPass', val)}
+              onCommit={() => onFieldBlur('SMTP password saved')}
+              onClear={() => onClearPass?.()}
             />
           </div>
         </div>
@@ -270,14 +272,7 @@ export default function SmtpChannelCard({
           </div>
         </div>
       </div>
-      <div className="mt-3 pt-3 border-t border-gunmetal-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="text-xs">
-          {status && (
-            <span className={status.type === 'success' ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
-              {status.message}
-            </span>
-          )}
-        </div>
+      <div className="mt-3 pt-3 border-t border-gunmetal-border flex items-center justify-end gap-2.5">
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"

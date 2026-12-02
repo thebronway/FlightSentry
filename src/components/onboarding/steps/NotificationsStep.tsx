@@ -8,16 +8,20 @@ import { OnboardingStepProps } from '../types';
 
 type ChannelKey = 'discord' | 'slack' | 'generic' | 'smtp';
 
-export default function NotificationsStep({ settings, onChange }: OnboardingStepProps) {
+interface NotificationsStepProps extends OnboardingStepProps {
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
+}
+
+export default function NotificationsStep({
+  settings,
+  onChange,
+  onNotify,
+}: NotificationsStepProps) {
   const [testingChannel, setTestingChannel] = useState<ChannelKey | null>(null);
-  const [channelStatus, setChannelStatus] = useState<
-    Record<string, { type: 'success' | 'error'; message: string } | null>
-  >({});
 
   const handleTestChannel = async (channel: ChannelKey) => {
     if (testingChannel) return;
     setTestingChannel(channel);
-    setChannelStatus((prev) => ({ ...prev, [channel]: null }));
 
     try {
       const res = await fetch('/api/settings/test-notification', {
@@ -27,21 +31,12 @@ export default function NotificationsStep({ settings, onChange }: OnboardingStep
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setChannelStatus((prev) => ({
-          ...prev,
-          [channel]: { type: 'success', message: 'Test alert delivered!' },
-        }));
+        onNotify?.(`Test alert delivered via ${channel.toUpperCase()}`, 'success');
       } else {
-        setChannelStatus((prev) => ({
-          ...prev,
-          [channel]: { type: 'error', message: data.error || 'Delivery failed.' },
-        }));
+        onNotify?.(`Notification test failed: ${data.error || 'Check credentials'}`, 'error');
       }
     } catch (err: any) {
-      setChannelStatus((prev) => ({
-        ...prev,
-        [channel]: { type: 'error', message: err?.message || 'Network error during test.' },
-      }));
+      onNotify?.(`Network error during test: ${err?.message || 'Network error'}`, 'error');
     } finally {
       setTestingChannel(null);
     }
@@ -96,50 +91,62 @@ export default function NotificationsStep({ settings, onChange }: OnboardingStep
         <WebhookChannelCard
           title="Discord Webhook"
           inputLabel="Webhook URL"
-          placeholder={
-            settings.maskedDiscordWebhookUrl || 'https://discord.com/api/webhooks/...'
-          }
+          placeholder="https://discord.com/api/webhooks/..."
+          maskedUrl={settings.maskedDiscordWebhookUrl}
+          hasUrl={Boolean(settings.hasDiscordWebhookUrl)}
           enabled={settings.discordEnabled === 1}
           url={settings.discordWebhookUrl || ''}
           testing={testingChannel === 'discord'}
-          status={channelStatus.discord}
           onToggleEnabled={(checked) =>
             onChange({ ...settings, discordEnabled: checked ? 1 : 0 })
           }
           onUrlChange={(val) => onChange({ ...settings, discordWebhookUrl: val })}
           onUrlBlur={(val) => onChange({ ...settings, discordWebhookUrl: val })}
+          onUrlClear={() =>
+            onChange({
+              ...settings,
+              discordWebhookUrl: null,
+              hasDiscordWebhookUrl: false,
+              maskedDiscordWebhookUrl: '',
+            })
+          }
           onTest={() => void handleTestChannel('discord')}
         />
 
         <WebhookChannelCard
           title="Slack Webhook"
           inputLabel="Webhook URL"
-          placeholder={
-            settings.maskedSlackWebhookUrl || 'https://hooks.slack.com/services/...'
-          }
+          placeholder="https://hooks.slack.com/services/..."
+          maskedUrl={settings.maskedSlackWebhookUrl}
+          hasUrl={Boolean(settings.hasSlackWebhookUrl)}
           enabled={settings.slackEnabled === 1}
           url={settings.slackWebhookUrl || ''}
           testing={testingChannel === 'slack'}
-          status={channelStatus.slack}
           onToggleEnabled={(checked) =>
             onChange({ ...settings, slackEnabled: checked ? 1 : 0 })
           }
           onUrlChange={(val) => onChange({ ...settings, slackWebhookUrl: val })}
           onUrlBlur={(val) => onChange({ ...settings, slackWebhookUrl: val })}
+          onUrlClear={() =>
+            onChange({
+              ...settings,
+              slackWebhookUrl: null,
+              hasSlackWebhookUrl: false,
+              maskedSlackWebhookUrl: '',
+            })
+          }
           onTest={() => void handleTestChannel('slack')}
         />
 
         <WebhookChannelCard
           title="Generic Webhook (Custom / Apprise / Automation)"
           inputLabel="Webhook Endpoint URL"
-          placeholder={
-            settings.maskedGenericWebhookUrl ||
-            'https://webhook.site/... or https://apprise.local/notify/...'
-          }
+          placeholder="https://webhook.site/... or https://apprise.local/notify/..."
+          maskedUrl={settings.maskedGenericWebhookUrl}
+          hasUrl={Boolean(settings.hasGenericWebhookUrl)}
           enabled={settings.genericWebhookEnabled === 1}
           url={settings.genericWebhookUrl || ''}
           testing={testingChannel === 'generic'}
-          status={channelStatus.generic}
           onToggleEnabled={(checked) =>
             onChange({ ...settings, genericWebhookEnabled: checked ? 1 : 0 })
           }
@@ -148,6 +155,14 @@ export default function NotificationsStep({ settings, onChange }: OnboardingStep
           }
           onUrlBlur={(val) =>
             onChange({ ...settings, genericWebhookUrl: val })
+          }
+          onUrlClear={() =>
+            onChange({
+              ...settings,
+              genericWebhookUrl: null,
+              hasGenericWebhookUrl: false,
+              maskedGenericWebhookUrl: '',
+            })
           }
           onTest={() => void handleTestChannel('generic')}
         />
@@ -162,7 +177,6 @@ export default function NotificationsStep({ settings, onChange }: OnboardingStep
           from={settings.smtpFrom || ''}
           to={settings.smtpTo || ''}
           testing={testingChannel === 'smtp'}
-          status={channelStatus.smtp}
           onToggleEnabled={(checked) =>
             onChange({ ...settings, smtpEnabled: checked ? 1 : 0 })
           }
@@ -175,6 +189,7 @@ export default function NotificationsStep({ settings, onChange }: OnboardingStep
           }
           onFieldChange={(field, value) => onChange({ ...settings, [field]: value })}
           onFieldBlur={() => {}}
+          onClearPass={() => onChange({ ...settings, smtpPass: null, hasSmtpPass: false })}
           onTest={() => void handleTestChannel('smtp')}
         />
       </div>

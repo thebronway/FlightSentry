@@ -27,6 +27,7 @@ interface Props {
     mode: 'increment' | 'set',
     value: number
   ) => Promise<void>;
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
 const PROVIDER_NAMES: Record<string, string> = {
@@ -50,6 +51,7 @@ export default function DataSourcesTab({
   onScraperHealthUpdated,
   onAutoSave,
   onAdjustUsage,
+  onNotify,
 }: Props) {
   type AllProviderKey = MeteredProviderKey | 'openfarescraper';
   const allProviderKeys: AllProviderKey[] = ['serpapi', 'searchapi', 'openfarescraper'];
@@ -178,6 +180,7 @@ export default function DataSourcesTab({
                 hasApiKey={Boolean(settings.hasOpenfareScraperApiKey)}
                 initialHealth={cachedScraperHealth}
                 onHealthUpdated={onScraperHealthUpdated}
+                onNotify={onNotify}
                 status={providerStatus['openfarescraper']}
                 onToggleEnabled={checked => toggleEnabled('openfarescraper', checked)}
                 onTogglePrioritizeFirst={toggleScraperPrioritizeFirst}
@@ -204,6 +207,16 @@ export default function DataSourcesTab({
                     );
                   }
                 }}
+                onApiKeyClear={() => {
+                  if (onAutoSave) {
+                    onAutoSave(
+                      { ...settings, openfareScraperApiKey: null },
+                      'openfarescraper',
+                      'Cleared',
+                      'OpenFareScraper API key cleared'
+                    );
+                  }
+                }}
                 onOpenLogs={() => setSelectedLogsProvider('openfarescraper')}
               />
             );
@@ -227,6 +240,7 @@ export default function DataSourcesTab({
               timezone={settings.timezone}
               usedCount={props.usedCount}
               status={providerStatus[key]}
+              onNotify={onNotify}
               onToggleEnabled={checked => toggleEnabled(key, checked)}
               onMove={dir => move(index, dir)}
               onOpenLogs={() => setSelectedLogsProvider(key)}
@@ -241,6 +255,15 @@ export default function DataSourcesTab({
                       ? { ...settings, serpApiKey: val }
                       : { ...settings, searchApiKey: val };
                   onAutoSave(updated, key, 'Saved!', `${PROVIDER_NAMES[key]} API key saved`);
+                }
+              }}
+              onApiKeyClear={() => {
+                if (onAutoSave) {
+                  const updated =
+                    key === 'serpapi'
+                      ? { ...settings, serpApiKey: null }
+                      : { ...settings, searchApiKey: null };
+                  onAutoSave(updated, key, 'Cleared', `${PROVIDER_NAMES[key]} API key cleared`);
                 }
               }}
               onQuotaModeChange={async mode => {

@@ -25,6 +25,7 @@ interface Props {
     pillMessage?: string,
     toastMessage?: string
   ) => Promise<void>;
+  onLaunchOnboarding?: () => void;
 }
 
 export default function GeneralTab({
@@ -33,6 +34,7 @@ export default function GeneralTab({
   initialUpdateStatus = null,
   onChange,
   onAutoSave,
+  onLaunchOnboarding,
 }: Props) {
   const [flights, setFlights] = useState<Flight[]>(initialFlights ?? []);
   const [pendingCurrency, setPendingCurrency] = useState<string | null>(null);
@@ -194,13 +196,24 @@ export default function GeneralTab({
             Walk through guided configuration for general preferences, data sources, scheduling cadences, search defaults, alerts, email scanning, and security.
           </p>
         </div>
-        <Link
-          href="/dashboard/onboarding"
-          className="self-start sm:self-center flex-shrink-0 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-slate-300 hover:text-white font-semibold transition-colors"
-        >
-          <Compass className="w-4 h-4 text-sky-400" />
-          <span>Launch Setup Wizard</span>
-        </Link>
+        {onLaunchOnboarding ? (
+          <button
+            type="button"
+            onClick={onLaunchOnboarding}
+            className="self-start sm:self-center flex-shrink-0 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-slate-300 hover:text-white font-semibold transition-colors cursor-pointer"
+          >
+            <Compass className="w-4 h-4 text-sky-400" />
+            <span>Launch Setup Wizard</span>
+          </button>
+        ) : (
+          <Link
+            href="/dashboard/onboarding"
+            className="self-start sm:self-center flex-shrink-0 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-slate-300 hover:text-white font-semibold transition-colors"
+          >
+            <Compass className="w-4 h-4 text-sky-400" />
+            <span>Launch Setup Wizard</span>
+          </Link>
+        )}
       </SettingsCard>
 
       <CurrencyWarningModal

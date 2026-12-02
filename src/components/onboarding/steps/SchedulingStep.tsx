@@ -9,12 +9,14 @@ import { OnboardingStepProps } from '../types';
 
 interface SchedulingStepProps extends OnboardingStepProps {
   initialPastSummary?: PastFlightsSummarySnapshot;
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
 export default function SchedulingStep({
   settings,
   onChange,
   initialPastSummary,
+  onNotify,
 }: SchedulingStepProps) {
   const startTime = settings.checkStartTime || '06:00';
 
@@ -58,6 +60,7 @@ export default function SchedulingStep({
         onSelectRetentionDays={async (days) =>
           onChange({ ...settings, pastFlightRetentionDays: days })
         }
+        onNotify={onNotify}
       />
     </div>
   );

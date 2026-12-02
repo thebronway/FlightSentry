@@ -112,6 +112,16 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       );
     }
 
+    if (!isBooked && (!baselinePrice || baselinePrice <= 0)) {
+      throw new FlightServiceError(
+        400,
+        'bad_request',
+        isPointsFlight
+          ? 'Starting points rate must be greater than 0 when watching a points/miles flight.'
+          : 'Initial baseline fare must be greater than 0 when watching a manual flight.'
+      );
+    }
+
     const initialAmount = isBooked ? (input.purchasePrice || 0) : (baselinePrice || 0);
     const { taxesAmount, taxesCurrency } = normalizePointsTaxes({
       isPoints: isPointsFlight,
