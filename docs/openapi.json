@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
-    "version": "1.0.10",
+    "version": "1.0.11",
     "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, managing the email review queue, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
@@ -56,11 +56,19 @@
               "enum": [
                 "Watching",
                 "Booked",
-                "Paused",
                 "Past"
               ]
             },
             "description": "Filter by flight lifecycle status."
+          },
+          {
+            "name": "isPaused",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Filter by paused state (`true` or `false`)."
           },
           {
             "name": "searchMode",
@@ -329,7 +337,7 @@
           "Flights"
         ],
         "summary": "Update flight settings or pause/resume",
-        "description": "Partially updates flight settings, alert thresholds, notes, or lifecycle status (`Watching`, `Booked`, `Paused`, `Past`). Enforces Manual and Points pause guards.",
+        "description": "Partially updates flight settings, alert thresholds, notes, pause state (`isPaused`), or lifecycle status (`Watching`, `Booked`, `Past`). Enforces Manual and Points pause guards.",
         "x-required-scope": "write",
         "parameters": [
           {
@@ -351,7 +359,7 @@
                 "$ref": "#/components/schemas/UpdateFlightRequest"
               },
               "example": {
-                "status": "Paused",
+                "isPaused": 1,
                 "targetPrice": 275,
                 "notes": "Paused via Public API"
               }
@@ -1040,9 +1048,11 @@
             "enum": [
               "Watching",
               "Booked",
-              "Paused",
               "Past"
             ]
+          },
+          "isPaused": {
+            "type": "boolean"
           },
           "origin": {
             "type": [
@@ -1241,7 +1251,10 @@
             ]
           },
           "nextCheckAt": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "createdAt": {
@@ -1546,19 +1559,13 @@
             ],
             "description": "Comma-separated IATA carrier codes or alliances to exclude."
           },
-          "includedAlliances": {
-            "type": [
-              "string",
-              "null"
+          "isPaused": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
             ],
-            "description": "Comma-separated alliances to include."
-          },
-          "excludedAlliances": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Comma-separated alliances to exclude."
+            "description": "Set to 1 to pause automated price checks."
           },
           "monitorRouteAlternatives": {
             "type": "integer",
@@ -1590,8 +1597,14 @@
             "enum": [
               "Watching",
               "Booked",
-              "Paused",
               "Past"
+            ]
+          },
+          "isPaused": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
             ]
           },
           "departureDate": {
