@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-02*  
-*Current Version: v1.0.12*
+*Current Version: v1.0.13*
 
 ## Changelog
+
+### Release v1.0.13
+- Removed `GET /api/settings` and `preloadSettingsData()` timezone write mutations and added read-only quota evaluation (`evaluateQuotaReadOnly()`) for `GET /api/v1/system/status` and `GET /api/settings/scheduled-tasks`.
+- Enforced `flight.status === 'Booked'` for active flights across `serializePublicFlightSummary()`, `DashboardClient`, `FlightCard`, `CondensedFlightRow`, and `eventCorrelator.ts`, keeping `purchasePrice || pnr` fallback strictly for `Past` flights.
+- Mapped all four `EmailParserSource` values (`schema_org`, `schema_org_microdata`, `ics`, `heuristic`) in `EmailQueueItemCard.tsx`.
+- Removed unused imports and dead helpers (`getNextMonthString`, `getNextMonthResetDate`, `getEffectiveFlightLegs`, `resetApiUsage`, `onClearLayovers`) and fixed the `"active devleopment"` typo in `README.md`.
 
 ### Release v1.0.12
 - Redesigned the onboarding splash screen (`WelcomeStep.tsx`) around FlightSentry's core workflow (watching routes/flights, converting to booked, catching rebooking savings, and email imports) with notification channel highlights.

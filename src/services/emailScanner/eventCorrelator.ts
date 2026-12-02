@@ -24,13 +24,15 @@ function isFlightAllowedByWatchFilters(flight: Flight, airlineCode: string): boo
 }
 
 function isTrackedBookedFlight(flight: Flight): boolean {
-  return (
-    flight.status === 'Booked' ||
-    (flight.purchasePrice !== null &&
-      flight.purchasePrice !== undefined &&
-      flight.purchasePrice > 0) ||
-    Boolean(flight.pnr && flight.pnr.trim())
-  );
+  if (flight.status === 'Past') {
+    return (
+      (flight.purchasePrice !== null &&
+        flight.purchasePrice !== undefined &&
+        flight.purchasePrice > 0) ||
+      Boolean(flight.pnr && flight.pnr.trim())
+    );
+  }
+  return flight.status === 'Booked';
 }
 
 function findBookedFlightForRebook(
@@ -112,12 +114,7 @@ export function findMatchingFlightId(
   const eventDate = (event.departureDate || '').trim();
 
   if (event.eventType === 'new_booking') {
-    const unwatchedPool = pool.filter(
-      (f) =>
-        f.status !== 'Booked' &&
-        !(f.purchasePrice !== null && f.purchasePrice !== undefined && f.purchasePrice > 0) &&
-        !f.pnr
-    );
+    const unwatchedPool = pool.filter((f) => f.status === 'Watching');
 
     if (eventDate) {
       if (eventAirline && eventFlightNum) {

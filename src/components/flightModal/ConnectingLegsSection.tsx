@@ -25,7 +25,6 @@ interface Props {
   onUpdateLeg: (index: number, patch: Partial<TrackedFlightLeg>) => void;
   onAddLeg: () => void;
   onRemoveLeg: (index: number) => void;
-  onClearLayovers?: () => void;
 }
 
 export default function ConnectingLegsSection({

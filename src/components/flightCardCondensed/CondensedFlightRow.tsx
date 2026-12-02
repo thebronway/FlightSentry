@@ -42,11 +42,15 @@ export default function CondensedFlightRow({
   onHoverHistory,
 }: CondensedFlightRowProps) {
   const effectiveCurrency = flight.currency || settings?.currency || 'USD';
-  const isPurchased = flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
-  const benchmarkPrice = isPurchased ? flight.purchasePrice! : flight.baselinePrice;
+  const isPast = flight.status === 'Past';
+  const isBooked = isPast
+    ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+    : flight.status === 'Booked';
+  const hasPurchasePrice =
+    flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
+  const benchmarkPrice = isBooked && hasPurchasePrice ? flight.purchasePrice! : flight.baselinePrice;
   const isDrop = flight.currentPrice < benchmarkPrice;
   const delta = benchmarkPrice - flight.currentPrice;
-  const isPast = flight.status === 'Past';
   const isManualMode = flight.isManual === 1 || isPointsCurrency(flight.currency);
   const currentPriceAirline = getCurrentPriceAirline(flight);
 
@@ -59,7 +63,7 @@ export default function CondensedFlightRow({
       className={`hover:bg-gunmetal-canvas/40 transition-colors group/row hover:relative hover:z-10 hover:outline hover:outline-1 hover:-outline-offset-1 cursor-pointer ${
         isPast
           ? 'hover:outline-slate-700/60'
-          : isPurchased
+          : isBooked
           ? 'hover:outline-emerald-600'
           : 'hover:outline-sky-600'
       }`}
@@ -69,7 +73,7 @@ export default function CondensedFlightRow({
         className={`py-3 px-3 border-l-4 transition-colors ${
           isPast
             ? 'border-l-slate-700/60'
-            : isPurchased
+            : isBooked
             ? 'border-l-emerald-500 group-hover/row:border-l-emerald-600'
             : 'border-l-sky-500/70 group-hover/row:border-l-sky-600'
         }`}
@@ -122,7 +126,7 @@ export default function CondensedFlightRow({
           <span className="font-black text-slate-100">
             {formatCurrency(flight.currentPrice, effectiveCurrency)}
           </span>
-          {!isPurchased && !isManualMode && currentPriceAirline && (
+          {!isBooked && !isManualMode && currentPriceAirline && (
             <AirlineBadge
               code={currentPriceAirline.code}
               flightNumber={currentPriceAirline.flightNumber}
@@ -156,7 +160,7 @@ export default function CondensedFlightRow({
       <td className="py-3 px-3 text-gunmetal-muted whitespace-nowrap">
         <div className="space-y-1">
           <span className="text-slate-200 font-medium block text-xs">
-            <span className="text-[11px] text-gunmetal-muted font-normal mr-1">{isPurchased ? 'Paid:' : 'Initial:'}</span>
+            <span className="text-[11px] text-gunmetal-muted font-normal mr-1">{isBooked ? 'Paid:' : 'Initial:'}</span>
             {formatCurrency(benchmarkPrice, effectiveCurrency)}
           </span>
           <FlightTargetAlertChip flight={flight} settings={settings} size="xs" />

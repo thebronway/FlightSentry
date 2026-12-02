@@ -28,11 +28,6 @@ export async function GET(req: NextRequest) {
 
   try {
     const settings = settingsDb.get();
-    const containerTz = process.env.TZ;
-    if (containerTz && containerTz !== 'UTC' && (!settings.timezone || settings.timezone === 'UTC')) {
-      settingsDb.update({ timezone: containerTz });
-      settings.timezone = containerTz;
-    }
     return NextResponse.json(sanitizeSettingsForClient(settings), {
       headers: {
         'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',

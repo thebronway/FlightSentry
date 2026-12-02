@@ -19,7 +19,6 @@ import EmailQueueModal from '@/components/emailQueue/EmailQueueModal';
 import OnboardingModal from '@/components/onboarding/OnboardingModal';
 import { isValidOnboardingStep, OnboardingStepId } from '@/components/onboarding/types';
 import { Plus, LayoutGrid, List, ArrowDownUp, ChevronRight, AlertTriangle, Play, AlertCircle, X } from 'lucide-react';
-import { isValidAirlineCode, normalizeAirlineCode } from '@/utils/airline';
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
 
 type SortOption = 'departure-soonest' | 'departure-latest' | 'price-low' | 'price-high' | 'route-az';
@@ -436,10 +435,9 @@ export default function DashboardClient({
         <div className="flex flex-wrap items-center gap-3">
           {/* Tracking Goal Filter Toggle */}
           {(() => {
-            const isBooked = (f: Flight) => f.status === 'Booked' || Boolean((f.purchasePrice && f.purchasePrice > 0) || f.pnr);
             const activeOnly = flights.filter(f => f.status !== 'Past');
-            const watchingTotal = activeOnly.filter(f => !isBooked(f)).length;
-            const bookedTotal = activeOnly.filter(f => isBooked(f)).length;
+            const watchingTotal = activeOnly.filter(f => f.status !== 'Booked').length;
+            const bookedTotal = activeOnly.filter(f => f.status === 'Booked').length;
 
             return (
               <div className="flex items-center min-h-[44px] sm:h-[38px] border border-gunmetal-border rounded-md bg-gunmetal-card p-0.5 shadow-sm">
@@ -588,7 +586,10 @@ export default function DashboardClient({
       />
 
       {(() => {
-        const isBooked = (f: Flight) => f.status === 'Booked' || Boolean((f.purchasePrice && f.purchasePrice > 0) || f.pnr);
+        const isBooked = (f: Flight) =>
+          f.status === 'Past'
+            ? Boolean((f.purchasePrice && f.purchasePrice > 0) || f.pnr)
+            : f.status === 'Booked';
         const allActive = sortedFlights.filter(f => f.status !== 'Past');
         const allPast = sortedFlights.filter(f => f.status === 'Past');
 

@@ -1,4 +1,4 @@
-import { Flight, TrackedFlightLeg } from '@/types';
+import { TrackedFlightLeg } from '@/types';
 import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from './airline';
 
 export function normalizeSingleTrackedLeg(raw: Partial<TrackedFlightLeg>): TrackedFlightLeg | null {
@@ -89,27 +89,6 @@ export function getLegUniqueCarriers(legs: TrackedFlightLeg[]): string[] {
   }
   return unique;
 }
-
-export function getEffectiveFlightLegs(
-  flight: Pick<Flight, 'origin' | 'destination' | 'airline' | 'bookingAirline' | 'flightNumber' | 'legs'>
-): TrackedFlightLeg[] {
-  const multi = parseFlightLegs(flight.legs);
-  if (multi.length >= 2) return multi;
-
-  if (flight.origin && flight.destination && flight.airline && flight.flightNumber) {
-    const single = normalizeSingleTrackedLeg({
-      airline: flight.airline,
-      bookingAirline: flight.bookingAirline ?? null,
-      flightNumber: flight.flightNumber,
-      origin: flight.origin,
-      destination: flight.destination,
-    });
-    return single ? [single] : [];
-  }
-
-  return [];
-}
-
 export function matchesTrackedFlightLegs(
   itinerarySegments: Array<{
     airline: string;

@@ -40,9 +40,14 @@ export default function FlightCard({
   const effectiveCurrency = flight.currency || settings?.currency || 'USD';
   const [isTopHovered, setIsTopHovered] = useState(false);
 
-  const isPurchased = flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
-  const benchmarkPrice = isPurchased ? flight.purchasePrice! : flight.baselinePrice;
-  const benchmarkLabel = isPurchased ? 'Paid' : 'Initial';
+  const isPast = flight.status === 'Past';
+  const isBooked = isPast
+    ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+    : flight.status === 'Booked';
+  const hasPurchasePrice =
+    flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
+  const benchmarkPrice = isBooked && hasPurchasePrice ? flight.purchasePrice! : flight.baselinePrice;
+  const benchmarkLabel = isBooked ? 'Paid' : 'Initial';
   const isDrop = flight.currentPrice < benchmarkPrice;
   const delta = benchmarkPrice - flight.currentPrice;
 
@@ -50,13 +55,12 @@ export default function FlightCard({
   const isManualMode = flight.isManual === 1 || isPointsCurrency(flight.currency);
   const operatingAirlines = useMemo(() => getOperatingAirlines(flight), [flight]);
   const currentPriceAirline = useMemo(() => getCurrentPriceAirline(flight), [flight]);
-  const isPast = flight.status === 'Past';
 
   return (
     <div className={`bg-gunmetal-card rounded-lg shadow-sm border ${
       isPast
         ? 'border-slate-800/80 bg-gunmetal-card/60 opacity-70'
-        : isPurchased
+        : isBooked
         ? 'border-gunmetal-border border-l-4 border-l-emerald-500 bg-gunmetal-card hover:border-emerald-600'
         : 'border-gunmetal-border border-l-4 border-l-sky-500/70 bg-gunmetal-card hover:border-sky-600'
     } p-4 sm:p-5 flex flex-col justify-between transition-all group/card`}>
@@ -81,7 +85,7 @@ export default function FlightCard({
           </div>
 
           {/* Dedicated Operating Airlines Bubble Row for Route Mode */}
-          {!isPurchased && !isFlightNumMode && operatingAirlines.length > 0 && (
+          {!isBooked && !isFlightNumMode && operatingAirlines.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 mb-2">
               {operatingAirlines.map((code, idx) => (
                 <AirlineBadge
@@ -119,7 +123,7 @@ export default function FlightCard({
                     )}
                   </>
                 )}
-                {!isPurchased && !isManualMode && !isFlightNumMode && currentPriceAirline && (
+                {!isBooked && !isManualMode && !isFlightNumMode && currentPriceAirline && (
                   <AirlineBadge
                     code={currentPriceAirline.code}
                     flightNumber={currentPriceAirline.flightNumber}

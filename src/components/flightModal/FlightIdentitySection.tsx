@@ -54,7 +54,6 @@ interface Props {
   onAddLayoverLeg: () => void;
   onUpdateLayoverLeg: (index: number, patch: Partial<TrackedFlightLeg>) => void;
   onRemoveLayoverLeg: (index: number) => void;
-  onClearLayovers: () => void;
 }
 
 export default function FlightIdentitySection({
@@ -95,7 +94,6 @@ export default function FlightIdentitySection({
   onAddLayoverLeg,
   onUpdateLayoverLeg,
   onRemoveLayoverLeg,
-  onClearLayovers,
 }: Props) {
   const isMultiLeg = itineraryType === 'layover' || legs.length >= 2;
   const [draftAirline, setDraftAirline] = useState('');
@@ -192,7 +190,6 @@ export default function FlightIdentitySection({
             onUpdateLeg={onUpdateLayoverLeg}
             onAddLeg={onAddLayoverLeg}
             onRemoveLeg={onRemoveLayoverLeg}
-            onClearLayovers={onClearLayovers}
           />
         </div>
       ) : (

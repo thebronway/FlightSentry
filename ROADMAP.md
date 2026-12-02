@@ -1,26 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-02*  
-*Current Version: v1.0.12*
+*Current Version: v1.0.13*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.13: Read-Path Purity, Status Consistency & Dead Code Cleanup
-- **Eliminate Database Writes Inside Read-Only `GET` Routes & SSR Preloads**
-  - *Problem:* `GET /api/settings` and `preloadSettingsData()` still mutate SQLite (`settingsDb.update({ timezone: containerTz })`) during read requests and Server Component renders when `timezone === 'UTC'`, even though `initDb()` already seeds `timezone` from `process.env.TZ`. Similarly, `GET /api/v1/system/status` calls `checkAndResetQuota(settings)`, causing a `read`-scoped API key request to execute `UPDATE` statements on `settings`.
-  - *Proposed Solution:* Remove timezone mutation side effects from `GET /api/settings` and `preloadSettingsData()`, and evaluate quota reset state Purely/Read-Only inside `GET /api/v1/system/status` (leaving actual `settingsDb.resetProviderUsage()` writes strictly to the background worker and active check/mutation flows).
-- **Authoritative `flight.status` Checks Across Serializers, Correlators & Dashboard Filters**
-  - *Problem:* Following the greenfield `status` (`Watching` | `Booked` | `Past`) vs. `isPaused` split, `DashboardClient.tsx`, `serializePublicFlightSummary()`, and `eventCorrelator.ts` still rely on legacy heuristics (`Boolean(purchasePrice > 0 || pnr)`) to infer whether an active flight is Booked—causing Booked flights imported from emails without a listed price (`purchasePrice = null`) to be misclassified as `Watching` in `/api/v1/flights` summaries.
-  - *Proposed Solution:* Treat `flight.status === 'Booked'` as the single source of truth for active flights across `flightSerializer.ts`, `DashboardClient.tsx`, `FlightCard`, `CondensedFlightRow`, and `eventCorrelator.ts`, reserving `purchasePrice || pnr` fallback inspection strictly for archived `Past` flights when filtering historical Watching vs. Booked views.
-- **Email Queue Parser Badge Mapping Fix**
-  - *Problem:* `EmailQueueItemCard.tsx` renders the parser source badge using a binary check (`item.parserSource === 'schema_org' ? 'Schema.org' : 'Heuristic'`), mislabeling events extracted via HTML Microdata (`schema_org_microdata`) or iCalendar attachments (`ics`) as `Heuristic`.
-  - *Proposed Solution:* Map all four `EmailParserSource` values (`schema_org`, `schema_org_microdata`, `ics`, `heuristic`) to accurate display labels in `EmailQueueItemCard.tsx`, matching `ParsedEmailPreview.tsx`.
-- **Remove Remaining Unused Imports, Dead Helpers & Stale Props**
-  - *Problem:* Several unused imports and orphaned helpers remain across the codebase: `isValidAirlineCode` and `normalizeAirlineCode` in `DashboardClient.tsx`, `parseHistoryItineraries` in `corridorCalculator.ts`, unused `getNextMonthString()` and `getNextMonthResetDate()` in `date.ts`, unused `getEffectiveFlightLegs()` in `flightLegs.ts`, unused `resetApiUsage()` in `db/settings.ts`, and the unused `onClearLayovers` prop on `ConnectingLegsSection.tsx`.
-  - *Proposed Solution:* Delete these unused imports, dead exported functions, and unreferenced component props, and fix the `"active devleopment"` typo in `README.md`.
 
 ### Release v1.0.14: Modal Shell Unification & `DESIGN_GUIDE.md` Strict Compliance
 - **Migrate Remaining Settings, Email Queue & Onboarding Modals to `<ModalShell>`**
@@ -32,6 +18,7 @@ This document tracks planned security hardening, stability fixes, component dedu
 - **Canonical Color Tokens & Single-Line Import Formatting**
   - *Problem:* Eight form/modal files still use `placeholder-zinc-500`, `AuthStatusCard.tsx` uses `bg-zinc-900`, `RawPayloadViewer.tsx` uses raw hex `bg-[#0a0a0c]`, and roughly two dozen TypeScript/React files still use vertically stacked multi-line `import { ... }` blocks (plus a mid-file import in `SystemTimezoneCard.tsx`) instead of `DESIGN_GUIDE.md` Section 7's single-line import convention.
   - *Proposed Solution:* Replace remaining `zinc-*` and `#0a0a0c` classes with canonical `placeholder-slate-500` and `bg-gunmetal-*` tokens (tightening `DESIGN_GUIDE.md` Section 2.2 to `placeholder-slate-500`), and collapse remaining multi-line named imports to single-line statements at the top of each module.
+- While updating the design guide, lets also update the fact that toasts are now used everywhere? hopefully. I think most other type of things were removed. 
 
 ### Release v1.0.15: In-App Workflow Guide (`/guide`) & Help / FAQ Center (`/help`)
 - **In-App Workflow & Feature Guide (`/guide`)**

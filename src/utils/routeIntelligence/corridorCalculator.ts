@@ -1,6 +1,5 @@
 import { PriceHistory } from '@/types';
 import { RouteCorridorMetrics } from './types';
-import { parseHistoryItineraries } from './itineraryParser';
 
 export function computeRouteCorridor(
   history: PriceHistory[],

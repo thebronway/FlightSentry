@@ -114,15 +114,6 @@ export const settingsDb = {
     });
     return adjustTx();
   },
-  resetApiUsage: (): void => {
-    db.prepare(`
-      UPDATE settings SET
-        serpApiUsed = CASE WHEN COALESCE(serpApiQuotaMode, 'monthly') = 'one-time' THEN serpApiUsed ELSE 0 END,
-        searchApiUsed = CASE WHEN COALESCE(searchApiQuotaMode, 'monthly') = 'one-time' THEN searchApiUsed ELSE 0 END,
-        openfareScraperUsed = 0
-      WHERE id = 1
-    `).run();
-  },
   resetProviderUsage: (source: 'serpapi' | 'searchapi', newResetDate: string): void => {
     if (source === 'serpapi') {
       db.prepare('UPDATE settings SET serpApiUsed = 0, serpApiResetDate = ? WHERE id = 1').run(newResetDate);

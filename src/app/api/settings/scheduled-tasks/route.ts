@@ -3,7 +3,7 @@ import { settingsDb } from '@/db/settings';
 import { flightDb } from '@/db/flights';
 import { releaseSyncDb } from '@/db/releaseSync';
 import { imapAccountsDb } from '@/db/imapAccounts';
-import { checkAndResetQuota, canMakeApiCall } from '@/services/quota';
+import { evaluateQuotaReadOnly, canMakeApiCall } from '@/services/quota';
 import { isPointsCurrency } from '@/utils/format';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 
@@ -80,8 +80,7 @@ export async function GET(req: NextRequest) {
   if (authCheck.response) return authCheck.response;
 
   try {
-    let settings = settingsDb.get();
-    settings = checkAndResetQuota(settings);
+    const settings = evaluateQuotaReadOnly(settingsDb.get());
 
     const now = new Date();
     const allFlights = flightDb.getAll().filter((f) => f.status !== 'Past');

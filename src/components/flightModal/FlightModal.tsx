@@ -57,7 +57,6 @@ export default function FlightModal({
     handleAddLayoverLeg,
     handleUpdateLayoverLeg,
     handleRemoveLayoverLeg,
-    handleClearLayovers,
     handleTrackingTypeChange,
     handlePaymentTypeChange,
     handleCurrencyChange,
@@ -209,7 +208,6 @@ export default function FlightModal({
               onAddLayoverLeg={handleAddLayoverLeg}
               onUpdateLayoverLeg={handleUpdateLayoverLeg}
               onRemoveLayoverLeg={handleRemoveLayoverLeg}
-              onClearLayovers={handleClearLayovers}
             />
           )}
 

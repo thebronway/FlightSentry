@@ -190,8 +190,14 @@ export function serializePublicFlightSummary(
   flight: Flight,
   defaultCurrency = 'USD'
 ): PublicFlightSummary {
-  const isBooked = Boolean(flight.purchasePrice && flight.purchasePrice > 0);
-  const benchmark = isBooked ? flight.purchasePrice! : flight.baselinePrice;
+  const isBooked =
+    flight.status === 'Past'
+      ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+      : flight.status === 'Booked';
+  const benchmark =
+    isBooked && flight.purchasePrice && flight.purchasePrice > 0
+      ? flight.purchasePrice
+      : flight.baselinePrice;
 
   let priceDelta: number | null = null;
   let priceDeltaPercent: number | null = null;

@@ -96,11 +96,6 @@ export async function preloadSettingsData(): Promise<SettingsPreloadData | null>
   try {
     initDb();
     const rawSettings = settingsDb.get();
-    const containerTz = process.env.TZ;
-    if (containerTz && containerTz !== 'UTC' && (!rawSettings.timezone || rawSettings.timezone === 'UTC')) {
-      settingsDb.update({ timezone: containerTz });
-      rawSettings.timezone = containerTz;
-    }
 
     const sanitized = sanitizeSettingsForClient(rawSettings);
     const settings: Settings = {

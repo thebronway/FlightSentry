@@ -4,7 +4,7 @@ import { settingsDb } from '@/db/settings';
 import { flightDb } from '@/db/flights';
 import { emailQueueDb } from '@/db/emailQueue';
 import { logsDb } from '@/db/logs';
-import { checkAndResetQuota } from '@/services/quota';
+import { evaluateQuotaReadOnly } from '@/services/quota';
 import { checkScraperHealth, redactScraperSecrets, ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import { parseConfiguredPointsCurrencies } from '@/services/emailScanner/pointsMatcher';
 import { requirePublicApiAuth } from '@/services/auth/apiGuard';
@@ -33,8 +33,7 @@ export async function GET(req: NextRequest) {
   if (authCheck.response) return authCheck.response;
 
   try {
-    let settings = settingsDb.get();
-    settings = checkAndResetQuota(settings);
+    const settings = evaluateQuotaReadOnly(settingsDb.get());
 
     const allFlights = flightDb.getAll();
     const flightCounts = {

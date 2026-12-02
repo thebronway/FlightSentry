@@ -1,7 +1,7 @@
 'use client';
 
 import { Mail, Plane, Calendar, Clock, Check, Pencil, Trash2, XCircle, Link2, AlertCircle, Coins, RotateCcw } from 'lucide-react';
-import { EmailQueueItem } from '@/types';
+import { EmailParserSource, EmailQueueItem } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
 
@@ -31,6 +31,13 @@ interface Props {
   onEdit: (item: EmailQueueItem) => void;
   onDeny: (item: EmailQueueItem) => void;
 }
+
+const PARSER_SOURCE_LABELS: Record<EmailParserSource, string> = {
+  schema_org: 'Schema.org JSON-LD',
+  schema_org_microdata: 'Schema.org Microdata',
+  ics: 'iCalendar (.ics)',
+  heuristic: 'Heuristic',
+};
 
 const EVENT_BADGES: Record<
   EmailQueueItem['eventType'],
@@ -139,7 +146,7 @@ export default function EmailQueueItemCard({
           </span>
 
           <span className="px-2 py-0.5 rounded bg-gunmetal-card border border-gunmetal-border font-mono text-[10px] text-gunmetal-muted uppercase">
-            {item.parserSource === 'schema_org' ? 'Schema.org' : 'Heuristic'} · {item.confidence}
+            {PARSER_SOURCE_LABELS[item.parserSource] || 'Heuristic'} · {item.confidence}
           </span>
         </div>
 
