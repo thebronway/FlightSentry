@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Clock, SlidersHorizontal, ExternalLink, Plane } from 'lucide-react';
+import { CheckCircle2, Clock, SlidersHorizontal, ExternalLink, Plane, BookOpen, HelpCircle } from 'lucide-react';
 import { AuthStatusResponse, Settings } from '@/types';
 import { SettingsTabId } from '@/components/settings/settingsTabs';
 import { evaluateOnboardingSummary } from '../types';
@@ -108,7 +108,7 @@ export default function CompletionStep({
         ))}
       </div>
 
-      <div className="p-4 rounded-xl bg-emerald-950/25 border border-emerald-800/50 space-y-1">
+      <div className="p-4 rounded-xl bg-emerald-950/25 border border-emerald-800/50 space-y-2.5">
         <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-200">
           <Plane className="w-4 h-4 text-emerald-400" />
           <span>You&apos;re Ready to Track Flights</span>
@@ -116,6 +116,24 @@ export default function CompletionStep({
         <p className="text-xs text-emerald-200/80 leading-relaxed">
           Click <strong>Finish &amp; Open Dashboard</strong> below to start adding flights with <strong>+ Add Flight</strong>. Any settings you skipped can be adjusted anytime from the top navigation bar under <strong>Settings</strong>.
         </p>
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <Link
+            href="/guide"
+            onClick={() => void onFinish()}
+            className="min-h-[36px] px-3 py-1 rounded-md bg-gunmetal-card/80 hover:bg-gunmetal-border border border-emerald-800/60 text-xs font-semibold text-emerald-200 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-sky-400" />
+            <span>Read Workflow Guide</span>
+          </Link>
+          <Link
+            href="/help"
+            onClick={() => void onFinish()}
+            className="min-h-[36px] px-3 py-1 rounded-md bg-gunmetal-card/80 hover:bg-gunmetal-border border border-emerald-800/60 text-xs font-semibold text-emerald-200 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-sky-400" />
+            <span>Browse Help &amp; FAQ</span>
+          </Link>
+        </div>
       </div>
     </div>
   );

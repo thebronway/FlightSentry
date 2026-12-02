@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, Search, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, BookOpen, HelpCircle, Search, ShieldCheck } from 'lucide-react';
 import { ApiEndpointDoc } from './types';
 import ApiAuthBar from './ApiAuthBar';
 import EndpointCard from './EndpointCard';
@@ -67,13 +67,22 @@ export default function ApiReferenceViewer({ specVersion, endpoints }: Props) {
           </p>
         </div>
 
-        <Link
-          href="/settings/security"
-          className="self-start sm:self-center min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1.5 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Settings</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          <Link
+            href="/help#email-security"
+            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-sky-400" />
+            <span>API Key FAQ</span>
+          </Link>
+          <Link
+            href="/settings/security"
+            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Settings</span>
+          </Link>
+        </div>
       </div>
 
       <ApiAuthBar

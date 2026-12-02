@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { Globe, Github, Coffee, BookOpen, ExternalLink, RefreshCw, ArrowUpCircle, Container } from 'lucide-react';
+import Link from 'next/link';
+import { Globe, Github, Coffee, BookOpen, ExternalLink, RefreshCw, ArrowUpCircle, Container, HelpCircle } from 'lucide-react';
 import packageInfo from '../../../../package.json';
+import { DOCS_LINKS } from '@/utils/docsLinks';
 import { UpdateBannerStatus } from '@/types';
 import { UPDATES_CHANGED_EVENT } from '@/components/layout/SystemBanners';
 import VersionPill from '@/components/common/VersionPill';
@@ -147,13 +149,40 @@ export default function AppVersionSupportCard({
         </button>
       </div>
 
-      <div>
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2.5">
-          Support & Project Links
+      <div className="space-y-3">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+          Documentation, Help &amp; Support
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Link
+            href="/guide"
+            className="min-h-[44px] p-3 rounded-md bg-gunmetal-canvas border border-gunmetal-border hover:border-slate-500 hover:bg-gunmetal-border/40 transition-colors flex items-center gap-2.5 text-xs font-semibold text-slate-200"
+          >
+            <BookOpen className="w-4 h-4 text-sky-400 flex-shrink-0" />
+            <span>Workflow Guide</span>
+          </Link>
+
+          <Link
+            href="/help"
+            className="min-h-[44px] p-3 rounded-md bg-gunmetal-canvas border border-gunmetal-border hover:border-slate-500 hover:bg-gunmetal-border/40 transition-colors flex items-center gap-2.5 text-xs font-semibold text-slate-200"
+          >
+            <HelpCircle className="w-4 h-4 text-sky-400 flex-shrink-0" />
+            <span>Help &amp; FAQ Center</span>
+          </Link>
+
           <a
-            href="https://brian.conway.im/"
+            href={DOCS_LINKS.home}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[44px] p-3 rounded-md bg-gunmetal-canvas border border-gunmetal-border hover:border-slate-500 hover:bg-gunmetal-border/40 transition-colors flex items-center gap-2.5 text-xs font-semibold text-slate-200"
+          >
+            <BookOpen className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+            <span>External Docs</span>
+            <ExternalLink className="w-3 h-3 text-gunmetal-muted ml-auto" />
+          </a>
+
+          <a
+            href={DOCS_LINKS.developerWebsite}
             target="_blank"
             rel="noopener noreferrer"
             className="min-h-[44px] p-3 rounded-md bg-gunmetal-canvas border border-gunmetal-border hover:border-slate-500 hover:bg-gunmetal-border/40 transition-colors flex items-center gap-2.5 text-xs font-semibold text-slate-200 group"
@@ -164,7 +193,7 @@ export default function AppVersionSupportCard({
           </a>
 
           <a
-            href="https://github.com/thebronway/FlightSentry/issues"
+            href={DOCS_LINKS.issues}
             target="_blank"
             rel="noopener noreferrer"
             className="min-h-[44px] p-3 rounded-md bg-gunmetal-canvas border border-gunmetal-border hover:border-slate-500 hover:bg-gunmetal-border/40 transition-colors flex items-center gap-2.5 text-xs font-semibold text-slate-200 group"
@@ -175,7 +204,7 @@ export default function AppVersionSupportCard({
           </a>
 
           <a
-            href="https://buymeacoffee.com/brianconway"
+            href={DOCS_LINKS.support}
             target="_blank"
             rel="noopener noreferrer"
             className="min-h-[44px] p-3 rounded-md bg-gunmetal-canvas border border-gunmetal-border hover:border-slate-500 hover:bg-gunmetal-border/40 transition-colors flex items-center gap-2.5 text-xs font-semibold text-slate-200 group"

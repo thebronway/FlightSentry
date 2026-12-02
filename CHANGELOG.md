@@ -1,9 +1,14 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-02*  
-*Current Version: v1.0.14*
+*Current Version: v1.0.15*
 
 ## Changelog
+
+### Release v1.0.15
+- Added an authenticated in-app Workflow Guide (`/guide`) covering watching routes/flights and multi-leg layovers, converting to Booked and rebooking credits, multi-source quota pooling, smart proximity scheduling, and IMAP/`.eml` email imports.
+- Added an authenticated Help & FAQ Center (`/help`) with instant keyword search, category filters, and collapsible accordions covering Points/Miles rules, Manual vs. Paused states, zero-quota route lookups, metro co-locations, `OpenFareScraper` failover isolation, IMAP `UIDNEXT` privacy, WebAuthn Passkey constraints, `TRUST_PROXY`, and `/api/v1/*` keys.
+- Added centralized external documentation links (`src/utils/docsLinks.ts`), a `Guide` link in `Navbar`, two-row `Guide` / `Help & FAQ` / `API Docs` links in `Footer`, and contextual links in Onboarding, Settings → General, and `/api-docs`.
 
 ### Release v1.0.14
 - Migrated all remaining Settings, Email Queue, and Onboarding modals (`CurrencyWarningModal`, `PastFlightsRetentionCard`, `DisableAuthModal`, `CreateApiKeyModal`, `DataSourceLogsModal`, `ImapAccountModal`, `EmailQueueEditModal`, `ScheduledTasksModal`, `EmailQueueModal`, and `OnboardingModal`) onto `ModalShell` and retired `SettingsModalPortal.tsx`.

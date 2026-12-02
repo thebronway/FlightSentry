@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Settings, LayoutDashboard, Mail, LogOut } from 'lucide-react';
+import { Settings, LayoutDashboard, Mail, LogOut, BookOpen } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 
 interface NavbarProps {
@@ -134,6 +134,14 @@ export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
           >
             <Settings className="w-4 h-4" />
             <span className="hidden sm:inline">Settings</span>
+          </Link>
+          <Link 
+              href="/guide" 
+              title="Workflow Guide & Help"
+              className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-0 flex items-center justify-center space-x-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors ${pathname.startsWith('/guide') || pathname.startsWith('/help') ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm' : 'text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-border/60 border border-transparent hover:border-slate-600/70'}`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span className="hidden sm:inline">Guide</span>
           </Link>
           {authEnabled && (
             <button

@@ -1,27 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-02*  
-*Current Version: v1.0.14*
+*Current Version: v1.0.15*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.15: In-App Workflow Guide (`/guide`) & Help / FAQ Center (`/help`)
-- **In-App Workflow & Feature Guide (`/guide`)**
-  - *Problem:* First-time and returning self-hosted users have no high-level, visual reference inside the app explaining how FlightSentry's end-to-end workflow connects together once they close the onboarding modal.
-  - *Proposed Solution:* Add an authenticated `/guide` page styled per `DESIGN_GUIDE.md` covering FlightSentry's core workflows at a high level: (1) Watching Routes vs. Specific Flights & Multi-Leg Layovers, (2) 1-Click Convert to Booked & Post-Purchase Rebooking Credits, (3) Multi-Source Quota Pooling (`OpenFareScraper` + Metered APIs & Routing Strategies), (4) Smart Proximity Scheduling, and (5) IMAP Email Scanner, `.eml` Import & the Review Queue—with prominent deep links out to the external documentation site for step-by-step provider/Docker setup tutorials.
-- **In-App FAQ, Intricacies & Troubleshooting Center (`/help`)**
-  - *Problem:* FlightSentry has deliberate domain behaviors and browser/API constraints that can confuse users if undocumented in-app—such as why Points/Miles flights are manual-only, why zero-quota route lookup isn't 100% exhaustive, how co-locations expand, and why Passkeys require HTTPS or `localhost`.
-  - *Proposed Solution:* Add an authenticated `/help` page featuring instant keyword filtering and categorized collapsible accordions covering all key intricacies and troubleshooting topics:
-    - *Tracking & Pricing:* Points/Miles manual mode & taxes/fees, Manual Mode vs. Paused state, Standard vs. Basic Economy filtering, and why switching display currencies does not FX-convert historical check numbers.
-    - *Airports, Routes & Auto-Detection:* How zero-quota HexDB/ADSBDB route lookup works (and why seasonal/new flight numbers or *"Potential Route Mismatch"* notices can be safely overridden manually), IATA Metro codes (`WAS`, `NYC`) vs. Regional Clusters (`LAX+`, `DFW+`), and single-airport rules vs. *Also Monitor Route Alternatives*.
-    - *Data Sources & Quotas:* How `OpenFareScraper` `429`/`503` cooldowns fail over without tripping the global 4–8h circuit breaker, monthly reset days vs. one-time credit pools, and manual quota adjustments.
-    - *Email Scanner & Security:* Why IMAP `UIDNEXT` skips historical mail, in-memory-only parsing privacy, the 6-field completeness + recognized airline/OTA sender gates, why WebAuthn Passkeys reject raw LAN IPs (`http://192.168.x.x`), when to enable `TRUST_PROXY=true`, and scoped `/api/v1/*` keys.
-- **Navigation, Footer & External Docs Linking**
-  - *Problem:* Users need intuitive, uncluttered entry points to `/guide`, `/help`, `/api-docs`, and the external documentation site from both desktop and mobile viewports without crowding the primary `Navbar`.
-  - *Proposed Solution:* Add clean navigation entry points in the `Navbar` / `Footer` (and contextual "Learn more" links from Onboarding, Settings, and `/api-docs`) connecting `/guide` and `/help` to each other and to the external FlightSentry & OpenFareScraper documentation site via a centralized docs URL constant.
 
 ### Release v1.0.16: Single-Container Production Packaging, Non-Root Hardening & Graceful Shutdown
 - **Single-Container Consolidation & Compiled Worker Entrypoint**
