@@ -3,7 +3,22 @@ import { PriceHistory } from '../types';
 
 export const historyDb = {
   getByFlightId: (flightId: number): PriceHistory[] => {
-    return db.prepare('SELECT * FROM price_history WHERE flightId = ? ORDER BY checkedAt DESC').all(flightId) as PriceHistory[];
+    return db
+      .prepare('SELECT * FROM price_history WHERE flightId = ? ORDER BY checkedAt DESC, id DESC')
+      .all(flightId) as PriceHistory[];
+  },
+
+  getPageByFlightId: (flightId: number, limit: number, offset: number): PriceHistory[] => {
+    return db
+      .prepare('SELECT * FROM price_history WHERE flightId = ? ORDER BY checkedAt DESC, id DESC LIMIT ? OFFSET ?')
+      .all(flightId, limit, offset) as PriceHistory[];
+  },
+
+  countByFlightId: (flightId: number): number => {
+    const row = db
+      .prepare('SELECT COUNT(*) as count FROM price_history WHERE flightId = ?')
+      .get(flightId) as { count: number } | undefined;
+    return row?.count ?? 0;
   },
 
   insert: (

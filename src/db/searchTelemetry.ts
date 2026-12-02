@@ -1,45 +1,8 @@
 import db from './index';
 import { SearchTelemetryItem } from '../types';
 
-let tableEnsured = false;
-
-function ensureTelemetryTable(): void {
-  if (tableEnsured) return;
-  try {
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS search_telemetry (
-          id TEXT PRIMARY KEY,
-          flightId INTEGER,
-          searchKind TEXT NOT NULL DEFAULT 'fare_search',
-          context TEXT NOT NULL,
-          route TEXT,
-          flightNumber TEXT,
-          departureDate TEXT,
-          activeProvider TEXT NOT NULL,
-          providerLabel TEXT NOT NULL,
-          status TEXT NOT NULL DEFAULT 'searching',
-          failoverReason TEXT,
-          previousProvider TEXT,
-          previousProviderLabel TEXT,
-          attemptNumber INTEGER NOT NULL DEFAULT 1,
-          totalProviders INTEGER NOT NULL DEFAULT 1,
-          startedAt TEXT NOT NULL,
-          updatedAt TEXT NOT NULL,
-          completedAt TEXT
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_search_telemetry_updated
-          ON search_telemetry(updatedAt DESC);
-    `);
-    tableEnsured = true;
-  } catch {
-    // Table will be created by initDb() if locked momentarily
-  }
-}
-
 export const searchTelemetryDb = {
   upsert: (item: SearchTelemetryItem): void => {
-    ensureTelemetryTable();
     db.prepare(`
       INSERT INTO search_telemetry (
         id, flightId, searchKind, context, route, flightNumber, departureDate,
@@ -86,7 +49,6 @@ export const searchTelemetryDb = {
   },
 
   update: (id: string, patch: Partial<Omit<SearchTelemetryItem, 'id'>>): void => {
-    ensureTelemetryTable();
     const sets: string[] = [];
     const params: Record<string, unknown> = { id };
 
@@ -115,7 +77,6 @@ export const searchTelemetryDb = {
   },
 
   getActiveAndRecent: (recentWindowMs: number = 8000): SearchTelemetryItem[] => {
-    ensureTelemetryTable();
     const nowMs = Date.now();
     const staleInFlightCutoff = new Date(nowMs - 120_000).toISOString();
     const recentCompletedCutoff = new Date(nowMs - recentWindowMs).toISOString();
@@ -131,7 +92,6 @@ export const searchTelemetryDb = {
   },
 
   pruneStale: (): void => {
-    ensureTelemetryTable();
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const staleInFlightCutoff = new Date(nowMs - 120_000).toISOString();

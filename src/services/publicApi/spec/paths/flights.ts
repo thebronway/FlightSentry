@@ -11,8 +11,15 @@ export const flightPaths: Record<string, Record<string, unknown>> = {
           name: 'status',
           in: 'query',
           required: false,
-          schema: { type: 'string', enum: ['Watching', 'Booked', 'Paused', 'Past'] },
+          schema: { type: 'string', enum: ['Watching', 'Booked', 'Past'] },
           description: 'Filter by flight lifecycle status.',
+        },
+        {
+          name: 'isPaused',
+          in: 'query',
+          required: false,
+          schema: { type: 'boolean' },
+          description: 'Filter by paused state (`true` or `false`).',
         },
         {
           name: 'searchMode',
@@ -191,7 +198,7 @@ export const flightPaths: Record<string, Record<string, unknown>> = {
       tags: ['Flights'],
       summary: 'Update flight settings or pause/resume',
       description:
-        'Partially updates flight settings, alert thresholds, notes, or lifecycle status (`Watching`, `Booked`, `Paused`, `Past`). Enforces Manual and Points pause guards.',
+        'Partially updates flight settings, alert thresholds, notes, pause state (`isPaused`), or lifecycle status (`Watching`, `Booked`, `Past`). Enforces Manual and Points pause guards.',
       'x-required-scope': 'write',
       parameters: [
         {
@@ -208,7 +215,7 @@ export const flightPaths: Record<string, Record<string, unknown>> = {
           'application/json': {
             schema: { $ref: '#/components/schemas/UpdateFlightRequest' },
             example: {
-              status: 'Paused',
+              isPaused: 1,
               targetPrice: 275,
               notes: 'Paused via Public API',
             },

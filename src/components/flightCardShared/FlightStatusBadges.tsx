@@ -17,9 +17,8 @@ export default function FlightStatusBadges({
   align = 'start',
   layout = 'column',
 }: FlightStatusBadgesProps) {
-  const isPurchased = flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
   const isPast = flight.status === 'Past';
-  const isBooked = isPurchased || flight.status === 'Booked';
+  const isBooked = flight.status === 'Booked';
   const isManualMode = flight.isManual === 1 || isPointsCurrency(flight.currency);
 
   const badgePadding = size === 'xs' ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-xs';
@@ -46,9 +45,9 @@ export default function FlightStatusBadges({
         </span>
       )}
 
-      {!isPast && (flight.status === 'Paused' || isManualMode) && (
+      {!isPast && (flight.isPaused === 1 || isManualMode) && (
         <div className="flex items-center gap-1">
-          {flight.status === 'Paused' && !isManualMode && (
+          {flight.isPaused === 1 && !isManualMode && (
             <span className={`bg-amber-950/60 text-amber-300 border border-amber-800/60 rounded font-semibold inline-flex items-center gap-1 ${subBadgePadding}`}>
               <Pause className="w-2.5 h-2.5 text-amber-400" /> Paused
             </span>

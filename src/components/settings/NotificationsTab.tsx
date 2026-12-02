@@ -46,7 +46,7 @@ export default function NotificationsTab({
         minIncreaseDollar={settings.minIncreaseDollar ?? 50}
         minIncreasePercent={settings.minIncreasePercent ?? 10}
         onToggleGlobalNotifications={checked => {
-          const val = checked ? 1 : 0;
+          const val: 0 | 1 = checked ? 1 : 0;
           const updated = { ...settings, notificationsEnabled: val };
           onChange(updated);
           if (onAutoSave) {
@@ -119,7 +119,7 @@ export default function NotificationsTab({
             testing={testingChannel === 'discord'}
             status={channelStatus.discord}
             onToggleEnabled={checked => {
-              const val = checked ? 1 : 0;
+              const val: 0 | 1 = checked ? 1 : 0;
               const updated = { ...settings, discordEnabled: val };
               onChange(updated);
               if (onAutoSave) {
@@ -151,7 +151,7 @@ export default function NotificationsTab({
             testing={testingChannel === 'slack'}
             status={channelStatus.slack}
             onToggleEnabled={checked => {
-              const val = checked ? 1 : 0;
+              const val: 0 | 1 = checked ? 1 : 0;
               const updated = { ...settings, slackEnabled: val };
               onChange(updated);
               if (onAutoSave) {
@@ -180,11 +180,11 @@ export default function NotificationsTab({
               'https://webhook.site/... or https://apprise.local/notify/...'
             }
             enabled={settings.genericWebhookEnabled === 1}
-            url={settings.genericWebhookUrl || settings.appriseUrl || ''}
+            url={settings.genericWebhookUrl || ''}
             testing={testingChannel === 'generic'}
             status={channelStatus.generic}
             onToggleEnabled={checked => {
-              const val = checked ? 1 : 0;
+              const val: 0 | 1 = checked ? 1 : 0;
               const updated = { ...settings, genericWebhookEnabled: val };
               onChange(updated);
               if (onAutoSave) {
@@ -192,12 +192,12 @@ export default function NotificationsTab({
               }
             }}
             onUrlChange={val =>
-              onChange({ ...settings, genericWebhookUrl: val, appriseUrl: val })
+              onChange({ ...settings, genericWebhookUrl: val })
             }
             onUrlBlur={val => {
               if (onAutoSave && val.trim()) {
                 onAutoSave(
-                  { ...settings, genericWebhookUrl: val, appriseUrl: val },
+                  { ...settings, genericWebhookUrl: val },
                   'generic',
                   undefined,
                   'Generic webhook URL saved'
@@ -219,7 +219,7 @@ export default function NotificationsTab({
             testing={testingChannel === 'smtp'}
             status={channelStatus.smtp}
             onToggleEnabled={checked => {
-              const val = checked ? 1 : 0;
+              const val: 0 | 1 = checked ? 1 : 0;
               const updated = { ...settings, smtpEnabled: val };
               onChange(updated);
               if (onAutoSave) {

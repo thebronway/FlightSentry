@@ -1,20 +1,6 @@
 import db from './index';
-import { initDb } from './init';
 import { ApiKeyPublic, ApiKeyRecord, ApiKeyScope } from '@/types';
 import { normalizeApiKeyScopes, parseApiKeyScopes } from '@/services/auth/apiKeys';
-
-let tableEnsured = false;
-
-function ensureApiKeysTable(): void {
-  if (tableEnsured) return;
-  try {
-    db.prepare('SELECT 1 FROM api_keys LIMIT 1').get();
-    tableEnsured = true;
-  } catch {
-    initDb();
-    tableEnsured = true;
-  }
-}
 
 function toPublicApiKey(row: ApiKeyRecord): ApiKeyPublic {
   const nowMs = Date.now();
@@ -43,7 +29,6 @@ export const apiKeysDb = {
     scopes: ApiKeyScope[] | ApiKeyScope;
     expiresAt?: string | null;
   }): ApiKeyPublic => {
-    ensureApiKeysTable();
     const now = new Date().toISOString();
     const normalizedScopes = normalizeApiKeyScopes(params.scopes);
 
@@ -66,7 +51,6 @@ export const apiKeysDb = {
   },
 
   findByHash: (keyHash: string): ApiKeyRecord | null => {
-    ensureApiKeysTable();
     const row = db
       .prepare('SELECT * FROM api_keys WHERE keyHash = ?')
       .get(keyHash) as ApiKeyRecord | undefined;
@@ -74,7 +58,6 @@ export const apiKeysDb = {
   },
 
   getById: (id: number): ApiKeyPublic | null => {
-    ensureApiKeysTable();
     const row = db
       .prepare('SELECT * FROM api_keys WHERE id = ?')
       .get(id) as ApiKeyRecord | undefined;
@@ -82,7 +65,6 @@ export const apiKeysDb = {
   },
 
   listAll: (): ApiKeyPublic[] => {
-    ensureApiKeysTable();
     const rows = db
       .prepare(`
         SELECT * FROM api_keys
@@ -93,7 +75,6 @@ export const apiKeysDb = {
   },
 
   touchLastUsed: (id: number, currentLastUsedAt?: string | null): void => {
-    ensureApiKeysTable();
     const nowMs = Date.now();
     if (currentLastUsedAt) {
       const prevMs = Date.parse(currentLastUsedAt);
@@ -109,7 +90,6 @@ export const apiKeysDb = {
   },
 
   revoke: (id: number): boolean => {
-    ensureApiKeysTable();
     const now = new Date().toISOString();
     const result = db.prepare(`
       UPDATE api_keys
@@ -120,7 +100,6 @@ export const apiKeysDb = {
   },
 
   deleteRevoked: (id: number): boolean => {
-    ensureApiKeysTable();
     const result = db.prepare(`
       DELETE FROM api_keys
       WHERE id = ? AND revokedAt IS NOT NULL

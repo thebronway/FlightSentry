@@ -1,49 +1,28 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-01*  
-*Current Version: v1.0.10*
+*Current Version: v1.0.11*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
 
-### Release v1.0.11: Greenfield Database Schema Overhaul & Legacy Migration Purge (Fresh DB Reset)
-*Scope: `src/db/schema.ts`, `src/db/init.ts`, `src/db/index.ts`, `src/db/*.ts`, `src/types/**`*
-
-- **Delete All Legacy `ALTER TABLE` Migrations & Duplicate DDL Helpers**
-  - *Problem:* `src/db/init.ts` executes 79 legacy `ALTER TABLE` statements, status/reset backfills, and duplicate `CREATE TABLE IF NOT EXISTS` blocks on startup, while 6 `src/db/*.ts` modules run redundant `ensure*Table()` checks.
-  - *Solution:* Strip `src/db/init.ts` down to clean `db.exec(schema)` execution + idempotent singleton row seeding (`settings`, `auth_config`, `release_sync_state`), invoke initialization once inside `getDb()` in `src/db/index.ts`, and delete all `ensure*Table()` helpers across `src/db/*.ts` (designed for a clean fresh database start).
-- **Purge Dead & Superseded Columns**
-  - *Problem:* `settings` and `flights` still carry unused historical columns (`fliEnabled`, `fliPaused`, `operatingHoursStart`, `operatingHoursEnd`, `appriseUrl`, global `quotaResetDate`/`quotaResetDay` duplicating per-provider reset columns, and `includedAlliances`/`excludedAlliances` duplicating `includedAirlines`/`excludedAirlines`).
-  - *Solution:* Remove all dead and superseded columns across `schema.ts`, `settings.ts`, `flights.ts`, Zod schemas, serializers, and TypeScript interfaces so each concept has exactly one canonical column.
-- **Decouple `flights.status` (`Watching` | `Booked` | `Past`) from `flights.isPaused` & Nullable `nextCheckAt`**
-  - *Problem:* Storing `'Paused'` inside `flights.status` overwrites whether a Manual/Points or paused flight is `Watching` vs. `Booked` (forcing UI components to guess from `purchasePrice || pnr`), and `nextCheckAt NOT NULL` forces fake `+365 days` sentinel timestamps onto non-automated flights.
-  - *Solution:* Constrain `flights.status` strictly to `'Watching' | 'Booked' | 'Past'`, add `isPaused INTEGER NOT NULL DEFAULT 0`, make `nextCheckAt` nullable (`NULL` whenever `isPaused = 1`, `isManual = 1`, or `status = 'Past'`), and update scheduler/UI/API serializers to read `status` and `isPaused` directly without heuristics or fake dates.
-- **Foreign Keys, `CHECK` Constraints, Indexes, SQL Pagination & Centralized `dataDir`**
-  - *Problem:* `email_seen_messages` and `search_telemetry` lack foreign keys; hot queries on `flights`, `datasource_logs`, `email_seen_messages`, and `auth_webauthn_challenges` lack composite indexes; `flightDb.getAll()` runs 3 correlated subqueries per row; `historyDb.getByFlightId()` loads unbounded history into memory before JS slicing; log tables run `NOT IN` subqueries on every insert; and `/app/data` path resolution is duplicated across `db/index.ts`, `crypto.ts`, and `session.ts`.
-  - *Solution:* Add missing `ON DELETE CASCADE` foreign keys, enum/boolean/`json_valid()` `CHECK` constraints, and composite indexes (dropping redundant `idx_api_keys_hash`); optimize `flightDb.getAll()`, SQL `LIMIT/OFFSET` pagination in `historyDb`, and indexed log pruning; split `src/types/index.ts` into domain type modules with strict `0 | 1` / `boolean` typing; and centralize `/app/data` + `DATABASE_PATH` resolution in a shared `src/utils/dataDir.ts` helper.
+### Release v1.0.12: Production Prep
+- **Feature-Focused Onboarding Splash Page**
+  - *Problem:* The current onboarding welcome screen focuses too heavily on listing the settings tabs users are about to configure rather than explaining what FlightSentry actually does and how the core workflow operates.
+  - *Proposed Solution:* Redesign the onboarding splash page to walk new users through FlightSentry's core value and lifecycle—tracking routes or specific flights, converting watched flights to booked, catching post-purchase rebooking savings, and importing confirmations via email. Keep the setup preview brief, simply noting that the following steps will walk through key settings (data sources, scheduling, alerts, and optional integrations) to get the most out of the app.
+- **Zero-Quota Data Source Connection & API Key Testing**
+  - *Problem:* Users currently have no way to verify that their SerpAPI or SearchApi.io API keys are valid without running a live flight search and burning a query credit. Additionally, the OpenFareScraper "Test & Refresh" button inside the onboarding modal does not respond when clicked.
+  - *Proposed Solution:* Add a zero-quota "Test" action to SerpAPI and SearchApi.io in both **Settings → Data Sources** and the **Onboarding** wizard, modeled after the existing notification webhook test flow—providing a dedicated inline Test button with immediate pass/fail status feedback on the card using each provider's free account-info endpoint (without consuming search quota). Fix the OpenFareScraper "Test & Refresh" action in the onboarding modal so all three providers share a consistent, reliable connection-testing experience during initial setup and in Settings. And for onbaording, use the same vetify and add like email.
+- **Eliminate API Key Masking Flicker**
+  - *Problem:* When entering or editing API keys in Onboarding and **Settings → Data Sources**, the input immediately swaps the entered key for a fixed-length placeholder of masked dots on save/blur, causing a jarring visual length flicker.
+  - *Proposed Solution:* Stabilize the API key input state so that saved keys display a consistent masked indicator without visibly jumping between the real key length and placeholder dots during typing, saving, or re-rendering.
+- **Require Starting Points Rate for Manual / Points Watched Flights**
+  - *Problem:* When creating a watched flight in Points / Miles mode, the "Baseline / Starting Points Rate" field is currently optional, allowing flights to be created with a `0 pts` baseline and no usable benchmark for tracking price changes.
+  - *Proposed Solution:* Make the "Baseline / Starting Points Rate" field required when watching a points/miles flight—matching the existing requirement for manual cash watches—so every tracked points flight starts with a valid benchmark.
 
 ### Release v1.0.12: Production Prep
-- Look for hacks
-- Look for non stable components
-- Look for monolthic files / lack of folder organization
-- Look for security issues
-- Look for things that do not follow best practices 
-- Look for missing/deprecated/no longer used imports
-- Look for duplicate components that should be reused instead
-- Look for inconsistent theming or elements
-- Look to clean up database alters, no one has old database, clean up to make it better
-- Every above item should be its own phase, and then when developing a plan, reference previous findings
-- Make a plan for another ai for fixes over next several releases, no fixes today. Be clear and concise.
-
-### Release v1.0.13: Production Prep
-- Remediations
-
-### Release v1.0.14: Production Prep
-- Remediations
-
-### Release v1.0.15: Production Prep
 - **Single-Container Consolidation & Entrypoint**
   - Combine `web` and `worker` into one container via a startup entrypoint script (`ENTRYPOINT` / `CMD` baked into `Dockerfile` so `docker run`, Unraid, and Portainer work out of the box) with automatic worker restart on unexpected exit, compiling the worker cleanly during build so `devDependencies` (`tsx`) are not required in the runtime image.
   - Respect dynamic `PORT` environment variables.
@@ -57,14 +36,14 @@ This document tracks planned security hardening, stability fixes, component dedu
   - Update `docker-compose.yml` to a standard single-service example (`thebronway/flightsentry:latest`, `./data:/app/data`, port `4000:4000`).
   - Update `.env.example` to document optional self-hosted overrides (`PORT`, `TZ`, `DATABASE_PATH`, `TRUST_PROXY`, `ENCRYPTION_SECRET`, `AUTH_SESSION_SECRET`, `AUTH_USERNAME`, `AUTH_PASSWORD`).
 
-### Release v1.0.16: Multi-Architecture Docker Builds & Core Regression Tests
+### Release v1.0.13: Multi-Architecture Docker Builds & Core Regression Tests
 - **Automated Multi-Arch CI/CD (`linux/amd64` & `linux/arm64`)**
   - Add a GitHub Actions workflow using `docker/setup-qemu-action`, `docker/setup-buildx-action`, and `docker/build-push-action` to build and push multi-architecture images (`linux/amd64`, `linux/arm64`) to Docker Hub (`thebronway/flightsentry`) on version tags.
   - Validate native `better-sqlite3` compilation and startup health checks on ARM64 (Raspberry Pi / ARM servers).
 - **Automated Core Unit Test Suite**
   - Add lightweight unit tests (`node:test` or `vitest`) covering deterministic high-risk logic: 3-tier Email Scanner parsing, `evaluatePrice` threshold math, `calculateNextCheck` timezone scheduling, `googleFlightsUrl` encoding, and Zod validation schemas.
 
-### Release v1.0.17
+### Release v1.0.14
 - Look for hacks
 - Look for non stable components
 - Look for monolthic files / lack of folder organization
@@ -77,10 +56,10 @@ This document tracks planned security hardening, stability fixes, component dedu
 - Every above item should be its own phase, and then when developing a plan, reference previous findings
 - Make a plan for another ai for fixes over next several releases, no fixes today. Be clear and concise.
 
-### Release v1.0.18
+### Release v1.0.15
 - Remediations
 
-### Release v1.0.19: Field Test Remediations
+### Release v1.0.16: Field Test Remediations
 - Remediations
 
 ### Release v1.1.0: Public Release & Documentation Site Launch
@@ -92,7 +71,3 @@ This document tracks planned security hardening, stability fixes, component dedu
   - Sections and layout for both **FlightSentry** and **OpenFareScraper** (including API documentation)
   - Follow `DESIGN_GUIDE.md` (additional marketing/documentation elements permitted)
   - Capture updated product screenshots (no public demo or hosted version at launch)
-
-
-
-- Baseline / Starting Points Rate not required when watching manual flight, should it not be?

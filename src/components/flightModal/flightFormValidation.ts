@@ -239,11 +239,8 @@ export function buildFlightPayload(params: {
       minDropPercent: formData.minDropPercent ? parseFloat(formData.minDropPercent) : null,
       pnr: formData.pnr ? formData.pnr.trim().toUpperCase() : null,
       notes: formData.notes ? formData.notes.trim() : null,
-      status: isAutomatedDisabled
-        ? 'Paused'
-        : formData.trackingType === 'flight_booked'
-        ? 'Booked'
-        : 'Watching',
+      status: formData.trackingType === 'flight_booked' ? 'Booked' : 'Watching',
+      isPaused: isAutomatedDisabled ? 1 : 0,
       disableNotifications: isPointsFlight || formData.isManual || formData.disableNotifications ? 1 : 0,
       scheduleOverride,
       earliestDeparture: formData.earliestDeparture ? formData.earliestDeparture.trim() : null,
@@ -271,8 +268,6 @@ export function buildFlightPayload(params: {
         formData.maxTotalDurationMinutes !== null && formData.maxTotalDurationMinutes !== undefined
           ? formData.maxTotalDurationMinutes
           : null,
-      includedAlliances: formData.includedAlliances ? formData.includedAlliances.trim().toUpperCase() : null,
-      excludedAlliances: formData.excludedAlliances ? formData.excludedAlliances.trim().toUpperCase() : null,
     },
   };
 }

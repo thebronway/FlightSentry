@@ -192,7 +192,7 @@ export default function EmailScannerTab({
         lastScanSummary={lastScanSummary}
         enabledAccountCount={enabledAccountCount}
         onToggleScannerEnabled={(checked) => {
-          const val = checked ? 1 : 0;
+          const val: 0 | 1 = checked ? 1 : 0;
           const updated = { ...settings, emailScannerEnabled: val };
           onChange(updated);
           if (onAutoSave) {
@@ -217,7 +217,7 @@ export default function EmailScannerTab({
           }
         }}
         onToggleNotifyEnabled={(checked) => {
-          const val = checked ? 1 : 0;
+          const val: 0 | 1 = checked ? 1 : 0;
           const updated = { ...settings, emailScannerNotifyEnabled: val };
           onChange(updated);
           if (onAutoSave) {

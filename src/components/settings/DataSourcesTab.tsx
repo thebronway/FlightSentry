@@ -78,7 +78,7 @@ export default function DataSourcesTab({
   };
 
   const toggleEnabled = async (key: string, checked: boolean) => {
-    const val = checked ? 1 : 0;
+    const val: 0 | 1 = checked ? 1 : 0;
     const updated = { ...settings };
     if (key === 'serpapi') updated.serpApiEnabled = val;
     if (key === 'searchapi') updated.searchApiEnabled = val;
@@ -91,7 +91,7 @@ export default function DataSourcesTab({
   };
 
   const toggleScraperPrioritizeFirst = async (checked: boolean) => {
-    const updated = { ...settings, openfareScraperPrioritizeFirst: checked ? 1 : 0 };
+    const updated: Settings = { ...settings, openfareScraperPrioritizeFirst: checked ? 1 : 0 };
     onChange(updated);
     if (onAutoSave) {
       await onAutoSave(

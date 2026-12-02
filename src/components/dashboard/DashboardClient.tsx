@@ -60,6 +60,7 @@ export default function DashboardClient({
   const [flights, setFlights] = useState<Flight[]>(initialFlights ?? []);
   const [flightsLoaded, setFlightsLoaded] = useState<boolean>(initialFlights !== undefined);
   const [settings, setSettings] = useState<Settings | null>(initialSettings);
+  const [settingsSynced, setSettingsSynced] = useState<boolean>(false);
   const [convertingFlight, setConvertingFlight] = useState<Flight | null>(null);
   const [deletingFlight, setDeletingFlight] = useState<Flight | null>(null);
   const [manualEntryFlight, setManualEntryFlight] = useState<Flight | null>(null);
@@ -106,7 +107,8 @@ export default function DashboardClient({
               a.id !== b.id ||
               a.updatedAt !== b.updatedAt ||
               a.currentPrice !== b.currentPrice ||
-              a.status !== b.status
+              a.status !== b.status ||
+              a.isPaused !== b.isPaused
             ) {
               return nextFlights;
             }
@@ -120,21 +122,25 @@ export default function DashboardClient({
   }, []);
 
   const fetchSettings = useCallback(async () => {
-    const res = await fetch('/api/settings', { cache: 'no-store' });
-    if (res.status === 401) {
-      window.location.assign('/login');
-      return;
-    }
-    if (res.ok) {
-      const data: Settings = await res.json();
-      setSettings(prev => {
-        if (!prev) return data;
-        const keys = Object.keys(data) as Array<keyof Settings>;
-        for (const k of keys) {
-          if (prev[k] !== data[k]) return data;
-        }
-        return prev;
-      });
+    try {
+      const res = await fetch('/api/settings', { cache: 'no-store' });
+      if (res.status === 401) {
+        window.location.assign('/login');
+        return;
+      }
+      if (res.ok) {
+        const data: Settings = await res.json();
+        setSettings(prev => {
+          if (!prev) return data;
+          const keys = Object.keys(data) as Array<keyof Settings>;
+          for (const k of keys) {
+            if (prev[k] !== data[k]) return data;
+          }
+          return prev;
+        });
+      }
+    } finally {
+      setSettingsSynced(true);
     }
   }, []);
 
@@ -233,10 +239,14 @@ export default function DashboardClient({
   // Redirect first-run instances or ?onboarding=1 to the routable /dashboard/onboarding wizard
   useEffect(() => {
     if (!settings || pathname !== '/dashboard') return;
-    if (searchParams.get('onboarding') === '1' || settings.onboardingCompleted === 0) {
+    if (searchParams.get('onboarding') === '1') {
+      router.replace('/dashboard/onboarding');
+      return;
+    }
+    if (settingsSynced && settings.onboardingCompleted === 0) {
       router.replace('/dashboard/onboarding');
     }
-  }, [settings, pathname, searchParams, router]);
+  }, [settings, settingsSynced, pathname, searchParams, router]);
 
   const handleOnboardingStepChange = useCallback(
     (stepId: OnboardingStepId) => {
@@ -255,6 +265,7 @@ export default function DashboardClient({
         await fetchSettings();
       }
       router.push('/dashboard');
+      router.refresh();
     },
     [fetchSettings, router]
   );

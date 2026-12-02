@@ -90,10 +90,7 @@ export const checkSearchApiPrice = async (
         }
       }
 
-      const includeSet = new Set<string>([
-        ...expandAlliancesToAirlines(flight.includedAirlines),
-        ...expandAlliancesToAirlines(flight.includedAlliances),
-      ]);
+      const includeSet = new Set<string>(expandAlliancesToAirlines(flight.includedAirlines));
       if (flight.airline && flight.airline.toUpperCase() !== 'ALL') {
         const normalizedTarget = normalizeAirlineCode(flight.airline);
         if (normalizedTarget && normalizedTarget !== 'UN') {
@@ -101,10 +98,7 @@ export const checkSearchApiPrice = async (
         }
       }
 
-      const excludeSet = new Set<string>([
-        ...expandAlliancesToAirlines(flight.excludedAirlines),
-        ...expandAlliancesToAirlines(flight.excludedAlliances),
-      ]);
+      const excludeSet = new Set<string>(expandAlliancesToAirlines(flight.excludedAirlines));
 
       if (includeSet.size > 0) {
         url.searchParams.append('included_airlines', Array.from(includeSet).join(','));

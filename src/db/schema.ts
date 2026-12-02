@@ -1,7 +1,7 @@
 export const schema = `
 CREATE TABLE IF NOT EXISTS flights (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    searchMode TEXT NOT NULL DEFAULT 'Route',
+    searchMode TEXT NOT NULL DEFAULT 'Route' CHECK (searchMode IN ('Route', 'FlightNumber')),
     origin TEXT,
     destination TEXT,
     departureDate TEXT NOT NULL,
@@ -11,12 +11,12 @@ CREATE TABLE IF NOT EXISTS flights (
     airline TEXT NOT NULL,
     bookingAirline TEXT,
     flightNumber TEXT,
-    legs TEXT,
+    legs TEXT CHECK (legs IS NULL OR json_valid(legs)),
     includedAirlines TEXT,
     excludedAirlines TEXT,
     pnr TEXT,
-    fareTier TEXT NOT NULL DEFAULT 'Standard',
-    cabinClass TEXT NOT NULL DEFAULT 'economy',
+    fareTier TEXT NOT NULL DEFAULT 'Standard' CHECK (fareTier IN ('Basic Economy', 'Standard')),
+    cabinClass TEXT NOT NULL DEFAULT 'economy' CHECK (cabinClass IN ('economy', 'premium_economy', 'business', 'first')),
     baselinePrice REAL NOT NULL,
     purchasePrice REAL,
     originalPurchasePrice REAL,
@@ -25,31 +25,33 @@ CREATE TABLE IF NOT EXISTS flights (
     minDropDollar REAL,
     minDropPercent REAL,
     notes TEXT,
-    scheduleOverride TEXT,
-    disableNotifications INTEGER NOT NULL DEFAULT 0,
-    nextCheckAt TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'Watching',
+    scheduleOverride TEXT CHECK (scheduleOverride IS NULL OR json_valid(scheduleOverride)),
+    disableNotifications INTEGER NOT NULL DEFAULT 0 CHECK (disableNotifications IN (0, 1)),
+    nextCheckAt TEXT,
+    status TEXT NOT NULL DEFAULT 'Watching' CHECK (status IN ('Watching', 'Booked', 'Past')),
+    isPaused INTEGER NOT NULL DEFAULT 0 CHECK (isPaused IN (0, 1)),
     earliestDeparture TEXT,
     latestDeparture TEXT,
-    noRedeye INTEGER NOT NULL DEFAULT 0,
-    priceTrackingDirection TEXT NOT NULL DEFAULT 'drop',
+    noRedeye INTEGER NOT NULL DEFAULT 0 CHECK (noRedeye IN (0, 1)),
+    priceTrackingDirection TEXT NOT NULL DEFAULT 'drop' CHECK (priceTrackingDirection IN ('drop', 'increase', 'both')),
     minIncreaseDollar REAL,
     minIncreasePercent REAL,
     maxStops INTEGER,
     currency TEXT,
     taxesAmount REAL,
     taxesCurrency TEXT,
-    monitorRouteAlternatives INTEGER NOT NULL DEFAULT 0,
+    monitorRouteAlternatives INTEGER NOT NULL DEFAULT 0 CHECK (monitorRouteAlternatives IN (0, 1)),
     bookingDate TEXT,
-    isManual INTEGER NOT NULL DEFAULT 0,
+    isManual INTEGER NOT NULL DEFAULT 0 CHECK (isManual IN (0, 1)),
     maxLayoverMinutes INTEGER,
     excludedConnectingAirports TEXT,
     maxTotalDurationMinutes INTEGER,
-    includedAlliances TEXT,
-    excludedAlliances TEXT,
     createdAt TEXT NOT NULL,
     updatedAt TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_flights_due_queue
+    ON flights(status, isPaused, isManual, nextCheckAt);
 
 CREATE TABLE IF NOT EXISTS price_history (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -58,7 +60,7 @@ CREATE TABLE IF NOT EXISTS price_history (
     status TEXT NOT NULL,
     airline TEXT,
     flightNumber TEXT,
-    metadata TEXT,
+    metadata TEXT CHECK (metadata IS NULL OR json_valid(metadata)),
     sourceUsed TEXT,
     checkedAt TEXT NOT NULL,
     FOREIGN KEY (flightId) REFERENCES flights(id) ON DELETE CASCADE
@@ -80,13 +82,15 @@ CREATE TABLE IF NOT EXISTS datasource_logs (
     queriedAt TEXT NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_datasource_logs_provider_queried
+    ON datasource_logs(provider, queriedAt DESC, id DESC);
+
 CREATE TABLE IF NOT EXISTS settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     serpApiKey TEXT,
     searchApiKey TEXT,
     dataSourceStrategy TEXT NOT NULL DEFAULT 'serpapi,searchapi,openfarescraper',
-    notificationsEnabled INTEGER NOT NULL DEFAULT 1,
-    appriseUrl TEXT,
+    notificationsEnabled INTEGER NOT NULL DEFAULT 1 CHECK (notificationsEnabled IN (0, 1)),
     smtpHost TEXT,
     smtpPort INTEGER,
     smtpUser TEXT,
@@ -99,67 +103,61 @@ CREATE TABLE IF NOT EXISTS settings (
     scheduleStandard INTEGER NOT NULL DEFAULT 24,
     scheduleFinalStretch INTEGER NOT NULL DEFAULT 12,
     checkStartTime TEXT NOT NULL DEFAULT '06:00',
-    operatingHoursStart INTEGER DEFAULT 7,
-    operatingHoursEnd INTEGER DEFAULT 23,
     minDropDollar REAL NOT NULL DEFAULT 15.0,
     minDropPercent REAL NOT NULL DEFAULT 5.0,
     currency TEXT NOT NULL DEFAULT 'USD',
     minIncreaseDollar REAL NOT NULL DEFAULT 50.0,
     minIncreasePercent REAL NOT NULL DEFAULT 10.0,
-    fallbackStrategyMode TEXT NOT NULL DEFAULT 'sequential-query',
+    fallbackStrategyMode TEXT NOT NULL DEFAULT 'sequential-query' CHECK (fallbackStrategyMode IN ('sequential-query', 'balanced-usage', 'exhaust-quota')),
     roundRobinIndex INTEGER NOT NULL DEFAULT 0,
-    serpApiEnabled INTEGER NOT NULL DEFAULT 0,
-    searchApiEnabled INTEGER NOT NULL DEFAULT 0,
-    openfareScraperEnabled INTEGER NOT NULL DEFAULT 0,
-    openfareScraperPrioritizeFirst INTEGER NOT NULL DEFAULT 1,
+    serpApiEnabled INTEGER NOT NULL DEFAULT 0 CHECK (serpApiEnabled IN (0, 1)),
+    searchApiEnabled INTEGER NOT NULL DEFAULT 0 CHECK (searchApiEnabled IN (0, 1)),
+    openfareScraperEnabled INTEGER NOT NULL DEFAULT 0 CHECK (openfareScraperEnabled IN (0, 1)),
+    openfareScraperPrioritizeFirst INTEGER NOT NULL DEFAULT 1 CHECK (openfareScraperPrioritizeFirst IN (0, 1)),
     openfareScraperUrl TEXT,
     openfareScraperApiKey TEXT,
-    fliEnabled INTEGER NOT NULL DEFAULT 0,
     serpApiQuota INTEGER NOT NULL DEFAULT 100,
     searchApiQuota INTEGER NOT NULL DEFAULT 100,
-    serpApiQuotaMode TEXT NOT NULL DEFAULT 'monthly',
-    searchApiQuotaMode TEXT NOT NULL DEFAULT 'monthly',
+    serpApiQuotaMode TEXT NOT NULL DEFAULT 'monthly' CHECK (serpApiQuotaMode IN ('monthly', 'one-time')),
+    searchApiQuotaMode TEXT NOT NULL DEFAULT 'monthly' CHECK (searchApiQuotaMode IN ('monthly', 'one-time')),
     serpApiUsed INTEGER NOT NULL DEFAULT 0,
     searchApiUsed INTEGER NOT NULL DEFAULT 0,
     openfareScraperUsed INTEGER NOT NULL DEFAULT 0,
     serpApiResetDate TEXT,
     searchApiResetDate TEXT,
-    serpApiPaused INTEGER NOT NULL DEFAULT 0,
-    searchApiPaused INTEGER NOT NULL DEFAULT 0,
-    openfareScraperPaused INTEGER NOT NULL DEFAULT 0,
-    fliPaused INTEGER NOT NULL DEFAULT 0,
-    discordEnabled INTEGER NOT NULL DEFAULT 0,
+    serpApiPaused INTEGER NOT NULL DEFAULT 0 CHECK (serpApiPaused IN (0, 1)),
+    searchApiPaused INTEGER NOT NULL DEFAULT 0 CHECK (searchApiPaused IN (0, 1)),
+    openfareScraperPaused INTEGER NOT NULL DEFAULT 0 CHECK (openfareScraperPaused IN (0, 1)),
+    discordEnabled INTEGER NOT NULL DEFAULT 0 CHECK (discordEnabled IN (0, 1)),
     discordWebhookUrl TEXT,
-    slackEnabled INTEGER NOT NULL DEFAULT 0,
+    slackEnabled INTEGER NOT NULL DEFAULT 0 CHECK (slackEnabled IN (0, 1)),
     slackWebhookUrl TEXT,
-    genericWebhookEnabled INTEGER NOT NULL DEFAULT 0,
+    genericWebhookEnabled INTEGER NOT NULL DEFAULT 0 CHECK (genericWebhookEnabled IN (0, 1)),
     genericWebhookUrl TEXT,
-    smtpEnabled INTEGER NOT NULL DEFAULT 0,
-    quotaResetDate TEXT NOT NULL,
-    quotaResetDay INTEGER NOT NULL DEFAULT 1,
-    serpApiResetDay INTEGER DEFAULT 1,
-    searchApiResetDay INTEGER DEFAULT 1,
-    pointsCurrencies TEXT NOT NULL DEFAULT '[]',
-    globalPause INTEGER NOT NULL DEFAULT 0,
-    defaultCabinClass TEXT NOT NULL DEFAULT 'economy',
-    defaultFareTier TEXT NOT NULL DEFAULT 'Standard',
-    defaultNoRedeye INTEGER NOT NULL DEFAULT 0,
+    smtpEnabled INTEGER NOT NULL DEFAULT 0 CHECK (smtpEnabled IN (0, 1)),
+    serpApiResetDay INTEGER NOT NULL DEFAULT 1 CHECK (serpApiResetDay BETWEEN 1 AND 31),
+    searchApiResetDay INTEGER NOT NULL DEFAULT 1 CHECK (searchApiResetDay BETWEEN 1 AND 31),
+    pointsCurrencies TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(pointsCurrencies)),
+    globalPause INTEGER NOT NULL DEFAULT 0 CHECK (globalPause IN (0, 1)),
+    defaultCabinClass TEXT NOT NULL DEFAULT 'economy' CHECK (defaultCabinClass IN ('economy', 'premium_economy', 'business', 'first')),
+    defaultFareTier TEXT NOT NULL DEFAULT 'Standard' CHECK (defaultFareTier IN ('Basic Economy', 'Standard')),
+    defaultNoRedeye INTEGER NOT NULL DEFAULT 0 CHECK (defaultNoRedeye IN (0, 1)),
     defaultMaxStops INTEGER,
     defaultIncludedAirlines TEXT,
     defaultExcludedAirlines TEXT,
     maxStoredItineraries INTEGER NOT NULL DEFAULT 12,
-    carrierDiversityEnabled INTEGER NOT NULL DEFAULT 1,
+    carrierDiversityEnabled INTEGER NOT NULL DEFAULT 1 CHECK (carrierDiversityEnabled IN (0, 1)),
     defaultMaxLayoverMinutes INTEGER,
     defaultExcludedConnectingAirports TEXT,
     defaultMaxTotalDurationMinutes INTEGER,
-    githubSyncEnabled INTEGER NOT NULL DEFAULT 1,
+    githubSyncEnabled INTEGER NOT NULL DEFAULT 1 CHECK (githubSyncEnabled IN (0, 1)),
     pastFlightRetentionDays INTEGER,
-    emailScannerEnabled INTEGER NOT NULL DEFAULT 0,
+    emailScannerEnabled INTEGER NOT NULL DEFAULT 0 CHECK (emailScannerEnabled IN (0, 1)),
     emailScannerPollIntervalMinutes INTEGER NOT NULL DEFAULT 15,
-    emailScannerNotifyEnabled INTEGER NOT NULL DEFAULT 1,
+    emailScannerNotifyEnabled INTEGER NOT NULL DEFAULT 1 CHECK (emailScannerNotifyEnabled IN (0, 1)),
     appBaseUrl TEXT,
-    onboardingCompleted INTEGER NOT NULL DEFAULT 0,
-    timeFormat TEXT NOT NULL DEFAULT '12h'
+    onboardingCompleted INTEGER NOT NULL DEFAULT 0 CHECK (onboardingCompleted IN (0, 1)),
+    timeFormat TEXT NOT NULL DEFAULT '12h' CHECK (timeFormat IN ('12h', '24h'))
 );
 
 CREATE TABLE IF NOT EXISTS imap_accounts (
@@ -167,11 +165,11 @@ CREATE TABLE IF NOT EXISTS imap_accounts (
     label TEXT NOT NULL,
     host TEXT NOT NULL,
     port INTEGER NOT NULL DEFAULT 993,
-    tls INTEGER NOT NULL DEFAULT 1,
+    tls INTEGER NOT NULL DEFAULT 1 CHECK (tls IN (0, 1)),
     username TEXT NOT NULL,
     encryptedPassword TEXT NOT NULL,
     folder TEXT NOT NULL DEFAULT 'INBOX',
-    enabled INTEGER NOT NULL DEFAULT 1,
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
     lastUid INTEGER NOT NULL DEFAULT 0,
     uidValidity INTEGER,
     baselineTimestamp TEXT NOT NULL,
@@ -189,7 +187,7 @@ CREATE TABLE IF NOT EXISTS email_queue (
     emailSubject TEXT,
     emailFrom TEXT,
     emailDate TEXT,
-    eventType TEXT NOT NULL,
+    eventType TEXT NOT NULL CHECK (eventType IN ('new_booking', 'rebook', 'schedule_change', 'cancellation')),
     dedupeKey TEXT NOT NULL,
     pnr TEXT,
     airline TEXT,
@@ -199,18 +197,18 @@ CREATE TABLE IF NOT EXISTS email_queue (
     departureDate TEXT,
     departureTime TEXT,
     arrivalTime TEXT,
-    cabinClass TEXT,
-    fareTier TEXT,
+    cabinClass TEXT CHECK (cabinClass IS NULL OR cabinClass IN ('economy', 'premium_economy', 'business', 'first')),
+    fareTier TEXT CHECK (fareTier IS NULL OR fareTier IN ('Basic Economy', 'Standard')),
     price REAL,
     currency TEXT,
-    isPoints INTEGER NOT NULL DEFAULT 0,
+    isPoints INTEGER NOT NULL DEFAULT 0 CHECK (isPoints IN (0, 1)),
     taxesAmount REAL,
     taxesCurrency TEXT,
     transactionDate TEXT,
     matchedFlightId INTEGER,
-    confidence TEXT NOT NULL DEFAULT 'medium',
-    parserSource TEXT NOT NULL DEFAULT 'heuristic',
-    status TEXT NOT NULL DEFAULT 'pending',
+    confidence TEXT NOT NULL DEFAULT 'medium' CHECK (confidence IN ('high', 'medium', 'low')),
+    parserSource TEXT NOT NULL DEFAULT 'heuristic' CHECK (parserSource IN ('schema_org', 'schema_org_microdata', 'ics', 'heuristic')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'applied', 'denied')),
     createdAt TEXT NOT NULL,
     resolvedAt TEXT,
     FOREIGN KEY (accountId) REFERENCES imap_accounts(id) ON DELETE CASCADE,
@@ -226,8 +224,12 @@ CREATE INDEX IF NOT EXISTS idx_email_queue_dedupe
 CREATE TABLE IF NOT EXISTS email_seen_messages (
     messageId TEXT PRIMARY KEY,
     accountId INTEGER,
-    processedAt TEXT NOT NULL
+    processedAt TEXT NOT NULL,
+    FOREIGN KEY (accountId) REFERENCES imap_accounts(id) ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_email_seen_messages_processed
+    ON email_seen_messages(processedAt);
 
 CREATE TABLE IF NOT EXISTS email_scan_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -236,7 +238,7 @@ CREATE TABLE IF NOT EXISTS email_scan_logs (
     messageId TEXT,
     emailSubject TEXT,
     emailFrom TEXT,
-    outcome TEXT NOT NULL,
+    outcome TEXT NOT NULL CHECK (outcome IN ('queued', 'duplicate', 'skipped')),
     reason TEXT NOT NULL,
     eventsCount INTEGER NOT NULL DEFAULT 0,
     scannedAt TEXT NOT NULL,
@@ -257,17 +259,17 @@ CREATE TABLE IF NOT EXISTS imap_scan_locks (
 CREATE TABLE IF NOT EXISTS release_sync_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     latestVersion TEXT,
-    announcementsJson TEXT NOT NULL DEFAULT '[]',
+    announcementsJson TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(announcementsJson)),
     lastCheckedAt TEXT,
-    lastSyncStatus TEXT NOT NULL DEFAULT 'never',
+    lastSyncStatus TEXT NOT NULL DEFAULT 'never' CHECK (lastSyncStatus IN ('never', 'ok', 'offline', 'error')),
     dismissedUpdateVersion TEXT,
     dismissedUpdateUntil TEXT,
-    dismissedAnnouncementIds TEXT NOT NULL DEFAULT '[]'
+    dismissedAnnouncementIds TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(dismissedAnnouncementIds))
 );
 
 CREATE TABLE IF NOT EXISTS auth_config (
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    enabled INTEGER NOT NULL DEFAULT 0,
+    enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
     username TEXT NOT NULL DEFAULT 'admin',
     passwordHash TEXT,
     passwordSalt TEXT,
@@ -294,9 +296,9 @@ CREATE TABLE IF NOT EXISTS auth_passkeys (
     credentialId TEXT NOT NULL UNIQUE,
     publicKey TEXT NOT NULL,
     counter INTEGER NOT NULL DEFAULT 0,
-    transports TEXT,
+    transports TEXT CHECK (transports IS NULL OR json_valid(transports)),
     deviceType TEXT,
-    backedUp INTEGER NOT NULL DEFAULT 0,
+    backedUp INTEGER NOT NULL DEFAULT 0 CHECK (backedUp IN (0, 1)),
     name TEXT NOT NULL,
     createdAt TEXT NOT NULL,
     lastUsedAt TEXT
@@ -304,9 +306,12 @@ CREATE TABLE IF NOT EXISTS auth_passkeys (
 
 CREATE TABLE IF NOT EXISTS auth_webauthn_challenges (
     challenge TEXT PRIMARY KEY,
-    type TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('registration', 'authentication')),
     expiresAt TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_auth_webauthn_challenges_expires
+    ON auth_webauthn_challenges(expiresAt);
 
 CREATE TABLE IF NOT EXISTS auth_login_attempts (
     ipAddress TEXT PRIMARY KEY,
@@ -320,15 +325,12 @@ CREATE TABLE IF NOT EXISTS api_keys (
     name TEXT NOT NULL,
     keyPrefix TEXT NOT NULL,
     keyHash TEXT NOT NULL UNIQUE,
-    scopes TEXT NOT NULL DEFAULT '["read"]',
+    scopes TEXT NOT NULL DEFAULT '["read"]' CHECK (json_valid(scopes)),
     expiresAt TEXT,
     lastUsedAt TEXT,
     revokedAt TEXT,
     createdAt TEXT NOT NULL
 );
-
-CREATE INDEX IF NOT EXISTS idx_api_keys_hash
-    ON api_keys(keyHash);
 
 CREATE INDEX IF NOT EXISTS idx_api_keys_revoked_expires
     ON api_keys(revokedAt, expiresAt);
@@ -363,14 +365,14 @@ CREATE INDEX IF NOT EXISTS idx_api_key_rate_limits_window
 CREATE TABLE IF NOT EXISTS search_telemetry (
     id TEXT PRIMARY KEY,
     flightId INTEGER,
-    searchKind TEXT NOT NULL DEFAULT 'fare_search',
+    searchKind TEXT NOT NULL DEFAULT 'fare_search' CHECK (searchKind IN ('fare_search', 'route_lookup')),
     context TEXT NOT NULL,
     route TEXT,
     flightNumber TEXT,
     departureDate TEXT,
     activeProvider TEXT NOT NULL,
     providerLabel TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'searching',
+    status TEXT NOT NULL DEFAULT 'searching' CHECK (status IN ('searching', 'failover', 'completed', 'failed')),
     failoverReason TEXT,
     previousProvider TEXT,
     previousProviderLabel TEXT,
@@ -378,7 +380,8 @@ CREATE TABLE IF NOT EXISTS search_telemetry (
     totalProviders INTEGER NOT NULL DEFAULT 1,
     startedAt TEXT NOT NULL,
     updatedAt TEXT NOT NULL,
-    completedAt TEXT
+    completedAt TEXT,
+    FOREIGN KEY (flightId) REFERENCES flights(id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_search_telemetry_updated

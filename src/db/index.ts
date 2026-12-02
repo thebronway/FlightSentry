@@ -1,20 +1,14 @@
 import Database from 'better-sqlite3';
-import path from 'path';
-import fs from 'fs';
+import { ensureParentDir, getDatabasePath } from '../utils/dataDir';
+import { initDb } from './init';
 
-// Uses the Docker volume path in production, local folder in dev
-const dbPath = process.env.NODE_ENV === 'production' 
-  ? '/app/data/flightsentry.db' 
-  : path.join(process.cwd(), 'data', 'flightsentry.db');
+const dbPath = getDatabasePath();
 
 let dbInstance: InstanceType<typeof Database> | null = null;
 
 function getDb(): InstanceType<typeof Database> {
   if (!dbInstance) {
-    const dir = path.dirname(dbPath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
+    ensureParentDir(dbPath);
 
     dbInstance = new Database(dbPath, { fileMustExist: false, timeout: 10000 });
 
@@ -26,6 +20,9 @@ function getDb(): InstanceType<typeof Database> {
 
     // Enforce foreign keys
     dbInstance.pragma('foreign_keys = ON');
+
+    // Initialize greenfield schema and singleton rows once per process
+    initDb(dbInstance);
   }
   return dbInstance;
 }

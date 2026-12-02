@@ -137,7 +137,7 @@ export function extractHeuristicFlightEvents(params: {
       fareTier,
       price: isPrimaryLeg ? payment.price : null,
       currency: isPrimaryLeg ? payment.currency : null,
-      isPoints: isPrimaryLeg ? payment.isPoints : 0,
+      isPoints: isPrimaryLeg && payment.isPoints ? 1 : 0,
       taxesAmount: isPrimaryLeg ? payment.taxesAmount : null,
       taxesCurrency: isPrimaryLeg ? payment.taxesCurrency : null,
       transactionDate: preprocessed.transactionDate,

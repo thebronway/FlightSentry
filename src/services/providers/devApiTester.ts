@@ -175,6 +175,7 @@ function buildSyntheticFlight(
     disableNotifications: 1,
     nextCheckAt: nowIso,
     status: 'Watching',
+    isPaused: 0,
     createdAt: nowIso,
     updatedAt: nowIso,
     allTimeLow: null,
@@ -194,8 +195,6 @@ function buildSyntheticFlight(
     maxLayoverMinutes: null,
     excludedConnectingAirports: null,
     maxTotalDurationMinutes: null,
-    includedAlliances: null,
-    excludedAlliances: null,
   };
 }
 

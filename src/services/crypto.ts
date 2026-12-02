@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs';
-import path from 'path';
+import { ensureParentDir, getDataFilePath } from '../utils/dataDir';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
@@ -12,9 +12,7 @@ const ENCRYPTED_PAYLOAD_REGEX = /^v1:[a-f0-9]{24}:[a-f0-9]{32}:[a-f0-9]*$/i;
 let cachedKey: Buffer | null = null;
 
 function getKeyFilePath(): string {
-  return process.env.NODE_ENV === 'production'
-    ? '/app/data/.encryption_key'
-    : path.join(process.cwd(), 'data', '.encryption_key');
+  return getDataFilePath('.encryption_key');
 }
 
 function getEncryptionKey(): Buffer {
@@ -32,10 +30,7 @@ function getEncryptionKey(): Buffer {
   }
 
   const keyPath = getKeyFilePath();
-  const keyDir = path.dirname(keyPath);
-  if (!fs.existsSync(keyDir)) {
-    fs.mkdirSync(keyDir, { recursive: true });
-  }
+  ensureParentDir(keyPath);
 
   if (fs.existsSync(keyPath)) {
     const hex = fs.readFileSync(keyPath, 'utf8').trim();

@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-01*  
-*Current Version: v1.0.10*
+*Current Version: v1.0.11*
 
 ## Changelog
+
+### Release v1.0.11
+- Replaced legacy `ALTER TABLE` migrations and duplicate `ensure*Table()` helpers with a greenfield `src/db/schema.ts`, single-entry `initDb()` seeding in `src/db/index.ts`, and centralized `/app/data` / `DATABASE_PATH` resolution in `src/utils/dataDir.ts`.
+- Removed dead and superseded columns (`fliEnabled`, `fliPaused`, `operatingHoursStart`, `operatingHoursEnd`, `appriseUrl`, `quotaResetDate`, `quotaResetDay`, `includedAlliances`, `excludedAlliances`) across the schema, database layer, Zod validators, services, and UI.
+- Decoupled `flights.status` (`Watching`, `Booked`, `Past`) from `flights.isPaused` with nullable `nextCheckAt`, removing `+365 days` sentinel timestamps and UI status heuristics.
+- Added `ON DELETE CASCADE` foreign keys, enum/boolean/`json_valid()` `CHECK` constraints, and composite indexes; optimized `flightDb.getAll()`, added SQL `LIMIT/OFFSET` pagination to `historyDb`, switched log pruning to indexed threshold deletes, split `src/types/` into domain modules, and fixed stale onboarding/settings router cache state on `/dashboard`.
 
 ### Release v1.0.10
 - Extracted a shared `src/services/flights/` domain service layer with atomic SQLite transactions, refactored internal `/api/flights/*`, `/api/history/*`, and public `/api/v1/flights/*` routes into thin controllers, and deleted dead `api/flights/lookup/route.ts` and orphaned `dashboard/flights/edit/page.tsx`.

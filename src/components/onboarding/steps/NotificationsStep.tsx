@@ -137,17 +137,17 @@ export default function NotificationsStep({ settings, onChange }: OnboardingStep
             'https://webhook.site/... or https://apprise.local/notify/...'
           }
           enabled={settings.genericWebhookEnabled === 1}
-          url={settings.genericWebhookUrl || settings.appriseUrl || ''}
+          url={settings.genericWebhookUrl || ''}
           testing={testingChannel === 'generic'}
           status={channelStatus.generic}
           onToggleEnabled={(checked) =>
             onChange({ ...settings, genericWebhookEnabled: checked ? 1 : 0 })
           }
           onUrlChange={(val) =>
-            onChange({ ...settings, genericWebhookUrl: val, appriseUrl: val })
+            onChange({ ...settings, genericWebhookUrl: val })
           }
           onUrlBlur={(val) =>
-            onChange({ ...settings, genericWebhookUrl: val, appriseUrl: val })
+            onChange({ ...settings, genericWebhookUrl: val })
           }
           onTest={() => void handleTestChannel('generic')}
         />

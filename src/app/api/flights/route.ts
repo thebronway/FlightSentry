@@ -29,13 +29,14 @@ export async function POST(req: NextRequest) {
     const parsed = flightSchema.parse(body);
 
     const requestedStatus: FlightStatus | undefined =
-      body.status === 'Paused' || body.status === 'Booked' || body.status === 'Watching'
+      body.status === 'Booked' || body.status === 'Watching'
         ? body.status
         : undefined;
 
     const { flight } = await createFlight({
       ...parsed,
       status: requestedStatus,
+      isPaused: body.isPaused === 1 ? 1 : parsed.isPaused,
       runInitialCheck: true,
     });
 

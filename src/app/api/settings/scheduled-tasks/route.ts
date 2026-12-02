@@ -18,9 +18,10 @@ export interface ScheduledFlightTask {
   flightNumber: string | null;
   departureDate: string;
   status: string;
+  isPaused: boolean;
   isManualOrPoints: boolean;
   isActiveQueue: boolean;
-  nextCheckAt: string;
+  nextCheckAt: string | null;
   proximityTier: string;
   cadenceHours: number;
   hasOverride: boolean;
@@ -129,10 +130,13 @@ export async function GET(req: NextRequest) {
 
       const isManualOrPoints =
         flight.isManual === 1 || isPointsCurrency(flight.currency);
+      const isPaused = flight.isPaused === 1;
       const isActiveQueue =
         (flight.status === 'Watching' || flight.status === 'Booked') &&
+        !isPaused &&
         !isManualOrPoints &&
-        cadenceHours > 0;
+        cadenceHours > 0 &&
+        Boolean(flight.nextCheckAt);
 
       return {
         id: flight.id,
@@ -143,9 +147,10 @@ export async function GET(req: NextRequest) {
         flightNumber: flight.flightNumber ?? null,
         departureDate: flight.departureDate,
         status: flight.status,
+        isPaused,
         isManualOrPoints,
         isActiveQueue,
-        nextCheckAt: flight.nextCheckAt,
+        nextCheckAt: flight.nextCheckAt ?? null,
         proximityTier,
         cadenceHours,
         hasOverride,
@@ -156,7 +161,7 @@ export async function GET(req: NextRequest) {
       if (a.isActiveQueue !== b.isActiveQueue) {
         return a.isActiveQueue ? -1 : 1;
       }
-      if (a.isActiveQueue && b.isActiveQueue) {
+      if (a.isActiveQueue && b.isActiveQueue && a.nextCheckAt && b.nextCheckAt) {
         return a.nextCheckAt.localeCompare(b.nextCheckAt);
       }
       return a.departureDate.localeCompare(b.departureDate);

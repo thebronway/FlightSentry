@@ -52,8 +52,6 @@ export interface FlightFormState {
   maxLayoverMinutes: number | null;
   excludedConnectingAirports: string;
   maxTotalDurationMinutes: number | null;
-  includedAlliances: string;
-  excludedAlliances: string;
 }
 
 export const DEFAULT_FORM_STATE: FlightFormState = {
@@ -100,8 +98,6 @@ export const DEFAULT_FORM_STATE: FlightFormState = {
   maxLayoverMinutes: null,
   excludedConnectingAirports: '',
   maxTotalDurationMinutes: null,
-  includedAlliances: '',
-  excludedAlliances: '',
 };
 
 export function resolveCarrierInput(committed: string, draft: string): string {
@@ -231,7 +227,7 @@ export function buildInitialFormState(
     overrideFarOut: farOut,
     overrideStandard: standard,
     overrideFinalStretch: finalStretch,
-    pauseTracking: isPoints || isManual || initialFlight.status === 'Paused',
+    pauseTracking: isPoints || isManual || initialFlight.isPaused === 1,
     disableNotifications: initialFlight.disableNotifications === 1,
     earliestDeparture: initialFlight.earliestDeparture || '',
     latestDeparture: initialFlight.latestDeparture || '',
@@ -260,7 +256,5 @@ export function buildInitialFormState(
       initialFlight.maxTotalDurationMinutes !== undefined
         ? initialFlight.maxTotalDurationMinutes
         : null,
-    includedAlliances: initialFlight.includedAlliances || '',
-    excludedAlliances: initialFlight.excludedAlliances || '',
   };
 }

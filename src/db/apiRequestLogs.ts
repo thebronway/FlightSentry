@@ -1,23 +1,8 @@
 import db from './index';
-import { initDb } from './init';
 import { ApiRequestLog } from '@/types';
-
-let tableEnsured = false;
-
-function ensureRequestLogsTable(): void {
-  if (tableEnsured) return;
-  try {
-    db.prepare('SELECT 1 FROM api_request_logs LIMIT 1').get();
-    tableEnsured = true;
-  } catch {
-    initDb();
-    tableEnsured = true;
-  }
-}
 
 export const apiRequestLogsDb = {
   insert: (entry: Omit<ApiRequestLog, 'id' | 'createdAt'> & { createdAt?: string }): void => {
-    ensureRequestLogsTable();
     const createdAt = entry.createdAt || new Date().toISOString();
 
     db.prepare(`
@@ -34,17 +19,24 @@ export const apiRequestLogsDb = {
       createdAt,
     });
 
-    // Retain most recent 1,000 API audit log rows
-    db.prepare(`
-      DELETE FROM api_request_logs
-      WHERE id NOT IN (
-        SELECT id FROM api_request_logs ORDER BY createdAt DESC, id DESC LIMIT 1000
-      )
-    `).run();
+    // Indexed threshold pruning: retain most recent 1,000 API audit log rows
+    const cutoff = db
+      .prepare(`
+        SELECT createdAt, id FROM api_request_logs
+        ORDER BY createdAt DESC, id DESC
+        LIMIT 1 OFFSET 1000
+      `)
+      .get() as { createdAt: string; id: number } | undefined;
+
+    if (cutoff) {
+      db.prepare(`
+        DELETE FROM api_request_logs
+        WHERE createdAt < ? OR (createdAt = ? AND id <= ?)
+      `).run(cutoff.createdAt, cutoff.createdAt, cutoff.id);
+    }
   },
 
   listRecent: (limit = 100): ApiRequestLog[] => {
-    ensureRequestLogsTable();
     const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)));
     return db
       .prepare('SELECT * FROM api_request_logs ORDER BY createdAt DESC, id DESC LIMIT ?')

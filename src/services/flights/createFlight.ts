@@ -51,11 +51,10 @@ export interface CreateFlightInput {
   monitorRouteAlternatives?: number;
   bookingDate?: string | null;
   isManual?: number;
+  isPaused?: number;
   maxLayoverMinutes?: number | null;
   excludedConnectingAirports?: string | null;
   maxTotalDurationMinutes?: number | null;
-  includedAlliances?: string | null;
-  excludedAlliances?: string | null;
   status?: FlightStatus;
   runInitialCheck?: boolean;
 }
@@ -92,15 +91,14 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
 
   const isBooked = Boolean((input.purchasePrice && input.purchasePrice > 0) || input.pnr);
   const initialStatus: FlightStatus =
-    input.status === 'Paused'
-      ? 'Paused'
-      : input.status === 'Booked'
+    input.status === 'Booked'
       ? 'Booked'
       : input.status === 'Watching'
       ? 'Watching'
       : isBooked
       ? 'Booked'
       : 'Watching';
+  const initialIsPaused: 0 | 1 = input.isPaused === 1 ? 1 : 0;
 
   const isPointsFlight = isFlightPointsCurrency(input.currency, settings);
 
@@ -115,7 +113,6 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     }
 
     const initialAmount = isBooked ? (input.purchasePrice || 0) : (baselinePrice || 0);
-    const manualNextCheckAt = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString();
     const { taxesAmount, taxesCurrency } = normalizePointsTaxes({
       isPoints: isPointsFlight,
       isBooked,
@@ -144,12 +141,14 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         currency: input.currency,
         taxesAmount,
         taxesCurrency,
-        disableNotifications: input.disableNotifications ?? 0,
+        disableNotifications: input.disableNotifications ? 1 : 0,
+        noRedeye: input.noRedeye ? 1 : 0,
         priceTrackingDirection: input.priceTrackingDirection || 'drop',
-        status: 'Paused',
+        status: initialStatus,
+        isPaused: 1,
         isManual: 1,
         monitorRouteAlternatives: 0,
-        nextCheckAt: manualNextCheckAt,
+        nextCheckAt: null,
       });
 
       if (isBooked && input.purchasePrice && input.purchasePrice > 0) {
@@ -219,17 +218,18 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         maxStops: input.maxStops ?? null,
         taxesAmount: null,
         taxesCurrency: null,
-        disableNotifications: input.disableNotifications ?? 0,
+        disableNotifications: input.disableNotifications ? 1 : 0,
+        noRedeye: input.noRedeye ? 1 : 0,
         priceTrackingDirection: input.priceTrackingDirection || 'drop',
-        monitorRouteAlternatives: input.monitorRouteAlternatives ?? 0,
+        monitorRouteAlternatives: initialIsPaused === 1 ? 0 : (input.monitorRouteAlternatives ? 1 : 0),
         maxLayoverMinutes: input.maxLayoverMinutes ?? null,
         excludedConnectingAirports: input.excludedConnectingAirports ?? null,
         maxTotalDurationMinutes: input.maxTotalDurationMinutes ?? null,
-        includedAlliances: input.includedAlliances ?? null,
-        excludedAlliances: input.excludedAlliances ?? null,
         currentPrice: resolvedBaseline,
         status: initialStatus,
-        nextCheckAt: new Date().toISOString(),
+        isPaused: initialIsPaused,
+        isManual: 0,
+        nextCheckAt: initialIsPaused === 1 ? null : new Date().toISOString(),
       });
 
       if (isBooked && input.purchasePrice && input.purchasePrice > 0) {
@@ -294,25 +294,24 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     minDropDollar: input.minDropDollar ?? null,
     minDropPercent: input.minDropPercent ?? null,
     status: initialStatus,
+    isPaused: initialIsPaused,
     earliestDeparture: input.earliestDeparture || null,
     latestDeparture: input.latestDeparture || null,
-    noRedeye: input.noRedeye ?? 0,
+    noRedeye: input.noRedeye ? 1 : 0,
     priceTrackingDirection: input.priceTrackingDirection || 'drop',
     minIncreaseDollar: input.minIncreaseDollar ?? null,
     minIncreasePercent: input.minIncreasePercent ?? null,
     maxStops: input.maxStops ?? null,
-    monitorRouteAlternatives: input.monitorRouteAlternatives ?? 0,
+    monitorRouteAlternatives: input.monitorRouteAlternatives ? 1 : 0,
     bookingDate: input.bookingDate ?? null,
-    isManual: input.isManual ?? 0,
+    isManual: 0,
     maxLayoverMinutes: input.maxLayoverMinutes ?? null,
     excludedConnectingAirports: input.excludedConnectingAirports ?? null,
     maxTotalDurationMinutes: input.maxTotalDurationMinutes ?? null,
-    includedAlliances: input.includedAlliances ?? null,
-    excludedAlliances: input.excludedAlliances ?? null,
     nextCheckAt: new Date().toISOString(),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    disableNotifications: input.disableNotifications ?? 0,
+    disableNotifications: input.disableNotifications ? 1 : 0,
   };
 
   const searchResult = await executeSearchStrategy(probeFlight, settings);
@@ -387,17 +386,18 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       maxStops: input.maxStops ?? null,
       taxesAmount: null,
       taxesCurrency: null,
-      disableNotifications: input.disableNotifications ?? 0,
+      disableNotifications: input.disableNotifications ? 1 : 0,
+      noRedeye: input.noRedeye ? 1 : 0,
       priceTrackingDirection: input.priceTrackingDirection || 'drop',
-      monitorRouteAlternatives: input.monitorRouteAlternatives ?? 0,
+      monitorRouteAlternatives: initialIsPaused === 1 ? 0 : (input.monitorRouteAlternatives ? 1 : 0),
       maxLayoverMinutes: input.maxLayoverMinutes ?? null,
       excludedConnectingAirports: input.excludedConnectingAirports ?? null,
       maxTotalDurationMinutes: input.maxTotalDurationMinutes ?? null,
-      includedAlliances: input.includedAlliances ?? null,
-      excludedAlliances: input.excludedAlliances ?? null,
       currentPrice,
       status: initialStatus,
-      nextCheckAt,
+      isPaused: initialIsPaused,
+      isManual: 0,
+      nextCheckAt: initialIsPaused === 1 ? null : nextCheckAt,
     });
 
     if (isBooked && input.purchasePrice && input.purchasePrice > 0) {

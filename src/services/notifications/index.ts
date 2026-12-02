@@ -48,7 +48,7 @@ export const sendNotification = async (
   }
 
   // Generic Webhook
-  const genericUrl = settings.genericWebhookUrl || settings.appriseUrl;
+  const genericUrl = settings.genericWebhookUrl;
   if (settings.genericWebhookEnabled === 1 && genericUrl) {
     dispatchPromises.push(
       sendGenericWebhook(genericUrl, title, body).then(res => ({

@@ -1,5 +1,4 @@
 import { RouteItinerary } from '@/types';
-import { expandAlliancesToAirlines } from '../airlineThemes';
 
 export interface SearchPreferenceOptions {
   earliestDeparture?: string | null;
@@ -9,8 +8,6 @@ export interface SearchPreferenceOptions {
   maxLayoverMinutes?: number | null;
   excludedConnectingAirports?: string | null;
   maxTotalDurationMinutes?: number | null;
-  includedAlliances?: string | null;
-  excludedAlliances?: string | null;
 }
 
 export function parseDurationMinutes(durationStr?: string | null): number | null {
@@ -92,8 +89,6 @@ export function filterItinerariesBySearchPreferences(
     maxLayoverMinutes,
     excludedConnectingAirports,
     maxTotalDurationMinutes,
-    includedAlliances,
-    excludedAlliances,
   } = preferences;
 
   const earliestMins = earliestDeparture ? parseTimeMinutes(earliestDeparture) : null;
@@ -107,9 +102,6 @@ export function filterItinerariesBySearchPreferences(
     ? excludedConnectingAirports.split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
     : [];
 
-  const includedAllianceAirlines = includedAlliances ? expandAlliancesToAirlines(includedAlliances) : [];
-  const excludedAllianceAirlines = excludedAlliances ? expandAlliancesToAirlines(excludedAlliances) : [];
-
   if (
     earliestMins === null &&
     latestMins === null &&
@@ -117,9 +109,7 @@ export function filterItinerariesBySearchPreferences(
     !hasStopsFilter &&
     !hasLayoverFilter &&
     !hasDurationFilter &&
-    excludedConns.length === 0 &&
-    includedAllianceAirlines.length === 0 &&
-    excludedAllianceAirlines.length === 0
+    excludedConns.length === 0
   ) {
     return itineraries;
   }
@@ -157,19 +147,7 @@ export function filterItinerariesBySearchPreferences(
       }
     }
 
-    // 5. Alliance inclusions & exclusions
-    if (includedAllianceAirlines.length > 0) {
-      if (!includedAllianceAirlines.includes(it.airline.toUpperCase())) {
-        return false;
-      }
-    }
-    if (excludedAllianceAirlines.length > 0) {
-      if (excludedAllianceAirlines.includes(it.airline.toUpperCase())) {
-        return false;
-      }
-    }
-
-    // 6. Departure time window and redeye checks
+    // 5. Departure time window and redeye checks
     const depMins = parseTimeMinutes(it.departureTime);
 
     // If departure time is absent from raw itinerary, keep it to prevent accidental false exclusions

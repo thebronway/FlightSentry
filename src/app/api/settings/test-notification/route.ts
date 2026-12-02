@@ -46,9 +46,7 @@ export async function POST(req: NextRequest) {
     if (input.channel === 'generic') {
       const url = (
         input.genericWebhookUrl ||
-        input.appriseUrl ||
         stored.genericWebhookUrl ||
-        stored.appriseUrl ||
         ''
       ).trim();
       if (!url) {

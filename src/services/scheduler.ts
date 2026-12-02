@@ -54,8 +54,7 @@ export const processNextFlight = async (): Promise<boolean> => {
 
   try {
     if (flight.isManual === 1 || isPointsCurrency(flight.currency)) {
-      flightDb.update(flight.id, { isManual: 1, status: 'Paused' });
-      flightDb.updateNextCheckAt(flight.id, new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString());
+      flightDb.update(flight.id, { isManual: 1, isPaused: 1, nextCheckAt: null });
       return false;
     }
 

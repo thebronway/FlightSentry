@@ -58,11 +58,10 @@ export const flightBaseObjectSchema = z.object({
   monitorRouteAlternatives: z.number().int().min(0).max(1).optional().default(0),
   bookingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD').optional().nullable(),
   isManual: z.number().int().min(0).max(1).optional().default(0),
+  isPaused: z.number().int().min(0).max(1).optional().default(0),
   maxLayoverMinutes: z.number().int().nonnegative().optional().nullable(),
   excludedConnectingAirports: z.string().optional().nullable(),
   maxTotalDurationMinutes: z.number().int().positive().optional().nullable(),
-  includedAlliances: z.string().optional().nullable(),
-  excludedAlliances: z.string().optional().nullable(),
 });
 
 export const flightSchema = flightBaseObjectSchema.superRefine((data, ctx) => {
@@ -117,9 +116,14 @@ export const flightSchema = flightBaseObjectSchema.superRefine((data, ctx) => {
   }
 });
 
-export const flightStatusSchema = z.object({
-  status: z.enum(['Watching', 'Booked', 'Paused', 'Past']),
-});
+export const flightStatusSchema = z
+  .object({
+    status: z.enum(['Watching', 'Booked', 'Past']).optional(),
+    isPaused: z.number().int().min(0).max(1).optional(),
+  })
+  .refine((data) => data.status !== undefined || data.isPaused !== undefined, {
+    message: 'Either status or isPaused must be provided',
+  });
 
 export const cleanupPastFlightsSchema = z.discriminatedUnion('scope', [
   z.object({

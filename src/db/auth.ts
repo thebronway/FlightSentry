@@ -1,31 +1,10 @@
 import db from './index';
-import { initDb } from './init';
-import {
-  AuthConfig,
-  AuthPasskey,
-  AuthPasskeyPublic,
-  AuthSession,
-  AuthSessionPublic,
-} from '@/types';
-
-let tablesEnsured = false;
-
-function ensureAuthTables(): void {
-  if (tablesEnsured) return;
-  try {
-    db.prepare('SELECT 1 FROM auth_config WHERE id = 1').get();
-    tablesEnsured = true;
-  } catch {
-    initDb();
-    tablesEnsured = true;
-  }
-}
+import { AuthConfig, AuthPasskey, AuthPasskeyPublic, AuthSession, AuthSessionPublic } from '@/types';
 
 const MAX_WEBAUTHN_CHALLENGES = 25;
 
 export const authDb = {
   getConfig: (): AuthConfig => {
-    ensureAuthTables();
     let row = db.prepare('SELECT * FROM auth_config WHERE id = 1').get() as AuthConfig | undefined;
     if (!row) {
       const now = new Date().toISOString();
@@ -46,7 +25,6 @@ export const authDb = {
     passwordHash: string;
     passwordSalt: string;
   }): AuthConfig => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     db.prepare(`
       UPDATE auth_config
@@ -66,7 +44,6 @@ export const authDb = {
   },
 
   disableAuth: (): AuthConfig => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     const tx = db.transaction(() => {
       db.prepare(`
@@ -86,7 +63,6 @@ export const authDb = {
   },
 
   updateSessionDuration: (sessionDurationDays: number): AuthConfig => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     db.prepare(`
       UPDATE auth_config
@@ -104,7 +80,6 @@ export const authDb = {
     ipAddress: string | null;
     expiresAt: string;
   }): AuthSession => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     const staleCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -133,7 +108,6 @@ export const authDb = {
   },
 
   getValidSession: (id: string): AuthSession | null => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     const row = db.prepare(`
       SELECT * FROM auth_sessions
@@ -145,7 +119,6 @@ export const authDb = {
   },
 
   touchSession: (id: string, currentLastActiveAt?: string): void => {
-    ensureAuthTables();
     const nowMs = Date.now();
     if (currentLastActiveAt) {
       const prevMs = Date.parse(currentLastActiveAt);
@@ -161,7 +134,6 @@ export const authDb = {
   },
 
   revokeSession: (id: string): boolean => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     const result = db.prepare(`
       UPDATE auth_sessions
@@ -172,7 +144,6 @@ export const authDb = {
   },
 
   revokeAllSessions: (exceptSessionId?: string | null): number => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     if (exceptSessionId) {
       const result = db.prepare(`
@@ -191,7 +162,6 @@ export const authDb = {
   },
 
   listActiveSessions: (currentSessionId?: string | null): AuthSessionPublic[] => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     const rows = db.prepare(`
       SELECT id, username, userAgent, ipAddress, createdAt, lastActiveAt, expiresAt
@@ -215,7 +185,6 @@ export const authDb = {
   },
 
   listPasskeys: (): AuthPasskey[] => {
-    ensureAuthTables();
     return db.prepare('SELECT * FROM auth_passkeys ORDER BY createdAt DESC').all() as AuthPasskey[];
   },
 
@@ -233,13 +202,11 @@ export const authDb = {
   },
 
   countPasskeys: (): number => {
-    ensureAuthTables();
     const row = db.prepare('SELECT COUNT(*) as count FROM auth_passkeys').get() as { count: number };
     return row?.count ?? 0;
   },
 
   getPasskeyByCredentialId: (credentialId: string): AuthPasskey | null => {
-    ensureAuthTables();
     const row = db.prepare('SELECT * FROM auth_passkeys WHERE credentialId = ?').get(credentialId) as AuthPasskey | undefined;
     return row || null;
   },
@@ -253,7 +220,6 @@ export const authDb = {
     backedUp: boolean;
     name: string;
   }): AuthPasskey => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     const info = db.prepare(`
       INSERT INTO auth_passkeys (credentialId, publicKey, counter, transports, deviceType, backedUp, name, createdAt, lastUsedAt)
@@ -272,7 +238,6 @@ export const authDb = {
   },
 
   updatePasskeyUsage: (id: number, newCounter: number): void => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     db.prepare(`
       UPDATE auth_passkeys
@@ -282,19 +247,16 @@ export const authDb = {
   },
 
   renamePasskey: (id: number, name: string): boolean => {
-    ensureAuthTables();
     const result = db.prepare('UPDATE auth_passkeys SET name = ? WHERE id = ?').run(name, id);
     return result.changes > 0;
   },
 
   deletePasskey: (id: number): boolean => {
-    ensureAuthTables();
     const result = db.prepare('DELETE FROM auth_passkeys WHERE id = ?').run(id);
     return result.changes > 0;
   },
 
   storeWebAuthnChallenge: (challenge: string, type: 'registration' | 'authentication', ttlMs = 5 * 60 * 1000): void => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     const expiresAt = new Date(Date.now() + ttlMs).toISOString();
     const tx = db.transaction(() => {
@@ -316,7 +278,6 @@ export const authDb = {
   },
 
   consumeWebAuthnChallenge: (challenge: string, expectedType: 'registration' | 'authentication'): boolean => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     const tx = db.transaction(() => {
       const row = db.prepare(`
@@ -335,7 +296,6 @@ export const authDb = {
   },
 
   getLoginAttempt: (ipAddress: string): { ipAddress: string; failedCount: number; lockedUntil: string | null; lastAttemptAt: string } | null => {
-    ensureAuthTables();
     const row = db.prepare('SELECT * FROM auth_login_attempts WHERE ipAddress = ?').get(ipAddress) as
       | { ipAddress: string; failedCount: number; lockedUntil: string | null; lastAttemptAt: string }
       | undefined;
@@ -343,7 +303,6 @@ export const authDb = {
   },
 
   recordLoginAttempt: (ipAddress: string, failedCount: number, lockedUntil: string | null): void => {
-    ensureAuthTables();
     const now = new Date().toISOString();
     db.prepare(`
       INSERT INTO auth_login_attempts (ipAddress, failedCount, lockedUntil, lastAttemptAt)
@@ -361,7 +320,6 @@ export const authDb = {
   },
 
   clearLoginAttempt: (ipAddress: string): void => {
-    ensureAuthTables();
     db.prepare('DELETE FROM auth_login_attempts WHERE ipAddress = ?').run(ipAddress);
   },
 };

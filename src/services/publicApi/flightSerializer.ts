@@ -35,6 +35,7 @@ export interface PublicFlightSummary {
   id: number;
   searchMode: SearchMode;
   status: FlightStatus;
+  isPaused: boolean;
   origin: string | null;
   destination: string | null;
   departureDate: string;
@@ -68,7 +69,7 @@ export interface PublicFlightSummary {
   stopBreakdown: PublicFlightStopBreakdown;
   notes: string | null;
   bookingDate: string | null;
-  nextCheckAt: string;
+  nextCheckAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -94,7 +95,7 @@ export interface PublicFlightDetail extends PublicFlightSummary {
     targetPrice: number | null;
   };
   scheduleCadence: {
-    nextCheckAt: string;
+    nextCheckAt: string | null;
     override: Record<string, unknown> | null;
     effectiveHours: {
       farOut: number;
@@ -127,15 +128,8 @@ function parseTokenList(raw?: string | null): string[] {
     .filter(Boolean);
 }
 
-function extractAllianceList(
-  explicitAlliances?: string | null,
-  airlinesOrAlliances?: string | null
-): string[] {
+function extractAllianceList(airlinesOrAlliances?: string | null): string[] {
   const result = new Set<string>();
-  for (const token of parseTokenList(explicitAlliances)) {
-    const resolved = resolveAllianceKey(token);
-    result.add(resolved || token);
-  }
   for (const token of parseTokenList(airlinesOrAlliances)) {
     const resolved = resolveAllianceKey(token);
     if (resolved) {
@@ -210,6 +204,7 @@ export function serializePublicFlightSummary(
     id: flight.id,
     searchMode: flight.searchMode,
     status: flight.status,
+    isPaused: flight.isPaused === 1,
     origin: flight.origin ?? null,
     destination: flight.destination ?? null,
     departureDate: flight.departureDate,
@@ -300,14 +295,8 @@ export function serializePublicFlightDetail(
   return {
     ...summary,
     alliances: {
-      included: extractAllianceList(
-        flight.includedAlliances,
-        flight.includedAirlines
-      ),
-      excluded: extractAllianceList(
-        flight.excludedAlliances,
-        flight.excludedAirlines
-      ),
+      included: extractAllianceList(flight.includedAirlines),
+      excluded: extractAllianceList(flight.excludedAirlines),
     },
     coLocations: {
       origin: getCoLocationInfo(flight.origin),

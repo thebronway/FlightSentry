@@ -359,7 +359,7 @@ export function extractSchemaOrgFlightEvents(
 
       let legPrice = idx === 0 ? parsedPrice : null;
       let legCurrency = idx === 0 ? resolvedCurrency : null;
-      let legIsPoints = idx === 0 && isPoints ? 1 : 0;
+      let legIsPoints: 0 | 1 = idx === 0 && isPoints ? 1 : 0;
       let legTaxesAmount: number | null = null;
       let legTaxesCurrency: string | null = null;
 
@@ -373,7 +373,7 @@ export function extractSchemaOrgFlightEvents(
         if (htmlPayment.price !== null) {
           legPrice = htmlPayment.price;
           legCurrency = htmlPayment.currency;
-          legIsPoints = htmlPayment.isPoints;
+          legIsPoints = htmlPayment.isPoints ? 1 : 0;
           legTaxesAmount = htmlPayment.taxesAmount;
           legTaxesCurrency = htmlPayment.taxesCurrency;
           attachedSupplementPayment = true;

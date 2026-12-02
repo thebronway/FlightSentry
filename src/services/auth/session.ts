@@ -1,9 +1,9 @@
 import crypto from 'crypto';
 import fs from 'fs';
-import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
 import { authDb } from '@/db/auth';
 import { settingsDb } from '@/db/settings';
+import { ensureParentDir, getDataFilePath } from '@/utils/dataDir';
 import { getTrustedRequestProto } from './proxyHeaders';
 
 export const SESSION_COOKIE_NAME = 'flightsentry_session';
@@ -12,9 +12,7 @@ export const DEFAULT_SESSION_DURATION_DAYS = 30;
 let cachedSecret: string | null = null;
 
 function getSecretFilePath(): string {
-  return process.env.NODE_ENV === 'production'
-    ? '/app/data/.auth_secret'
-    : path.join(process.cwd(), 'data', '.auth_secret');
+  return getDataFilePath('.auth_secret');
 }
 
 export function getAuthSigningSecret(): string {
@@ -29,10 +27,7 @@ export function getAuthSigningSecret(): string {
   }
 
   const secretPath = getSecretFilePath();
-  const dir = path.dirname(secretPath);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
+  ensureParentDir(secretPath);
 
   if (fs.existsSync(secretPath)) {
     const existing = fs.readFileSync(secretPath, 'utf8').trim();

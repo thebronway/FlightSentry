@@ -8,7 +8,6 @@ export const SETTINGS_SECRET_FIELDS = [
   'discordWebhookUrl',
   'slackWebhookUrl',
   'genericWebhookUrl',
-  'appriseUrl',
 ] as const;
 
 export type SettingsSecretField = (typeof SETTINGS_SECRET_FIELDS)[number];
@@ -47,7 +46,7 @@ export function sanitizeSettingsForClient(settings: Settings): Settings {
   const hasSmtpPass = hasNonEmptyValue(settings.smtpPass);
   const hasDiscordWebhookUrl = hasNonEmptyValue(settings.discordWebhookUrl);
   const hasSlackWebhookUrl = hasNonEmptyValue(settings.slackWebhookUrl);
-  const genericRaw = settings.genericWebhookUrl || settings.appriseUrl;
+  const genericRaw = settings.genericWebhookUrl;
   const hasGenericWebhookUrl = hasNonEmptyValue(genericRaw);
 
   return {
@@ -59,7 +58,6 @@ export function sanitizeSettingsForClient(settings: Settings): Settings {
     discordWebhookUrl: '',
     slackWebhookUrl: '',
     genericWebhookUrl: '',
-    appriseUrl: '',
     hasSerpApiKey,
     hasSearchApiKey,
     hasOpenfareScraperApiKey,

@@ -48,8 +48,10 @@ export async function GET(req: NextRequest) {
     for (const f of allFlights) {
       if (f.status === 'Watching') flightCounts.watching += 1;
       else if (f.status === 'Booked') flightCounts.booked += 1;
-      else if (f.status === 'Paused') flightCounts.paused += 1;
       else if (f.status === 'Past') flightCounts.past += 1;
+      if (f.status !== 'Past' && f.isPaused === 1) {
+        flightCounts.paused += 1;
+      }
     }
 
     const circuitBreakerActive = Boolean(
@@ -198,7 +200,7 @@ export async function GET(req: NextRequest) {
               quota: serpQuota,
               used: serpUsed,
               remaining: serpRemaining,
-              resetDate: settings.serpApiResetDate || settings.quotaResetDate,
+              resetDate: settings.serpApiResetDate ?? null,
               lastCheck: formatLastCheck('serpapi'),
             },
             searchapi: {
@@ -209,8 +211,7 @@ export async function GET(req: NextRequest) {
               quota: searchQuota,
               used: searchUsed,
               remaining: searchRemaining,
-              resetDate:
-                settings.searchApiResetDate || settings.quotaResetDate,
+              resetDate: settings.searchApiResetDate ?? null,
               lastCheck: formatLastCheck('searchapi'),
             },
             openfareScraper: {

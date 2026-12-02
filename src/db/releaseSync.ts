@@ -12,30 +12,8 @@ const DEFAULT_STATE: ReleaseSyncState = {
   dismissedAnnouncementIds: '[]',
 };
 
-function ensureTableAndRow(): void {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS release_sync_state (
-      id INTEGER PRIMARY KEY CHECK (id = 1),
-      latestVersion TEXT,
-      announcementsJson TEXT NOT NULL DEFAULT '[]',
-      lastCheckedAt TEXT,
-      lastSyncStatus TEXT NOT NULL DEFAULT 'never',
-      dismissedUpdateVersion TEXT,
-      dismissedUpdateUntil TEXT,
-      dismissedAnnouncementIds TEXT NOT NULL DEFAULT '[]'
-    )
-  `);
-  db.prepare(`
-    INSERT OR IGNORE INTO release_sync_state (
-      id, latestVersion, announcementsJson, lastCheckedAt, lastSyncStatus,
-      dismissedUpdateVersion, dismissedUpdateUntil, dismissedAnnouncementIds
-    ) VALUES (1, NULL, '[]', NULL, 'never', NULL, NULL, '[]')
-  `).run();
-}
-
 export const releaseSyncDb = {
   get: (): ReleaseSyncState => {
-    ensureTableAndRow();
     const row = db
       .prepare('SELECT * FROM release_sync_state WHERE id = 1')
       .get() as ReleaseSyncState | undefined;

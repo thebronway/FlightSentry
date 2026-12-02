@@ -58,9 +58,9 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     }
 
     const settings = settingsDb.get();
-    const allHistory = historyDb.getByFlightId(id);
-    const pagedItems = allHistory.slice(offset, offset + limit);
-    const detail = serializePublicFlightDetail(flight, allHistory, settings);
+    const totalHistory = historyDb.countByFlightId(id);
+    const pagedItems = historyDb.getPageByFlightId(id, limit, offset);
+    const detail = serializePublicFlightDetail(flight, pagedItems, settings);
 
     return authCheck.finish(
       publicApiJson(
@@ -68,10 +68,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
           flight: detail,
           priceHistory: {
             items: pagedItems,
-            total: allHistory.length,
+            total: totalHistory,
             limit,
             offset,
-            hasMore: offset + pagedItems.length < allHistory.length,
+            hasMore: offset + pagedItems.length < totalHistory,
           },
         },
         { rateLimit: authCheck.rateLimit }

@@ -31,14 +31,13 @@ export function useFlightActions(
   const toggleStatus = useCallback(
     async (flight: Flight) => {
       if (flight.status === 'Past') return;
-      const isBooked = (flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0) || Boolean(flight.pnr);
-      const newStatus = flight.status === 'Paused' ? (isBooked ? 'Booked' : 'Watching') : 'Paused';
+      const nextPaused = flight.isPaused === 1 ? 0 : 1;
       try {
         setLoadingFlightId(flight.id);
         const res = await fetch(`/api/flights/${flight.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: newStatus }),
+          body: JSON.stringify({ isPaused: nextPaused }),
         });
         if (res.ok) {
           onRefresh();

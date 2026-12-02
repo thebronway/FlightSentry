@@ -192,7 +192,7 @@ export default function QuotaRibbon({
       used: settings.serpApiUsed,
       quota: settings.serpApiQuota,
       quotaMode: settings.serpApiQuotaMode || 'monthly',
-      resetDate: settings.serpApiResetDate || settings.quotaResetDate,
+      resetDate: settings.serpApiResetDate ?? null,
       isScraper: false,
     },
     {
@@ -204,7 +204,7 @@ export default function QuotaRibbon({
       used: settings.searchApiUsed,
       quota: settings.searchApiQuota,
       quotaMode: settings.searchApiQuotaMode || 'monthly',
-      resetDate: settings.searchApiResetDate || settings.quotaResetDate,
+      resetDate: settings.searchApiResetDate ?? null,
       isScraper: false,
     },
     {

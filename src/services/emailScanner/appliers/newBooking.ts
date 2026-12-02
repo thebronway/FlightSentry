@@ -120,15 +120,16 @@ export function applyNewBookingEvent(
         taxesCurrency: normalizedTaxesCurrency,
         bookingDate,
         priceTrackingDirection: 'drop',
-        isManual: effectiveIsManual,
+        isManual: effectiveIsManual ? 1 : 0,
         disableNotifications: effectiveIsManual === 1 ? 1 : watchedTarget.disableNotifications,
-        status: effectiveIsManual === 1 || watchedTarget.status === 'Paused' ? 'Paused' : 'Booked',
+        status: 'Booked',
+        isPaused: effectiveIsManual === 1 || watchedTarget.isPaused === 1 ? 1 : 0,
         monitorRouteAlternatives:
-          effectiveIsManual === 1
+          effectiveIsManual === 1 || watchedTarget.isPaused === 1
             ? 0
             : watchedTarget.searchMode === 'Route'
             ? 1
-            : watchedTarget.monitorRouteAlternatives ?? 0,
+            : watchedTarget.monitorRouteAlternatives,
       });
 
       historyDb.insert(watchedTarget.id, initialBaseline, 'Booked', {
@@ -153,8 +154,8 @@ export function applyNewBookingEvent(
       const updatedWatched = flightDb.getById(watchedTarget.id);
       if (updatedWatched) {
         const nextCheck =
-          effectiveIsManual === 1
-            ? new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString()
+          effectiveIsManual === 1 || updatedWatched.isPaused === 1
+            ? null
             : calculateNextCheck(updatedWatched, settings);
         flightDb.updateNextCheckAt(watchedTarget.id, nextCheck);
       }
@@ -193,10 +194,9 @@ export function applyNewBookingEvent(
     notes: null,
     scheduleOverride: null,
     disableNotifications: isPointsBooking ? 1 : 0,
-    nextCheckAt: isManual
-      ? new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString()
-      : new Date().toISOString(),
-    status: isManual ? 'Paused' : 'Booked',
+    nextCheckAt: isManual ? null : new Date().toISOString(),
+    status: 'Booked',
+    isPaused: isManual ? 1 : 0,
     earliestDeparture: null,
     latestDeparture: null,
     noRedeye: 0,
@@ -209,12 +209,10 @@ export function applyNewBookingEvent(
     taxesCurrency: normalizedTaxesCurrency,
     monitorRouteAlternatives: 0,
     bookingDate,
-    isManual,
+    isManual: isManual ? 1 : 0,
     maxLayoverMinutes: null,
     excludedConnectingAirports: null,
     maxTotalDurationMinutes: null,
-    includedAlliances: null,
-    excludedAlliances: null,
   });
 
   historyDb.insert(newFlightId, initialBaseline, 'Booked', {

@@ -15,12 +15,9 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     const body = await req.json();
     const parsed = flightSchema.parse(body);
 
-    const isBooked = Boolean((parsed.purchasePrice && parsed.purchasePrice > 0) || parsed.pnr);
     const requestedStatus: FlightStatus | undefined =
-      body.status === 'Paused' || body.status === 'Past' || body.status === 'Booked' || body.status === 'Watching'
+      body.status === 'Past' || body.status === 'Booked' || body.status === 'Watching'
         ? body.status
-        : body.status === 'Upcoming'
-        ? (isBooked ? 'Booked' : 'Watching')
         : undefined;
 
     const updated = updateFlight(
@@ -51,8 +48,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const body = await req.json();
     const parsed = flightStatusSchema.parse(body);
 
-    const status = updateFlightStatus(id, parsed.status);
-    return NextResponse.json({ success: true, status });
+    const result = updateFlightStatus(id, {
+      status: parsed.status,
+      isPaused: parsed.isPaused !== undefined ? (parsed.isPaused ? 1 : 0) : undefined,
+    });
+    return NextResponse.json({ success: true, ...result });
   } catch (error: any) {
     if (error instanceof FlightServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

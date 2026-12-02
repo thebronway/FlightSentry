@@ -7,15 +7,36 @@ import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { serializeFlightLegs } from '@/utils/flightLegs';
 import { isPointsCurrency } from '@/utils/format';
+import { calculateNextCheck } from '@/utils/queue';
 import { Flight, FlightStatus, TrackedFlightLeg } from '@/types';
 import { FlightServiceError } from './errors';
 import { isFlightPointsCurrency, normalizePointsTaxes } from './helpers';
 
 export interface UpdateFlightPatch
-  extends Partial<Omit<Flight, 'id' | 'legs' | 'airline' | 'baselinePrice' | 'createdAt' | 'updatedAt'>> {
+  extends Partial<
+    Omit<
+      Flight,
+      | 'id'
+      | 'legs'
+      | 'airline'
+      | 'baselinePrice'
+      | 'disableNotifications'
+      | 'isPaused'
+      | 'noRedeye'
+      | 'monitorRouteAlternatives'
+      | 'isManual'
+      | 'createdAt'
+      | 'updatedAt'
+    >
+  > {
   airline?: string | null;
   baselinePrice?: number | null;
   legs?: TrackedFlightLeg[] | null;
+  disableNotifications?: number;
+  isPaused?: number;
+  noRedeye?: number;
+  monitorRouteAlternatives?: number;
+  isManual?: number;
 }
 
 export function updateFlight(
@@ -108,19 +129,13 @@ export function updateFlight(
 
   const effectiveCurrency = patch.currency !== undefined ? patch.currency : existing.currency;
   const isPointsFlight = isFlightPointsCurrency(effectiveCurrency, settings);
-  const effectiveIsManual = isPointsFlight
+  const effectiveIsManual: 0 | 1 = isPointsFlight
     ? 1
     : patch.isManual !== undefined
-    ? patch.isManual
-    : existing.isManual ?? 0;
+    ? (patch.isManual ? 1 : 0)
+    : existing.isManual;
 
-  if (
-    mode === 'patch' &&
-    effectiveIsManual === 1 &&
-    patch.status !== undefined &&
-    patch.status !== 'Paused' &&
-    patch.status !== 'Past'
-  ) {
+  if (mode === 'patch' && effectiveIsManual === 1 && patch.isPaused === 0) {
     throw new FlightServiceError(
       400,
       'bad_request',
@@ -141,12 +156,17 @@ export function updateFlight(
     defaultCurrency,
   });
 
-  const nextStatus: FlightStatus =
+  const nextStatus: FlightStatus = patch.status ?? existing.status;
+  const nextIsPaused: 0 | 1 =
     isPointsFlight || effectiveIsManual === 1
-      ? patch.status === 'Past'
-        ? 'Past'
-        : 'Paused'
-      : patch.status ?? existing.status;
+      ? 1
+      : patch.isPaused !== undefined
+      ? (patch.isPaused ? 1 : 0)
+      : existing.isPaused;
+  const nextCheckAt: string | null =
+    nextStatus === 'Past' || nextIsPaused === 1 || effectiveIsManual === 1
+      ? null
+      : existing.nextCheckAt ?? calculateNextCheck({ ...existing, ...patch, status: nextStatus, isPaused: 0, isManual: 0 } as Flight, settings);
 
   const isRebooked =
     mode === 'replace' &&
@@ -196,8 +216,16 @@ export function updateFlight(
       taxesCurrency,
       isManual: effectiveIsManual,
       status: nextStatus,
+      isPaused: nextIsPaused,
+      nextCheckAt,
+      disableNotifications:
+        patch.disableNotifications !== undefined
+          ? (patch.disableNotifications ? 1 : 0)
+          : existing.disableNotifications,
+      noRedeye:
+        patch.noRedeye !== undefined ? (patch.noRedeye ? 1 : 0) : existing.noRedeye,
       monitorRouteAlternatives:
-        effectiveIsManual === 1 || nextStatus === 'Paused' ? 0 : effectiveMonitorRouteAlt,
+        effectiveIsManual === 1 || nextIsPaused === 1 ? 0 : (effectiveMonitorRouteAlt ? 1 : 0),
       priceTrackingDirection: patch.priceTrackingDirection ?? existing.priceTrackingDirection ?? (isBooked ? 'drop' : 'drop'),
     });
   })();
@@ -205,14 +233,17 @@ export function updateFlight(
   return flightDb.getById(id)!;
 }
 
-export function updateFlightStatus(id: number, status: FlightStatus): FlightStatus {
+export function updateFlightStatus(
+  id: number,
+  params: { status?: FlightStatus; isPaused?: 0 | 1 }
+): { status: FlightStatus; isPaused: 0 | 1 } {
   const flight = flightDb.getById(id);
   if (!flight) {
     throw new FlightServiceError(404, 'not_found', 'Flight not found.');
   }
 
   const isManualOrPoints = flight.isManual === 1 || isPointsCurrency(flight.currency);
-  if (isManualOrPoints && status !== 'Paused' && status !== 'Past') {
+  if (isManualOrPoints && params.isPaused === 0) {
     throw new FlightServiceError(
       400,
       'bad_request',
@@ -220,6 +251,22 @@ export function updateFlightStatus(id: number, status: FlightStatus): FlightStat
     );
   }
 
-  flightDb.updateStatus(id, status);
-  return status;
+  const nextStatus: FlightStatus = params.status ?? flight.status;
+  const nextIsPaused: 0 | 1 =
+    params.isPaused !== undefined ? params.isPaused : flight.isPaused;
+
+  if (params.status !== undefined) {
+    flightDb.updateStatus(id, nextStatus);
+  }
+
+  if (params.isPaused !== undefined && nextStatus !== 'Past') {
+    const settings = settingsDb.get();
+    const nextCheckAt =
+      nextIsPaused === 1 || isManualOrPoints
+        ? null
+        : calculateNextCheck({ ...flight, status: nextStatus, isPaused: 0 }, settings);
+    flightDb.updatePaused(id, nextIsPaused, nextCheckAt);
+  }
+
+  return { status: nextStatus, isPaused: nextIsPaused };
 }

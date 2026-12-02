@@ -262,7 +262,7 @@ export default function ScheduledTasksModal({
                             >
                               {task.isManualOrPoints
                                 ? 'Manual / Points'
-                                : task.status === 'Paused'
+                                : task.isPaused
                                 ? 'Paused'
                                 : task.cadenceHours <= 0
                                 ? 'Window Paused'
@@ -300,7 +300,7 @@ export default function ScheduledTasksModal({
                             </>
                           ) : (
                             <span className="text-xs font-mono text-gunmetal-muted">
-                              {task.cadenceHours <= 0 && !task.isManualOrPoints && task.status !== 'Paused'
+                              {task.cadenceHours <= 0 && !task.isManualOrPoints && !task.isPaused
                                 ? `Dormant until next window (${formatConfiguredDateTime(task.nextCheckAt, activeTimezone)})`
                                 : 'Not queued'}
                             </span>

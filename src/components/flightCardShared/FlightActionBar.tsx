@@ -72,7 +72,7 @@ export default function FlightActionBar({
             <RefreshCw className={iconSize} />
           </button>
         </Tooltip>
-      ) : (flight.status === 'Paused' || isManualOrPoints) && onOpenManualCheck ? (
+      ) : (flight.isPaused === 1 || isManualOrPoints) && onOpenManualCheck ? (
         <Tooltip content="Log manual price check" align="center" className={tooltipWrapperClass}>
           <button
             onClick={e => {
@@ -204,7 +204,7 @@ export default function FlightActionBar({
             ? 'Past flight'
             : isManualOrPoints
             ? 'Automated checks disabled in Manual / Points mode'
-            : flight.status !== 'Paused'
+            : flight.isPaused !== 1
             ? 'Pause automated price checks'
             : 'Resume automated price checks'
         }
@@ -220,7 +220,7 @@ export default function FlightActionBar({
           disabled={isPast || isManualOrPoints || isFlightBusy}
           className={`${btnBaseClass} text-amber-400 hover:text-amber-300 hover:bg-amber-950/30 disabled:opacity-25 disabled:pointer-events-none`}
         >
-          {flight.status !== 'Paused' ? <Pause className={iconSize} /> : <Play className={iconSize} />}
+          {flight.isPaused !== 1 ? <Pause className={iconSize} /> : <Play className={iconSize} />}
         </button>
       </Tooltip>
 

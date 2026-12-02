@@ -1,5 +1,4 @@
 import db from '@/db';
-import { initDb } from '@/db/init';
 
 const WINDOW_MS = 60_000;
 const DEFAULT_MAX_REQUESTS_PER_WINDOW = 120;
@@ -13,19 +12,7 @@ export interface ApiKeyRateLimitResult {
   retryAfterSeconds: number;
 }
 
-let tableEnsured = false;
 let lastCleanupMs = 0;
-
-function ensureRateLimitTable(): void {
-  if (tableEnsured) return;
-  try {
-    db.prepare('SELECT 1 FROM api_key_rate_limits LIMIT 1').get();
-    tableEnsured = true;
-  } catch {
-    initDb();
-    tableEnsured = true;
-  }
-}
 
 function getMaxRequestsPerWindow(): number {
   const raw = process.env.API_RATE_LIMIT_PER_MIN;
@@ -38,7 +25,6 @@ function getMaxRequestsPerWindow(): number {
 }
 
 export function checkApiKeyRateLimit(apiKeyId: number): ApiKeyRateLimitResult {
-  ensureRateLimitTable();
 
   const nowMs = Date.now();
   const limit = getMaxRequestsPerWindow();

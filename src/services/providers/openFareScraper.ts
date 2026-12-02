@@ -304,10 +304,7 @@ export const checkOpenFareScraperPrice = async (
       payload.maxStops = flight.maxStops;
     }
 
-    const includeSet = new Set<string>([
-      ...expandAlliancesToAirlines(flight.includedAirlines),
-      ...expandAlliancesToAirlines(flight.includedAlliances),
-    ]);
+    const includeSet = new Set<string>(expandAlliancesToAirlines(flight.includedAirlines));
     if (flight.airline && flight.airline.toUpperCase() !== 'ALL') {
       const normalizedTarget = normalizeAirlineCode(flight.airline);
       if (normalizedTarget && normalizedTarget !== 'UN') {
@@ -318,10 +315,7 @@ export const checkOpenFareScraperPrice = async (
       payload.includedAirlines = Array.from(includeSet);
     }
 
-    const excludeSet = new Set<string>([
-      ...expandAlliancesToAirlines(flight.excludedAirlines),
-      ...expandAlliancesToAirlines(flight.excludedAlliances),
-    ]);
+    const excludeSet = new Set<string>(expandAlliancesToAirlines(flight.excludedAirlines));
     if (excludeSet.size > 0) {
       payload.excludedAirlines = Array.from(excludeSet);
     }

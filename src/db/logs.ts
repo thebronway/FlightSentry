@@ -40,12 +40,21 @@ export const logsDb = {
       queriedAt: log.queriedAt || new Date().toISOString(),
     });
 
-    // Automatically prune old logs past 200 per provider to preserve storage
-    db.prepare(`
-      DELETE FROM datasource_logs
-      WHERE provider = ? AND id NOT IN (
-        SELECT id FROM datasource_logs WHERE provider = ? ORDER BY queriedAt DESC LIMIT 200
-      )
-    `).run(log.provider, log.provider);
+    // Indexed threshold pruning: retain most recent 200 logs per provider
+    const cutoff = db
+      .prepare(`
+        SELECT queriedAt, id FROM datasource_logs
+        WHERE provider = ?
+        ORDER BY queriedAt DESC, id DESC
+        LIMIT 1 OFFSET 200
+      `)
+      .get(log.provider) as { queriedAt: string; id: number } | undefined;
+
+    if (cutoff) {
+      db.prepare(`
+        DELETE FROM datasource_logs
+        WHERE provider = ? AND (queriedAt < ? OR (queriedAt = ? AND id <= ?))
+      `).run(log.provider, cutoff.queriedAt, cutoff.queriedAt, cutoff.id);
+    }
   },
 };

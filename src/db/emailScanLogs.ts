@@ -1,20 +1,7 @@
 import db from './index';
-import { initDb } from './init';
 import { EmailScanLog, EmailScanLogOutcome } from '../types';
 
 const MAX_SCAN_LOGS = 200;
-let tableEnsured = false;
-
-function ensureScanLogsTable(): void {
-  if (tableEnsured) return;
-  try {
-    db.prepare('SELECT 1 FROM email_scan_logs LIMIT 1').get();
-    tableEnsured = true;
-  } catch {
-    initDb();
-    tableEnsured = true;
-  }
-}
 
 export const emailScanLogsDb = {
   insert: (entry: {
@@ -28,7 +15,6 @@ export const emailScanLogsDb = {
     eventsCount?: number;
     scannedAt?: string;
   }): void => {
-    ensureScanLogsTable();
     const scannedAt = entry.scannedAt || new Date().toISOString();
 
     db.prepare(`
@@ -51,16 +37,23 @@ export const emailScanLogsDb = {
       scannedAt,
     });
 
-    db.prepare(`
-      DELETE FROM email_scan_logs
-      WHERE id NOT IN (
-        SELECT id FROM email_scan_logs ORDER BY scannedAt DESC, id DESC LIMIT ?
-      )
-    `).run(MAX_SCAN_LOGS);
+    const cutoff = db
+      .prepare(`
+        SELECT scannedAt, id FROM email_scan_logs
+        ORDER BY scannedAt DESC, id DESC
+        LIMIT 1 OFFSET ?
+      `)
+      .get(MAX_SCAN_LOGS) as { scannedAt: string; id: number } | undefined;
+
+    if (cutoff) {
+      db.prepare(`
+        DELETE FROM email_scan_logs
+        WHERE scannedAt < ? OR (scannedAt = ? AND id <= ?)
+      `).run(cutoff.scannedAt, cutoff.scannedAt, cutoff.id);
+    }
   },
 
   listRecent: (limit = 50): EmailScanLog[] => {
-    ensureScanLogsTable();
     const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
     return db
       .prepare('SELECT * FROM email_scan_logs ORDER BY scannedAt DESC, id DESC LIMIT ?')
@@ -68,7 +61,6 @@ export const emailScanLogsDb = {
   },
 
   clear: (): void => {
-    ensureScanLogsTable();
     db.prepare('DELETE FROM email_scan_logs').run();
   },
 };

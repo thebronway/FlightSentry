@@ -1,0 +1,138 @@
+export type SqlBool = 0 | 1;
+export type FlightStatus = 'Watching' | 'Booked' | 'Past';
+export type FareTier = 'Basic Economy' | 'Standard';
+export type CabinClass = 'economy' | 'premium_economy' | 'business' | 'first';
+export type SearchMode = 'Route' | 'FlightNumber';
+export type PriceTrackingDirection = 'drop' | 'increase' | 'both';
+
+export interface TrackedFlightLeg {
+  airline: string;
+  bookingAirline?: string | null;
+  flightNumber: string;
+  origin: string;
+  destination: string;
+}
+
+export interface Flight {
+  id: number;
+  searchMode: SearchMode;
+  origin?: string | null;
+  destination?: string | null;
+  departureDate: string; // YYYY-MM-DD
+  departureTime?: string | null; // HH:MM (24h)
+  arrivalTime?: string | null; // HH:MM (24h)
+  arrivalDayOffset?: number | null; // 0 = same day, 1 = next day (+1), etc.
+  airline: string;
+  bookingAirline?: string | null;
+  flightNumber?: string | null;
+  legs?: string | null; // JSON-encoded TrackedFlightLeg[] for multi-leg connecting itineraries
+  includedAirlines?: string | null; // Comma-separated IATA carrier codes or alliance keys
+  excludedAirlines?: string | null; // Comma-separated IATA carrier codes or alliance keys
+  pnr?: string | null;
+  fareTier: FareTier;
+  cabinClass: CabinClass;
+  baselinePrice: number;
+  purchasePrice?: number | null;
+  originalPurchasePrice?: number | null;
+  targetPrice?: number | null;
+  currentPrice: number;
+  minDropDollar?: number | null;
+  minDropPercent?: number | null;
+  notes?: string | null;
+  scheduleOverride?: string | null; // JSON object for custom schedule cadences
+  disableNotifications: SqlBool;
+  nextCheckAt: string | null; // ISO DateTime for queue processing (NULL when paused/manual/past)
+  status: FlightStatus;
+  isPaused: SqlBool;
+  createdAt: string;
+  updatedAt: string;
+  allTimeLow?: number | null;
+  allTimeHigh?: number | null;
+  latestMetadata?: string | null;
+  earliestDeparture?: string | null; // HH:MM
+  latestDeparture?: string | null; // HH:MM
+  noRedeye: SqlBool;
+  priceTrackingDirection: PriceTrackingDirection;
+  minIncreaseDollar?: number | null;
+  minIncreasePercent?: number | null;
+  maxStops?: number | null;
+  currency?: string | null;
+  taxesAmount?: number | null;
+  taxesCurrency?: string | null;
+  monitorRouteAlternatives: SqlBool;
+  bookingDate?: string | null; // YYYY-MM-DD
+  isManual: SqlBool;
+  maxLayoverMinutes?: number | null;
+  excludedConnectingAirports?: string | null;
+  maxTotalDurationMinutes?: number | null;
+}
+
+export type CheckResultStatus = 'Success' | 'SoldOut' | 'Error' | 'RateLimited' | 'Paused';
+
+export type SearchTelemetryKind = 'fare_search' | 'route_lookup';
+export type SearchTelemetryStatus = 'searching' | 'failover' | 'completed' | 'failed';
+
+export interface SearchTelemetryItem {
+  id: string;
+  flightId?: number | null;
+  searchKind: SearchTelemetryKind;
+  context: string;
+  route?: string | null;
+  flightNumber?: string | null;
+  departureDate?: string | null;
+  activeProvider: string;
+  providerLabel: string;
+  status: SearchTelemetryStatus;
+  failoverReason?: string | null;
+  previousProvider?: string | null;
+  previousProviderLabel?: string | null;
+  attemptNumber: number;
+  totalProviders: number;
+  startedAt: string;
+  updatedAt: string;
+  completedAt?: string | null;
+}
+
+export interface AdapterExecutionOptions {
+  onRawPayload?: (raw: unknown) => void;
+}
+
+export interface RouteSegment {
+  airline: string;
+  flightNumber: string;
+  origin: string;
+  destination: string;
+  departureTime: string;
+  arrivalTime: string;
+  durationMinutes: number;
+}
+
+export interface RouteItinerary {
+  airline: string;
+  airlineName?: string;
+  flightNumber?: string;
+  origin?: string;
+  destination?: string;
+  price: number;
+  departureTime?: string;
+  arrivalTime?: string;
+  duration?: string;
+  durationMinutes?: number;
+  stops?: number;
+  isNonstop?: boolean;
+  layoverAirports?: string[];
+  maxLayoverMinutes?: number | null;
+  legs?: RouteSegment[];
+}
+
+export interface PriceHistory {
+  id: number;
+  flightId: number;
+  price: number;
+  status: CheckResultStatus | 'Booked' | string;
+  checkedAt: string; // ISO DateTime
+  airline?: string | null;
+  flightNumber?: string | null;
+  metadata?: string | null; // JSON-encoded RouteItinerary[]
+  sourceUsed?: string | null;
+}

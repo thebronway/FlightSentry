@@ -28,11 +28,9 @@ export interface ConvertFlightInput {
   earliestDeparture?: string | null;
   latestDeparture?: string | null;
   noRedeye?: number;
-  maxLayoverMinutes?: number | null;
+ maxLayoverMinutes?: number | null;
   excludedConnectingAirports?: string | null;
   maxTotalDurationMinutes?: number | null;
-  includedAlliances?: string | null;
-  excludedAlliances?: string | null;
 }
 
 export function convertFlightToBooked(id: number, input: ConvertFlightInput): Flight {
@@ -93,10 +91,13 @@ export function convertFlightToBooked(id: number, input: ConvertFlightInput): Fl
     ? input.destination.trim().toUpperCase()
     : existing.destination;
 
+  const nextIsPaused: 0 | 1 = effectiveIsManual === 1 || existing.isPaused === 1 ? 1 : 0;
+
   db.transaction(() => {
     flightDb.update(id, {
-      status: effectiveIsManual === 1 || existing.status === 'Paused' ? 'Paused' : 'Booked',
-      isManual: effectiveIsManual,
+      status: 'Booked',
+      isPaused: nextIsPaused,
+      isManual: effectiveIsManual ? 1 : 0,
       disableNotifications: effectiveIsManual === 1 ? 1 : existing.disableNotifications,
       purchasePrice: input.purchasePrice,
       originalPurchasePrice: existing.originalPurchasePrice ?? input.purchasePrice,
@@ -112,10 +113,10 @@ export function convertFlightToBooked(id: number, input: ConvertFlightInput): Fl
       taxesAmount,
       taxesCurrency,
       monitorRouteAlternatives:
-        effectiveIsManual === 1
+        effectiveIsManual === 1 || nextIsPaused === 1
           ? 0
           : input.monitorRouteAlternatives !== undefined
-          ? input.monitorRouteAlternatives
+          ? (input.monitorRouteAlternatives ? 1 : 0)
           : 1,
       origin: effectiveOrigin,
       destination: effectiveDestination,
@@ -124,7 +125,7 @@ export function convertFlightToBooked(id: number, input: ConvertFlightInput): Fl
       maxStops: input.maxStops !== undefined ? input.maxStops : existing.maxStops,
       earliestDeparture: input.earliestDeparture !== undefined ? input.earliestDeparture : existing.earliestDeparture,
       latestDeparture: input.latestDeparture !== undefined ? input.latestDeparture : existing.latestDeparture,
-      noRedeye: input.noRedeye !== undefined ? input.noRedeye : existing.noRedeye,
+      noRedeye: input.noRedeye !== undefined ? (input.noRedeye ? 1 : 0) : existing.noRedeye,
       maxLayoverMinutes: input.maxLayoverMinutes !== undefined ? input.maxLayoverMinutes : existing.maxLayoverMinutes,
       excludedConnectingAirports:
         input.excludedConnectingAirports !== undefined
@@ -134,8 +135,6 @@ export function convertFlightToBooked(id: number, input: ConvertFlightInput): Fl
         input.maxTotalDurationMinutes !== undefined
           ? input.maxTotalDurationMinutes
           : existing.maxTotalDurationMinutes,
-      includedAlliances: input.includedAlliances !== undefined ? input.includedAlliances : existing.includedAlliances,
-      excludedAlliances: input.excludedAlliances !== undefined ? input.excludedAlliances : existing.excludedAlliances,
     });
 
     historyDb.insert(id, input.purchasePrice, 'Booked', {
@@ -153,7 +152,10 @@ export function convertFlightToBooked(id: number, input: ConvertFlightInput): Fl
 
     const updated = flightDb.getById(id);
     if (updated) {
-      const nextCheckAt = calculateNextCheck(updated, settings);
+      const nextCheckAt =
+        nextIsPaused === 1 || effectiveIsManual === 1
+          ? null
+          : calculateNextCheck(updated, settings);
       flightDb.updateNextCheckAt(id, nextCheckAt);
     }
   })();

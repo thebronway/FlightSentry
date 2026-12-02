@@ -4,7 +4,8 @@ export const flightSchemas: Record<string, unknown> = {
     properties: {
       id: { type: 'integer' },
       searchMode: { type: 'string', enum: ['Route', 'FlightNumber'] },
-      status: { type: 'string', enum: ['Watching', 'Booked', 'Paused', 'Past'] },
+      status: { type: 'string', enum: ['Watching', 'Booked', 'Past'] },
+      isPaused: { type: 'boolean' },
       origin: { type: ['string', 'null'] },
       destination: { type: ['string', 'null'] },
       departureDate: { type: 'string', format: 'date' },
@@ -55,7 +56,7 @@ export const flightSchemas: Record<string, unknown> = {
       },
       notes: { type: ['string', 'null'] },
       bookingDate: { type: ['string', 'null'] },
-      nextCheckAt: { type: 'string', format: 'date-time' },
+      nextCheckAt: { type: ['string', 'null'], format: 'date-time' },
       createdAt: { type: 'string', format: 'date-time' },
       updatedAt: { type: 'string', format: 'date-time' },
     },
@@ -142,8 +143,7 @@ export const flightSchemas: Record<string, unknown> = {
       noRedeye: { type: 'integer', enum: [0, 1], description: 'Exclude overnight redeye flights when set to 1.' },
       includedAirlines: { type: ['string', 'null'], description: 'Comma-separated IATA carrier codes or alliances to include.' },
       excludedAirlines: { type: ['string', 'null'], description: 'Comma-separated IATA carrier codes or alliances to exclude.' },
-      includedAlliances: { type: ['string', 'null'], description: 'Comma-separated alliances to include.' },
-      excludedAlliances: { type: ['string', 'null'], description: 'Comma-separated alliances to exclude.' },
+      isPaused: { type: 'integer', enum: [0, 1], description: 'Set to 1 to pause automated price checks.' },
       monitorRouteAlternatives: { type: 'integer', enum: [0, 1], description: 'Monitor competing flights on the same route when set to 1.' },
       notes: { type: ['string', 'null'], description: 'Optional flight notes (up to 2,000 characters).' },
       runInitialCheck: { type: 'boolean', default: true, description: 'Whether to run a live provider lookup on creation (default true).' },
@@ -152,7 +152,8 @@ export const flightSchemas: Record<string, unknown> = {
   UpdateFlightRequest: {
     type: 'object',
     properties: {
-      status: { type: 'string', enum: ['Watching', 'Booked', 'Paused', 'Past'] },
+      status: { type: 'string', enum: ['Watching', 'Booked', 'Past'] },
+      isPaused: { type: 'integer', enum: [0, 1] },
       departureDate: { type: 'string', format: 'date', example: '2026-12-20' },
       departureTime: { type: ['string', 'null'], example: '08:30' },
       arrivalTime: { type: ['string', 'null'], example: '11:45' },

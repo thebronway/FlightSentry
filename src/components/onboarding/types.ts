@@ -178,7 +178,7 @@ export function evaluateOnboardingSummary(
     settings.genericWebhookEnabled === 1 &&
     Boolean(
       settings.hasGenericWebhookUrl ||
-        (settings.genericWebhookUrl || settings.appriseUrl || '').trim()
+        (settings.genericWebhookUrl || '').trim()
     )
   ) {
     activeChannels.push('Webhook');

@@ -9,7 +9,7 @@ import { createFlight, FlightServiceError } from '@/services/flights';
 
 export const dynamic = 'force-dynamic';
 
-const VALID_STATUS_FILTERS = new Set(['watching', 'booked', 'paused', 'past']);
+const VALID_STATUS_FILTERS = new Set(['watching', 'booked', 'past']);
 const VALID_MODE_FILTERS = new Set(['route', 'flightnumber']);
 
 export async function GET(req: NextRequest) {
@@ -25,12 +25,13 @@ export async function GET(req: NextRequest) {
     const originParam = (searchParams.get('origin') || '').trim().toUpperCase();
     const destinationParam = (searchParams.get('destination') || '').trim().toUpperCase();
     const isManualParam = (searchParams.get('isManual') || '').trim().toLowerCase();
+    const isPausedParam = (searchParams.get('isPaused') || '').trim().toLowerCase();
     const currencyParam = (searchParams.get('currency') || '').trim().toLowerCase();
 
     if (statusParam && !VALID_STATUS_FILTERS.has(statusParam)) {
       return authCheck.finish(
         badRequestError(
-          'Invalid status filter. Allowed values: Watching, Booked, Paused, Past.',
+          'Invalid status filter. Allowed values: Watching, Booked, Past.',
           undefined,
           authCheck.rateLimit
         )
@@ -64,11 +65,31 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    let isPausedFilter: boolean | null = null;
+    if (isPausedParam !== '') {
+      if (isPausedParam === 'true' || isPausedParam === '1') {
+        isPausedFilter = true;
+      } else if (isPausedParam === 'false' || isPausedParam === '0') {
+        isPausedFilter = false;
+      } else {
+        return authCheck.finish(
+          badRequestError(
+            'Invalid isPaused filter. Allowed values: true, false, 1, 0.',
+            undefined,
+            authCheck.rateLimit
+          )
+        );
+      }
+    }
+
     const defaultCurrency = (settings.currency || 'USD').trim();
     let flights = flightDb.getAll();
 
     if (statusParam) {
       flights = flights.filter((f) => f.status.toLowerCase() === statusParam);
+    }
+    if (isPausedFilter !== null) {
+      flights = flights.filter((f) => (f.isPaused === 1) === isPausedFilter);
     }
     if (searchModeParam) {
       flights = flights.filter((f) => f.searchMode.toLowerCase() === searchModeParam);

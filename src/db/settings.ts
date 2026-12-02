@@ -15,20 +15,27 @@ export const settingsDb = {
     }
     return row;
   },
-  update: (settings: Partial<Omit<Settings, 'id' | 'serpApiUsed' | 'searchApiUsed' | 'openfareScraperUsed'>>): void => {
+  update: (
+    settings: Partial<
+      Record<
+        Exclude<keyof Settings, 'id' | 'serpApiUsed' | 'searchApiUsed' | 'openfareScraperUsed'>,
+        string | number | boolean | null | undefined
+      >
+    >
+  ): void => {
     const WRITABLE_COLUMNS = new Set([
       'serpApiKey', 'searchApiKey', 'dataSourceStrategy', 'fallbackStrategyMode',
       'roundRobinIndex', 'serpApiEnabled', 'searchApiEnabled', 'openfareScraperEnabled',
       'openfareScraperPrioritizeFirst', 'openfareScraperUrl', 'openfareScraperApiKey',
-      'fliEnabled', 'serpApiQuota', 'searchApiQuota', 'serpApiQuotaMode', 'searchApiQuotaMode',
-      'serpApiResetDate', 'searchApiResetDate', 'quotaResetDay', 'serpApiResetDay',
-      'searchApiResetDay', 'serpApiPaused', 'searchApiPaused', 'openfareScraperPaused',
-      'fliPaused', 'notificationsEnabled', 'discordEnabled', 'discordWebhookUrl',
+      'serpApiQuota', 'searchApiQuota', 'serpApiQuotaMode', 'searchApiQuotaMode',
+      'serpApiResetDate', 'searchApiResetDate', 'serpApiResetDay', 'searchApiResetDay',
+      'serpApiPaused', 'searchApiPaused', 'openfareScraperPaused',
+      'notificationsEnabled', 'discordEnabled', 'discordWebhookUrl',
       'slackEnabled', 'slackWebhookUrl', 'genericWebhookEnabled', 'genericWebhookUrl',
-      'smtpEnabled', 'appriseUrl', 'smtpHost', 'smtpPort', 'smtpUser', 'smtpPass',
+      'smtpEnabled', 'smtpHost', 'smtpPort', 'smtpUser', 'smtpPass',
       'smtpFrom', 'smtpTo', 'timezone', 'circuitBreakerUntil', 'scheduleFarOut',
-      'scheduleStandard', 'scheduleFinalStretch', 'checkStartTime', 'operatingHoursStart',
-      'operatingHoursEnd', 'minDropDollar', 'minDropPercent', 'currency',
+      'scheduleStandard', 'scheduleFinalStretch', 'checkStartTime',
+      'minDropDollar', 'minDropPercent', 'currency',
       'minIncreaseDollar', 'minIncreasePercent', 'pointsCurrencies', 'globalPause',
       'defaultCabinClass', 'defaultFareTier', 'defaultNoRedeye', 'defaultMaxStops',
       'defaultIncludedAirlines', 'defaultExcludedAirlines', 'maxStoredItineraries',
@@ -107,16 +114,14 @@ export const settingsDb = {
     });
     return adjustTx();
   },
-  resetApiUsage: (newResetDate: string): void => {
-    const stmt = db.prepare(`
+  resetApiUsage: (): void => {
+    db.prepare(`
       UPDATE settings SET
         serpApiUsed = CASE WHEN COALESCE(serpApiQuotaMode, 'monthly') = 'one-time' THEN serpApiUsed ELSE 0 END,
         searchApiUsed = CASE WHEN COALESCE(searchApiQuotaMode, 'monthly') = 'one-time' THEN searchApiUsed ELSE 0 END,
-        openfareScraperUsed = 0,
-        quotaResetDate = @newResetDate
+        openfareScraperUsed = 0
       WHERE id = 1
-    `);
-    stmt.run({ newResetDate });
+    `).run();
   },
   resetProviderUsage: (source: 'serpapi' | 'searchapi', newResetDate: string): void => {
     if (source === 'serpapi') {

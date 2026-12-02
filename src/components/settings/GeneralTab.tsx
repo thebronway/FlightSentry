@@ -127,7 +127,7 @@ export default function GeneralTab({
   };
 
   const handleToggleGithubSync = async (enabled: boolean) => {
-    const updated = { ...settings, githubSyncEnabled: enabled ? 1 : 0 };
+    const updated: Settings = { ...settings, githubSyncEnabled: enabled ? 1 : 0 };
     onChange(updated);
     if (onAutoSave) {
       await onAutoSave(

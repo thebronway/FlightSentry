@@ -21,14 +21,15 @@ export const createApiKeySchema = z.object({
 
 export const publicFlightCreateSchema = flightSchema.and(
   z.object({
-    status: z.enum(['Watching', 'Booked', 'Paused']).optional(),
+    status: z.enum(['Watching', 'Booked']).optional(),
+    isPaused: z.number().int().min(0).max(1).optional(),
     runInitialCheck: z.boolean().optional().default(true),
   })
 );
 
 export const publicFlightPatchSchema = flightBaseObjectSchema
   .extend({
-    status: z.enum(['Watching', 'Booked', 'Paused', 'Past']),
+    status: z.enum(['Watching', 'Booked', 'Past']),
   })
   .partial()
   .strict();
@@ -123,8 +124,6 @@ export const publicFlightConvertSchema = z
     maxLayoverMinutes: z.number().int().nonnegative().optional().nullable(),
     excludedConnectingAirports: z.string().optional().nullable(),
     maxTotalDurationMinutes: z.number().int().positive().optional().nullable(),
-    includedAlliances: z.string().optional().nullable(),
-    excludedAlliances: z.string().optional().nullable(),
   })
   .superRefine((data, ctx) => {
     const hasLegs = Array.isArray(data.legs) && data.legs.length >= 2;

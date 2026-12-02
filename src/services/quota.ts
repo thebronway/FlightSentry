@@ -15,13 +15,13 @@ export const checkAndResetQuota = (settings: Settings): Settings => {
     if (quotaMode === 'one-time') {
       return;
     }
-    const effectiveDay = (resetDay !== undefined && resetDay !== null && resetDay >= 1 && resetDay <= 31)
-      ? resetDay
-      : settings.quotaResetDay || 1;
-    const effectiveDate = resetDate || settings.quotaResetDate;
+    const effectiveDay =
+      resetDay !== undefined && resetDay !== null && resetDay >= 1 && resetDay <= 31
+        ? resetDay
+        : 1;
 
-    if (effectiveDate && today >= effectiveDate) {
-      console.log(`[Quota] Resetting ${provider} monthly quota usage (reached ${effectiveDate}).`);
+    if (resetDate && today >= resetDate) {
+      console.log(`[Quota] Resetting ${provider} monthly quota usage (reached ${resetDate}).`);
       const nextReset = calculateNextResetDate(effectiveDay, settings.timezone);
       settingsDb.resetProviderUsage(provider, nextReset);
       changed = true;
@@ -30,12 +30,6 @@ export const checkAndResetQuota = (settings: Settings): Settings => {
 
   checkProvider('serpapi', settings.serpApiQuotaMode, settings.serpApiResetDay, settings.serpApiResetDate);
   checkProvider('searchapi', settings.searchApiQuotaMode, settings.searchApiResetDay, settings.searchApiResetDate);
-
-  if (settings.quotaResetDate && today >= settings.quotaResetDate) {
-    const nextReset = calculateNextResetDate(settings.quotaResetDay || 1, settings.timezone);
-    settingsDb.resetApiUsage(nextReset);
-    changed = true;
-  }
 
   return changed ? settingsDb.get() : settings;
 };
