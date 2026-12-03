@@ -1,9 +1,13 @@
+import { assertSafeResolvedHost } from '@/services/ssrfDnsGuard';
+
 export const sendGenericWebhook = async (
   webhookUrl: string,
   title: string,
   body: string
 ): Promise<{ success: boolean; error?: string }> => {
   try {
+    await assertSafeResolvedHost(webhookUrl);
+
     const payload = {
       title,
       body,

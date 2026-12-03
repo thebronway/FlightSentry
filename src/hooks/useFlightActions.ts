@@ -108,6 +108,9 @@ export function useFlightActions(
         console.error('Failed to trigger manual flight check:', err);
         checkError = 'Check request encountered an unexpected error.';
       } finally {
+        if (!checkOk && checkError) {
+          onError?.(checkError);
+        }
         notifySearchFinished(searchToken, { ok: checkOk, errorMessage: checkError });
         setLoadingFlightId(null);
       }

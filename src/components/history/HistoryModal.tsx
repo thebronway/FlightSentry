@@ -67,8 +67,10 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
 
   const isFlightNumMode = Boolean(flight.searchMode === 'FlightNumber' && flight.flightNumber);
   const isRouteMode = !isFlightNumMode;
-  const isPurchased = flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
   const isPast = flight.status === 'Past';
+  const isPurchased = isPast
+    ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+    : flight.status === 'Booked';
 
   const canToggleStops =
     isRouteMode || flight.monitorRouteAlternatives === 1 || history.some(h => Boolean(h.metadata));

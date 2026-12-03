@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-02*  
-*Current Version: v1.0.17*
+*Current Version: v1.0.18*
 
 ## Changelog
+
+### Release v1.0.18
+- Bundled pure-JS worker dependencies (`imapflow`, `mailparser`, `node-ical`, `aviation-codes`) into `dist/worker.cjs`, extended the Docker smoke test in `.github/workflows/docker-publish.yml` to verify background worker startup alongside `GET /api/health`, upgraded GitHub Actions workflows to Node 24-native versions, and removed the no-op `src/middleware.ts`.
+- Required `price > 0` before applying `new_booking` Email Queue items (with a `"Price Required — Edit Before Adding"` notice on `EmailQueueItemCard`), computed Rebook Savings from `originalPurchasePrice - purchasePrice`, aligned booked status checks to `flight.status === 'Booked'`, and recalculated `nextCheckAt` in `applyScheduleChangeEvent` when an active automated flight's `departureDate` changes.
+- Added DNS-resolved SSRF validation (`assertSafeResolvedHost()`) prior to outbound connections in `openFareScraper.ts`, `generic.ts`, `smtp.ts`, and `imapClient.ts`, required same-origin headers on bodyless session mutations when authentication is enabled, pruned `auth_login_attempts` rows older than 7 days, checked `Content-Length` upfront on `.eml` upload routes, and added `Content-Security-Policy` frame/base/form directives in `next.config.js`.
+- Fixed digit-leading IATA carrier normalization (`9W`, `6E`) in `normalizeAirlineCode()`, added `'DJT'` to `SUPPLEMENTAL_IATA_AIRPORTS` in `aviationValidator.ts`, wired manual check errors to floating toasts in `useFlightActions.checkNow` and `DashboardClient`, added numeric/enum `CHECK` constraints and `idx_flights_status_departure` to `src/db/schema.ts`, and wrapped log/telemetry insert+prune pairs in SQLite transactions.
 
 ### Release v1.0.17
 - Added `.github/workflows/docker-publish.yml` to run unit tests, smoke-test `GET /api/health` in a booted container, and publish multi-architecture (`linux/amd64` and `linux/arm64`) images to `thebronway/flightsentry` on `v*.*.*` tags and manual dispatch.

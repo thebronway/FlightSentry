@@ -76,4 +76,21 @@ describe('heuristicParser, PNR extraction & 6-field completeness gate', () => {
     expect(incomplete.valid).toBe(false);
     expect(incomplete.missingFields).toContain('pnr');
   });
+
+  it('validates DJT as a valid IATA airport code in completeness checks', () => {
+    const check = validateRequiredFlightFields({
+      eventType: 'new_booking',
+      origin: 'PBI',
+      destination: 'DJT',
+      departureDate: '2026-12-20',
+      airline: 'DL',
+      flightNumber: '452',
+      pnr: 'K9XZ4B',
+      confidence: 'high',
+      parserSource: 'heuristic',
+    });
+
+    expect(check.valid).toBe(true);
+    expect(check.missingFields).toHaveLength(0);
+  });
 });

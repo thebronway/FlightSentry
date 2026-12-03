@@ -17,40 +17,43 @@ export const emailScanLogsDb = {
   }): void => {
     const scannedAt = entry.scannedAt || new Date().toISOString();
 
-    db.prepare(`
-      INSERT INTO email_scan_logs (
-        accountId, accountLabel, messageId, emailSubject, emailFrom,
-        outcome, reason, eventsCount, scannedAt
-      ) VALUES (
-        @accountId, @accountLabel, @messageId, @emailSubject, @emailFrom,
-        @outcome, @reason, @eventsCount, @scannedAt
-      )
-    `).run({
-      accountId: entry.accountId ?? null,
-      accountLabel: (entry.accountLabel || 'IMAP').slice(0, 120),
-      messageId: entry.messageId ? entry.messageId.slice(0, 255) : null,
-      emailSubject: entry.emailSubject ? entry.emailSubject.slice(0, 300) : null,
-      emailFrom: entry.emailFrom ? entry.emailFrom.slice(0, 255) : null,
-      outcome: entry.outcome,
-      reason: (entry.reason || '').slice(0, 500),
-      eventsCount: Math.max(0, Math.floor(entry.eventsCount ?? 0)),
-      scannedAt,
-    });
-
-    const cutoff = db
-      .prepare(`
-        SELECT scannedAt, id FROM email_scan_logs
-        ORDER BY scannedAt DESC, id DESC
-        LIMIT 1 OFFSET ?
-      `)
-      .get(MAX_SCAN_LOGS) as { scannedAt: string; id: number } | undefined;
-
-    if (cutoff) {
+    const tx = db.transaction(() => {
       db.prepare(`
-        DELETE FROM email_scan_logs
-        WHERE scannedAt < ? OR (scannedAt = ? AND id <= ?)
-      `).run(cutoff.scannedAt, cutoff.scannedAt, cutoff.id);
-    }
+        INSERT INTO email_scan_logs (
+          accountId, accountLabel, messageId, emailSubject, emailFrom,
+          outcome, reason, eventsCount, scannedAt
+        ) VALUES (
+          @accountId, @accountLabel, @messageId, @emailSubject, @emailFrom,
+          @outcome, @reason, @eventsCount, @scannedAt
+        )
+      `).run({
+        accountId: entry.accountId ?? null,
+        accountLabel: (entry.accountLabel || 'IMAP').slice(0, 120),
+        messageId: entry.messageId ? entry.messageId.slice(0, 255) : null,
+        emailSubject: entry.emailSubject ? entry.emailSubject.slice(0, 300) : null,
+        emailFrom: entry.emailFrom ? entry.emailFrom.slice(0, 255) : null,
+        outcome: entry.outcome,
+        reason: (entry.reason || '').slice(0, 500),
+        eventsCount: Math.max(0, Math.floor(entry.eventsCount ?? 0)),
+        scannedAt,
+      });
+
+      const cutoff = db
+        .prepare(`
+          SELECT scannedAt, id FROM email_scan_logs
+          ORDER BY scannedAt DESC, id DESC
+          LIMIT 1 OFFSET ?
+        `)
+        .get(MAX_SCAN_LOGS) as { scannedAt: string; id: number } | undefined;
+
+      if (cutoff) {
+        db.prepare(`
+          DELETE FROM email_scan_logs
+          WHERE scannedAt < ? OR (scannedAt = ? AND id <= ?)
+        `).run(cutoff.scannedAt, cutoff.scannedAt, cutoff.id);
+      }
+    });
+    tx();
   },
 
   listRecent: (limit = 50): EmailScanLog[] => {

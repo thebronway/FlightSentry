@@ -1,13 +1,16 @@
-import { EmailQueueItem } from '../../../types';
+import { EmailQueueItem, Settings } from '../../../types';
 import { emailQueueDb } from '../../../db/emailQueue';
 import { flightDb } from '../../../db/flights';
 import { historyDb } from '../../../db/history';
 import { isValidAirlineCode } from '../../../utils/airline';
+import { isPointsCurrency } from '../../../utils/format';
+import { calculateNextCheck } from '../../../utils/queue';
 import type { ApplyQueueItemResult } from '../queueApplier';
 
 export function applyScheduleChangeEvent(
   queueItemId: number,
-  item: EmailQueueItem
+  item: EmailQueueItem,
+  settings: Settings
 ): ApplyQueueItemResult {
   if (!item.matchedFlightId) {
     throw new Error(
@@ -47,6 +50,8 @@ export function applyScheduleChangeEvent(
     isValidAirlineCode(updatedCarrier) && updatedFlightNum
   );
 
+  const dateChanged = updatedDate !== targetFlight.departureDate;
+
   flightDb.update(targetFlight.id, {
     searchMode: canTrackSpecificFlight ? 'FlightNumber' : targetFlight.searchMode,
     airline: updatedCarrier,
@@ -58,6 +63,20 @@ export function applyScheduleChangeEvent(
     arrivalTime: item.arrivalTime || targetFlight.arrivalTime || null,
     pnr: updatedPnr,
   });
+
+  if (dateChanged) {
+    const updatedFlight = flightDb.getById(targetFlight.id);
+    if (
+      updatedFlight &&
+      updatedFlight.status !== 'Past' &&
+      updatedFlight.isPaused === 0 &&
+      updatedFlight.isManual === 0 &&
+      !isPointsCurrency(updatedFlight.currency)
+    ) {
+      const nextCheckAt = calculateNextCheck(updatedFlight, settings);
+      flightDb.updateNextCheckAt(updatedFlight.id, nextCheckAt);
+    }
+  }
 
   historyDb.insert(
     targetFlight.id,

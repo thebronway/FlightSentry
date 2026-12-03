@@ -23,12 +23,22 @@ export async function GET(req: NextRequest) {
   );
 }
 
+const MAX_EML_REQUEST_BYTES = 2_621_440; // 2.5 MB JSON envelope guard for 2 MB .eml payload
+
 export async function POST(req: NextRequest) {
   const authCheck = await requireApiAuth(req);
   if (authCheck.response) return authCheck.response;
 
   if (!isApiTesterEnabled()) {
     return NextResponse.json({ error: 'Not Found' }, { status: 404, headers: NO_STORE_HEADERS });
+  }
+
+  const contentLength = parseInt(req.headers.get('content-length') || '0', 10);
+  if (!Number.isNaN(contentLength) && contentLength > MAX_EML_REQUEST_BYTES) {
+    return NextResponse.json(
+      { error: 'Email file exceeds maximum allowed size of 2 MB' },
+      { status: 413, headers: NO_STORE_HEADERS }
+    );
   }
 
   let body: unknown;

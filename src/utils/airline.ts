@@ -15,9 +15,9 @@ export function isValidAirlineCode(code?: string | null): boolean {
 export function normalizeAirlineCode(rawNameOrCode: string, rawFlightNum?: string): string {
   if (!rawNameOrCode && !rawFlightNum) return 'UN';
 
-  // 1. Check if flight number string starts with a 2-character carrier code containing at least one letter (e.g. "DL 523", "B6 142")
+  // 1. Check if flight number string starts with a 2-character carrier code containing at least one letter (e.g. "DL 523", "B6 142", "6E 204")
   if (rawFlightNum) {
-    const match = rawFlightNum.trim().match(/^((?:[A-Z]{2}|[A-Z]\d|\\d[A-Z]))\s*\d+/i);
+    const match = rawFlightNum.trim().match(/^((?:[A-Z]{2}|[A-Z]\d|\d[A-Z]))\s*\d+/i);
     if (match) {
       const prefix = match[1].toUpperCase();
       if (isValidAirlineCode(prefix)) return prefix;

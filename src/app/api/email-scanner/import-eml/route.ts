@@ -20,9 +20,19 @@ const importEmlRequestSchema = z.object({
   fileName: z.string().trim().max(255).optional().nullable(),
 });
 
+const MAX_EML_REQUEST_BYTES = 2_621_440; // 2.5 MB JSON envelope guard for 2 MB .eml payload
+
 export async function POST(req: NextRequest) {
   const authCheck = await requireApiAuth(req);
   if (authCheck.response) return authCheck.response;
+
+  const contentLength = parseInt(req.headers.get('content-length') || '0', 10);
+  if (!Number.isNaN(contentLength) && contentLength > MAX_EML_REQUEST_BYTES) {
+    return NextResponse.json(
+      { error: 'Email file exceeds maximum allowed size of 2 MB' },
+      { status: 413 }
+    );
+  }
 
   let body: unknown;
   try {

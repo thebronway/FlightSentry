@@ -28,12 +28,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '20'
+          package-manager-cache: false
 
       - name: Install dependencies
         run: npm install
@@ -50,13 +51,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build local linux/amd64 image for smoke test
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
@@ -65,7 +66,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Boot container and verify GET /api/health
+      - name: Boot container and verify GET /api/health and background worker
         run: |
           mkdir -p /tmp/flightsentry-smoke-data
           docker run -d \
@@ -75,19 +76,46 @@ jobs:
             -e TZ=UTC \
             flightsentry:smoke
 
+          HEALTH_OK=0
           for i in $(seq 1 30); do
             STATUS=$(curl -s -o /tmp/health.json -w "%{http_code}" http://127.0.0.1:4000/api/health || true)
             if [ "$STATUS" = "200" ]; then
               echo "Health check passed (HTTP 200): $(cat /tmp/health.json)"
               grep -q '"status":"ok"' /tmp/health.json
-              exit 0
+              HEALTH_OK=1
+              break
             fi
             sleep 1
           done
 
-          echo "Health check failed after 30s (last HTTP status: ${STATUS:-none})"
-          docker logs flightsentry-smoke
-          exit 1
+          if [ "$HEALTH_OK" -ne 1 ]; then
+            echo "Health check failed after 30s (last HTTP status: ${STATUS:-none})"
+            docker logs flightsentry-smoke
+            exit 1
+          fi
+
+          sleep 6
+          RUNNING=$(docker inspect -f '{{.State.Running}}' flightsentry-smoke 2>/dev/null || echo false)
+          if [ "$RUNNING" != "true" ]; then
+            echo "Container exited unexpectedly during worker startup check."
+            docker logs flightsentry-smoke
+            exit 1
+          fi
+
+          LOGS=$(docker logs flightsentry-smoke 2>&1 || true)
+          if echo "$LOGS" | grep -qE "MODULE_NOT_FOUND|Background worker exited unexpectedly"; then
+            echo "Worker startup error detected in container logs:"
+            echo "$LOGS"
+            exit 1
+          fi
+
+          if ! docker exec flightsentry-smoke pgrep -f "dist/worker.cjs" >/dev/null 2>&1; then
+            echo "Background worker process (dist/worker.cjs) is not running."
+            echo "$LOGS"
+            exit 1
+          fi
+
+          echo "Background worker verified running cleanly."
 
       - name: Tear down smoke-test container
         if: always()
@@ -101,24 +129,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to Docker Hub
         if: startsWith(github.ref, 'refs/tags/v') || inputs.push == true
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Extract Docker metadata (tags & labels)
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE_NAME }}
           tags: |
@@ -126,7 +154,7 @@ jobs:
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') || inputs.push == true }}
 
       - name: Build and push multi-architecture Docker image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64

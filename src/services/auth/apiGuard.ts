@@ -109,6 +109,20 @@ export function validateInternalMutationRequest(req: NextRequest): NextResponse 
           { status: 403, headers: { 'Cache-Control': 'no-store' } }
         );
       }
+    } else {
+      const secFetchSite = (req.headers.get('sec-fetch-site') || '').trim().toLowerCase();
+      if (secFetchSite && secFetchSite !== 'same-origin') {
+        return NextResponse.json(
+          { error: 'Cross-origin request rejected' },
+          { status: 403, headers: { 'Cache-Control': 'no-store' } }
+        );
+      }
+      if (!secFetchSite && authDb.getConfig().enabled === 1) {
+        return NextResponse.json(
+          { error: 'Same-origin verification header required' },
+          { status: 403, headers: { 'Cache-Control': 'no-store' } }
+        );
+      }
     }
   }
 

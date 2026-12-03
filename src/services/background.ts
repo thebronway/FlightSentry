@@ -6,6 +6,7 @@ import { processNextFlight, expireOldFlights } from './scheduler';
 import { syncGitHubMetadata } from './githubSync';
 import { scanAllEnabledAccounts } from './emailScanner';
 import { sendEmailQueueAlert } from './notifications';
+import { authDb } from '../db/auth';
 import { emailQueueDb } from '../db/emailQueue';
 import { searchTelemetryDb } from '../db/searchTelemetry';
 
@@ -151,14 +152,15 @@ intervals.push(
   }, 60 * 1000)
 );
 
-// 6. Prune aged Message-ID deduplication entries daily
+// 6. Prune aged Message-ID deduplication entries and stale login attempts daily
 cronTasks.push(
   cron.schedule('30 0 * * *', () => {
     if (isShuttingDown) return;
     try {
       emailQueueDb.pruneOldSeenMessages(90);
+      authDb.pruneOldLoginAttempts(7);
     } catch (error) {
-      console.error('[EmailScanner] Error pruning old seen messages:', error);
+      console.error('[Maintenance] Error pruning old seen messages or login attempts:', error);
     }
   })
 );

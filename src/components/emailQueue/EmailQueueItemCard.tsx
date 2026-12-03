@@ -83,6 +83,9 @@ export default function EmailQueueItemCard({
   const isCancellation = item.eventType === 'cancellation';
   const isRebook = item.eventType === 'rebook';
   const isPointsItem = item.isPoints === 1 || isPointsCurrency(item.currency);
+  const isMissingNewBookingPrice =
+    item.eventType === 'new_booking' &&
+    (typeof item.price !== 'number' || Number.isNaN(item.price) || item.price <= 0);
   const isConvertingWatched = item.eventType === 'new_booking' && Boolean(matchedFlight);
   const priorBookedPrice =
     isRebook && matchedFlight
@@ -203,6 +206,8 @@ export default function EmailQueueItemCard({
             {item.pnr ? `PNR ${item.pnr}` : 'No PNR'}
             {item.price && item.price > 0
               ? ` · ${formatCurrency(item.price, isPointsItem ? (item.currency || 'PTS') : (item.currency || 'USD'))}`
+              : isMissingNewBookingPrice
+              ? ' · Price missing'
               : ''}
             {isPointsItem && item.taxesAmount && item.taxesAmount > 0
               ? ` (+${formatCurrency(item.taxesAmount, item.taxesCurrency || 'USD')})`
@@ -282,6 +287,15 @@ export default function EmailQueueItemCard({
             </div>
           )}
 
+        {isMissingNewBookingPrice && (
+          <div className="p-2 rounded-lg bg-amber-950/30 border border-amber-800/50 flex items-center gap-2 text-[11px] text-amber-200">
+            <AlertCircle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+            <span>
+              <strong>Price Required — Edit Before Adding:</strong> No paid fare or points amount was found in this email. Click <strong>Price Required — Edit Before Adding</strong> below to enter what you paid.
+            </span>
+          </div>
+        )}
+
         {errorMessage && (
           <div className="p-2.5 rounded-lg bg-rose-950/45 border border-rose-700/70 flex items-start gap-2 text-xs text-rose-200">
             <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
@@ -302,51 +316,65 @@ export default function EmailQueueItemCard({
           <span>Deny</span>
         </button>
 
-        {!isCancellation ? (
+        {isMissingNewBookingPrice ? (
           <button
             type="button"
             disabled={busy}
             onClick={() => onEdit(item)}
-            className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-md text-xs font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-md text-xs font-semibold bg-amber-950/60 hover:bg-amber-900/75 border border-amber-700/80 text-amber-200 hover:text-white inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
           >
-            <Pencil className="w-3.5 h-3.5 text-sky-400" />
-            <span>
-              {item.eventType === 'schedule_change' || isRebook
-                ? 'Edit Before Applying'
-                : 'Edit Before Adding'}
-            </span>
+            <Pencil className="w-3.5 h-3.5 text-amber-300" />
+            <span>Price Required — Edit Before Adding</span>
           </button>
-        ) : !matchedFlight ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onEdit(item)}
-            className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-md text-xs font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
-          >
-            <Link2 className="w-3.5 h-3.5 text-sky-400" />
-            <span>Select Flight</span>
-          </button>
-        ) : null}
+        ) : (
+          <>
+            {!isCancellation ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onEdit(item)}
+                className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-md text-xs font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5 text-sky-400" />
+                <span>
+                  {item.eventType === 'schedule_change' || isRebook
+                    ? 'Edit Before Applying'
+                    : 'Edit Before Adding'}
+                </span>
+              </button>
+            ) : !matchedFlight ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onEdit(item)}
+                className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-md text-xs font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+              >
+                <Link2 className="w-3.5 h-3.5 text-sky-400" />
+                <span>Select Flight</span>
+              </button>
+            ) : null}
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onApply(item)}
-          className={`min-h-[44px] sm:min-h-[36px] px-4 py-1.5 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1.5 border shadow-sm transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${
-            isCancellation
-              ? 'bg-rose-950/60 hover:bg-rose-900/80 border-rose-700/80 text-rose-200 hover:text-white'
-              : 'bg-emerald-950/60 hover:bg-emerald-900/75 border-emerald-700/80 text-emerald-200 hover:text-white'
-          }`}
-        >
-          {isCancellation ? (
-            <Trash2 className="w-3.5 h-3.5" />
-          ) : isRebook ? (
-            <RotateCcw className="w-3.5 h-3.5" />
-          ) : (
-            <Check className="w-3.5 h-3.5" />
-          )}
-          <span>{applyButtonLabel}</span>
-        </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onApply(item)}
+              className={`min-h-[44px] sm:min-h-[36px] px-4 py-1.5 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1.5 border shadow-sm transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${
+                isCancellation
+                  ? 'bg-rose-950/60 hover:bg-rose-900/80 border-rose-700/80 text-rose-200 hover:text-white'
+                  : 'bg-emerald-950/60 hover:bg-emerald-900/75 border-emerald-700/80 text-emerald-200 hover:text-white'
+              }`}
+            >
+              {isCancellation ? (
+                <Trash2 className="w-3.5 h-3.5" />
+              ) : isRebook ? (
+                <RotateCcw className="w-3.5 h-3.5" />
+              ) : (
+                <Check className="w-3.5 h-3.5" />
+              )}
+              <span>{applyButtonLabel}</span>
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

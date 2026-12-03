@@ -1,11 +1,11 @@
 {
   "name": "flightsentry",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build && npm run build:worker",
-    "build:worker": "esbuild src/services/background.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/worker.cjs --external:better-sqlite3 --external:imapflow --external:mailparser --external:node-ical --external:aviation-codes",
+    "build:worker": "esbuild src/services/background.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/worker.cjs --external:better-sqlite3",
     "start": "HOSTNAME=0.0.0.0 node .next/standalone/server.js",
     "worker": "node dist/worker.cjs",
     "worker:dev": "tsx src/services/background.ts",

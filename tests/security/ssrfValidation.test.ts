@@ -1,10 +1,7 @@
-import { describe, it, expect } from 'vitest';
-import {
-  isBlockedSsrfHost,
-  isSafeOutboundHttpUrl,
-  isOfficialDiscordWebhookUrl,
-  isOfficialSlackWebhookUrl,
-} from '@/utils/ssrfValidation';
+import dns from 'dns';
+import { describe, it, expect, vi } from 'vitest';
+import { isBlockedSsrfHost, isSafeOutboundHttpUrl, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl } from '@/utils/ssrfValidation';
+import { assertSafeResolvedHost } from '@/services/ssrfDnsGuard';
 
 describe('ssrfValidation', () => {
   describe('isBlockedSsrfHost', () => {
@@ -104,6 +101,37 @@ describe('ssrfValidation', () => {
       expect(
         isOfficialSlackWebhookUrl('https://evil.com/services/T000/B000/XXXX')
       ).toBe(false);
+    });
+  });
+
+  describe('assertSafeResolvedHost', () => {
+    it('blocks DNS rebinding/wildcard hostnames resolving to loopback or metadata IPs', async () => {
+      vi.spyOn(dns.promises, 'lookup').mockResolvedValueOnce([
+        { address: '127.0.0.1', family: 4 },
+      ] as any);
+      await expect(assertSafeResolvedHost('http://127.0.0.1.nip.io:4001')).rejects.toThrow(
+        /restricted internal address/i
+      );
+
+      vi.spyOn(dns.promises, 'lookup').mockResolvedValueOnce([
+        { address: '93.184.216.34', family: 4 },
+        { address: '169.254.169.254', family: 4 },
+      ] as any);
+      await expect(assertSafeResolvedHost('rebind.example.com')).rejects.toThrow(
+        /restricted internal address/i
+      );
+    });
+
+    it('permits Docker service names, public domains, and private LAN IPs', async () => {
+      vi.spyOn(dns.promises, 'lookup').mockResolvedValueOnce([
+        { address: '172.18.0.5', family: 4 },
+      ] as any);
+      await expect(assertSafeResolvedHost('http://openfarescraper:4001')).resolves.toBeUndefined();
+
+      await expect(assertSafeResolvedHost('http://192.168.1.50:4001')).resolves.toBeUndefined();
+      await expect(assertSafeResolvedHost('http://127.0.0.1:4000')).rejects.toThrow(
+        /restricted loopback or metadata host/i
+      );
     });
   });
 });

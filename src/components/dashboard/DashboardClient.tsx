@@ -674,6 +674,7 @@ export default function DashboardClient({
                           flight={f} 
                           settings={settings}
                           onRefresh={handleRefreshAll} 
+                          onActionError={showActionError}
                           onShowHistory={() => handleShowHistory(f)} 
                           onEdit={handleEdit} 
                           onDelete={setDeletingFlight}
@@ -685,6 +686,7 @@ export default function DashboardClient({
                       flights={pastFlights} 
                       settings={settings}
                       onRefresh={handleRefreshAll} 
+                      onActionError={showActionError}
                       onShowHistory={handleShowHistory} 
                       onEdit={handleEdit} 
                       onDelete={setDeletingFlight}

@@ -304,22 +304,35 @@ export const authDb = {
 
   recordLoginAttempt: (ipAddress: string, failedCount: number, lockedUntil: string | null): void => {
     const now = new Date().toISOString();
-    db.prepare(`
-      INSERT INTO auth_login_attempts (ipAddress, failedCount, lockedUntil, lastAttemptAt)
-      VALUES (@ipAddress, @failedCount, @lockedUntil, @lastAttemptAt)
-      ON CONFLICT(ipAddress) DO UPDATE SET
-        failedCount = excluded.failedCount,
-        lockedUntil = excluded.lockedUntil,
-        lastAttemptAt = excluded.lastAttemptAt
-    `).run({
-      ipAddress,
-      failedCount,
-      lockedUntil,
-      lastAttemptAt: now,
+    const staleCutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const tx = db.transaction(() => {
+      db.prepare('DELETE FROM auth_login_attempts WHERE lastAttemptAt < ?').run(staleCutoff);
+      db.prepare(`
+        INSERT INTO auth_login_attempts (ipAddress, failedCount, lockedUntil, lastAttemptAt)
+        VALUES (@ipAddress, @failedCount, @lockedUntil, @lastAttemptAt)
+        ON CONFLICT(ipAddress) DO UPDATE SET
+          failedCount = excluded.failedCount,
+          lockedUntil = excluded.lockedUntil,
+          lastAttemptAt = excluded.lastAttemptAt
+      `).run({
+        ipAddress,
+        failedCount,
+        lockedUntil,
+        lastAttemptAt: now,
+      });
     });
+    tx();
   },
 
   clearLoginAttempt: (ipAddress: string): void => {
     db.prepare('DELETE FROM auth_login_attempts WHERE ipAddress = ?').run(ipAddress);
+  },
+
+  pruneOldLoginAttempts: (olderThanDays = 7): number => {
+    const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000).toISOString();
+    const info = db
+      .prepare('DELETE FROM auth_login_attempts WHERE lastAttemptAt < ?')
+      .run(cutoff);
+    return info.changes;
   },
 };

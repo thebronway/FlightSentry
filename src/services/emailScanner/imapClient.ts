@@ -1,5 +1,6 @@
 import { ImapFlow } from 'imapflow';
 import { ImapAccount } from '../../types';
+import { assertSafeResolvedHost } from '../ssrfDnsGuard';
 
 export interface ImapConnectionConfig {
   host: string;
@@ -58,6 +59,7 @@ async function safeLogout(client: ImapFlow): Promise<void> {
 }
 
 export async function probeMailbox(config: ImapConnectionConfig): Promise<MailboxProbeResult> {
+  await assertSafeResolvedHost(config.host);
   const client = createImapClient(config);
   try {
     await client.connect();
@@ -89,6 +91,7 @@ export async function fetchNewMessages(
   plaintextPassword: string,
   maxMessages = 50
 ): Promise<FetchNewMessagesResult> {
+  await assertSafeResolvedHost(account.host);
   const client = createImapClient({
     host: account.host,
     port: account.port,

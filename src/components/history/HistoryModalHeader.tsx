@@ -29,7 +29,10 @@ export default function HistoryModalHeader({
   onOpenManualEntry,
   onOpenRebook,
 }: Props) {
-  const isPurchased = flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
+  const isPurchased =
+    flight.status === 'Past'
+      ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+      : flight.status === 'Booked';
   const operatingAirlines = useMemo(() => getOperatingAirlines(flight), [flight]);
   const googleFlightsUrl = getGoogleFlightsUrl(flight, settings?.currency);
 
@@ -95,7 +98,7 @@ export default function HistoryModalHeader({
 
       {/* Action Buttons */}
       <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 flex-shrink-0 w-full lg:w-auto">
-        {onOpenRebook && (flight.status === 'Booked' || isPurchased) && (
+        {onOpenRebook && isPurchased && (
           <button
             type="button"
             onClick={onOpenRebook}

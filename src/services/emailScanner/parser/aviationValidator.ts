@@ -24,6 +24,11 @@ const PROSE_AMBIGUOUS_AIRPORT_CODES = new Set([
   'SUN', 'TAX', 'TOP', 'TRY', 'TWO', 'USE', 'WAY', 'WEB', 'YES',
 ]);
 
+// Supplemental IATA airport codes not yet present in the static aviation-codes package
+const SUPPLEMENTAL_IATA_AIRPORTS = new Set([
+  'DJT',
+]);
+
 export function isValidIataAirport(
   code?: string | null,
   options?: { allowProseAmbiguous?: boolean }
@@ -35,7 +40,7 @@ export function isValidIataAirport(
   if (!options?.allowProseAmbiguous && PROSE_AMBIGUOUS_AIRPORT_CODES.has(upper)) {
     return false;
   }
-  return airport.iata.is(upper);
+  return SUPPLEMENTAL_IATA_AIRPORTS.has(upper) || airport.iata.is(upper);
 }
 
 export function isValidIataAirline(

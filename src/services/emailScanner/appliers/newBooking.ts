@@ -50,11 +50,16 @@ export function applyNewBookingEvent(
   const airlineCode = validCarrier || 'MANUAL';
   const isManual = isPointsBooking || !validCarrier ? 1 : 0;
 
-  const paidPrice =
-    typeof item.price === 'number' && !Number.isNaN(item.price) && item.price > 0
-      ? item.price
-      : null;
-  const initialBaseline = paidPrice ?? 0;
+  if (typeof item.price !== 'number' || Number.isNaN(item.price) || item.price <= 0) {
+    throw new Error(
+      isPointsBooking
+        ? 'Points redeemed must be greater than 0. Click "Edit Before Adding" to enter your points cost.'
+        : 'Paid fare must be greater than 0. Click "Edit Before Adding" to enter the price you paid.'
+    );
+  }
+
+  const paidPrice = item.price;
+  const initialBaseline = paidPrice;
 
   const cabinClass = item.cabinClass || settings.defaultCabinClass || 'economy';
   const fareTier = item.fareTier || settings.defaultFareTier || 'Standard';

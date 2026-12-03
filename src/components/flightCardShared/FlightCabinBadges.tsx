@@ -17,7 +17,18 @@ export default function FlightCabinBadges({
   showRebookSavings = true,
   showPnr = true,
 }: FlightCabinBadgesProps) {
-  const isPurchased = flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
+  const isBooked =
+    flight.status === 'Past'
+      ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+      : flight.status === 'Booked';
+  const hasRebookSavings =
+    isBooked &&
+    flight.purchasePrice !== null &&
+    flight.purchasePrice !== undefined &&
+    flight.purchasePrice > 0 &&
+    flight.originalPurchasePrice !== null &&
+    flight.originalPurchasePrice !== undefined &&
+    flight.originalPurchasePrice > flight.purchasePrice;
   const isXs = size === 'xs';
 
   const badgeClass = isXs
@@ -40,9 +51,9 @@ export default function FlightCabinBadges({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {showRebookSavings && isPurchased && flight.baselinePrice > 0 && flight.baselinePrice > flight.purchasePrice! && (
+      {showRebookSavings && hasRebookSavings && (
         <span className={`bg-emerald-950/50 text-emerald-300 border border-emerald-700/60 rounded font-semibold ${isXs ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-xs'}`}>
-          +{formatCurrency(flight.baselinePrice - flight.purchasePrice!, flight.currency)} {savingsLabel}
+          +{formatCurrency(flight.originalPurchasePrice! - flight.purchasePrice!, flight.currency)} {savingsLabel}
         </span>
       )}
       <span className={`bg-gunmetal-canvas text-slate-300 border border-gunmetal-border rounded ${badgeClass}`}>

@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { Settings } from '@/types';
+import { assertSafeResolvedHost } from '@/services/ssrfDnsGuard';
 
 export const sendSmtpEmail = async (
   settings: Partial<Settings>,
@@ -11,6 +12,8 @@ export const sendSmtpEmail = async (
     if (!settings.smtpHost || !settings.smtpPort || !settings.smtpTo || !settings.smtpFrom) {
       return { success: false, error: 'Incomplete SMTP configuration (Host, Port, From, and To are required)' };
     }
+
+    await assertSafeResolvedHost(settings.smtpHost);
 
     const transporter = nodemailer.createTransport({
       host: settings.smtpHost,

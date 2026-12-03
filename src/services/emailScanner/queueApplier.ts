@@ -67,7 +67,7 @@ export function applyEmailQueueItem(
       return applyRebookEvent(queueItemId, item);
     }
     if (item.eventType === 'schedule_change') {
-      return applyScheduleChangeEvent(queueItemId, item);
+      return applyScheduleChangeEvent(queueItemId, item, settings);
     }
     return applyCancellationEvent(queueItemId, item);
   });

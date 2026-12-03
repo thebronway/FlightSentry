@@ -163,10 +163,12 @@ export function buildInitialFormState(
   }
 
   const isBooked =
-    (initialFlight.purchasePrice !== null &&
-      initialFlight.purchasePrice !== undefined &&
-      initialFlight.purchasePrice > 0) ||
-    Boolean(initialFlight.pnr);
+    initialFlight.status === 'Past'
+      ? Boolean(
+          (initialFlight.purchasePrice && initialFlight.purchasePrice > 0) ||
+            initialFlight.pnr
+        )
+      : initialFlight.status === 'Booked';
   const trackingType: TrackingOption = isBooked
     ? 'flight_booked'
     : initialFlight.searchMode === 'FlightNumber' && Boolean(initialFlight.flightNumber)

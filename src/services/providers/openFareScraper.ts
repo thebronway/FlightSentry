@@ -4,6 +4,7 @@ import { normalizeAirlineCode, getAirlineName, cleanFlightNumber, expandAlliance
 import { resolveToAirportList } from '../../utils/coLocations';
 import { evaluateOpenFareScraperVersion } from '../../utils/openFareScraperVersion';
 import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
+import { assertSafeResolvedHost } from '../ssrfDnsGuard';
 import { redactProviderSecrets } from './secretRedaction';
 import { matchAndFilterItineraries } from './itineraryMatcher';
 
@@ -113,6 +114,7 @@ export async function checkScraperHealth(
   apiKey: string
 ): Promise<ScraperHealthResponse> {
   const normalizedBaseUrl = normalizeScraperBaseUrl(baseUrl);
+  await assertSafeResolvedHost(normalizedBaseUrl);
   const cleanKey = apiKey.trim();
 
   let res: Response;
@@ -349,6 +351,7 @@ export const checkOpenFareScraperPrice = async (
 
   let res: Response;
   try {
+    await assertSafeResolvedHost(normalizedBaseUrl);
     res = await fetch(`${normalizedBaseUrl}/api/v1/scrape`, {
       method: 'POST',
       headers: {

@@ -97,14 +97,17 @@ export const searchTelemetryDb = {
     const staleInFlightCutoff = new Date(nowMs - 120_000).toISOString();
     const pruneCutoff = new Date(nowMs - 300_000).toISOString();
 
-    db.prepare(`
-      UPDATE search_telemetry
-      SET status = 'failed', completedAt = @nowIso, updatedAt = @nowIso
-      WHERE completedAt IS NULL AND updatedAt < @staleInFlightCutoff
-    `).run({ nowIso, staleInFlightCutoff });
+    const tx = db.transaction(() => {
+      db.prepare(`
+        UPDATE search_telemetry
+        SET status = 'failed', completedAt = @nowIso, updatedAt = @nowIso
+        WHERE completedAt IS NULL AND updatedAt < @staleInFlightCutoff
+      `).run({ nowIso, staleInFlightCutoff });
 
-    db.prepare(`
-      DELETE FROM search_telemetry WHERE updatedAt < @pruneCutoff
-    `).run({ pruneCutoff });
+      db.prepare(`
+        DELETE FROM search_telemetry WHERE updatedAt < @pruneCutoff
+      `).run({ pruneCutoff });
+    });
+    tx();
   },
 };

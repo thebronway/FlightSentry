@@ -24,11 +24,21 @@ export default function FlightStatBadges({
   stopComparison,
   showStopComparison = false,
 }: Props) {
-  const isBooked = Boolean(flight.purchasePrice && flight.purchasePrice > 0);
-  const benchmarkPrice = isBooked ? flight.purchasePrice! : flight.baselinePrice;
-  const originalPaid = flight.baselinePrice > 0 ? flight.baselinePrice : benchmarkPrice;
-  const isRebooked = isBooked && flight.baselinePrice > 0 && flight.baselinePrice > flight.purchasePrice!;
-  const lifetimeCredits = isRebooked ? flight.baselinePrice - flight.purchasePrice! : 0;
+  const isBooked =
+    flight.status === 'Past'
+      ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+      : flight.status === 'Booked';
+  const hasPurchasePrice =
+    flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
+  const benchmarkPrice = isBooked && hasPurchasePrice ? flight.purchasePrice! : flight.baselinePrice;
+  const originalPaid =
+    flight.originalPurchasePrice !== null &&
+    flight.originalPurchasePrice !== undefined &&
+    flight.originalPurchasePrice > 0
+      ? flight.originalPurchasePrice
+      : benchmarkPrice;
+  const isRebooked = isBooked && hasPurchasePrice && originalPaid > flight.purchasePrice!;
+  const lifetimeCredits = isRebooked ? originalPaid - flight.purchasePrice! : 0;
   const delta = benchmarkPrice - flight.currentPrice;
   const isDrop = flight.currentPrice < benchmarkPrice;
   const currentPriceAirline = useMemo(() => getCurrentPriceAirline(flight), [flight]);

@@ -28,33 +28,36 @@ export const logsDb = {
       VALUES (@provider, @route, @flightNumber, @departureDate, @status, @statusCode, @errorMessage, @durationMs, @queriedAt)
     `);
 
-    stmt.run({
-      provider: log.provider,
-      route: log.route ?? null,
-      flightNumber: log.flightNumber ?? null,
-      departureDate: log.departureDate ?? null,
-      status: log.status,
-      statusCode: log.statusCode ?? null,
-      errorMessage: log.errorMessage ?? null,
-      durationMs: log.durationMs ?? null,
-      queriedAt: log.queriedAt || new Date().toISOString(),
+    const tx = db.transaction(() => {
+      stmt.run({
+        provider: log.provider,
+        route: log.route ?? null,
+        flightNumber: log.flightNumber ?? null,
+        departureDate: log.departureDate ?? null,
+        status: log.status,
+        statusCode: log.statusCode ?? null,
+        errorMessage: log.errorMessage ?? null,
+        durationMs: log.durationMs ?? null,
+        queriedAt: log.queriedAt || new Date().toISOString(),
+      });
+
+      // Indexed threshold pruning: retain most recent 200 logs per provider
+      const cutoff = db
+        .prepare(`
+          SELECT queriedAt, id FROM datasource_logs
+          WHERE provider = ?
+          ORDER BY queriedAt DESC, id DESC
+          LIMIT 1 OFFSET 200
+        `)
+        .get(log.provider) as { queriedAt: string; id: number } | undefined;
+
+      if (cutoff) {
+        db.prepare(`
+          DELETE FROM datasource_logs
+          WHERE provider = ? AND (queriedAt < ? OR (queriedAt = ? AND id <= ?))
+        `).run(log.provider, cutoff.queriedAt, cutoff.queriedAt, cutoff.id);
+      }
     });
-
-    // Indexed threshold pruning: retain most recent 200 logs per provider
-    const cutoff = db
-      .prepare(`
-        SELECT queriedAt, id FROM datasource_logs
-        WHERE provider = ?
-        ORDER BY queriedAt DESC, id DESC
-        LIMIT 1 OFFSET 200
-      `)
-      .get(log.provider) as { queriedAt: string; id: number } | undefined;
-
-    if (cutoff) {
-      db.prepare(`
-        DELETE FROM datasource_logs
-        WHERE provider = ? AND (queriedAt < ? OR (queriedAt = ? AND id <= ?))
-      `).run(log.provider, cutoff.queriedAt, cutoff.queriedAt, cutoff.id);
-    }
+    tx();
   },
 };
