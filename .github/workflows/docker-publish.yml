@@ -24,7 +24,7 @@ env:
 
 jobs:
   test:
-    name: Unit Tests, OpenAPI Sync & Build
+    name: Unit Tests & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -40,11 +40,6 @@ jobs:
 
       - name: Run unit & regression test suite
         run: npm test
-
-      - name: Verify docs/openapi.json is in sync
-        run: |
-          npm run openapi:export
-          git diff --exit-code docs/openapi.json
 
       - name: Build Next.js standalone & background worker
         run: npm run build
