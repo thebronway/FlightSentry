@@ -105,7 +105,7 @@ export default function ApiKeysCard({ apiKeys, onRefresh, onNotify }: Props) {
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-center flex-shrink-0">
           <Link
             href="/api-docs"
-            className="min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-md bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 transition-colors"
+            className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-md bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 transition-colors"
           >
             <BookOpen className="w-3.5 h-3.5 text-sky-400" />
             <span>API Reference</span>
@@ -113,7 +113,7 @@ export default function ApiKeysCard({ apiKeys, onRefresh, onNotify }: Props) {
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 rounded-md bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-xs font-semibold text-slate-100 hover:text-white shadow-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-md bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-xs font-semibold text-slate-100 hover:text-white shadow-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-slate-300" />
             <span>Create API Key</span>

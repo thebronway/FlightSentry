@@ -11,7 +11,6 @@ interface Props {
   settings: Settings;
   onChange: (settings: Settings) => void;
   testingChannel: string | null;
-  channelStatus: Record<string, { type: 'success' | 'error'; message: string } | null>;
   onTestChannel: (channelKey: 'discord' | 'slack' | 'generic' | 'smtp') => Promise<void>;
   onAutoSave?: (
     updatedSettings: Settings,
@@ -25,7 +24,6 @@ export default function NotificationsTab({
   settings,
   onChange,
   testingChannel,
-  channelStatus,
   onTestChannel,
   onAutoSave,
 }: Props) {
@@ -117,7 +115,6 @@ export default function NotificationsTab({
             enabled={settings.discordEnabled === 1}
             url={settings.discordWebhookUrl || ''}
             testing={testingChannel === 'discord'}
-            status={channelStatus.discord}
             onToggleEnabled={checked => {
               const val: 0 | 1 = checked ? 1 : 0;
               const updated = { ...settings, discordEnabled: val };
@@ -159,7 +156,6 @@ export default function NotificationsTab({
             enabled={settings.slackEnabled === 1}
             url={settings.slackWebhookUrl || ''}
             testing={testingChannel === 'slack'}
-            status={channelStatus.slack}
             onToggleEnabled={checked => {
               const val: 0 | 1 = checked ? 1 : 0;
               const updated = { ...settings, slackEnabled: val };
@@ -201,7 +197,6 @@ export default function NotificationsTab({
             enabled={settings.genericWebhookEnabled === 1}
             url={settings.genericWebhookUrl || ''}
             testing={testingChannel === 'generic'}
-            status={channelStatus.generic}
             onToggleEnabled={checked => {
               const val: 0 | 1 = checked ? 1 : 0;
               const updated = { ...settings, genericWebhookEnabled: val };
@@ -246,7 +241,6 @@ export default function NotificationsTab({
             from={settings.smtpFrom || ''}
             to={settings.smtpTo || ''}
             testing={testingChannel === 'smtp'}
-            status={channelStatus.smtp}
             onToggleEnabled={checked => {
               const val: 0 | 1 = checked ? 1 : 0;
               const updated = { ...settings, smtpEnabled: val };

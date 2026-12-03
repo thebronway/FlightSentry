@@ -187,7 +187,6 @@ export default function FlightModal({
               detectedRoutes={detectedRoutes}
               currentOrigin={formData.origin}
               currentDestination={formData.destination}
-              isBooked={isBooked}
               isPoints={isPointsFlight}
               currency={formData.currency || defaultSettings?.currency || 'USD'}
               onItineraryTypeChange={handleItineraryTypeChange}

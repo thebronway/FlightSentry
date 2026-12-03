@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { requirePublicApiAuth } from '@/services/auth/apiGuard';
 import { getTrustedRequestHost, getTrustedRequestProto } from '@/services/auth/proxyHeaders';
 import { publicApiJson } from '@/services/publicApi/response';
-import { buildOpenApiSpec } from '@/services/publicApi/openApiSpec';
+import { buildOpenApiSpec } from '@/services/publicApi/spec';
 
 export const dynamic = 'force-dynamic';
 

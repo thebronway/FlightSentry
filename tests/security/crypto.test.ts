@@ -1,11 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import type { Settings } from '@/types';
-import {
-  maskWebhookUrl,
-  sanitizeSettingsForClient,
-  resolveSecretUpdateValue,
-  SECRET_MASK_PLACEHOLDER,
-} from '@/services/settings/secretMasking';
+import { maskWebhookUrl, sanitizeSettingsForClient, resolveSecretUpdateValue, SECRET_MASK_PLACEHOLDER } from '@/services/settings/secretMasking';
 
 let cryptoMod: typeof import('@/services/crypto');
 

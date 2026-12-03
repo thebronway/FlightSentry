@@ -1,12 +1,10 @@
 import crypto from 'crypto';
 import { flightDb } from '../db/flights';
 import { settingsDb } from '../db/settings';
-import { historyDb } from '../db/history';
 import { executeSearchStrategy } from './providers/datasource';
-import { evaluatePrice } from './evaluator';
+import { finalizeFlightCheck } from './flights/finalizeFlightCheck';
 import { checkAndResetQuota, canMakeApiCall } from './quota';
 import { getTodayDateString, isFlightExpired, subtractDaysFromDateString } from '../utils/date';
-import { calculateNextCheck } from '../utils/queue';
 import { isPointsCurrency } from '../utils/format';
 
 export const expireOldFlights = (timezone: string): void => {
@@ -61,54 +59,12 @@ export const processNextFlight = async (): Promise<boolean> => {
     console.log(`Processing Flight ${flight.id}...`);
 
     const result = await executeSearchStrategy(flight, settings);
+    const finalized = await finalizeFlightCheck(flight, settings, result);
 
-    if (result.status === 'RateLimited' && result.sourceUsed !== 'openfarescraper') {
-      // Trigger Circuit Breaker: 4 to 8 hours random pause
-      const pauseHours = Math.random() * (8 - 4) + 4;
-      const pauseUntil = new Date(Date.now() + pauseHours * 3600000).toISOString();
-      settingsDb.update({ circuitBreakerUntil: pauseUntil });
-      console.error(`Circuit breaker triggered! Pausing all scraping until ${pauseUntil}`);
+    if (finalized.rateLimitedCircuitBreaker) {
+      console.error(`Circuit breaker triggered! Pausing all scraping until ${finalized.pauseUntil}`);
       return false;
     }
-
-    const shouldIncrementUsage =
-      result.status !== 'Error' &&
-      result.status !== 'Paused' &&
-      !(result.sourceUsed === 'openfarescraper' && result.status === 'RateLimited') &&
-      Boolean(result.sourceUsed);
-
-    if (shouldIncrementUsage && result.sourceUsed) {
-      settingsDb.incrementApiUsage(result.sourceUsed);
-    }
-
-    if (result.status === 'Success' && result.price !== null) {
-      if (result.matchedDepartureTime || result.matchedArrivalTime) {
-        flightDb.updateScheduleTimes(
-          flight.id,
-          result.matchedDepartureTime,
-          result.matchedArrivalTime,
-          result.matchedArrivalDayOffset
-        );
-      }
-      await evaluatePrice(flight, result.price, settings, {
-        airline: result.leadingAirline,
-        flightNumber: result.leadingFlightNumber,
-        metadata: result.itineraries ? JSON.stringify(result.itineraries) : null,
-        sourceUsed: result.sourceUsed,
-        itineraries: result.itineraries,
-      });
-    } else {
-      historyDb.insert(flight.id, flight.currentPrice, result.status, {
-        airline: result.leadingAirline || flight.airline,
-        flightNumber: result.leadingFlightNumber || flight.flightNumber,
-        metadata: result.itineraries ? JSON.stringify(result.itineraries) : null,
-        sourceUsed: result.sourceUsed,
-      });
-    }
-
-    // Calculate and save the next check time
-    const nextCheck = calculateNextCheck(flight, settings);
-    flightDb.updateNextCheckAt(flight.id, nextCheck);
 
     return true; // Successfully processed a job
   } finally {

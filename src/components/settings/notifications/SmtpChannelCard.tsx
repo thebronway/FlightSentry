@@ -67,7 +67,6 @@ interface Props {
   from: string;
   to: string;
   testing: boolean;
-  status?: { type: 'success' | 'error'; message: string } | null;
   onToggleEnabled: (checked: boolean) => void;
   onApplyPreset?: (host: string, port: number, providerName: string) => void;
   onFieldChange: (field: 'smtpHost' | 'smtpPort' | 'smtpUser' | 'smtpPass' | 'smtpFrom' | 'smtpTo', value: string | number | null) => void;
@@ -86,7 +85,6 @@ export default function SmtpChannelCard({
   from,
   to,
   testing,
-  status,
   onToggleEnabled,
   onApplyPreset,
   onFieldChange,

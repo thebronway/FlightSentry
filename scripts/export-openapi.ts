@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { buildOpenApiSpec } from '../src/services/publicApi/openApiSpec';
+import { buildOpenApiSpec } from '../src/services/publicApi/spec';
 
 const outputDir = path.resolve(process.cwd(), 'docs');
 const outputFile = path.join(outputDir, 'openapi.json');

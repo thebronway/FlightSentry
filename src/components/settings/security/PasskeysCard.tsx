@@ -228,7 +228,7 @@ export default function PasskeysCard({ authEnabled, passkeys, onRefresh, onNotif
                           maxLength={64}
                           value={editingName}
                           onChange={(e) => setEditingName(e.target.value)}
-                          className="flex-1 min-h-[36px] px-2.5 py-1 rounded bg-gunmetal-canvas border border-slate-500 text-xs text-slate-100 focus:outline-none"
+                          className="flex-1 min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded bg-gunmetal-canvas border border-slate-500 text-xs text-slate-100 focus:outline-none"
                         />
                         <button
                           type="button"

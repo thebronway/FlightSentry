@@ -19,30 +19,30 @@ This guide defines the visual language, layout architecture, component standards
 
 Every application in this product family uses the exact same Tailwind color and font configuration in `tailwind.config.js`:
 
-{BT}js
-/** @type {{import('tailwindcss').Config}} */
+```js
+/** @type {import('tailwindcss').Config} */
 const colors = require('tailwindcss/colors');
 
-module.exports = {{
+module.exports = {
   darkMode: 'class',
   content: [
-    "./src/**/*.{{js,ts,jsx,tsx,mdx}}",
+    "./src/**/*.{js,ts,jsx,tsx,mdx}",
   ],
-  theme: {{
-    extend: {{
-      colors: {{
+  theme: {
+    extend: {
+      colors: {
         // Remaps any indigo utility references to neutral Slate
         indigo: colors.slate,
         // Official graphite surface palette
-        gunmetal: {{
+        gunmetal: {
           nav: '#0f0f11',
           canvas: '#1c1c1e',
           card: '#0f0f11',
           border: '#2d2d31',
           muted: '#9aa0a6',
-        }},
-      }},
-      fontFamily: {{
+        },
+      },
+      fontFamily: {
         sans: [
           'ui-monospace',
           'SFMono-Regular',
@@ -53,24 +53,24 @@ module.exports = {{
           'Courier New',
           'monospace',
         ],
-      }},
-    }},
-  }},
+      },
+    },
+  },
   plugins: [],
-}};
-{BT}
+};
+```
 
 Base document styles in `src/app/globals.css`:
 
-{BT}css
+```css
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-body {{
+body {
   @apply bg-gunmetal-canvas text-gunmetal-muted;
-}}
-{BT}
+}
+```
 
 ### 2.1 Surface Elevation Hierarchy
 
@@ -132,18 +132,18 @@ All text renders in the configured `font-sans` (`ui-monospace`) stack. Maintain 
 ### 4.1 Global Shell (`src/app/layout.tsx`)
 Every page inherits this exact outer frame (except standalone auth screens like `/login`, which hide `Navbar`):
 
-{BT}tsx
+```tsx
 <html lang="en" className="dark">
   <body className="antialiased min-h-screen flex flex-col">
-    <Navbar />
-    <SystemBanners />
+    <Navbar/>
+    <SystemBanners/>
     <main className="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {{children}}
+      {children}
     </main>
-    <Footer />
+    <Footer/>
   </body>
 </html>
-{BT}
+```
 
 - **Max Container Width:** `max-w-7xl` (`1280px`) with responsive horizontal gutters (`px-4 sm:px-6 lg:px-8`).
 - **Top Navbar (`Navbar.tsx`):**
@@ -284,6 +284,6 @@ All modals render via the shared `ModalShell` (`src/components/common/ModalShell
 
 ## 7. Code & Import Conventions
 
-- **Single-Line Imports:** Keep all named `import` statements on a single line per module (`import {{ Foo, Bar, Baz }} from '...';`) rather than vertically stacked multi-line blocks.
+- **Single-Line Imports:** Keep all named `import` statements on a single line per module (`import { Foo, Bar, Baz } from '...';`) rather than vertically stacked multi-line blocks.
 - **Domain-Driven Component Folders:** Keep modal and settings sub-sections split into single-responsibility components (`Header`, `Card`, `Section`, `Modal`, `types.ts`) rather than monolithic files.
 - **Theme Token Discipline:** Reference `bg-gunmetal-*`, `border-gunmetal-border`, `text-gunmetal-muted`, `slate-*`, and the four semantic palettes (`sky`, `emerald`, `amber`, `rose`)—never raw hex codes or deprecated `gray-*` / `indigo-*` / `blue-*` classes.

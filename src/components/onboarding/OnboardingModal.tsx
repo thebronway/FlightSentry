@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
-import { X, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, ExternalLink, SlidersHorizontal } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, ExternalLink, SlidersHorizontal } from 'lucide-react';
 import { AuthStatusResponse, ImapAccountPublic, Settings } from '@/types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
 import { SettingsTabId } from '@/components/settings/settingsTabs';
+import { useToast } from '@/hooks/useToast';
+import FloatingToast from '@/components/common/FloatingToast';
 import ModalShell from '@/components/common/ModalShell';
 import { ONBOARDING_STEPS, OnboardingStepId } from './types';
 import WelcomeStep from './steps/WelcomeStep';
@@ -69,18 +70,17 @@ export default function OnboardingModal({
   const [draftSettings, setDraftSettings] = useState<Settings | null>(settings);
   const [saving, setSaving] = useState(false);
   const [autoSavedPulse, setAutoSavedPulse] = useState(false);
-  const [bannerFeedback, setBannerFeedback] = useState<{
-    type: 'success' | 'error';
-    message: string;
-  } | null>(null);
+  const {
+    toast: bannerFeedback,
+    showToast: showFeedback,
+    dismissToast: dismissFeedback,
+    pauseToastTimer: pauseFeedbackTimer,
+    resumeToastTimer: resumeFeedbackTimer,
+  } = useToast();
 
   const lastPersistedSettingsRef = useRef<Settings | null>(settings);
   const lastPersistedJsonRef = useRef<string>(settings ? JSON.stringify(settings) : '');
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const feedbackRemainingRef = useRef<number>(0);
-  const feedbackStartedAtRef = useRef<number>(0);
-  const feedbackPausedRef = useRef<boolean>(false);
   const wasOpenRef = useRef(false);
   const prevActiveStepIdRef = useRef<OnboardingStepId | undefined>(activeStepId);
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
@@ -103,7 +103,7 @@ export default function OnboardingModal({
         : 0;
       setStepIndex(initialIdx);
       prevActiveStepIdRef.current = activeStepId;
-      setBannerFeedback(null);
+      dismissFeedback();
       setAutoSavedPulse(false);
       if (settings) {
         setDraftSettings(settings);
@@ -151,58 +151,9 @@ export default function OnboardingModal({
 
   useEffect(() => {
     return () => {
-      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     };
   }, []);
-
-  const dismissFeedback = useCallback(() => {
-    if (feedbackTimerRef.current) {
-      clearTimeout(feedbackTimerRef.current);
-      feedbackTimerRef.current = null;
-    }
-    feedbackRemainingRef.current = 0;
-    feedbackPausedRef.current = false;
-    setBannerFeedback(null);
-  }, []);
-
-  const scheduleFeedbackDismiss = useCallback((durationMs: number) => {
-    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
-    feedbackRemainingRef.current = durationMs;
-    feedbackStartedAtRef.current = Date.now();
-    feedbackTimerRef.current = setTimeout(() => {
-      feedbackTimerRef.current = null;
-      feedbackRemainingRef.current = 0;
-      feedbackPausedRef.current = false;
-      setBannerFeedback(null);
-    }, durationMs);
-  }, []);
-
-  const pauseFeedbackTimer = useCallback(() => {
-    if (!feedbackTimerRef.current) return;
-    clearTimeout(feedbackTimerRef.current);
-    feedbackTimerRef.current = null;
-    const elapsed = Date.now() - feedbackStartedAtRef.current;
-    feedbackRemainingRef.current = Math.max(500, feedbackRemainingRef.current - elapsed);
-    feedbackPausedRef.current = true;
-  }, []);
-
-  const resumeFeedbackTimer = useCallback(() => {
-    if (!feedbackPausedRef.current) return;
-    feedbackPausedRef.current = false;
-    scheduleFeedbackDismiss(
-      feedbackRemainingRef.current > 0 ? feedbackRemainingRef.current : 1500
-    );
-  }, [scheduleFeedbackDismiss]);
-
-  const showFeedback = useCallback(
-    (message: string, type: 'success' | 'error' = 'success') => {
-      setBannerFeedback({ message, type });
-      feedbackPausedRef.current = false;
-      scheduleFeedbackDismiss(type === 'error' ? 8000 : 5000);
-    },
-    [scheduleFeedbackDismiss]
-  );
 
   const persistSettings = useCallback(
     async (updated: Settings, toastMessage?: string): Promise<boolean> => {
@@ -350,7 +301,7 @@ export default function OnboardingModal({
   };
 
   const goNext = async () => {
-    setBannerFeedback(null);
+    dismissFeedback();
     if (isLastStep) {
       await handleFinishAndClose();
       return;
@@ -362,7 +313,7 @@ export default function OnboardingModal({
   };
 
   const goBack = async () => {
-    setBannerFeedback(null);
+    dismissFeedback();
     const ok = await flushPendingChanges();
     if (ok) {
       navigateToStepIndex(stepIndex - 1);
@@ -371,7 +322,7 @@ export default function OnboardingModal({
 
   const handleSelectStep = async (targetIdx: number) => {
     if (targetIdx === stepIndex) return;
-    setBannerFeedback(null);
+    dismissFeedback();
     const ok = await flushPendingChanges();
     if (ok) {
       navigateToStepIndex(targetIdx);
@@ -646,42 +597,14 @@ export default function OnboardingModal({
           </div>
         </ModalShell>
 
-      {bannerFeedback &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            role={bannerFeedback.type === 'error' ? 'alert' : 'status'}
-            onMouseEnter={pauseFeedbackTimer}
-            onMouseLeave={resumeFeedbackTimer}
-            onFocus={pauseFeedbackTimer}
-            onBlur={resumeFeedbackTimer}
-            className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-[60] animate-in fade-in slide-in-from-bottom-2 duration-200"
-          >
-            <div
-              className={`flex items-start gap-3 px-4 py-3 rounded-xl border shadow-2xl shadow-black/80 backdrop-blur-md text-sm font-semibold max-w-full sm:max-w-md ${
-                bannerFeedback.type === 'success'
-                  ? 'bg-gunmetal-card/95 border-emerald-500/80 text-slate-100 ring-1 ring-emerald-500/40'
-                  : 'bg-gunmetal-card/95 border-rose-500/80 text-slate-100 ring-1 ring-rose-500/40'
-              }`}
-            >
-              {bannerFeedback.type === 'success' ? (
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
-              ) : (
-                <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
-              )}
-              <span className="min-w-0 flex-1 break-words">{bannerFeedback.message}</span>
-              <button
-                type="button"
-                onClick={dismissFeedback}
-                aria-label="Dismiss notification"
-                className="min-h-[36px] min-w-[36px] -mr-1.5 -my-1.5 inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas transition-colors flex-shrink-0 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>,
-          document.body
-        )}
+      <FloatingToast
+        toast={bannerFeedback}
+        onDismiss={dismissFeedback}
+        onPause={pauseFeedbackTimer}
+        onResume={resumeFeedbackTimer}
+        zIndexClass="z-[60]"
+        portal
+      />
     </>
   );
 }

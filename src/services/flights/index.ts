@@ -4,6 +4,7 @@ export * from './createFlight';
 export * from './updateFlight';
 export * from './deleteFlight';
 export * from './checkFlight';
+export * from './finalizeFlightCheck';
 export * from './convertFlight';
 export * from './rebookFlight';
 export * from './logHistory';

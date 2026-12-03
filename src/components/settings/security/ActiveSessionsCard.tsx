@@ -146,7 +146,7 @@ export default function ActiveSessionsCard({
             type="button"
             disabled={revokingOthers}
             onClick={handleRevokeOtherSessions}
-            className="self-start sm:self-center flex-shrink-0 min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-md bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+            className="self-start sm:self-center flex-shrink-0 min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-md bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
           >
             {revokingOthers ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -1,9 +1,14 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-02*  
-*Current Version: v1.0.18*
+*Last updated: 2026-12-03*  
+*Current Version: v1.0.19*
 
 ## Changelog
+
+### Release v1.0.19
+- Extracted a shared `FloatingToast` component and `useToast` hook (with hover/focus timer pause and optional `document.body` portal) across Settings, Onboarding, and Dashboard, a shared `finalizeFlightCheck()` helper for `scheduler.ts` and `checkFlight.ts`, and `isSafeHttpUrl()` in `src/utils/url.ts`, and reused `getPastFlightsSummary()` in `dashboard/layout.tsx` and `serverPreload.ts`.
+- Decomposed `DashboardClient.tsx` by extracting `DashboardToolbar.tsx` and `useDashboardRouteModal.ts`, retired the `emailScanner/crypto.ts` and `publicApi/openApiSpec.ts` re-export shims, and removed the unused `web_search` telemetry label and unused `isBooked` / `status` component props.
+- Standardized remaining `< sm` mobile controls to `44px` touch targets across `ActiveSessionsCard`, `ApiKeysCard`, `HistoryStopFilterBar`, `CreateApiKeyModal`, `PasskeysCard`, `CompletionStep`, and `ProviderSelectionGrid`, migrated `CreateApiKeyModal` to `SettingsSelect`, updated `PriceChart` floor dots to `#34d399`, collapsed multi-line imports in `tests/security/crypto.test.ts`, and cleaned up duplicate/escaped Markdown in `CHANGELOG.md` and `DESIGN_GUIDE.md`.
 
 ### Release v1.0.18
 - Bundled pure-JS worker dependencies (`imapflow`, `mailparser`, `node-ical`, `aviation-codes`) into `dist/worker.cjs`, extended the Docker smoke test in `.github/workflows/docker-publish.yml` to verify background worker startup alongside `GET /api/health`, upgraded GitHub Actions workflows to Node 24-native versions, and removed the no-op `src/middleware.ts`.
@@ -32,8 +37,6 @@
 - Migrated all remaining Settings, Email Queue, and Onboarding modals (`CurrencyWarningModal`, `PastFlightsRetentionCard`, `DisableAuthModal`, `CreateApiKeyModal`, `DataSourceLogsModal`, `ImapAccountModal`, `EmailQueueEditModal`, `ScheduledTasksModal`, `EmailQueueModal`, and `OnboardingModal`) onto `ModalShell` and retired `SettingsModalPortal.tsx`.
 - Standardized mobile `44px` touch targets across `RouteSection`, `AlertThresholdsCard`, `PricingAndAlertsSection`, `TrackingModeSelector`, `ConvertFlightModal`, and `AirlineTagInput`.
 - Replaced remaining `placeholder-zinc-500`, `bg-zinc-900`, and `bg-[#0a0a0c]` utilities with canonical `placeholder-slate-500` and `bg-gunmetal-*` tokens, collapsed remaining multi-line named imports to single-line statements, and updated `DESIGN_GUIDE.md` to v1.4.
-
-### Release v1.0.13
 
 ### Release v1.0.13
 - Removed `GET /api/settings` and `preloadSettingsData()` timezone write mutations and added read-only quota evaluation (`evaluateQuotaReadOnly()`) for `GET /api/v1/system/status` and `GET /api/settings/scheduled-tasks`.

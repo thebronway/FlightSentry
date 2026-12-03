@@ -55,7 +55,7 @@ export default function ProviderSelectionGrid({
             type="button"
             disabled={disabled}
             onClick={onSelectConfigured}
-            className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold rounded-md bg-gunmetal-canvas border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border transition-colors disabled:opacity-40 cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 text-xs font-semibold rounded-md bg-gunmetal-canvas border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border transition-colors disabled:opacity-40 cursor-pointer"
           >
             Select Configured
           </button>
@@ -63,7 +63,7 @@ export default function ProviderSelectionGrid({
             type="button"
             disabled={disabled}
             onClick={onSelectAll}
-            className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold rounded-md bg-gunmetal-canvas border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border transition-colors disabled:opacity-40 cursor-pointer"
+            className="min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 text-xs font-semibold rounded-md bg-gunmetal-canvas border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border transition-colors disabled:opacity-40 cursor-pointer"
           >
             Select All ({ALL_TEST_PROVIDERS.length})
           </button>
@@ -173,7 +173,7 @@ export default function ProviderSelectionGrid({
                           ? 'Leave blank to use saved Scraper URL'
                           : 'http://openfarescraper:4001'
                       }
-                      className="w-full min-h-[38px] border border-gunmetal-border px-2.5 py-1.5 rounded-md bg-gunmetal-card text-slate-200 font-mono text-xs focus:outline-none focus:border-slate-500 disabled:opacity-50"
+                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-2.5 py-1.5 rounded-md bg-gunmetal-card text-slate-200 font-mono text-xs focus:outline-none focus:border-slate-500 disabled:opacity-50"
                     />
                   </div>
                 )}
@@ -198,13 +198,13 @@ export default function ProviderSelectionGrid({
                           ? 'Leave blank to use saved key'
                           : meta.keyPlaceholder
                       }
-                      className="w-full min-h-[38px] border border-gunmetal-border px-2.5 py-1.5 pr-9 rounded-md bg-gunmetal-card text-slate-200 font-mono text-xs focus:outline-none focus:border-slate-500 disabled:opacity-50"
+                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-2.5 py-1.5 pr-11 sm:pr-9 rounded-md bg-gunmetal-card text-slate-200 font-mono text-xs focus:outline-none focus:border-slate-500 disabled:opacity-50"
                     />
                     <button
                       type="button"
                       onClick={() => toggleReveal(meta.id)}
                       aria-label={isRevealed ? 'Hide temporary key' : 'Show temporary key'}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gunmetal-muted hover:text-slate-200 cursor-pointer"
+                      className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] inline-flex items-center justify-center text-gunmetal-muted hover:text-slate-200 cursor-pointer"
                     >
                       {isRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>

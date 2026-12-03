@@ -9,7 +9,7 @@ import { checkScraperHealth, ScraperHealthResponse } from '@/services/providers/
 import { requireServerAuth } from '@/services/auth/serverSession';
 import { sanitizeSettingsForClient } from '@/services/settings/secretMasking';
 import { buildServerAuthStatus, PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
-import { getTodayDateString, subtractDaysFromDateString } from '@/utils/date';
+import { getPastFlightsSummary } from '@/services/flights/cleanupPast';
 import { AuthStatusResponse, Flight, ImapAccountPublic, Settings } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -46,15 +46,7 @@ export default async function DashboardLayout({
     initialImapAccounts = imapAccountsDb.getAllPublic();
     initialAuthStatus = buildServerAuthStatus().status;
 
-    const retentionDays = rawSettings.pastFlightRetentionDays ?? null;
-    let cutoffDate: string | null = null;
-    if (typeof retentionDays === 'number' && retentionDays >= 1) {
-      const todayStr = getTodayDateString(rawSettings.timezone);
-      cutoffDate = subtractDaysFromDateString(todayStr, retentionDays);
-    }
-    const totalPastCount = flightDb.countPastFlights(null);
-    const eligibleCount = cutoffDate ? flightDb.countPastFlights(cutoffDate) : totalPastCount;
-    initialPastSummary = { totalPastCount, eligibleCount, cutoffDate };
+    initialPastSummary = getPastFlightsSummary(rawSettings.pastFlightRetentionDays ?? null);
 
     const scraperUrl = (rawSettings.openfareScraperUrl || '').trim();
     const scraperKey = (rawSettings.openfareScraperApiKey || '').trim();

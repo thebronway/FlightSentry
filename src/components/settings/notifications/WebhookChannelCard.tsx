@@ -11,7 +11,6 @@ interface Props {
   enabled: boolean;
   url: string;
   testing: boolean;
-  status?: { type: 'success' | 'error'; message: string } | null;
   onToggleEnabled: (checked: boolean) => void;
   onUrlChange: (val: string) => void;
   onUrlBlur: (val: string) => void;

@@ -1,18 +1,10 @@
 'use client';
 
 import React from 'react';
+import { isSafeHttpUrl } from '@/utils/url';
 
 interface Props {
   text: string;
-}
-
-function isSafeHttpUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
 }
 
 /**

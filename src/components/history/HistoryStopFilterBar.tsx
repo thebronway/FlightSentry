@@ -41,7 +41,7 @@ export default function HistoryStopFilterBar({
           <button
             type="button"
             onClick={() => onTogglePreview(false)}
-            className={`min-h-[36px] sm:min-h-[28px] px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+            className={`min-h-[44px] sm:min-h-[28px] px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
               !previewOppositeStops
                 ? 'bg-sky-950/80 text-sky-300 border border-sky-600/70 shadow-sm'
                 : 'text-gunmetal-muted hover:text-slate-200 border border-transparent'
@@ -52,7 +52,7 @@ export default function HistoryStopFilterBar({
           <button
             type="button"
             onClick={() => onTogglePreview(true)}
-            className={`min-h-[36px] sm:min-h-[28px] px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+            className={`min-h-[44px] sm:min-h-[28px] px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
               previewOppositeStops
                 ? 'bg-amber-950/70 text-amber-300 border border-amber-600/70 shadow-sm'
                 : 'text-gunmetal-muted hover:text-slate-200 border border-transparent'

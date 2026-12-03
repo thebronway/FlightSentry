@@ -8,7 +8,6 @@ const PROVIDER_DISPLAY_LABELS: Record<string, string> = {
   serpapi: 'SerpAPI',
   searchapi: 'SearchApi.io',
   aviation_db: 'Aviation Route DBs',
-  web_search: 'Web Search Fallback',
   none: 'Data Source Router',
 };
 

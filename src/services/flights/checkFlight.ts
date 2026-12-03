@@ -1,15 +1,13 @@
 import crypto from 'crypto';
 import { flightDb } from '@/db/flights';
-import { historyDb } from '@/db/history';
 import { settingsDb } from '@/db/settings';
 import { executeSearchStrategy } from '@/services/providers/datasource';
-import { evaluatePrice } from '@/services/evaluator';
 import { checkAndResetQuota, canMakeApiCall } from '@/services/quota';
-import { calculateNextCheck } from '@/utils/queue';
 import { isPointsCurrency } from '@/utils/format';
 import { getTodayDateString } from '@/utils/date';
 import { CheckResultStatus, Flight } from '@/types';
 import { FlightServiceError } from './errors';
+import { finalizeFlightCheck } from './finalizeFlightCheck';
 
 export interface CheckFlightResult {
   success: boolean;
@@ -78,11 +76,9 @@ export async function runLiveFlightCheck(
   try {
     const previousPrice = flight.currentPrice;
     const result = await executeSearchStrategy(flight, settings);
+    const finalized = await finalizeFlightCheck(flight, settings, result);
 
-    if (result.status === 'RateLimited' && result.sourceUsed !== 'openfarescraper') {
-      const pauseHours = Math.random() * (8 - 4) + 4;
-      const pauseUntil = new Date(Date.now() + pauseHours * 3600000).toISOString();
-      settingsDb.update({ circuitBreakerUntil: pauseUntil });
+    if (finalized.rateLimitedCircuitBreaker) {
       throw new FlightServiceError(
         429,
         'provider_rate_limited',
@@ -90,51 +86,13 @@ export async function runLiveFlightCheck(
       );
     }
 
-    const shouldIncrementUsage =
-      result.status !== 'Error' &&
-      result.status !== 'Paused' &&
-      !(result.sourceUsed === 'openfarescraper' && result.status === 'RateLimited') &&
-      Boolean(result.sourceUsed);
-
-    if (shouldIncrementUsage && result.sourceUsed) {
-      settingsDb.incrementApiUsage(result.sourceUsed);
-    }
-
-    if (result.status === 'Success' && result.price !== null) {
-      if (result.matchedDepartureTime || result.matchedArrivalTime) {
-        flightDb.updateScheduleTimes(
-          flight.id,
-          result.matchedDepartureTime,
-          result.matchedArrivalTime,
-          result.matchedArrivalDayOffset
-        );
-      }
-      await evaluatePrice(flight, result.price, settings, {
-        airline: result.leadingAirline,
-        flightNumber: result.leadingFlightNumber,
-        metadata: result.itineraries ? JSON.stringify(result.itineraries) : null,
-        sourceUsed: result.sourceUsed,
-        itineraries: result.itineraries,
-      });
-    } else {
-      historyDb.insert(flight.id, flight.currentPrice, result.status, {
-        airline: result.leadingAirline || flight.airline,
-        flightNumber: result.leadingFlightNumber || flight.flightNumber,
-        metadata: result.itineraries ? JSON.stringify(result.itineraries) : null,
-        sourceUsed: result.sourceUsed,
-      });
-    }
-
-    const nextCheckAt = calculateNextCheck(flight, settings);
-    flightDb.updateNextCheckAt(flight.id, nextCheckAt);
-
     return {
       success: result.status === 'Success',
       status: result.status,
       price: result.status === 'Success' ? result.price : null,
       previousPrice,
       providerUsed: result.sourceUsed || null,
-      nextCheckAt,
+      nextCheckAt: finalized.nextCheckAt!,
       flight: flightDb.getById(flight.id)!,
     };
   } finally {

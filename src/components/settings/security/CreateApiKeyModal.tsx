@@ -4,6 +4,7 @@ import { useEffect, useState, FormEvent } from 'react';
 import { KeyRound, X, Copy, Check, AlertTriangle, Loader2, ShieldCheck } from 'lucide-react';
 import { ApiKeyPublic, ApiKeyScope } from '@/types';
 import ModalShell from '@/components/common/ModalShell';
+import SettingsSelect from '../shared/SettingsSelect';
 
 interface Props {
   isOpen: boolean;
@@ -176,7 +177,7 @@ export default function CreateApiKeyModal({
                   <button
                     type="button"
                     onClick={handleCopyToken}
-                    className="min-h-[38px] px-3 py-1.5 rounded-md bg-gunmetal-border hover:bg-slate-700 border border-slate-500 text-xs font-semibold text-slate-100 inline-flex items-center gap-1.5 flex-shrink-0 transition-colors cursor-pointer"
+                    className="min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-md bg-gunmetal-border hover:bg-slate-700 border border-slate-500 text-xs font-semibold text-slate-100 inline-flex items-center gap-1.5 flex-shrink-0 transition-colors cursor-pointer"
                   >
                     {copied ? (
                       <>
@@ -283,19 +284,19 @@ export default function CreateApiKeyModal({
                 >
                   Expiration
                 </label>
-                <select
+                <SettingsSelect
                   id="api-key-expiration"
+                  compactDesktop
                   disabled={submitting}
                   value={expiration}
                   onChange={(e) => setExpiration(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-md bg-gunmetal-canvas border border-gunmetal-border text-slate-100 text-sm focus:outline-none focus:border-slate-400"
                 >
                   {EXPIRATION_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
+                    <option key={opt.value} value={opt.value} className="bg-gunmetal-card text-slate-200">
                       {opt.label}
                     </option>
                   ))}
-                </select>
+                </SettingsSelect>
               </div>
 
               <div className="pt-3 border-t border-gunmetal-border flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">

@@ -1,4 +1,4 @@
-export * from './crypto';
+export * from '../crypto';
 export * from './imapClient';
 export * from './schemaOrgParser';
 export * from './icsParser';

@@ -87,7 +87,7 @@ export default function CompletionStep({
               <button
                 type="button"
                 onClick={() => onNavigateToSettingsTab(item.settingsTab)}
-                className="flex-shrink-0 px-2.5 py-1 rounded-md bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="flex-shrink-0 min-h-[44px] sm:min-h-[32px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-md bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs sm:text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <SlidersHorizontal className="w-3 h-3 text-sky-400" />
                 <span>Edit</span>
@@ -97,7 +97,7 @@ export default function CompletionStep({
               <Link
                 href={`/settings/${item.settingsTab}`}
                 onClick={() => void onFinish()}
-                className="flex-shrink-0 px-2.5 py-1 rounded-md bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1 transition-colors"
+                className="flex-shrink-0 min-h-[44px] sm:min-h-[32px] px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-md bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs sm:text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1 transition-colors"
               >
                 <SlidersHorizontal className="w-3 h-3 text-sky-400" />
                 <span>Edit</span>
@@ -120,7 +120,7 @@ export default function CompletionStep({
           <Link
             href="/guide"
             onClick={() => void onFinish()}
-            className="min-h-[36px] px-3 py-1 rounded-md bg-gunmetal-card/80 hover:bg-gunmetal-border border border-emerald-800/60 text-xs font-semibold text-emerald-200 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+            className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 sm:py-1 rounded-md bg-gunmetal-card/80 hover:bg-gunmetal-border border border-emerald-800/60 text-xs font-semibold text-emerald-200 hover:text-white inline-flex items-center gap-1.5 transition-colors"
           >
             <BookOpen className="w-3.5 h-3.5 text-sky-400" />
             <span>Read Workflow Guide</span>
@@ -128,7 +128,7 @@ export default function CompletionStep({
           <Link
             href="/help"
             onClick={() => void onFinish()}
-            className="min-h-[36px] px-3 py-1 rounded-md bg-gunmetal-card/80 hover:bg-gunmetal-border border border-emerald-800/60 text-xs font-semibold text-emerald-200 hover:text-white inline-flex items-center gap-1.5 transition-colors"
+            className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 sm:py-1 rounded-md bg-gunmetal-card/80 hover:bg-gunmetal-border border border-emerald-800/60 text-xs font-semibold text-emerald-200 hover:text-white inline-flex items-center gap-1.5 transition-colors"
           >
             <HelpCircle className="w-3.5 h-3.5 text-sky-400" />
             <span>Browse Help &amp; FAQ</span>

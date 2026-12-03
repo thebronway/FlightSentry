@@ -33,7 +33,6 @@ interface Props {
   detectedRoutes: DetectedRouteCandidate[];
   currentOrigin: string;
   currentDestination: string;
-  isBooked: boolean;
   isPoints?: boolean;
   currency?: string;
   onItineraryTypeChange: (type: ItineraryType) => void;

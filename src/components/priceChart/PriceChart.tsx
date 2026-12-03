@@ -322,7 +322,7 @@ export default function PriceChart({
                   cx={dot.x}
                   cy={dot.y}
                   r={isHoveredCheck ? 7.5 : 5.5}
-                  fill={isMultiAirlineMode ? dot.color : (isHoveredCheck ? '#ffffff' : dot.isFloor ? '#4ade80' : '#38bdf8')}
+                  fill={isMultiAirlineMode ? dot.color : (isHoveredCheck ? '#ffffff' : dot.isFloor ? '#34d399' : '#38bdf8')}
                   stroke="#0f0f11"
                   strokeWidth={isHoveredCheck ? 2.5 : 1.5}
                   className="transition-all duration-150"

@@ -2,7 +2,7 @@ import packageInfo from '../../../package.json';
 import ApiReferenceViewer from '@/components/apiDocs/ApiReferenceViewer';
 import { deriveEndpointsFromOpenApiSpec } from '@/components/apiDocs/specToEndpoints';
 import { requireServerAuth } from '@/services/auth/serverSession';
-import { buildOpenApiSpec } from '@/services/publicApi/openApiSpec';
+import { buildOpenApiSpec } from '@/services/publicApi/spec';
 
 export const dynamic = 'force-dynamic';
 

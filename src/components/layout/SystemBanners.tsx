@@ -5,22 +5,13 @@ import { usePathname } from 'next/navigation';
 import { ArrowUpCircle, BookOpen, Container, ExternalLink, Info, AlertTriangle, X, Clock } from 'lucide-react';
 import { UpdateBannerStatus } from '@/types';
 import { getVersionUpdateSeverity } from '@/utils/semver';
+import { isSafeHttpUrl } from '@/utils/url';
 import SafeRichText from '../common/SafeRichText';
 
 export const UPDATES_CHANGED_EVENT = 'flightsentry:updates-changed';
 
 const CHANGELOG_URL = 'https://github.com/thebronway/FlightSentry/blob/main/CHANGELOG.md';
 const DOCKER_HUB_URL = 'https://hub.docker.com/r/thebronway/flightsentry';
-
-function isSafeHttpUrl(rawUrl?: string | null): rawUrl is string {
-  if (!rawUrl) return false;
-  try {
-    const parsed = new URL(rawUrl);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
 
 export default function SystemBanners() {
   const pathname = usePathname();

@@ -7,7 +7,7 @@ import { flightDb } from '../../db/flights';
 import { settingsDb } from '../../db/settings';
 import { logsDb } from '../../db/logs';
 import { lookupFlightRoute } from '../providers/flightLookup';
-import { decryptSecret } from './crypto';
+import { decryptSecret } from '../crypto';
 import { fetchNewMessages } from './imapClient';
 import { extractSchemaOrgFlightEvents } from './schemaOrgParser';
 import { extractIcsFlightEvents } from './icsParser';

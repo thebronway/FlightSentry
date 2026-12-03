@@ -11,7 +11,7 @@ import { checkScraperHealth, ScraperHealthResponse } from '@/services/providers/
 import { getUpdateBannerStatus } from '@/services/githubSync';
 import { isEnvAuthManaged } from '@/services/auth/bootstrap';
 import { SESSION_COOKIE_NAME, verifySignedSessionToken } from '@/services/auth/session';
-import { getTodayDateString, subtractDaysFromDateString } from '@/utils/date';
+import { getPastFlightsSummary } from '@/services/flights/cleanupPast';
 import { ApiKeyPublic, AuthPasskeyPublic, AuthSessionPublic, AuthStatusResponse, EmailScanLog, Flight, ImapAccountPublic, Settings, UpdateBannerStatus } from '@/types';
 
 export interface PastFlightsSummarySnapshot {
@@ -105,14 +105,7 @@ export async function preloadSettingsData(): Promise<SettingsPreloadData | null>
 
     const flights = flightDb.getAll();
 
-    const retentionDays = rawSettings.pastFlightRetentionDays ?? null;
-    let cutoffDate: string | null = null;
-    if (typeof retentionDays === 'number' && retentionDays >= 1) {
-      const todayStr = getTodayDateString(rawSettings.timezone);
-      cutoffDate = subtractDaysFromDateString(todayStr, retentionDays);
-    }
-    const totalPastCount = flightDb.countPastFlights(null);
-    const eligibleCount = cutoffDate ? flightDb.countPastFlights(cutoffDate) : totalPastCount;
+    const pastFlightsSummary = getPastFlightsSummary(rawSettings.pastFlightRetentionDays ?? null);
 
     const imapAccounts = imapAccountsDb.getAllPublic();
     const emailScanLogs = emailScanLogsDb.listRecent(50);
@@ -151,11 +144,7 @@ export async function preloadSettingsData(): Promise<SettingsPreloadData | null>
       flights,
       updateStatus,
       scraperHealth,
-      pastFlightsSummary: {
-        totalPastCount,
-        eligibleCount,
-        cutoffDate,
-      },
+      pastFlightsSummary,
       imapAccounts,
       emailScanLogs,
       security,

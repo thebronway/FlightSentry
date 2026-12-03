@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { Settings as SettingsType } from '@/types';
+import { useToast } from '@/hooks/useToast';
+import FloatingToast from '@/components/common/FloatingToast';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import type { SettingsPreloadData } from '@/services/settings/serverPreload';
 import { DEFAULT_SETTINGS_TAB, normalizeSettingsTab, SETTINGS_TABS, SettingsTabId } from './settingsTabs';
@@ -49,19 +50,13 @@ export default function SettingsForm({
   // Status & toast states
   const [providerStatus, setProviderStatus] = useState<Record<string, { type: 'success' | 'error'; message: string } | null>>({});
   const [testingChannel, setTestingChannel] = useState<string | null>(null);
-  const [channelStatus, setChannelStatus] = useState<Record<string, { type: 'success' | 'error'; message: string } | null>>({});
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const { toast, showToast, dismissToast, pauseToastTimer, resumeToastTimer } = useToast();
 
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const toastRemainingRef = useRef<number>(0);
-  const toastStartedAtRef = useRef<number>(0);
-  const toastPausedRef = useRef<boolean>(false);
   const statusTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const lastSavedRef = useRef<SettingsType | null>(initialData?.settings ?? null);
 
   useEffect(() => {
     return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       Object.values(statusTimersRef.current).forEach(clearTimeout);
     };
   }, []);
@@ -79,49 +74,6 @@ export default function SettingsForm({
       if (typeof msg === 'string' && msg.trim()) return msg;
     }
     return fallback;
-  };
-
-  const dismissToast = () => {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = null;
-    }
-    toastRemainingRef.current = 0;
-    toastPausedRef.current = false;
-    setToast(null);
-  };
-
-  const scheduleToastDismiss = (durationMs: number) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastRemainingRef.current = durationMs;
-    toastStartedAtRef.current = Date.now();
-    toastTimerRef.current = setTimeout(() => {
-      toastTimerRef.current = null;
-      toastRemainingRef.current = 0;
-      toastPausedRef.current = false;
-      setToast(null);
-    }, durationMs);
-  };
-
-  const pauseToastTimer = () => {
-    if (!toastTimerRef.current) return;
-    clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = null;
-    const elapsed = Date.now() - toastStartedAtRef.current;
-    toastRemainingRef.current = Math.max(500, toastRemainingRef.current - elapsed);
-    toastPausedRef.current = true;
-  };
-
-  const resumeToastTimer = () => {
-    if (!toastPausedRef.current || !toast) return;
-    toastPausedRef.current = false;
-    scheduleToastDismiss(toastRemainingRef.current > 0 ? toastRemainingRef.current : 1500);
-  };
-
-  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
-    setToast({ message, type });
-    toastPausedRef.current = false;
-    scheduleToastDismiss(type === 'error' ? 8000 : 5000);
   };
 
   useEffect(() => {
@@ -277,7 +229,6 @@ export default function SettingsForm({
   const handleTestChannel = async (channelKey: 'discord' | 'slack' | 'generic' | 'smtp') => {
     if (!settings) return;
     setTestingChannel(channelKey);
-    setChannelStatus(prev => ({ ...prev, [channelKey]: null }));
 
     try {
       const res = await fetch('/api/settings/test-notification', {
@@ -287,23 +238,11 @@ export default function SettingsForm({
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setChannelStatus(prev => ({
-          ...prev,
-          [channelKey]: { type: 'success', message: 'Test notification delivered!' },
-        }));
         showToast(`Test alert delivered via ${channelKey.toUpperCase()}`, 'success');
       } else {
-        setChannelStatus(prev => ({
-          ...prev,
-          [channelKey]: { type: 'error', message: data.error || 'Test notification failed.' },
-        }));
         showToast(`Notification test failed: ${data.error || 'Check credentials'}`, 'error');
       }
     } catch (err: any) {
-      setChannelStatus(prev => ({
-        ...prev,
-        [channelKey]: { type: 'error', message: err.message || 'Network error during test.' },
-      }));
       showToast('Network error during test: ' + err.message, 'error');
     } finally {
       setTestingChannel(null);
@@ -384,7 +323,6 @@ export default function SettingsForm({
           settings={settings}
           onChange={setSettings}
           testingChannel={testingChannel}
-          channelStatus={channelStatus}
           onTestChannel={handleTestChannel}
           onAutoSave={handleAutoSave}
         />
@@ -442,39 +380,12 @@ export default function SettingsForm({
       />
 
       {/* Floating In-App Toast */}
-      {toast && (
-        <div
-          role={toast.type === 'error' ? 'alert' : 'status'}
-          onMouseEnter={pauseToastTimer}
-          onMouseLeave={resumeToastTimer}
-          onFocus={pauseToastTimer}
-          onBlur={resumeToastTimer}
-          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200"
-        >
-          <div
-            className={`flex items-start gap-3 px-4 py-3 rounded-xl border shadow-2xl shadow-black/80 backdrop-blur-md text-sm font-semibold max-w-full sm:max-w-md ${
-              toast.type === 'success'
-                ? 'bg-gunmetal-card/95 border-emerald-500/80 text-slate-100 ring-1 ring-emerald-500/40'
-                : 'bg-gunmetal-card/95 border-rose-500/80 text-slate-100 ring-1 ring-rose-500/40'
-            }`}
-          >
-            {toast.type === 'success' ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
-            ) : (
-              <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
-            )}
-            <span className="min-w-0 flex-1 break-words">{toast.message}</span>
-            <button
-              type="button"
-              onClick={dismissToast}
-              aria-label="Dismiss notification"
-              className="min-h-[36px] min-w-[36px] -mr-1.5 -my-1.5 inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas transition-colors flex-shrink-0 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
+      <FloatingToast
+        toast={toast}
+        onDismiss={dismissToast}
+        onPause={pauseToastTimer}
+        onResume={resumeToastTimer}
+      />
     </div>
   );
 }

@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { AuthStatusResponse, Flight, ImapAccountPublic, Settings } from '@/types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
@@ -17,13 +17,12 @@ import ManualPriceEntryModal from '@/components/history/ManualPriceEntryModal';
 import RebookFlightModal from '@/components/history/RebookFlightModal';
 import EmailQueueModal from '@/components/emailQueue/EmailQueueModal';
 import OnboardingModal from '@/components/onboarding/OnboardingModal';
-import { isValidOnboardingStep, OnboardingStepId } from '@/components/onboarding/types';
-import { Plus, LayoutGrid, List, ArrowDownUp, ChevronRight, AlertTriangle, Play, AlertCircle, X } from 'lucide-react';
+import { ChevronRight, AlertTriangle, Play } from 'lucide-react';
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
-
-type SortOption = 'departure-soonest' | 'departure-latest' | 'price-low' | 'price-high' | 'route-az';
-type ViewMode = 'cards' | 'condensed';
-type FilterOption = 'all' | 'watching' | 'booked';
+import { useToast } from '@/hooks/useToast';
+import FloatingToast from '@/components/common/FloatingToast';
+import DashboardToolbar, { FilterOption, SortOption, ViewMode } from './DashboardToolbar';
+import { useDashboardRouteModal } from './useDashboardRouteModal';
 
 interface DashboardClientProps {
   children?: React.ReactNode;
@@ -53,8 +52,6 @@ export default function DashboardClient({
   initialQuotaCollapsed,
 }: DashboardClientProps) {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
 
   const [flights, setFlights] = useState<Flight[]>(initialFlights ?? []);
   const [flightsLoaded, setFlightsLoaded] = useState<boolean>(initialFlights !== undefined);
@@ -70,23 +67,20 @@ export default function DashboardClient({
   const [quotaRefreshTrigger, setQuotaRefreshTrigger] = useState(0);
   const [showPastFlights, setShowPastFlights] = useState(false);
   const [queueRefreshKey, setQueueRefreshKey] = useState(0);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const actionErrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const {
+    toast: actionToast,
+    showToast: showActionToast,
+    dismissToast: dismissActionToast,
+    pauseToastTimer: pauseActionToastTimer,
+    resumeToastTimer: resumeActionToastTimer,
+  } = useToast();
 
-  const showActionError = useCallback((message: string) => {
-    setActionError(message);
-    if (actionErrorTimerRef.current) clearTimeout(actionErrorTimerRef.current);
-    actionErrorTimerRef.current = setTimeout(() => {
-      setActionError(null);
-      actionErrorTimerRef.current = null;
-    }, 8000);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (actionErrorTimerRef.current) clearTimeout(actionErrorTimerRef.current);
-    };
-  }, []);
+  const showActionError = useCallback(
+    (message: string) => {
+      showActionToast(message, 'error');
+    },
+    [showActionToast]
+  );
 
   const fetchFlights = useCallback(async () => {
     try {
@@ -191,8 +185,23 @@ export default function DashboardClient({
     };
   }, [fetchFlights, fetchSettings]);
 
-  const isOnboardingRoute =
-    pathname === '/dashboard/onboarding' || pathname.startsWith('/dashboard/onboarding/');
+  const {
+    routeModal,
+    isOnboardingRoute,
+    activeHistoryFlight,
+    activeEditingFlight,
+    isFlightModalOpen,
+    handleCloseRouteModal,
+    handleOnboardingStepChange,
+    handleShowHistory,
+    handleEdit,
+    handleAddNew,
+  } = useDashboardRouteModal({
+    flights,
+    flightsLoaded,
+    settings,
+    settingsSynced,
+  });
 
   // Background & focus sync paused while onboarding modal is open to avoid visual flicker
   useEffect(() => {
@@ -222,40 +231,6 @@ export default function DashboardClient({
     };
   }, [isOnboardingRoute, fetchFlights, fetchSettings]);
 
-  // Support legacy ?emailQueue=1 query param by redirecting cleanly to /dashboard/email-queue
-  useEffect(() => {
-    if (pathname === '/dashboard' && searchParams.get('emailQueue') === '1') {
-      const rawItemId = searchParams.get('queueItemId') || searchParams.get('itemId');
-      const parsedItemId = rawItemId ? parseInt(rawItemId, 10) : NaN;
-      router.replace(
-        !Number.isNaN(parsedItemId) && parsedItemId > 0
-          ? `/dashboard/email-queue?itemId=${parsedItemId}`
-          : '/dashboard/email-queue'
-      );
-    }
-  }, [pathname, searchParams, router]);
-
-  // Redirect first-run instances or ?onboarding=1 to the routable /dashboard/onboarding wizard
-  useEffect(() => {
-    if (!settings || pathname !== '/dashboard') return;
-    if (searchParams.get('onboarding') === '1') {
-      router.replace('/dashboard/onboarding');
-      return;
-    }
-    if (settingsSynced && settings.onboardingCompleted === 0) {
-      router.replace('/dashboard/onboarding');
-    }
-  }, [settings, settingsSynced, pathname, searchParams, router]);
-
-  const handleOnboardingStepChange = useCallback(
-    (stepId: OnboardingStepId) => {
-      router.push(
-        stepId === 'welcome' ? '/dashboard/onboarding' : `/dashboard/onboarding/${stepId}`
-      );
-    },
-    [router]
-  );
-
   const handleOnboardingComplete = useCallback(
     async (updatedSettings?: Settings) => {
       if (updatedSettings) {
@@ -269,83 +244,7 @@ export default function DashboardClient({
     [fetchSettings, router]
   );
 
-  // Resolve active routable modal from URL pathname
-  const routeModal = useMemo(() => {
-    if (pathname === '/dashboard/onboarding') {
-      return { type: 'onboarding' as const, stepId: 'welcome' as OnboardingStepId };
-    }
-    const onboardingMatch = pathname.match(/^\/dashboard\/onboarding\/([^/]+)$/);
-    if (onboardingMatch) {
-      const candidate = onboardingMatch[1];
-      if (!isValidOnboardingStep(candidate)) {
-        return { type: 'invalid-onboarding' as const };
-      }
-      return { type: 'onboarding' as const, stepId: candidate };
-    }
-    if (pathname.startsWith('/dashboard/onboarding/')) {
-      return { type: 'invalid-onboarding' as const };
-    }
-    if (pathname === '/dashboard/flights/new') {
-      return { type: 'new' as const };
-    }
-    if (pathname === '/dashboard/email-queue') {
-      const rawItemId = searchParams.get('itemId') || searchParams.get('queueItemId');
-      const parsedItemId = rawItemId ? parseInt(rawItemId, 10) : NaN;
-      return {
-        type: 'email-queue' as const,
-        highlightedItemId: !Number.isNaN(parsedItemId) && parsedItemId > 0 ? parsedItemId : null,
-      };
-    }
-    const editMatch = pathname.match(/^\/dashboard\/flights\/(\d+)\/edit$/);
-    if (editMatch) {
-      return { type: 'edit' as const, flightId: Number(editMatch[1]) };
-    }
-    const historyMatch = pathname.match(/^\/dashboard\/flights\/(\d+)$/);
-    if (historyMatch) {
-      return { type: 'history' as const, flightId: Number(historyMatch[1]) };
-    }
-    if (pathname.startsWith('/dashboard/flights/')) {
-      return { type: 'invalid' as const };
-    }
-    return { type: 'none' as const };
-  }, [pathname, searchParams]);
-
-  // Redirect to /dashboard if a flight route ID is invalid or no longer exists
-  useEffect(() => {
-    if (routeModal.type === 'invalid-onboarding') {
-      router.replace('/dashboard/onboarding');
-      return;
-    }
-    if (routeModal.type === 'invalid') {
-      router.replace('/dashboard');
-      return;
-    }
-    if ((routeModal.type === 'history' || routeModal.type === 'edit') && flightsLoaded) {
-      const exists = flights.some(f => f.id === routeModal.flightId);
-      if (!exists) {
-        router.replace('/dashboard');
-      }
-    }
-  }, [routeModal, flights, flightsLoaded, router]);
-
   const dsStatus = useMemo(() => getDataSourceStatus(settings), [settings]);
-
-  const activeHistoryFlight = useMemo(() => {
-    if (routeModal.type !== 'history') return null;
-    return flights.find(f => f.id === routeModal.flightId) || null;
-  }, [flights, routeModal]);
-
-  const activeEditingFlight = useMemo(() => {
-    if (routeModal.type !== 'edit') return null;
-    return flights.find(f => f.id === routeModal.flightId) || null;
-  }, [flights, routeModal]);
-
-  const isFlightModalOpen =
-    routeModal.type === 'new' || (routeModal.type === 'edit' && Boolean(activeEditingFlight));
-
-  const handleCloseRouteModal = useCallback(() => {
-    router.push('/dashboard');
-  }, [router]);
 
   const handleFilterChange = (filter: FilterOption) => {
     setFilterBy(filter);
@@ -369,18 +268,6 @@ export default function DashboardClient({
       sessionStorage.setItem('flightsentry_dashboard_view', mode);
       document.cookie = `flightsentry_dashboard_view=${mode}; Path=/; SameSite=Lax`;
     } catch {}
-  };
-
-  const handleShowHistory = (flight: Flight) => {
-    router.push(`/dashboard/flights/${flight.id}`);
-  };
-
-  const handleEdit = (flight: Flight) => {
-    router.push(`/dashboard/flights/${flight.id}/edit`);
-  };
-
-  const handleAddNew = () => {
-    router.push('/dashboard/flights/new');
   };
 
   const handleUnpauseAll = async () => {
@@ -427,120 +314,16 @@ export default function DashboardClient({
 
   return (
     <div>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-100">Dashboard</h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Tracking Goal Filter Toggle */}
-          {(() => {
-            const activeOnly = flights.filter(f => f.status !== 'Past');
-            const watchingTotal = activeOnly.filter(f => f.status !== 'Booked').length;
-            const bookedTotal = activeOnly.filter(f => f.status === 'Booked').length;
-
-            return (
-              <div className="flex items-center min-h-[44px] sm:h-[38px] border border-gunmetal-border rounded-md bg-gunmetal-card p-0.5 shadow-sm">
-                <button
-                  type="button"
-                  onClick={() => handleFilterChange('all')}
-                  className={`min-h-[40px] sm:min-h-0 sm:h-full px-3 rounded text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    filterBy === 'all'
-                      ? 'bg-gunmetal-border text-slate-100 border border-slate-500 shadow-sm'
-                      : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
-                  }`}
-                >
-                  <span>All</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-gunmetal-canvas text-slate-300 font-mono">
-                    {activeOnly.length}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleFilterChange('watching')}
-                  className={`min-h-[40px] sm:min-h-0 sm:h-full px-3 rounded text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    filterBy === 'watching'
-                      ? 'bg-gunmetal-border text-slate-100 border border-slate-500 shadow-sm'
-                      : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
-                  }`}
-                >
-                  <span>Watching</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-sky-950/60 text-sky-300 border border-sky-800/40 font-mono">
-                    {watchingTotal}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleFilterChange('booked')}
-                  className={`min-h-[40px] sm:min-h-0 sm:h-full px-3 rounded text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
-                    filterBy === 'booked'
-                      ? 'bg-gunmetal-border text-slate-100 border border-slate-500 shadow-sm'
-                      : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
-                  }`}
-                >
-                  <span>Booked</span>
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/40 font-mono">
-                    {bookedTotal}
-                  </span>
-                </button>
-              </div>
-            );
-          })()}
-
-          {/* Sorting Dropdown */}
-          <div className="flex items-center min-h-[44px] sm:h-[38px] gap-2 bg-gunmetal-card border border-gunmetal-border rounded-md px-3 shadow-sm">
-            <ArrowDownUp className="w-3.5 h-3.5 text-gunmetal-muted flex-shrink-0" />
-            <select
-              value={sortBy}
-              onChange={e => handleSortChange(e.target.value as SortOption)}
-              className="bg-transparent min-h-[44px] sm:min-h-0 sm:h-full text-xs text-slate-200 focus:outline-none cursor-pointer pr-1"
-            >
-              <option value="departure-soonest" className="bg-gunmetal-card text-slate-200">Soonest Flight (Default)</option>
-              <option value="departure-latest" className="bg-gunmetal-card text-slate-200">Furthest Flight</option>
-              <option value="price-low" className="bg-gunmetal-card text-slate-200">Price: Low to High</option>
-              <option value="price-high" className="bg-gunmetal-card text-slate-200">Price: High to Low</option>
-              <option value="route-az" className="bg-gunmetal-card text-slate-200">Route (A-Z)</option>
-            </select>
-          </div>
-
-          {/* View Mode Toggle */}
-          <div className="hidden min-[1287px]:flex items-center min-h-[44px] sm:h-[38px] border border-gunmetal-border rounded-md bg-gunmetal-card p-0.5 shadow-sm">
-            <button
-              type="button"
-              onClick={() => handleViewModeChange('cards')}
-              title="Card View"
-              className={`min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:h-full p-1.5 rounded transition-colors flex items-center justify-center cursor-pointer ${
-                viewMode === 'cards' 
-                  ? 'bg-gunmetal-border text-slate-100 border border-slate-500 shadow-sm' 
-                  : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleViewModeChange('condensed')}
-              title="Condensed Stacked View"
-              className={`min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:h-full p-1.5 rounded transition-colors flex items-center justify-center cursor-pointer ${
-                viewMode === 'condensed' 
-                  ? 'bg-gunmetal-border text-slate-100 border border-slate-500 shadow-sm' 
-                  : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
-              }`}
-            >
-              <List className="w-4 h-4" />
-            </button>
-          </div>
-
-          <button 
-            type="button"
-            onClick={handleAddNew}
-            title="Track New Flight"
-            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-slate-100 hover:text-white font-semibold shadow-sm transition-colors cursor-pointer"
-          >
-            <Plus className="w-4 h-4" /> Add Flight
-          </button>
-        </div>
-      </div>
+      <DashboardToolbar
+        flights={flights}
+        filterBy={filterBy}
+        sortBy={sortBy}
+        viewMode={viewMode}
+        onFilterChange={handleFilterChange}
+        onSortChange={handleSortChange}
+        onViewModeChange={handleViewModeChange}
+        onAddNew={handleAddNew}
+      />
 
       {/* Warning banner when data sources are unconfigured, paused, or exhausted */}
       {!dsStatus.available && (
@@ -752,25 +535,12 @@ export default function DashboardClient({
         onQueueMutated={handleRefreshAll}
       />
 
-      {actionError && (
-        <div
-          role="alert"
-          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 max-w-full sm:max-w-md animate-in fade-in slide-in-from-bottom-2 duration-200"
-        >
-          <div className="flex items-start gap-3 px-4 py-3 rounded-xl border border-rose-500/80 bg-gunmetal-card/95 backdrop-blur-md shadow-2xl shadow-black/80 text-sm font-semibold text-slate-100 ring-1 ring-rose-500/40">
-            <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
-            <span className="min-w-0 flex-1 break-words">{actionError}</span>
-            <button
-              type="button"
-              onClick={() => setActionError(null)}
-              aria-label="Dismiss error"
-              className="min-h-[36px] min-w-[36px] -mr-1.5 -my-1.5 inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
+      <FloatingToast
+        toast={actionToast}
+        onDismiss={dismissActionToast}
+        onPause={pauseActionToastTimer}
+        onResume={resumeActionToastTimer}
+      />
 
       <OnboardingModal
         isOpen={routeModal.type === 'onboarding'}
