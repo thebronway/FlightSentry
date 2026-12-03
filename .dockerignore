@@ -1,12 +1,14 @@
 node_modules
 .next
+dist
 npm-debug.log
 .git
 .DS_Store
+.env
+.env.*
+!.env.example
 
-data/*
-!data/.gitkeep
-config/*
-!config/.gitkeep
+data
+config
 
 .prompt

@@ -1,4 +1,5 @@
-import cron from 'node-cron';
+import cron, { ScheduledTask } from 'node-cron';
+import { closeDb } from '../db';
 import { settingsDb } from '../db/settings';
 import { initDb } from '../db/init';
 import { processNextFlight, expireOldFlights } from './scheduler';
@@ -8,57 +9,104 @@ import { sendEmailQueueAlert } from './notifications';
 import { emailQueueDb } from '../db/emailQueue';
 import { searchTelemetryDb } from '../db/searchTelemetry';
 
+const SHUTDOWN_GRACE_MS = 15_000;
+
+let isShuttingDown = false;
+let activeSleepTimer: NodeJS.Timeout | null = null;
+let activeSleepResolve: (() => void) | null = null;
+let activeFlightJob: Promise<boolean> | null = null;
+let activeEmailScan: Promise<void> | null = null;
+
+const cronTasks: ScheduledTask[] = [];
+const intervals: NodeJS.Timeout[] = [];
+
+const interruptibleSleep = (ms: number): Promise<void> => {
+  if (isShuttingDown) return Promise.resolve();
+  return new Promise((resolve) => {
+    activeSleepResolve = resolve;
+    activeSleepTimer = setTimeout(() => {
+      activeSleepTimer = null;
+      activeSleepResolve = null;
+      resolve();
+    }, ms);
+  });
+};
+
+const wakeSleep = (): void => {
+  if (activeSleepTimer) {
+    clearTimeout(activeSleepTimer);
+    activeSleepTimer = null;
+  }
+  if (activeSleepResolve) {
+    const resolve = activeSleepResolve;
+    activeSleepResolve = null;
+    resolve();
+  }
+};
+
 // 1. Ensure DB exists before background worker starts querying it
 initDb();
-console.log("FlightSentry Background Worker initialized.");
+console.log('FlightSentry Background Worker initialized.');
 void syncGitHubMetadata({ force: false });
 
 // 2. Main Queue Loop (Strict Single Queue)
 const startWorkerLoop = async () => {
-  while (true) {
+  while (!isShuttingDown) {
     try {
-      const processedJob = await processNextFlight();
-      
+      activeFlightJob = processNextFlight();
+      const processedJob = await activeFlightJob;
+      activeFlightJob = null;
+
+      if (isShuttingDown) break;
+
       if (processedJob) {
         // Delay Between Flights: Wait a random 1.5 to 3 minutes
         const delayMs = Math.floor(Math.random() * (180000 - 90000 + 1) + 90000);
         console.log(`Job complete. Sleeping for ${Math.round(delayMs / 1000)} seconds...`);
-        await new Promise(res => setTimeout(res, delayMs));
+        await interruptibleSleep(delayMs);
       } else {
         // If no jobs are due or circuit breaker active, poll gently every 60 seconds
-        await new Promise(res => setTimeout(res, 60000));
+        await interruptibleSleep(60000);
       }
     } catch (error) {
-      console.error("Worker loop encountered an error:", error);
-      await new Promise(res => setTimeout(res, 60000)); // Fallback sleep on crash
+      activeFlightJob = null;
+      if (isShuttingDown) break;
+      console.error('Worker loop encountered an error:', error);
+      await interruptibleSleep(60000); // Fallback sleep on crash
     }
   }
 };
 
-startWorkerLoop();
+void startWorkerLoop();
 
 // 3. Expiration Cleanup Schedule (Runs daily at midnight UTC)
-cron.schedule('0 0 * * *', () => {
-  try {
-    console.log("🧹 Running daily flight expiration sweep.");
-    const settings = settingsDb.get();
-    expireOldFlights(settings.timezone);
-  } catch (error) {
-    console.error("Worker error during expiration sweep:", error);
-  }
-});
+cronTasks.push(
+  cron.schedule('0 0 * * *', () => {
+    if (isShuttingDown) return;
+    try {
+      console.log('🧹 Running daily flight expiration sweep.');
+      const settings = settingsDb.get();
+      expireOldFlights(settings.timezone);
+    } catch (error) {
+      console.error('Worker error during expiration sweep:', error);
+    }
+  })
+);
 
 // 4. GitHub Release & Announcement Sync Check (Evaluated hourly; fetches at most once every 24h)
-cron.schedule('15 * * * *', () => {
-  void syncGitHubMetadata({ force: false });
-});
+cronTasks.push(
+  cron.schedule('15 * * * *', () => {
+    if (isShuttingDown) return;
+    void syncGitHubMetadata({ force: false });
+  })
+);
 
 // 5. Multi-Account IMAP Email Scanner Polling Loop
 let lastEmailScanAtMs = 0;
 let isEmailScanRunning = false;
 
-const runScheduledEmailScan = async () => {
-  if (isEmailScanRunning) return;
+const runScheduledEmailScan = async (): Promise<void> => {
+  if (isShuttingDown || isEmailScanRunning) return;
   try {
     const settings = settingsDb.get();
     if (settings.emailScannerEnabled !== 1) return;
@@ -88,25 +136,79 @@ const runScheduledEmailScan = async () => {
   }
 };
 
-void runScheduledEmailScan();
-setInterval(() => {
-  void runScheduledEmailScan();
-}, 60 * 1000);
+const triggerEmailScan = () => {
+  if (isShuttingDown || isEmailScanRunning) return;
+  const p = runScheduledEmailScan().finally(() => {
+    if (activeEmailScan === p) activeEmailScan = null;
+  });
+  activeEmailScan = p;
+};
+
+triggerEmailScan();
+intervals.push(
+  setInterval(() => {
+    triggerEmailScan();
+  }, 60 * 1000)
+);
 
 // 6. Prune aged Message-ID deduplication entries daily
-cron.schedule('30 0 * * *', () => {
-  try {
-    emailQueueDb.pruneOldSeenMessages(90);
-  } catch (error) {
-    console.error('[EmailScanner] Error pruning old seen messages:', error);
-  }
-});
+cronTasks.push(
+  cron.schedule('30 0 * * *', () => {
+    if (isShuttingDown) return;
+    try {
+      emailQueueDb.pruneOldSeenMessages(90);
+    } catch (error) {
+      console.error('[EmailScanner] Error pruning old seen messages:', error);
+    }
+  })
+);
 
 // 7. Prune stale search telemetry entries every 5 minutes
-setInterval(() => {
-  try {
-    searchTelemetryDb.pruneStale();
-  } catch (error) {
-    console.error('[SearchTelemetry] Error pruning stale entries:', error);
+intervals.push(
+  setInterval(() => {
+    if (isShuttingDown) return;
+    try {
+      searchTelemetryDb.pruneStale();
+    } catch (error) {
+      console.error('[SearchTelemetry] Error pruning stale entries:', error);
+    }
+  }, 5 * 60 * 1000)
+);
+
+// 8. Graceful Shutdown Handler
+const gracefulShutdown = async (signal: string) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`[Worker] Received ${signal}. Initiating graceful shutdown...`);
+
+  for (const task of cronTasks) {
+    task.stop();
   }
-}, 5 * 60 * 1000);
+  for (const timer of intervals) {
+    clearInterval(timer);
+  }
+  wakeSleep();
+
+  const inFlight: Promise<unknown>[] = [];
+  if (activeFlightJob) inFlight.push(activeFlightJob);
+  if (activeEmailScan) inFlight.push(activeEmailScan);
+
+  if (inFlight.length > 0) {
+    console.log(`[Worker] Waiting for ${inFlight.length} active job(s) to finish...`);
+    await Promise.race([
+      Promise.allSettled(inFlight),
+      new Promise((resolve) => setTimeout(resolve, SHUTDOWN_GRACE_MS)),
+    ]);
+  }
+
+  closeDb();
+  console.log('[Worker] SQLite checkpointed and closed. Exiting cleanly.');
+  process.exit(0);
+};
+
+process.once('SIGTERM', () => {
+  void gracefulShutdown('SIGTERM');
+});
+process.once('SIGINT', () => {
+  void gracefulShutdown('SIGINT');
+});

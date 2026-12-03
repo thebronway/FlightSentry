@@ -27,6 +27,24 @@ function getDb(): InstanceType<typeof Database> {
   return dbInstance;
 }
 
+export function closeDb(): void {
+  if (!dbInstance) return;
+  const instance = dbInstance;
+  dbInstance = null;
+  try {
+    if (instance.open) {
+      try {
+        instance.pragma('wal_checkpoint(TRUNCATE)');
+      } catch (err) {
+        console.warn('[DB] WAL checkpoint during shutdown skipped:', err);
+      }
+      instance.close();
+    }
+  } catch (err) {
+    console.error('[DB] Error closing SQLite connection:', err);
+  }
+}
+
 // Proxy all database operations lazily so importing `db` doesn't lock the database during Next.js build time
 const db = new Proxy({} as InstanceType<typeof Database>, {
   get(_target, prop: string | symbol) {

@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-02*  
-*Current Version: v1.0.15*
+*Current Version: v1.0.16*
 
 ## Changelog
+
+### Release v1.0.16
+- Bundled `src/services/background.ts` into `dist/worker.cjs` via `esbuild` (`npm run build:worker`) to remove runtime reliance on `tsx` and `devDependencies`, and consolidated web and worker processes into a single container supervised by `docker-entrypoint.sh` with automatic worker restart.
+- Added `SIGTERM`/`SIGINT` graceful shutdown handling across `docker-entrypoint.sh`, `src/services/background.ts`, and `src/instrumentation.ts` to stop cron/interval timers, wait for active jobs, run `PRAGMA wal_checkpoint(TRUNCATE)`, and close SQLite via `closeDb()`.
+- Added unauthenticated `GET /api/health` (SQLite read check returning `{ status, version }`) wired to a `Dockerfile` `HEALTHCHECK`, and refactored `Dockerfile` into a multi-stage `node:20-alpine` build (`deps` → `builder` → `runner`) running as non-root `node` via `su-exec`.
+- Baked `NODE_ENV=production`, `PORT=4000`, and `HOSTNAME=0.0.0.0` into `Dockerfile`, simplified `docker-compose.yml` to a single `flightsentry` service, cleaned up `.dockerignore`, and documented all optional environment overrides in `.env.example`.
 
 ### Release v1.0.15
 - Added an authenticated in-app Workflow Guide (`/guide`) covering watching routes/flights and multi-leg layovers, converting to Booked and rebooking credits, multi-source quota pooling, smart proximity scheduling, and IMAP/`.eml` email imports.

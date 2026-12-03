@@ -1,25 +1,40 @@
-FROM node:20-alpine
-
-# Install tzdata for IANA timezone resolution and build dependencies for better-sqlite3 native bindings
-RUN apk add --no-cache tzdata python3 make g++ sqlite-dev
-
+# Stage 1: Install dependencies and compile native bindings (better-sqlite3)
+FROM node:20-alpine AS deps
+RUN apk add --no-cache python3 make g++ sqlite-dev
 WORKDIR /app
-
-# Copy package definitions
-COPY package.json ./
-
-# Install dependencies
+COPY package.json package-lock.json* ./
 RUN npm install
 
-# Copy the rest of the application
+# Stage 2: Build Next.js standalone server and compiled background worker bundle
+FROM node:20-alpine AS builder
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-
-# Build the Next.js app
 RUN npm run build
 
-# Copy static files
-RUN cp -r public .next/standalone/public
-RUN cp -r .next/static .next/standalone/.next/static
+# Stage 3: Minimal non-root production runtime image
+FROM node:20-alpine AS runner
+RUN apk add --no-cache tzdata su-exec
+WORKDIR /app
 
-# Expose the Next.js port
+ENV NODE_ENV=production
+ENV PORT=4000
+ENV HOSTNAME=0.0.0.0
+ENV NEXT_TELEMETRY_DISABLED=1
+
+RUN mkdir -p /app/data && chown -R node:node /app/data
+
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder --chown=node:node /app/dist/worker.cjs ./dist/worker.cjs
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
+
 EXPOSE 4000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 4000) + '/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

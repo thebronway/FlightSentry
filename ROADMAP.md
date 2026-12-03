@@ -1,26 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-02*  
-*Current Version: v1.0.15*
+*Current Version: v1.0.16*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.16: Single-Container Production Packaging, Non-Root Hardening & Graceful Shutdown
-- **Single-Container Consolidation & Compiled Worker Entrypoint**
-  - *Problem:* `docker-compose.yml` currently requires running two separate containers (`flightsentry_web` and `flightsentry_worker`) sharing a volume, and `"worker": "tsx src/services/background.ts"` relies on `tsx` from `devDependencies` at runtime.
-  - *Proposed Solution:* Bundle/compile `src/services/background.ts` into a standalone production JS bundle during the Docker build stage (removing runtime dependence on `tsx` and `devDependencies`), and add a lightweight supervisor entrypoint script (`docker-entrypoint.sh`) baked into `Dockerfile` (`ENTRYPOINT` / `CMD`) that launches both Next.js standalone server (`HOSTNAME=0.0.0.0`, respecting dynamic `PORT`) and the background worker inside a single container—with automatic worker restart on unexpected exit—so `docker run`, Unraid, Portainer, and Compose work out of the box.
-- **Graceful Shutdown & SQLite WAL Integrity**
-  - *Problem:* Stopping or restarting the container abruptly terminates `background.ts` mid-iteration without stopping `node-cron` / `setInterval` timers, releasing active check/scan leases, or checkpointing SQLite's Write-Ahead Log (`-wal` / `-shm`).
-  - *Proposed Solution:* Trap `SIGTERM` and `SIGINT` in both the container entrypoint and `src/services/background.ts` (as well as Next.js shutdown hooks) to halt the worker loop after the current step, clear scheduled intervals/crons, run `PRAGMA wal_checkpoint(TRUNCATE)`, and close the `better-sqlite3` connection cleanly.
-- **Unauthenticated Healthcheck & Multi-Stage Non-Root Docker Image**
-  - *Problem:* The current single-stage `Dockerfile` ships `python3`, `make`, `g++`, `sqlite-dev`, full `node_modules` (`devDependencies`), and source files in the final image, runs processes as `root` (UID `0`), and has no container `HEALTHCHECK`.
-  - *Proposed Solution:* Add a lightweight unauthenticated `GET /api/health` endpoint (verifying SQLite read readiness and returning `{ status: "ok", version }` without leaking sensitive telemetry) wired to a `Dockerfile` `HEALTHCHECK`. Refactor `Dockerfile` into a multi-stage `node:20-alpine` build (`deps` → `builder` → minimal `runner` with `tzdata` and `su-exec`), bake `ENV NODE_ENV=production` and `ENV PORT=4000` directly into the runtime image, initialize `/app/data` ownership on startup, and drop privileges to the non-root `node` user.
-- **Environment Variable Hygiene & Single-Service `docker-compose.yml`**
-  - *Problem:* Having `NODE_ENV=production` inside `.env` interferes with local `npm run dev` workflows, `.dockerignore` copies placeholder `data/.gitkeep` behavior inconsistently if mounted, and `.env.example` does not yet document all production overrides.
-  - *Proposed Solution:* Move `NODE_ENV=production` strictly into `Dockerfile` (removing it from `.env` and `.env.example`), exclude `data/` and `config/` contents cleanly in `.dockerignore` while ensuring `dataDir.ts` / entrypoint creates `/app/data` with writable permissions on first boot, simplify `docker-compose.yml` to a clean single-service definition (`thebronway/flightsentry:latest`, port `4000:4000`, `./data:/app/data`), and document all optional overrides in `.env.example` (`TZ`, `PORT`, `DATA_DIR`, `DATABASE_PATH`, `TRUST_PROXY`, `API_RATE_LIMIT_PER_MIN`, `ENCRYPTION_SECRET`, `AUTH_SESSION_SECRET`, `AUTH_USERNAME`, `AUTH_PASSWORD`, and commented-out dev-only `ENABLE_API_TESTER`).
 
 ### Release v1.0.17: Multi-Architecture CI/CD & Core Regression Test Suite
 - **Automated Multi-Architecture Docker Hub Publishing (`linux/amd64` & `linux/arm64`)**
