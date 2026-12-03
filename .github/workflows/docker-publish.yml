@@ -93,7 +93,7 @@ jobs:
         if: always()
         run: |
           docker rm -f flightsentry-smoke || true
-          rm -rf /tmp/flightsentry-smoke-data /tmp/health.json
+          sudo rm -rf /tmp/flightsentry-smoke-data /tmp/health.json
 
   publish:
     name: Multi-Arch Build & Push (amd64 & arm64)
