@@ -1,0 +1,132 @@
+import { describe, it, expect } from 'vitest';
+import { flightSchema, settingsPatchSchema } from '@/utils/validation';
+
+describe('Zod validation schemas', () => {
+  describe('flightSchema', () => {
+    it('accepts a valid FlightNumber watch and rejects invalid carrier codes', () => {
+      const valid = flightSchema.safeParse({
+        searchMode: 'FlightNumber',
+        origin: 'DCA',
+        destination: 'LAX',
+        departureDate: '2026-12-20',
+        airline: 'DL',
+        flightNumber: '452',
+      });
+      expect(valid.success).toBe(true);
+
+      const invalidCarrier = flightSchema.safeParse({
+        searchMode: 'FlightNumber',
+        origin: 'DCA',
+        destination: 'LAX',
+        departureDate: '2026-12-20',
+        airline: 'XX',
+        flightNumber: '452',
+      });
+      expect(invalidCarrier.success).toBe(false);
+    });
+
+    it('blocks metro codes in FlightNumber mode unless monitorRouteAlternatives is 1', () => {
+      const blocked = flightSchema.safeParse({
+        searchMode: 'FlightNumber',
+        origin: 'WAS',
+        destination: 'LAX',
+        departureDate: '2026-12-20',
+        airline: 'UA',
+        flightNumber: '100',
+        monitorRouteAlternatives: 0,
+      });
+      expect(blocked.success).toBe(false);
+
+      const allowed = flightSchema.safeParse({
+        searchMode: 'FlightNumber',
+        origin: 'WAS',
+        destination: 'LAX',
+        departureDate: '2026-12-20',
+        airline: 'UA',
+        flightNumber: '100',
+        monitorRouteAlternatives: 1,
+      });
+      expect(allowed.success).toBe(true);
+    });
+
+    it('enforces starting baseline > 0 for watched Points/Manual flights', () => {
+      const missingBaseline = flightSchema.safeParse({
+        searchMode: 'FlightNumber',
+        origin: 'JFK',
+        destination: 'LAX',
+        departureDate: '2026-12-20',
+        airline: 'B6',
+        flightNumber: '123',
+        currency: 'PTS',
+        isManual: 1,
+      });
+      expect(missingBaseline.success).toBe(false);
+
+      const withBaseline = flightSchema.safeParse({
+        searchMode: 'FlightNumber',
+        origin: 'JFK',
+        destination: 'LAX',
+        departureDate: '2026-12-20',
+        airline: 'B6',
+        flightNumber: '123',
+        currency: 'PTS',
+        isManual: 1,
+        baselinePrice: 15000,
+      });
+      expect(withBaseline.success).toBe(true);
+    });
+
+    it('validates multi-leg connecting chain continuity', () => {
+      const validLegs = flightSchema.safeParse({
+        searchMode: 'FlightNumber',
+        departureDate: '2026-12-20',
+        legs: [
+          { airline: 'DL', flightNumber: '100', origin: 'DCA', destination: 'ATL' },
+          { airline: 'DL', flightNumber: '200', origin: 'ATL', destination: 'LAX' },
+        ],
+      });
+      expect(validLegs.success).toBe(true);
+
+      const brokenChain = flightSchema.safeParse({
+        searchMode: 'FlightNumber',
+        departureDate: '2026-12-20',
+        legs: [
+          { airline: 'DL', flightNumber: '100', origin: 'DCA', destination: 'ATL' },
+          { airline: 'DL', flightNumber: '200', origin: 'ORD', destination: 'LAX' },
+        ],
+      });
+      expect(brokenChain.success).toBe(false);
+    });
+  });
+
+  describe('settingsPatchSchema', () => {
+    it('rejects SSRF hosts and invalid webhook/scraper credentials', () => {
+      expect(
+        settingsPatchSchema.safeParse({ openfareScraperUrl: 'http://127.0.0.1:4001' }).success
+      ).toBe(false);
+      expect(
+        settingsPatchSchema.safeParse({ smtpHost: '169.254.169.254' }).success
+      ).toBe(false);
+      expect(
+        settingsPatchSchema.safeParse({ discordWebhookUrl: 'https://evil.com/api/webhooks/1/2' })
+          .success
+      ).toBe(false);
+      expect(
+        settingsPatchSchema.safeParse({ openfareScraperApiKey: 'invalid_key' }).success
+      ).toBe(false);
+    });
+
+    it('accepts valid self-hosted scraper and webhook settings', () => {
+      const result = settingsPatchSchema.safeParse({
+        openfareScraperUrl: 'http://openfarescraper:4001/',
+        openfareScraperApiKey: `ofs_${'a'.repeat(64)}`,
+        discordWebhookUrl: 'https://discord.com/api/webhooks/123/abc',
+        smtpHost: 'smtp.gmail.com',
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.openfareScraperUrl).toBe('http://openfarescraper:4001');
+      }
+    });
+  });
+});

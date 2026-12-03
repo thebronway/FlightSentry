@@ -1,0 +1,117 @@
+import { describe, it, expect } from 'vitest';
+import type { Flight, ParsedFlightEmailEvent } from '@/types';
+import { correlateEventWithTrackedFlights } from '@/services/emailScanner/eventCorrelator';
+
+const makeFlight = (overrides: Partial<Flight>): Flight =>
+  ({
+    id: 1,
+    searchMode: 'FlightNumber',
+    origin: 'DCA',
+    destination: 'LAX',
+    departureDate: '2026-12-20',
+    departureTime: '08:15',
+    arrivalTime: '11:05',
+    airline: 'DL',
+    flightNumber: '452',
+    pnr: 'K9XZ4B',
+    fareTier: 'Standard',
+    cabinClass: 'economy',
+    baselinePrice: 350,
+    purchasePrice: 350,
+    currentPrice: 350,
+    disableNotifications: 0,
+    nextCheckAt: null,
+    status: 'Booked',
+    isPaused: 0,
+    noRedeye: 0,
+    priceTrackingDirection: 'drop',
+    monitorRouteAlternatives: 0,
+    isManual: 0,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  } as Flight);
+
+describe('correlateEventWithTrackedFlights', () => {
+  it('reclassifies a new_booking matching an existing Booked flight as a rebook', () => {
+    const bookedFlight = makeFlight({ id: 7, status: 'Booked', purchasePrice: 350 });
+    const event: ParsedFlightEmailEvent = {
+      eventType: 'new_booking',
+      pnr: 'NEW99X',
+      airline: 'DL',
+      flightNumber: '452',
+      origin: 'DCA',
+      destination: 'LAX',
+      departureDate: '2026-12-20',
+      price: 280,
+      currency: 'USD',
+      confidence: 'high',
+      parserSource: 'schema_org',
+    };
+
+    const result = correlateEventWithTrackedFlights(event, [bookedFlight]);
+    expect(result).not.toBeNull();
+    expect(result?.event.eventType).toBe('rebook');
+    expect(result?.matchedFlightId).toBe(7);
+  });
+
+  it('matches a new_booking to a Watched route using metro co-location (WAS -> DCA)', () => {
+    const watchedRoute = makeFlight({
+      id: 12,
+      searchMode: 'Route',
+      status: 'Watching',
+      origin: 'WAS',
+      destination: 'LAX',
+      airline: 'ALL',
+      flightNumber: null,
+      pnr: null,
+      purchasePrice: null,
+    });
+
+    const event: ParsedFlightEmailEvent = {
+      eventType: 'new_booking',
+      pnr: 'AB12CD',
+      airline: 'UA',
+      flightNumber: '900',
+      origin: 'DCA',
+      destination: 'LAX',
+      departureDate: '2026-12-20',
+      confidence: 'high',
+      parserSource: 'heuristic',
+    };
+
+    const result = correlateEventWithTrackedFlights(event, [watchedRoute]);
+    expect(result?.event.eventType).toBe('new_booking');
+    expect(result?.matchedFlightId).toBe(12);
+  });
+
+  it('drops schedule_change events with no material change and keeps material time changes', () => {
+    const bookedFlight = makeFlight({
+      id: 5,
+      departureTime: '08:15',
+      arrivalTime: '11:05',
+    });
+
+    const noChange: ParsedFlightEmailEvent = {
+      eventType: 'schedule_change',
+      pnr: 'K9XZ4B',
+      airline: 'DL',
+      flightNumber: '452',
+      origin: 'DCA',
+      destination: 'LAX',
+      departureDate: '2026-12-20',
+      departureTime: '08:15',
+      arrivalTime: '11:05',
+      confidence: 'high',
+      parserSource: 'schema_org',
+    };
+    expect(correlateEventWithTrackedFlights(noChange, [bookedFlight])).toBeNull();
+
+    const materialChange: ParsedFlightEmailEvent = {
+      ...noChange,
+      departureTime: '09:30',
+    };
+    const matched = correlateEventWithTrackedFlights(materialChange, [bookedFlight]);
+    expect(matched?.matchedFlightId).toBe(5);
+  });
+});

@@ -46,9 +46,17 @@ export function isBlockedSsrfHost(rawHost: string): boolean {
     }
   }
 
-  // IPv4-mapped IPv6 addresses (e.g. ::ffff:127.0.0.1 or ::ffff:169.254.169.254)
+  // IPv4-mapped IPv6 addresses (dotted-quad ::ffff:127.0.0.1 or WHATWG hex ::ffff:7f00:1)
   if (host.startsWith('::ffff:')) {
-    return isBlockedSsrfHost(host.slice(7));
+    const mapped = host.slice(7);
+    const hexPairMatch = mapped.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+    if (hexPairMatch) {
+      const hi = parseInt(hexPairMatch[1], 16);
+      const lo = parseInt(hexPairMatch[2], 16);
+      const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+      return isBlockedSsrfHost(ipv4);
+    }
+    return isBlockedSsrfHost(mapped);
   }
 
   // IPv6 link-local (fe80::/10)

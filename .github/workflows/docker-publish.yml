@@ -1,0 +1,142 @@
+name: Build & Publish Multi-Arch Docker Image
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      push:
+        description: 'Push multi-arch image to Docker Hub'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: thebronway/flightsentry
+
+jobs:
+  test:
+    name: Unit Tests, OpenAPI Sync & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run unit & regression test suite
+        run: npm test
+
+      - name: Verify docs/openapi.json is in sync
+        run: |
+          npm run openapi:export
+          git diff --exit-code docs/openapi.json
+
+      - name: Build Next.js standalone & background worker
+        run: npm run build
+
+  smoke-test:
+    name: Docker Container Health Smoke Test
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build local linux/amd64 image for smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: flightsentry:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Boot container and verify GET /api/health
+        run: |
+          mkdir -p /tmp/flightsentry-smoke-data
+          docker run -d \
+            --name flightsentry-smoke \
+            -p 4000:4000 \
+            -v /tmp/flightsentry-smoke-data:/app/data \
+            -e TZ=UTC \
+            flightsentry:smoke
+
+          for i in $(seq 1 30); do
+            STATUS=$(curl -s -o /tmp/health.json -w "%{http_code}" http://127.0.0.1:4000/api/health || true)
+            if [ "$STATUS" = "200" ]; then
+              echo "Health check passed (HTTP 200): $(cat /tmp/health.json)"
+              grep -q '"status":"ok"' /tmp/health.json
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "Health check failed after 30s (last HTTP status: ${STATUS:-none})"
+          docker logs flightsentry-smoke
+          exit 1
+
+      - name: Tear down smoke-test container
+        if: always()
+        run: |
+          docker rm -f flightsentry-smoke || true
+          rm -rf /tmp/flightsentry-smoke-data /tmp/health.json
+
+  publish:
+    name: Multi-Arch Build & Push (amd64 & arm64)
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.push == true
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract Docker metadata (tags & labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') || inputs.push == true }}
+
+      - name: Build and push multi-architecture Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.push == true }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

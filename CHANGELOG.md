@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-02*  
-*Current Version: v1.0.16*
+*Current Version: v1.0.17*
 
 ## Changelog
+
+### Release v1.0.17
+- Added `.github/workflows/docker-publish.yml` to run unit tests, verify `docs/openapi.json` sync, smoke-test `GET /api/health` in a booted container, and publish multi-architecture (`linux/amd64` and `linux/arm64`) images to `thebronway/flightsentry` on `v*.*.*` tags and manual dispatch.
+- Added a `vitest` unit and regression test suite (`npm test`) covering SSRF host validation, AES-256-GCM encryption and secret masking, Google Flights `tfs`/`tfu` URL encoding, Zod schemas, `evaluatePrice` thresholds, `calculateNextCheck` timezone/DST scheduling, `calculateNextResetDate` month-end clamping, `itineraryMatcher`, and 3-tier Email Scanner parsers and event correlation.
+- Fixed an SSRF bypass in `src/utils/ssrfValidation.ts` by decoding WHATWG hex-pair IPv4-mapped IPv6 addresses (`::ffff:7f00:1`) before loopback and metadata checks.
+- Wired `npm run openapi:export && git add docs/openapi.json` into the `package.json` `"version"` script so `docs/openapi.json` stays synchronized ahead of version tags, and excluded `tests` and `vitest.config.ts` from `.dockerignore`.
 
 ### Release v1.0.16
 - Bundled `src/services/background.ts` into `dist/worker.cjs` via `esbuild` (`npm run build:worker`) to remove runtime reliance on `tsx` and `devDependencies`, and consolidated web and worker processes into a single container supervised by `docker-entrypoint.sh` with automatic worker restart.

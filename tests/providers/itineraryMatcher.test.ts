@@ -1,0 +1,169 @@
+import { describe, it, expect } from 'vitest';
+import type { Flight, RouteItinerary } from '@/types';
+import { matchAndFilterItineraries } from '@/services/providers/itineraryMatcher';
+
+const baseRouteFlight = {
+  id: 10,
+  searchMode: 'Route',
+  origin: 'DCA',
+  destination: 'LAX',
+  departureDate: '2026-12-20',
+  airline: 'ALL',
+  flightNumber: null,
+  legs: null,
+  includedAirlines: null,
+  excludedAirlines: null,
+  fareTier: 'Standard',
+  cabinClass: 'economy',
+  baselinePrice: 300,
+  currentPrice: 300,
+  disableNotifications: 0,
+  nextCheckAt: null,
+  status: 'Watching',
+  isPaused: 0,
+  noRedeye: 0,
+  priceTrackingDirection: 'drop',
+  monitorRouteAlternatives: 0,
+  isManual: 0,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+} as Flight;
+
+const sampleItineraries: RouteItinerary[] = [
+  {
+    airline: 'NK',
+    flightNumber: '901',
+    origin: 'DCA',
+    destination: 'LAX',
+    price: 180,
+    departureTime: '2026-12-20 22:30',
+    arrivalTime: '2026-12-21 04:10',
+    durationMinutes: 340,
+    stops: 1,
+    isNonstop: false,
+    layoverAirports: ['ORD'],
+    maxLayoverMinutes: 180,
+  },
+  {
+    airline: 'DL',
+    flightNumber: '452',
+    origin: 'DCA',
+    destination: 'LAX',
+    price: 295,
+    departureTime: '2026-12-20 08:15',
+    arrivalTime: '2026-12-20 11:05',
+    durationMinutes: 350,
+    stops: 0,
+    isNonstop: true,
+  },
+  {
+    airline: 'UA',
+    flightNumber: '120',
+    origin: 'DCA',
+    destination: 'LAX',
+    price: 260,
+    departureTime: '2026-12-20 09:00',
+    arrivalTime: '2026-12-20 15:30',
+    durationMinutes: 570,
+    stops: 1,
+    isNonstop: false,
+    layoverAirports: ['DEN'],
+    maxLayoverMinutes: 110,
+    legs: [
+      {
+        airline: 'UA',
+        flightNumber: '120',
+        origin: 'DCA',
+        destination: 'DEN',
+        departureTime: '2026-12-20 09:00',
+        arrivalTime: '2026-12-20 11:00',
+        durationMinutes: 240,
+      },
+      {
+        airline: 'UA',
+        flightNumber: '440',
+        origin: 'DEN',
+        destination: 'LAX',
+        departureTime: '2026-12-20 12:50',
+        arrivalTime: '2026-12-20 15:30',
+        durationMinutes: 160,
+      },
+    ],
+  },
+];
+
+describe('matchAndFilterItineraries', () => {
+  it('filters route itineraries by excluded airlines, redeye, and maxStops while preserving stop metadata', () => {
+    const flight: Flight = {
+      ...baseRouteFlight,
+      excludedAirlines: 'NK',
+      noRedeye: 1,
+      maxStops: 0,
+    };
+
+    const result = matchAndFilterItineraries(flight, sampleItineraries, {
+      providerLabel: 'TestProvider',
+    });
+
+    expect(result.status).toBe('Success');
+    expect(result.price).toBe(295);
+    expect(result.leadingAirline).toBe('DL');
+    expect(result.leadingFlightNumber).toBe('452');
+    // When maxStops === 0, eligible metadata retains connecting flights for stop-comparison view
+    expect(result.itineraries?.some((it) => it.airline === 'UA')).toBe(true);
+  });
+
+  it('expands alliance keys in includedAirlines', () => {
+    const flight: Flight = {
+      ...baseRouteFlight,
+      includedAirlines: 'STAR_ALLIANCE',
+    };
+
+    const result = matchAndFilterItineraries(flight, sampleItineraries, {
+      providerLabel: 'TestProvider',
+    });
+
+    expect(result.status).toBe('Success');
+    expect(result.leadingAirline).toBe('UA');
+    expect(result.price).toBe(260);
+  });
+
+  it('matches exact multi-leg connecting itineraries in FlightNumber mode', () => {
+    const multiLegFlight: Flight = {
+      ...baseRouteFlight,
+      searchMode: 'FlightNumber',
+      airline: 'UA',
+      flightNumber: '120',
+      legs: JSON.stringify([
+        { airline: 'UA', flightNumber: '120', origin: 'DCA', destination: 'DEN' },
+        { airline: 'UA', flightNumber: '440', origin: 'DEN', destination: 'LAX' },
+      ]),
+    };
+
+    const result = matchAndFilterItineraries(multiLegFlight, sampleItineraries, {
+      providerLabel: 'TestProvider',
+    });
+
+    expect(result.status).toBe('Success');
+    expect(result.price).toBe(260);
+    expect(result.matchedDepartureTime).toBe('09:00');
+    expect(result.matchedArrivalTime).toBe('15:30');
+    expect(result.matchedArrivalDayOffset).toBe(0);
+  });
+
+  it('returns SoldOut when tracked flight number is absent', () => {
+    const missingFlight: Flight = {
+      ...baseRouteFlight,
+      searchMode: 'FlightNumber',
+      airline: 'AA',
+      flightNumber: '9999',
+    };
+
+    const result = matchAndFilterItineraries(missingFlight, sampleItineraries, {
+      providerLabel: 'TestProvider',
+    });
+
+    expect(result.status).toBe('SoldOut');
+    expect(result.price).toBeNull();
+  });
+});

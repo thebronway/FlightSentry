@@ -1,0 +1,79 @@
+import { describe, it, expect } from 'vitest';
+import { buildGoogleFlightsUrl } from '@/utils/googleFlightsUrl';
+
+describe('buildGoogleFlightsUrl', () => {
+  it('encodes Standard Economy with exclude-basic tfu token and currency', () => {
+    const rawUrl = buildGoogleFlightsUrl({
+      origin: 'JFK',
+      destination: 'LAX',
+      departureDate: '2026-12-20',
+      cabinClass: 'economy',
+      fareTier: 'Standard',
+      currency: 'USD',
+    });
+
+    const parsed = new URL(rawUrl);
+    expect(parsed.origin + parsed.pathname).toBe('https://www.google.com/travel/flights/search');
+    expect(parsed.searchParams.get('tfs')).toBeTruthy();
+    expect(parsed.searchParams.get('tfu')).toBe('EgYIABAAGAA');
+    expect(parsed.searchParams.get('curr')).toBe('USD');
+    expect(parsed.searchParams.get('hl')).toBe('en');
+
+    const decoded = Buffer.from(parsed.searchParams.get('tfs')!, 'base64url').toString('utf8');
+    expect(decoded).toContain('2026-12-20');
+    expect(decoded).toContain('JFK');
+    expect(decoded).toContain('LAX');
+  });
+
+  it('omits tfu token for Basic Economy and non-economy cabins', () => {
+    const basicUrl = new URL(
+      buildGoogleFlightsUrl({
+        origin: 'DCA',
+        destination: 'ORD',
+        departureDate: '2026-11-15',
+        cabinClass: 'economy',
+        fareTier: 'Basic Economy',
+      })
+    );
+    expect(basicUrl.searchParams.get('tfu')).toBeNull();
+
+    const bizUrl = new URL(
+      buildGoogleFlightsUrl({
+        origin: 'DCA',
+        destination: 'ORD',
+        departureDate: '2026-11-15',
+        cabinClass: 'business',
+        fareTier: 'Standard',
+      })
+    );
+    expect(bizUrl.searchParams.get('tfu')).toBeNull();
+  });
+
+  it('expands metro codes and falls back to fiat currency for points', () => {
+    const url = new URL(
+      buildGoogleFlightsUrl(
+        {
+          origin: 'WAS',
+          destination: 'DFW, DAL',
+          departureDate: '2026-12-01',
+          currency: 'AAdvantage miles',
+        },
+        { fallbackCurrency: 'EUR' }
+      )
+    );
+
+    expect(url.searchParams.get('curr')).toBe('EUR');
+    const decoded = Buffer.from(url.searchParams.get('tfs')!, 'base64url').toString('utf8');
+    expect(decoded).toContain('DCA');
+    expect(decoded).toContain('IAD');
+    expect(decoded).toContain('BWI');
+    expect(decoded).toContain('DFW');
+    expect(decoded).toContain('DAL');
+  });
+
+  it('returns base Google Flights URL when required fields are missing', () => {
+    expect(
+      buildGoogleFlightsUrl({ origin: '', destination: 'LAX', departureDate: '2026-12-20' })
+    ).toBe('https://www.google.com/travel/flights');
+  });
+});
