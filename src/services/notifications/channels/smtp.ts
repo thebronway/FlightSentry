@@ -1,3 +1,4 @@
+import net from 'net';
 import nodemailer from 'nodemailer';
 import { Settings } from '@/types';
 import { assertSafeResolvedHost } from '@/services/ssrfDnsGuard';
@@ -13,12 +14,15 @@ export const sendSmtpEmail = async (
       return { success: false, error: 'Incomplete SMTP configuration (Host, Port, From, and To are required)' };
     }
 
-    await assertSafeResolvedHost(settings.smtpHost);
+    const originalHost = settings.smtpHost.trim();
+    const resolvedRecords = await assertSafeResolvedHost(originalHost);
+    const pinnedHost = resolvedRecords[0].address;
 
     const transporter = nodemailer.createTransport({
-      host: settings.smtpHost,
+      host: pinnedHost,
       port: settings.smtpPort,
       secure: settings.smtpPort === 465,
+      tls: net.isIP(originalHost) === 0 ? { servername: originalHost } : undefined,
       connectionTimeout: 10_000,
       greetingTimeout: 10_000,
       socketTimeout: 15_000,

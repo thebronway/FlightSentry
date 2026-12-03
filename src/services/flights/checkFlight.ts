@@ -15,7 +15,7 @@ export interface CheckFlightResult {
   price: number | null;
   previousPrice: number;
   providerUsed: string | null;
-  nextCheckAt: string;
+  nextCheckAt: string | null;
   flight: Flight;
 }
 
@@ -92,7 +92,7 @@ export async function runLiveFlightCheck(
       price: result.status === 'Success' ? result.price : null,
       previousPrice,
       providerUsed: result.sourceUsed || null,
-      nextCheckAt: finalized.nextCheckAt!,
+      nextCheckAt: finalized.nextCheckAt,
       flight: flightDb.getById(flight.id)!,
     };
   } finally {

@@ -4,6 +4,7 @@ import { releaseSyncDb } from '../db/releaseSync';
 import { AnnouncementItem, ReleaseSyncState, UpdateBannerStatus } from '../types';
 import { announcementsFileSchema } from '../utils/validation';
 import { extractLatestChangelogVersion, isNewerVersion, isVersionAtOrBelow } from '../utils/semver';
+import { hasEncryptionKeyMismatch } from './crypto';
 
 const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/thebronway/FlightSentry/main';
 const CHANGELOG_URL = `${GITHUB_RAW_BASE}/CHANGELOG.md`;
@@ -218,5 +219,6 @@ export async function getUpdateBannerStatus(options?: {
     lastCheckedAt: state.lastCheckedAt ?? null,
     lastSyncStatus: state.lastSyncStatus,
     announcements,
+    encryptionKeyMismatch: hasEncryptionKeyMismatch(),
   };
 }

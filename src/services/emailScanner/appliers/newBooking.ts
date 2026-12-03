@@ -128,6 +128,7 @@ export function applyNewBookingEvent(
         isManual: effectiveIsManual ? 1 : 0,
         disableNotifications: effectiveIsManual === 1 ? 1 : watchedTarget.disableNotifications,
         status: 'Booked',
+        wasBooked: 1,
         isPaused: effectiveIsManual === 1 || watchedTarget.isPaused === 1 ? 1 : 0,
         monitorRouteAlternatives:
           effectiveIsManual === 1 || watchedTarget.isPaused === 1

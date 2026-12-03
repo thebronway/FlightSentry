@@ -96,6 +96,7 @@ export function convertFlightToBooked(id: number, input: ConvertFlightInput): Fl
   db.transaction(() => {
     flightDb.update(id, {
       status: 'Booked',
+      wasBooked: 1,
       isPaused: nextIsPaused,
       isManual: effectiveIsManual ? 1 : 0,
       disableNotifications: effectiveIsManual === 1 ? 1 : existing.disableNotifications,

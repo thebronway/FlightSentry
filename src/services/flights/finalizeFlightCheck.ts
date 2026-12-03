@@ -63,7 +63,21 @@ export async function finalizeFlightCheck(
     });
   }
 
-  const nextCheckAt = calculateNextCheck(flight, settings);
+  const freshFlight = flightDb.getById(flight.id);
+  if (!freshFlight) {
+    return {
+      rateLimitedCircuitBreaker: false,
+      nextCheckAt: null,
+    };
+  }
+
+  const nextCheckAt =
+    freshFlight.isPaused === 1 ||
+    freshFlight.isManual === 1 ||
+    freshFlight.status === 'Past'
+      ? null
+      : calculateNextCheck(freshFlight, settings);
+
   flightDb.updateNextCheckAt(flight.id, nextCheckAt);
 
   return {

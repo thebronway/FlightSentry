@@ -1208,14 +1208,14 @@ var require_package = __commonJS({
 var require_fetch = __commonJS({
   "node_modules/nodemailer/lib/fetch/index.js"(exports2, module2) {
     "use strict";
-    var http = require("http");
-    var https = require("https");
+    var http2 = require("http");
+    var https2 = require("https");
     var urllib = require("url");
     var zlib = require("zlib");
     var PassThrough = require("stream").PassThrough;
     var Cookies = require_cookies();
     var packageData = require_package();
-    var net2 = require("net");
+    var net4 = require("net");
     var MAX_REDIRECTS = 5;
     module2.exports = function(url, options) {
       return nmfetch(url, options);
@@ -1239,7 +1239,7 @@ var require_fetch = __commonJS({
       let finished = false;
       let cookies;
       let body;
-      let handler = parsed.protocol === "https:" ? https : http;
+      let handler = parsed.protocol === "https:" ? https2 : http2;
       let headers = {
         "accept-encoding": "gzip,deflate",
         "user-agent": "nodemailer/" + packageData.version
@@ -1316,7 +1316,7 @@ var require_fetch = __commonJS({
           reqOptions[key] = options.tls[key];
         });
       }
-      if (parsed.protocol === "https:" && parsed.hostname && parsed.hostname !== reqOptions.host && !net2.isIP(parsed.hostname) && !reqOptions.servername) {
+      if (parsed.protocol === "https:" && parsed.hostname && parsed.hostname !== reqOptions.host && !net4.isIP(parsed.hostname) && !reqOptions.servername) {
         reqOptions.servername = parsed.hostname;
       }
       try {
@@ -1452,7 +1452,7 @@ var require_shared = __commonJS({
     var fs3 = require("fs");
     var nmfetch = require_fetch();
     var dns2 = require("dns");
-    var net2 = require("net");
+    var net4 = require("net");
     var os = require("os");
     var DNS_TTL = 5 * 60 * 1e3;
     var networkInterfaces;
@@ -1514,7 +1514,7 @@ var require_shared = __commonJS({
       if (!options.host && options.servername) {
         options.host = options.servername;
       }
-      if (!options.host || net2.isIP(options.host)) {
+      if (!options.host || net4.isIP(options.host)) {
         let value = {
           addresses: [options.host],
           servername: options.servername || false
@@ -7354,7 +7354,7 @@ var require_dkim = __commonJS({
 var require_http_proxy_client = __commonJS({
   "node_modules/nodemailer/lib/smtp-connection/http-proxy-client.js"(exports2, module2) {
     "use strict";
-    var net2 = require("net");
+    var net4 = require("net");
     var tls = require("tls");
     var urllib = require("url");
     function httpProxyClient(proxyUrl, destinationPort, destinationHost, callback) {
@@ -7370,7 +7370,7 @@ var require_http_proxy_client = __commonJS({
         options.rejectUnauthorized = false;
         connect = tls.connect.bind(tls);
       } else {
-        connect = net2.connect.bind(net2);
+        connect = net4.connect.bind(net4);
       }
       let finished = false;
       let tempSocketErr = (err) => {
@@ -7724,7 +7724,7 @@ var require_mailer = __commonJS({
     var urllib = require("url");
     var packageData = require_package();
     var MailMessage = require_mail_message();
-    var net2 = require("net");
+    var net4 = require("net");
     var dns2 = require("dns");
     var crypto13 = require("crypto");
     var Mail = class extends EventEmitter {
@@ -8026,7 +8026,7 @@ var require_mailer = __commonJS({
                   });
                 });
               };
-              if (net2.isIP(proxy.hostname)) {
+              if (net4.isIP(proxy.hostname)) {
                 return connect(proxy.hostname);
               }
               return dns2.resolve(proxy.hostname, (err, address) => {
@@ -8174,7 +8174,7 @@ var require_smtp_connection = __commonJS({
     "use strict";
     var packageInfo = require_package();
     var EventEmitter = require("events").EventEmitter;
-    var net2 = require("net");
+    var net4 = require("net");
     var tls = require("tls");
     var os = require("os");
     var crypto13 = require("crypto");
@@ -8195,7 +8195,7 @@ var require_smtp_connection = __commonJS({
         this.alreadySecured = !!this.options.secured;
         this.port = Number(this.options.port) || (this.secureConnection ? 465 : 587);
         this.host = this.options.host || "localhost";
-        this.servername = this.options.servername ? this.options.servername : !net2.isIP(this.host) ? this.host : false;
+        this.servername = this.options.servername ? this.options.servername : !net4.isIP(this.host) ? this.host : false;
         this.allowInternalNetworkInterfaces = this.options.allowInternalNetworkInterfaces || false;
         if (typeof this.options.secure === "undefined" && this.port === 465) {
           this.secureConnection = true;
@@ -8386,7 +8386,7 @@ var require_smtp_connection = __commonJS({
               }
             });
             try {
-              this._socket = net2.connect(opts, () => {
+              this._socket = net4.connect(opts, () => {
                 this._socket.setKeepAlive(true);
                 this._onConnect();
               });
@@ -40544,7 +40544,7 @@ var require_headers = __commonJS({
       /** @type {any} */
       libmime2.Libmime
     );
-    var Headers = class {
+    var Headers2 = class {
       /**
        * @param {string | Buffer | HeaderLine[] | false} [headers] Raw header source or already parsed lines.
        * @param {LibmimeOptions} [config] Optional libmime configuration.
@@ -40890,7 +40890,7 @@ var require_headers = __commonJS({
         return utf8.includes("\uFFFD") ? str : utf8;
       }
     };
-    module2.exports = Headers;
+    module2.exports = Headers2;
   }
 });
 
@@ -40898,7 +40898,7 @@ var require_headers = __commonJS({
 var require_mime_node2 = __commonJS({
   "node_modules/@zone-eu/mailsplit/lib/mime-node.js"(exports2, module2) {
     "use strict";
-    var Headers = require_headers();
+    var Headers2 = require_headers();
     var libmime2 = require_libmime();
     var libqp2 = require_libqp();
     var libbase642 = require_libbase64();
@@ -40971,7 +40971,7 @@ var require_mime_node2 = __commonJS({
         if (this.headers) {
           return;
         }
-        this.headers = new Headers(Buffer.concat(this._headersLines, this._headerlen), this.config);
+        this.headers = new Headers2(Buffer.concat(this._headersLines, this._headerlen), this.config);
         let headers = this.headers;
         this._parsedContentDisposition = this.libmime.parseHeaderValue(headers.getFirst("Content-Disposition"));
         let parsedContentDisposition = (
@@ -42152,7 +42152,7 @@ var require_mailsplit = __commonJS({
     var MessageJoiner = require_message_joiner();
     var NodeRewriter = require_node_rewriter();
     var NodeStreamer = require_node_streamer();
-    var Headers = require_headers();
+    var Headers2 = require_headers();
     var ChunkedPassthrough2 = require_chunked_passthrough();
     var MimeNode = require_mime_node2();
     module2.exports = {
@@ -42161,7 +42161,7 @@ var require_mailsplit = __commonJS({
       Rewriter: NodeRewriter,
       Streamer: NodeStreamer,
       ChunkedPassthrough: ChunkedPassthrough2,
-      Headers,
+      Headers: Headers2,
       MimeNode
     };
   }
@@ -47580,7 +47580,7 @@ var require_helpers2 = __commonJS({
     var constants_1 = require_constants2();
     var stream = require("stream");
     var ip_address_1 = require_ip_address();
-    var net2 = require("net");
+    var net4 = require("net");
     function validateSocksClientOptions(options, acceptedCommands = ["connect", "bind", "associate"]) {
       if (!constants_1.SocksCommand[options.command]) {
         throw new util_1.SocksClientError(constants_1.ERRORS.InvalidSocksCommand, options);
@@ -47663,10 +47663,10 @@ var require_helpers2 = __commonJS({
     }
     exports2.int32ToIpv4 = int32ToIpv4;
     function ipToBuffer(ip) {
-      if (net2.isIPv4(ip)) {
+      if (net4.isIPv4(ip)) {
         const address = new ip_address_1.Address4(ip);
         return Buffer.from(address.toArray());
-      } else if (net2.isIPv6(ip)) {
+      } else if (net4.isIPv6(ip)) {
         const address = new ip_address_1.Address6(ip);
         return Buffer.from(address.canonicalForm().split(":").map((segment) => segment.padStart(4, "0")).join(""), "hex");
       } else {
@@ -47759,7 +47759,7 @@ var require_socksclient = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SocksClientError = exports2.SocksClient = void 0;
     var events_1 = require("events");
-    var net2 = require("net");
+    var net4 = require("net");
     var smart_buffer_1 = require_smartbuffer();
     var constants_1 = require_constants2();
     var helpers_1 = require_helpers2();
@@ -47882,10 +47882,10 @@ var require_socksclient = __commonJS({
         const buff = new smart_buffer_1.SmartBuffer();
         buff.writeUInt16BE(0);
         buff.writeUInt8(options.frameNumber || 0);
-        if (net2.isIPv4(options.remoteHost.host)) {
+        if (net4.isIPv4(options.remoteHost.host)) {
           buff.writeUInt8(constants_1.Socks5HostType.IPv4);
           buff.writeUInt32BE((0, helpers_1.ipv4ToInt32)(options.remoteHost.host));
-        } else if (net2.isIPv6(options.remoteHost.host)) {
+        } else if (net4.isIPv6(options.remoteHost.host)) {
           buff.writeUInt8(constants_1.Socks5HostType.IPv6);
           buff.writeBuffer((0, helpers_1.ipToBuffer)(options.remoteHost.host));
         } else {
@@ -47948,7 +47948,7 @@ var require_socksclient = __commonJS({
         if (existingSocket) {
           this.socket = existingSocket;
         } else {
-          this.socket = new net2.Socket();
+          this.socket = new net4.Socket();
         }
         this.socket.once("close", this.onClose);
         this.socket.once("error", this.onError);
@@ -48079,7 +48079,7 @@ var require_socksclient = __commonJS({
         buff.writeUInt8(4);
         buff.writeUInt8(constants_1.SocksCommand[this.options.command]);
         buff.writeUInt16BE(this.options.destination.port);
-        if (net2.isIPv4(this.options.destination.host)) {
+        if (net4.isIPv4(this.options.destination.host)) {
           buff.writeBuffer((0, helpers_1.ipToBuffer)(this.options.destination.host));
           buff.writeStringNT(userId);
         } else {
@@ -48257,10 +48257,10 @@ var require_socksclient = __commonJS({
         buff.writeUInt8(5);
         buff.writeUInt8(constants_1.SocksCommand[this.options.command]);
         buff.writeUInt8(0);
-        if (net2.isIPv4(this.options.destination.host)) {
+        if (net4.isIPv4(this.options.destination.host)) {
           buff.writeUInt8(constants_1.Socks5HostType.IPv4);
           buff.writeBuffer((0, helpers_1.ipToBuffer)(this.options.destination.host));
-        } else if (net2.isIPv6(this.options.destination.host)) {
+        } else if (net4.isIPv6(this.options.destination.host)) {
           buff.writeUInt8(constants_1.Socks5HostType.IPv6);
           buff.writeBuffer((0, helpers_1.ipToBuffer)(this.options.destination.host));
         } else {
@@ -48518,7 +48518,7 @@ var require_proxy_connection = __commonJS({
     "use strict";
     var { SocksClient } = require_build();
     var dns2 = require("dns").promises;
-    var net2 = require("net");
+    var net4 = require("net");
     var tls = require("tls");
     var { ConnectionDeadline } = require_connection_deadline();
     var MAX_RESPONSE_HEADER_BYTES = 64 * 1024;
@@ -48526,7 +48526,7 @@ var require_proxy_connection = __commonJS({
     var unbracketAddress = (host) => typeof host === "string" && host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
     var formatAuthority = (host, port) => {
       let address = unbracketAddress(host);
-      return net2.isIPv6(address) ? `[${address}]:${port}` : `${address}:${port}`;
+      return net4.isIPv6(address) ? `[${address}]:${port}` : `${address}:${port}`;
     };
     var redactUrl = (proxyUrl) => {
       let redacted = new URL(proxyUrl.href);
@@ -48640,7 +48640,7 @@ var require_proxy_connection = __commonJS({
         timer = setTimeout(() => fail(deadline.error()), remaining);
         let connectOptions = { host: proxyHost, port: proxyPort };
         if (secureProxy) {
-          if (!net2.isIP(proxyHost)) {
+          if (!net4.isIP(proxyHost)) {
             connectOptions.servername = proxyHost;
           }
         }
@@ -48659,7 +48659,7 @@ var require_proxy_connection = __commonJS({
           );
           socket.on("data", onSocketData);
         }
-        socket = secureProxy ? tls.connect(connectOptions, onConnected) : net2.connect(connectOptions, onConnected);
+        socket = secureProxy ? tls.connect(connectOptions, onConnected) : net4.connect(connectOptions, onConnected);
         socket.once("error", fail);
         socket.once("close", onEarlyClose);
       }).then((established) => {
@@ -48694,10 +48694,10 @@ var require_proxy_connection = __commonJS({
       let destinationHost = unbracketAddress(host);
       try {
         if (proxyType === 4) {
-          if (net2.isIPv6(destinationHost)) {
+          if (net4.isIPv6(destinationHost)) {
             throw proxyError(`SOCKS4 and SOCKS4a cannot address IPv6 destinations (${destinationHost})`, "UnsupportedProxyAddress");
           }
-          if (protocol === "socks4" && !net2.isIP(destinationHost)) {
+          if (protocol === "socks4" && !net4.isIP(destinationHost)) {
             destinationHost = await resolveIPv4(destinationHost, deadline);
           }
         }
@@ -57756,13 +57756,13 @@ var require_imap_flow = __commonJS({
   "node_modules/imapflow/lib/imap-flow.js"(exports2, module2) {
     "use strict";
     var tls = require("tls");
-    var net2 = require("net");
+    var net4 = require("net");
     var crypto13 = require("crypto");
     var { EventEmitter } = require("events");
     var logger = require_logger();
     var libmime2 = require_libmime();
     var zlib = require("zlib");
-    var { Headers } = require_mailsplit();
+    var { Headers: Headers2 } = require_mailsplit();
     var { LimitedPassthrough, normalizeByteLimit } = require_limited_passthrough();
     var { ImapStream } = require_imap_stream();
     var { parser, compiler } = require_imap_handler();
@@ -58033,7 +58033,7 @@ var require_imap_flow = __commonJS({
         this.secureConnection = !!this.options.secure;
         this.port = Number(this.options.port) || (this.secureConnection ? 993 : 143);
         this.host = this.options.host || "localhost";
-        this.servername = this.options.servername ? this.options.servername : !net2.isIP(this.host) ? this.host : false;
+        this.servername = this.options.servername ? this.options.servername : !net4.isIP(this.host) ? this.host : false;
         if (typeof this.options.secure === "undefined" && this.port === 993) {
           this.secureConnection = true;
         }
@@ -59306,7 +59306,7 @@ var require_imap_flow = __commonJS({
         }
         this._connectCalled = true;
         let deadline = new ConnectionDeadline(this.options.connectionTimeout);
-        let connector = this.secureConnection ? tls : net2;
+        let connector = this.secureConnection ? tls : net4;
         let opts = Object.assign(
           {
             host: this.host,
@@ -60635,7 +60635,7 @@ var require_imap_flow = __commonJS({
         if (!part) {
           meta.contentType = "message/rfc822";
         } else if (mime) {
-          let headers = new Headers(mime);
+          let headers = new Headers2(mime);
           let contentType = libmime2.parseHeaderValue(headers.getFirst("Content-Type"));
           let transferEncoding = libmime2.parseHeaderValue(headers.getFirst("Content-Transfer-Encoding"));
           let disposition = libmime2.parseHeaderValue(headers.getFirst("Content-Disposition"));
@@ -60876,7 +60876,7 @@ var require_imap_flow = __commonJS({
             if (!data2[key].meta) {
               data2[key].meta = {};
             }
-            let headers = new Headers(content);
+            let headers = new Headers2(content);
             let contentType = libmime2.parseHeaderValue(headers.getFirst("Content-Type"));
             let transferEncoding = libmime2.parseHeaderValue(headers.getFirst("Content-Transfer-Encoding"));
             let disposition = libmime2.parseHeaderValue(headers.getFirst("Content-Disposition"));
@@ -66699,7 +66699,7 @@ var require_util3 = __commonJS({
     var { kDestroyed, kBodyUsed, kListeners, kBody } = require_symbols2();
     var { IncomingMessage } = require("node:http");
     var stream = require("node:stream");
-    var net2 = require("node:net");
+    var net4 = require("node:net");
     var { stringify: stringify4 } = require("node:querystring");
     var { EventEmitter: EE } = require("node:events");
     var timers = require_timers();
@@ -66848,7 +66848,7 @@ var require_util3 = __commonJS({
       }
       assert(typeof host === "string");
       const servername = getHostname(host);
-      if (net2.isIP(servername)) {
+      if (net4.isIP(servername)) {
         return "";
       }
       return servername;
@@ -68553,7 +68553,7 @@ var require_dispatcher_base = __commonJS({
 var require_connect = __commonJS({
   "node_modules/undici/lib/core/connect.js"(exports2, module2) {
     "use strict";
-    var net2 = require("node:net");
+    var net4 = require("node:net");
     var assert = require("node:assert");
     var util2 = require_util3();
     var { InvalidArgumentError } = require_errors();
@@ -68640,7 +68640,7 @@ var require_connect = __commonJS({
         } else {
           assert(!httpSocket, "httpSocket can only be sent on TLS update");
           port = port || 80;
-          socket = net2.connect({
+          socket = net4.connect({
             highWaterMark: 64 * 1024,
             // Same as nodejs fs streams.
             ...options,
@@ -74353,8 +74353,8 @@ var require_client = __commonJS({
   "node_modules/undici/lib/dispatcher/client.js"(exports2, module2) {
     "use strict";
     var assert = require("node:assert");
-    var net2 = require("node:net");
-    var http = require("node:http");
+    var net4 = require("node:net");
+    var http2 = require("node:http");
     var util2 = require_util3();
     var { ClientStats } = require_stats();
     var { channels } = require_diagnostics();
@@ -74412,7 +74412,7 @@ var require_client = __commonJS({
     var connectH1 = require_client_h1();
     var connectH2 = require_client_h2();
     var kClosedResolve = Symbol("kClosedResolve");
-    var getDefaultNodeMaxHeaderSize = http && http.maxHeaderSize && Number.isInteger(http.maxHeaderSize) && http.maxHeaderSize > 0 ? () => http.maxHeaderSize : () => {
+    var getDefaultNodeMaxHeaderSize = http2 && http2.maxHeaderSize && Number.isInteger(http2.maxHeaderSize) && http2.maxHeaderSize > 0 ? () => http2.maxHeaderSize : () => {
       throw new InvalidArgumentError("http module not available or http.maxHeaderSize invalid");
     };
     var noop = () => {
@@ -74509,7 +74509,7 @@ var require_client = __commonJS({
         if (maxRequestsPerClient != null && (!Number.isInteger(maxRequestsPerClient) || maxRequestsPerClient < 0)) {
           throw new InvalidArgumentError("maxRequestsPerClient must be a positive number");
         }
-        if (localAddress != null && (typeof localAddress !== "string" || net2.isIP(localAddress) === 0)) {
+        if (localAddress != null && (typeof localAddress !== "string" || net4.isIP(localAddress) === 0)) {
           throw new InvalidArgumentError("localAddress must be valid string IP address");
         }
         if (maxResponseSize != null && (!Number.isInteger(maxResponseSize) || maxResponseSize < -1)) {
@@ -74689,7 +74689,7 @@ var require_client = __commonJS({
         const idx = hostname.indexOf("]");
         assert(idx !== -1);
         const ip = hostname.substring(1, idx);
-        assert(net2.isIPv6(ip));
+        assert(net4.isIPv6(ip));
         hostname = ip;
       }
       client[kConnecting] = true;
@@ -75637,10 +75637,10 @@ var require_socks5_utils = __commonJS({
   "node_modules/undici/lib/core/socks5-utils.js"(exports2, module2) {
     "use strict";
     var { Buffer: Buffer5 } = require("node:buffer");
-    var net2 = require("node:net");
+    var net4 = require("node:net");
     var { InvalidArgumentError } = require_errors();
     function parseAddress(address) {
-      if (net2.isIPv4(address)) {
+      if (net4.isIPv4(address)) {
         const parts = address.split(".").map(Number);
         return {
           type: 1,
@@ -75648,7 +75648,7 @@ var require_socks5_utils = __commonJS({
           buffer: Buffer5.from(parts)
         };
       }
-      if (net2.isIPv6(address)) {
+      if (net4.isIPv6(address)) {
         return {
           type: 4,
           // IPv6
@@ -75671,7 +75671,7 @@ var require_socks5_utils = __commonJS({
       if (address.includes(".")) {
         const lastColonIndex = address.lastIndexOf(":");
         const ipv4Part = address.slice(lastColonIndex + 1);
-        if (net2.isIPv4(ipv4Part)) {
+        if (net4.isIPv4(ipv4Part)) {
           const octets = ipv4Part.split(".").map(Number);
           const high = (octets[0] << 8 | octets[1]).toString(16);
           const low = (octets[2] << 8 | octets[3]).toString(16);
@@ -85365,7 +85365,7 @@ var require_headers2 = __commonJS({
         }
       }
     };
-    var Headers = class _Headers {
+    var Headers2 = class _Headers {
       #guard;
       /**
        * @type {HeadersList}
@@ -85506,13 +85506,13 @@ var require_headers2 = __commonJS({
         target.#headersList = list2;
       }
     };
-    var { getHeadersGuard, setHeadersGuard, getHeadersList, setHeadersList } = Headers;
-    Reflect.deleteProperty(Headers, "getHeadersGuard");
-    Reflect.deleteProperty(Headers, "setHeadersGuard");
-    Reflect.deleteProperty(Headers, "getHeadersList");
-    Reflect.deleteProperty(Headers, "setHeadersList");
-    iteratorMixin("Headers", Headers, headersListSortAndCombine, 0, 1);
-    Object.defineProperties(Headers.prototype, {
+    var { getHeadersGuard, setHeadersGuard, getHeadersList, setHeadersList } = Headers2;
+    Reflect.deleteProperty(Headers2, "getHeadersGuard");
+    Reflect.deleteProperty(Headers2, "setHeadersGuard");
+    Reflect.deleteProperty(Headers2, "getHeadersList");
+    Reflect.deleteProperty(Headers2, "setHeadersList");
+    iteratorMixin("Headers", Headers2, headersListSortAndCombine, 0, 1);
+    Object.defineProperties(Headers2.prototype, {
       append: kEnumerableProperty,
       delete: kEnumerableProperty,
       get: kEnumerableProperty,
@@ -85530,7 +85530,7 @@ var require_headers2 = __commonJS({
     webidl.converters.HeadersInit = function(V2, prefix, argument) {
       if (webidl.util.Type(V2) === webidl.util.Types.OBJECT) {
         const iterator = Reflect.get(V2, Symbol.iterator);
-        if (!util2.types.isProxy(V2) && iterator === Headers.prototype.entries) {
+        if (!util2.types.isProxy(V2) && iterator === Headers2.prototype.entries) {
           try {
             return getHeadersList(V2).entriesList;
           } catch {
@@ -85551,7 +85551,7 @@ var require_headers2 = __commonJS({
       fill,
       // for test.
       compareHeaderName,
-      Headers,
+      Headers: Headers2,
       HeadersList,
       getHeadersGuard,
       setHeadersGuard,
@@ -85565,7 +85565,7 @@ var require_headers2 = __commonJS({
 var require_response = __commonJS({
   "node_modules/undici/lib/web/fetch/response.js"(exports2, module2) {
     "use strict";
-    var { Headers, HeadersList, fill, getHeadersGuard, setHeadersGuard, setHeadersList } = require_headers2();
+    var { Headers: Headers2, HeadersList, fill, getHeadersGuard, setHeadersGuard, setHeadersList } = require_headers2();
     var { extractBody, cloneBody, mixinBody, streamRegistry, bodyUnusable } = require_body();
     var util2 = require_util3();
     var nodeUtil = require("node:util");
@@ -85587,7 +85587,7 @@ var require_response = __commonJS({
     var assert = require("node:assert");
     var { isomorphicEncode, serializeJavascriptValueToJSONString } = require_infra();
     var textEncoder = new TextEncoder("utf-8");
-    var Response = class _Response {
+    var Response2 = class _Response {
       /** @type {Headers} */
       #headers;
       #state;
@@ -85641,7 +85641,7 @@ var require_response = __commonJS({
         }
         init = webidl.converters.ResponseInit(init);
         this.#state = makeResponse({});
-        this.#headers = new Headers(kConstruct);
+        this.#headers = new Headers2(kConstruct);
         setHeadersGuard(this.#headers, "response");
         setHeadersList(this.#headers, this.#state.headersList);
         let bodyWithType = null;
@@ -85759,13 +85759,13 @@ var require_response = __commonJS({
         response.#state = newState;
       }
     };
-    var { getResponseHeaders, setResponseHeaders, getResponseState, setResponseState } = Response;
-    Reflect.deleteProperty(Response, "getResponseHeaders");
-    Reflect.deleteProperty(Response, "setResponseHeaders");
-    Reflect.deleteProperty(Response, "getResponseState");
-    Reflect.deleteProperty(Response, "setResponseState");
-    mixinBody(Response, getResponseState);
-    Object.defineProperties(Response.prototype, {
+    var { getResponseHeaders, setResponseHeaders, getResponseState, setResponseState } = Response2;
+    Reflect.deleteProperty(Response2, "getResponseHeaders");
+    Reflect.deleteProperty(Response2, "setResponseHeaders");
+    Reflect.deleteProperty(Response2, "getResponseState");
+    Reflect.deleteProperty(Response2, "setResponseState");
+    mixinBody(Response2, getResponseState);
+    Object.defineProperties(Response2.prototype, {
       type: kEnumerableProperty,
       url: kEnumerableProperty,
       status: kEnumerableProperty,
@@ -85781,7 +85781,7 @@ var require_response = __commonJS({
         configurable: true
       }
     });
-    Object.defineProperties(Response, {
+    Object.defineProperties(Response2, {
       json: kEnumerableProperty,
       redirect: kEnumerableProperty,
       error: kEnumerableProperty
@@ -85914,9 +85914,9 @@ var require_response = __commonJS({
       }
     }
     function fromInnerResponse(innerResponse, guard) {
-      const response = new Response(kConstruct);
+      const response = new Response2(kConstruct);
       setResponseState(response, innerResponse);
-      const headers = new Headers(kConstruct);
+      const headers = new Headers2(kConstruct);
       setResponseHeaders(response, headers);
       setHeadersList(headers, innerResponse.headersList);
       setHeadersGuard(headers, guard);
@@ -85968,14 +85968,14 @@ var require_response = __commonJS({
         converter: webidl.converters.HeadersInit
       }
     ]);
-    webidl.is.Response = webidl.util.MakeTypeAssertion(Response);
+    webidl.is.Response = webidl.util.MakeTypeAssertion(Response2);
     module2.exports = {
       isNetworkError,
       makeNetworkError,
       makeResponse,
       makeAppropriateNetworkError,
       filterResponse,
-      Response,
+      Response: Response2,
       cloneResponse,
       fromInnerResponse,
       getResponseState
@@ -85988,7 +85988,7 @@ var require_request2 = __commonJS({
   "node_modules/undici/lib/web/fetch/request.js"(exports2, module2) {
     "use strict";
     var { extractBody, mixinBody, cloneBody, bodyUnusable } = require_body();
-    var { Headers, fill: fillHeaders, HeadersList, setHeadersGuard, getHeadersGuard, setHeadersList, getHeadersList } = require_headers2();
+    var { Headers: Headers2, fill: fillHeaders, HeadersList, setHeadersGuard, getHeadersGuard, setHeadersList, getHeadersList } = require_headers2();
     var util2 = require_util3();
     var nodeUtil = require("node:util");
     var {
@@ -86257,7 +86257,7 @@ var require_request2 = __commonJS({
             requestFinalizer.register(ac, { signal, abort }, abort);
           }
         }
-        this.#headers = new Headers(kConstruct);
+        this.#headers = new Headers2(kConstruct);
         setHeadersList(this.#headers, request.headersList);
         setHeadersGuard(this.#headers, "request");
         if (mode === "no-cors") {
@@ -86598,7 +86598,7 @@ var require_request2 = __commonJS({
       setRequestState(request, innerRequest);
       setRequestDispatcher(request, dispatcher);
       setRequestSignal(request, signal);
-      const headers = new Headers(kConstruct);
+      const headers = new Headers2(kConstruct);
       setRequestHeaders(request, headers);
       setHeadersList(headers, innerRequest.headersList);
       setHeadersGuard(headers, guard);
@@ -89079,8 +89079,8 @@ var require_cookies2 = __commonJS({
     var { parseSetCookie } = require_parse2();
     var { stringify: stringify4 } = require_util6();
     var { webidl } = require_webidl();
-    var { Headers } = require_headers2();
-    var brandChecks = webidl.brandCheckMultiple([Headers, globalThis.Headers].filter(Boolean));
+    var { Headers: Headers2 } = require_headers2();
+    var brandChecks = webidl.brandCheckMultiple([Headers2, globalThis.Headers].filter(Boolean));
     function getCookies(headers) {
       webidl.argumentLengthCheck(arguments, 1, "getCookies");
       brandChecks(headers);
@@ -89821,7 +89821,7 @@ var require_connection = __commonJS({
     var { parseExtensions, isClosed, isClosing, isEstablished, isConnecting, validateCloseCodeAndReason } = require_util7();
     var { makeRequest } = require_request2();
     var { fetching } = require_fetch3();
-    var { Headers, getHeadersList } = require_headers2();
+    var { Headers: Headers2, getHeadersList } = require_headers2();
     var { getDecodeSplit } = require_util4();
     var { WebsocketFrameSend } = require_frame();
     var assert = require("node:assert");
@@ -89843,7 +89843,7 @@ var require_connection = __commonJS({
         useURLCredentials: true
       });
       if (options.headers) {
-        const headersList = getHeadersList(new Headers(options.headers));
+        const headersList = getHeadersList(new Headers2(options.headers));
         request.headersList = headersList;
       }
       const keyValue = crypto13.randomBytes(16).toString("base64");
@@ -102629,8 +102629,8 @@ var require_form_data = __commonJS({
     var CombinedStream = require_combined_stream();
     var util2 = require("util");
     var path2 = require("path");
-    var http = require("http");
-    var https = require("https");
+    var http2 = require("http");
+    var https2 = require("https");
     var parseUrl = require("url").parse;
     var fs3 = require("fs");
     var Stream = require("stream").Stream;
@@ -102902,9 +102902,9 @@ var require_form_data = __commonJS({
       }
       options.headers = this.getHeaders(params.headers);
       if (options.protocol === "https:") {
-        request = https.request(options);
+        request = https2.request(options);
       } else {
-        request = http.request(options);
+        request = http2.request(options);
       }
       this.getLength(function(err, length) {
         if (err && err !== "Unknown stream") {
@@ -103687,8 +103687,8 @@ var require_follow_redirects = __commonJS({
   "node_modules/follow-redirects/index.js"(exports2, module2) {
     var url = require("url");
     var URL4 = url.URL;
-    var http = require("http");
-    var https = require("https");
+    var http2 = require("http");
+    var https2 = require("https");
     var Writable = require("stream").Writable;
     var assert = require("assert");
     var debug = require_debug();
@@ -104191,7 +104191,7 @@ var require_follow_redirects = __commonJS({
     function escapeRegex2(regex) {
       return regex.replace(/[\^$\\.*+?()[\]{}|]/g, "\\$&");
     }
-    module2.exports = wrap4({ http, https });
+    module2.exports = wrap4({ http: http2, https: https2 });
     module2.exports.wrap = wrap4;
   }
 });
@@ -104203,8 +104203,8 @@ var require_axios = __commonJS({
     var FormData$1 = require_form_data();
     var url = require("url");
     var proxyFromEnv = require_proxy_from_env();
-    var http = require("http");
-    var https = require("https");
+    var http2 = require("http");
+    var https2 = require("https");
     var util2 = require("util");
     var followRedirects = require_follow_redirects();
     var zlib = require("zlib");
@@ -104215,8 +104215,8 @@ var require_axios = __commonJS({
     }
     var FormData__default = /* @__PURE__ */ _interopDefaultLegacy(FormData$1);
     var url__default = /* @__PURE__ */ _interopDefaultLegacy(url);
-    var http__default = /* @__PURE__ */ _interopDefaultLegacy(http);
-    var https__default = /* @__PURE__ */ _interopDefaultLegacy(https);
+    var http__default = /* @__PURE__ */ _interopDefaultLegacy(http2);
+    var https__default = /* @__PURE__ */ _interopDefaultLegacy(https2);
     var util__default = /* @__PURE__ */ _interopDefaultLegacy(util2);
     var followRedirects__default = /* @__PURE__ */ _interopDefaultLegacy(followRedirects);
     var zlib__default = /* @__PURE__ */ _interopDefaultLegacy(zlib);
@@ -107051,15 +107051,15 @@ var require_axios = __commonJS({
 // node_modules/node-ical/node_modules/uuid/dist/esm-node/rng.js
 function rng2() {
   if (poolPtr2 > rnds8Pool2.length - 16) {
-    import_crypto8.default.randomFillSync(rnds8Pool2);
+    import_crypto9.default.randomFillSync(rnds8Pool2);
     poolPtr2 = 0;
   }
   return rnds8Pool2.slice(poolPtr2, poolPtr2 += 16);
 }
-var import_crypto8, rnds8Pool2, poolPtr2;
+var import_crypto9, rnds8Pool2, poolPtr2;
 var init_rng2 = __esm({
   "node_modules/node-ical/node_modules/uuid/dist/esm-node/rng.js"() {
-    import_crypto8 = __toESM(require("crypto"));
+    import_crypto9 = __toESM(require("crypto"));
     rnds8Pool2 = new Uint8Array(256);
     poolPtr2 = rnds8Pool2.length;
   }
@@ -107262,12 +107262,12 @@ function md52(bytes) {
   } else if (typeof bytes === "string") {
     bytes = Buffer.from(bytes, "utf8");
   }
-  return import_crypto9.default.createHash("md5").update(bytes).digest();
+  return import_crypto10.default.createHash("md5").update(bytes).digest();
 }
-var import_crypto9, md5_default2;
+var import_crypto10, md5_default2;
 var init_md52 = __esm({
   "node_modules/node-ical/node_modules/uuid/dist/esm-node/md5.js"() {
-    import_crypto9 = __toESM(require("crypto"));
+    import_crypto10 = __toESM(require("crypto"));
     md5_default2 = md52;
   }
 });
@@ -107284,12 +107284,12 @@ var init_v32 = __esm({
 });
 
 // node_modules/node-ical/node_modules/uuid/dist/esm-node/native.js
-var import_crypto10, native_default;
+var import_crypto11, native_default;
 var init_native = __esm({
   "node_modules/node-ical/node_modules/uuid/dist/esm-node/native.js"() {
-    import_crypto10 = __toESM(require("crypto"));
+    import_crypto11 = __toESM(require("crypto"));
     native_default = {
-      randomUUID: import_crypto10.default.randomUUID
+      randomUUID: import_crypto11.default.randomUUID
     };
   }
 });
@@ -107329,12 +107329,12 @@ function sha12(bytes) {
   } else if (typeof bytes === "string") {
     bytes = Buffer.from(bytes, "utf8");
   }
-  return import_crypto11.default.createHash("sha1").update(bytes).digest();
+  return import_crypto12.default.createHash("sha1").update(bytes).digest();
 }
-var import_crypto11, sha1_default2;
+var import_crypto12, sha1_default2;
 var init_sha12 = __esm({
   "node_modules/node-ical/node_modules/uuid/dist/esm-node/sha1.js"() {
-    import_crypto11 = __toESM(require("crypto"));
+    import_crypto12 = __toESM(require("crypto"));
     sha1_default2 = sha12;
   }
 });
@@ -127963,7 +127963,7 @@ var require_headers3 = __commonJS({
       /** @type {any} */
       libmime2.Libmime
     );
-    var Headers = class {
+    var Headers2 = class {
       /**
        * @param {string | Buffer | HeaderLine[] | false} [headers] Raw header source or already parsed lines.
        * @param {LibmimeOptions} [config] Optional libmime configuration.
@@ -128318,7 +128318,7 @@ var require_headers3 = __commonJS({
         return utf8.includes("\uFFFD") ? str : utf8;
       }
     };
-    module2.exports = Headers;
+    module2.exports = Headers2;
   }
 });
 
@@ -128326,7 +128326,7 @@ var require_headers3 = __commonJS({
 var require_mime_node3 = __commonJS({
   "node_modules/mailparser/node_modules/@zone-eu/mailsplit/lib/mime-node.js"(exports2, module2) {
     "use strict";
-    var Headers = require_headers3();
+    var Headers2 = require_headers3();
     var libmime2 = require_libmime2();
     var libqp2 = require_libqp2();
     var libbase642 = require_libbase642();
@@ -128426,7 +128426,7 @@ var require_mime_node3 = __commonJS({
         if (this.headers) {
           return;
         }
-        this.headers = new Headers(Buffer.concat(this._headersLines, this._headerlen), this.config);
+        this.headers = new Headers2(Buffer.concat(this._headersLines, this._headerlen), this.config);
         this._headersLines = [];
         let headers = this.headers;
         let dispositionHeader = headers.getFirst("Content-Disposition");
@@ -129645,7 +129645,7 @@ var require_mailsplit2 = __commonJS({
     var MessageJoiner = require_message_joiner2();
     var NodeRewriter = require_node_rewriter2();
     var NodeStreamer = require_node_streamer2();
-    var Headers = require_headers3();
+    var Headers2 = require_headers3();
     var ChunkedPassthrough2 = require_chunked_passthrough2();
     var MimeNode = require_mime_node3();
     module2.exports = {
@@ -129654,7 +129654,7 @@ var require_mailsplit2 = __commonJS({
       Rewriter: NodeRewriter,
       Streamer: NodeStreamer,
       ChunkedPassthrough: ChunkedPassthrough2,
-      Headers,
+      Headers: Headers2,
       MimeNode
     };
   }
@@ -131668,6 +131668,7 @@ CREATE TABLE IF NOT EXISTS flights (
     disableNotifications INTEGER NOT NULL DEFAULT 0 CHECK (disableNotifications IN (0, 1)),
     nextCheckAt TEXT,
     status TEXT NOT NULL DEFAULT 'Watching' CHECK (status IN ('Watching', 'Booked', 'Past')),
+    wasBooked INTEGER NOT NULL DEFAULT 0 CHECK (wasBooked IN (0, 1)),
     isPaused INTEGER NOT NULL DEFAULT 0 CHECK (isPaused IN (0, 1)),
     earliestDeparture TEXT,
     latestDeparture TEXT,
@@ -131686,7 +131687,9 @@ CREATE TABLE IF NOT EXISTS flights (
     excludedConnectingAirports TEXT,
     maxTotalDurationMinutes INTEGER CHECK (maxTotalDurationMinutes IS NULL OR maxTotalDurationMinutes > 0),
     createdAt TEXT NOT NULL,
-    updatedAt TEXT NOT NULL
+    updatedAt TEXT NOT NULL,
+    CHECK (isManual = 0 OR isPaused = 1),
+    CHECK ((isPaused = 0 AND status != 'Past') OR nextCheckAt IS NULL)
 );
 
 CREATE INDEX IF NOT EXISTS idx_flights_due_queue
@@ -131711,16 +131714,19 @@ CREATE TABLE IF NOT EXISTS price_history (
 CREATE INDEX IF NOT EXISTS idx_price_history_flight_status_checked
     ON price_history(flightId, status, checkedAt DESC);
 
+CREATE INDEX IF NOT EXISTS idx_price_history_flight_checked
+    ON price_history(flightId, checkedAt DESC, id DESC);
+
 CREATE TABLE IF NOT EXISTS datasource_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     provider TEXT NOT NULL,
     route TEXT,
     flightNumber TEXT,
     departureDate TEXT,
-    status TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('Success', 'SoldOut', 'Error', 'RateLimited', 'Paused', 'Manual')),
     statusCode INTEGER,
     errorMessage TEXT,
-    durationMs INTEGER,
+    durationMs INTEGER CHECK (durationMs IS NULL OR durationMs >= 0),
     queriedAt TEXT NOT NULL
 );
 
@@ -131734,7 +131740,7 @@ CREATE TABLE IF NOT EXISTS settings (
     dataSourceStrategy TEXT NOT NULL DEFAULT 'serpapi,searchapi,openfarescraper',
     notificationsEnabled INTEGER NOT NULL DEFAULT 1 CHECK (notificationsEnabled IN (0, 1)),
     smtpHost TEXT,
-    smtpPort INTEGER,
+    smtpPort INTEGER CHECK (smtpPort IS NULL OR (smtpPort BETWEEN 1 AND 65535)),
     smtpUser TEXT,
     smtpPass TEXT,
     smtpFrom TEXT,
@@ -131806,13 +131812,13 @@ CREATE TABLE IF NOT EXISTS imap_accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     label TEXT NOT NULL,
     host TEXT NOT NULL,
-    port INTEGER NOT NULL DEFAULT 993,
+    port INTEGER NOT NULL DEFAULT 993 CHECK (port BETWEEN 1 AND 65535),
     tls INTEGER NOT NULL DEFAULT 1 CHECK (tls IN (0, 1)),
     username TEXT NOT NULL,
     encryptedPassword TEXT NOT NULL,
     folder TEXT NOT NULL DEFAULT 'INBOX',
     enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
-    lastUid INTEGER NOT NULL DEFAULT 0,
+    lastUid INTEGER NOT NULL DEFAULT 0 CHECK (lastUid >= 0),
     uidValidity INTEGER,
     baselineTimestamp TEXT NOT NULL,
     lastCheckedAt TEXT,
@@ -131841,10 +131847,10 @@ CREATE TABLE IF NOT EXISTS email_queue (
     arrivalTime TEXT,
     cabinClass TEXT CHECK (cabinClass IS NULL OR cabinClass IN ('economy', 'premium_economy', 'business', 'first')),
     fareTier TEXT CHECK (fareTier IS NULL OR fareTier IN ('Basic Economy', 'Standard')),
-    price REAL,
+    price REAL CHECK (price IS NULL OR price >= 0),
     currency TEXT,
     isPoints INTEGER NOT NULL DEFAULT 0 CHECK (isPoints IN (0, 1)),
-    taxesAmount REAL,
+    taxesAmount REAL CHECK (taxesAmount IS NULL OR taxesAmount >= 0),
     taxesCurrency TEXT,
     transactionDate TEXT,
     matchedFlightId INTEGER,
@@ -131915,7 +131921,7 @@ CREATE TABLE IF NOT EXISTS auth_config (
     username TEXT NOT NULL DEFAULT 'admin',
     passwordHash TEXT,
     passwordSalt TEXT,
-    sessionDurationDays INTEGER NOT NULL DEFAULT 30,
+    sessionDurationDays INTEGER NOT NULL DEFAULT 30 CHECK (sessionDurationDays BETWEEN 1 AND 365),
     updatedAt TEXT NOT NULL
 );
 
@@ -131937,7 +131943,7 @@ CREATE TABLE IF NOT EXISTS auth_passkeys (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     credentialId TEXT NOT NULL UNIQUE,
     publicKey TEXT NOT NULL,
-    counter INTEGER NOT NULL DEFAULT 0,
+    counter INTEGER NOT NULL DEFAULT 0 CHECK (counter >= 0),
     transports TEXT CHECK (transports IS NULL OR json_valid(transports)),
     deviceType TEXT,
     backedUp INTEGER NOT NULL DEFAULT 0 CHECK (backedUp IN (0, 1)),
@@ -131957,7 +131963,7 @@ CREATE INDEX IF NOT EXISTS idx_auth_webauthn_challenges_expires
 
 CREATE TABLE IF NOT EXISTS auth_login_attempts (
     ipAddress TEXT PRIMARY KEY,
-    failedCount INTEGER NOT NULL DEFAULT 0,
+    failedCount INTEGER NOT NULL DEFAULT 0 CHECK (failedCount >= 0),
     lockedUntil TEXT,
     lastAttemptAt TEXT NOT NULL
 );
@@ -131996,7 +132002,7 @@ CREATE INDEX IF NOT EXISTS idx_api_request_logs_created
 CREATE TABLE IF NOT EXISTS api_key_rate_limits (
     apiKeyId INTEGER NOT NULL,
     windowStartMs INTEGER NOT NULL,
-    requestCount INTEGER NOT NULL DEFAULT 0,
+    requestCount INTEGER NOT NULL DEFAULT 0 CHECK (requestCount >= 0),
     PRIMARY KEY (apiKeyId, windowStartMs),
     FOREIGN KEY (apiKeyId) REFERENCES api_keys(id) ON DELETE CASCADE
 );
@@ -132018,8 +132024,8 @@ CREATE TABLE IF NOT EXISTS search_telemetry (
     failoverReason TEXT,
     previousProvider TEXT,
     previousProviderLabel TEXT,
-    attemptNumber INTEGER NOT NULL DEFAULT 1,
-    totalProviders INTEGER NOT NULL DEFAULT 1,
+    attemptNumber INTEGER NOT NULL DEFAULT 1 CHECK (attemptNumber >= 1),
+    totalProviders INTEGER NOT NULL DEFAULT 1 CHECK (totalProviders >= 1),
     startedAt TEXT NOT NULL,
     updatedAt TEXT NOT NULL,
     completedAt TEXT,
@@ -132117,6 +132123,7 @@ var KEY_SALT = "flightsentry-imap-credentials-v1";
 var MIN_ENV_SECRET_LENGTH = 16;
 var ENCRYPTED_PAYLOAD_REGEX = /^v1:[a-f0-9]{24}:[a-f0-9]{32}:[a-f0-9]*$/i;
 var cachedKey = null;
+var decryptionMismatchDetected = false;
 function getKeyFilePath() {
   return getDataFilePath(".encryption_key");
 }
@@ -132189,6 +132196,7 @@ function decryptIfEncrypted(value) {
   try {
     return decryptSecret(value);
   } catch (err) {
+    decryptionMismatchDetected = true;
     console.error("[Crypto] Failed to decrypt stored credential:", err);
     return null;
   }
@@ -132426,8 +132434,75 @@ var FLIGHT_WITH_STATS_CTE = `
     WHERE rn = 1
   )
 `;
+var WRITABLE_FLIGHT_COLUMNS = /* @__PURE__ */ new Set([
+  "searchMode",
+  "origin",
+  "destination",
+  "departureDate",
+  "departureTime",
+  "arrivalTime",
+  "arrivalDayOffset",
+  "airline",
+  "bookingAirline",
+  "flightNumber",
+  "legs",
+  "includedAirlines",
+  "excludedAirlines",
+  "pnr",
+  "fareTier",
+  "cabinClass",
+  "baselinePrice",
+  "purchasePrice",
+  "originalPurchasePrice",
+  "targetPrice",
+  "currentPrice",
+  "minDropDollar",
+  "minDropPercent",
+  "notes",
+  "scheduleOverride",
+  "disableNotifications",
+  "status",
+  "wasBooked",
+  "isPaused",
+  "nextCheckAt",
+  "earliestDeparture",
+  "latestDeparture",
+  "noRedeye",
+  "priceTrackingDirection",
+  "minIncreaseDollar",
+  "minIncreasePercent",
+  "maxStops",
+  "currency",
+  "taxesAmount",
+  "taxesCurrency",
+  "monitorRouteAlternatives",
+  "bookingDate",
+  "isManual",
+  "maxLayoverMinutes",
+  "excludedConnectingAirports",
+  "maxTotalDurationMinutes"
+]);
 var flightDb = {
-  getAll: () => {
+  getAll: (filters2) => {
+    const whereClauses = [];
+    const params = {};
+    if (filters2?.status !== void 0) {
+      whereClauses.push("f.status = @status");
+      params.status = filters2.status;
+    }
+    if (filters2?.isPaused !== void 0) {
+      whereClauses.push("f.isPaused = @isPaused");
+      params.isPaused = filters2.isPaused;
+    }
+    if (filters2?.searchMode !== void 0) {
+      whereClauses.push("f.searchMode = @searchMode");
+      params.searchMode = filters2.searchMode;
+    }
+    if (filters2?.isManual !== void 0) {
+      whereClauses.push("f.isManual = @isManual");
+      params.isManual = filters2.isManual;
+    }
+    const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
     return db_default.prepare(`
       ${FLIGHT_WITH_STATS_CTE}
       SELECT
@@ -132438,8 +132513,9 @@ var flightDb = {
       FROM flights f
       LEFT JOIN history_stats hs ON hs.flightId = f.id
       LEFT JOIN latest_meta lm ON lm.flightId = f.id
+      ${whereSql}
       ORDER BY f.departureDate ASC
-    `).all();
+    `).all(params);
   },
   getById: (id) => {
     return db_default.prepare(`
@@ -132543,7 +132619,7 @@ var flightDb = {
         searchMode, origin, destination, departureDate, departureTime, arrivalTime, arrivalDayOffset, airline, bookingAirline, flightNumber, legs,
         includedAirlines, excludedAirlines, pnr, fareTier, cabinClass, baselinePrice,
         purchasePrice, originalPurchasePrice, targetPrice, currentPrice, minDropDollar, minDropPercent,
-        notes, scheduleOverride, disableNotifications, nextCheckAt, status, isPaused,
+        notes, scheduleOverride, disableNotifications, nextCheckAt, status, wasBooked, isPaused,
         earliestDeparture, latestDeparture, noRedeye, priceTrackingDirection,
         minIncreaseDollar, minIncreasePercent, maxStops, currency,
         taxesAmount, taxesCurrency,
@@ -132554,7 +132630,7 @@ var flightDb = {
         @searchMode, @origin, @destination, @departureDate, @departureTime, @arrivalTime, @arrivalDayOffset, @airline, @bookingAirline, @flightNumber, @legs,
         @includedAirlines, @excludedAirlines, @pnr, @fareTier, @cabinClass, @baselinePrice,
         @purchasePrice, @originalPurchasePrice, @targetPrice, @currentPrice, @minDropDollar, @minDropPercent,
-        @notes, @scheduleOverride, @disableNotifications, @nextCheckAt, @status, @isPaused,
+        @notes, @scheduleOverride, @disableNotifications, @nextCheckAt, @status, @wasBooked, @isPaused,
         @earliestDeparture, @latestDeparture, @noRedeye, @priceTrackingDirection,
         @minIncreaseDollar, @minIncreasePercent, @maxStops, @currency,
         @taxesAmount, @taxesCurrency,
@@ -132585,6 +132661,7 @@ var flightDb = {
     const bookingDate = flight.bookingDate ?? null;
     const isManual = flight.isManual ? 1 : 0;
     const status = flight.status || "Watching";
+    const wasBooked = flight.wasBooked !== void 0 ? flight.wasBooked ? 1 : 0 : status === "Booked" ? 1 : 0;
     const isPaused = flight.isPaused || isManual === 1 ? 1 : 0;
     const nextCheckAt = isPaused === 1 || isManual === 1 || status === "Past" ? null : flight.nextCheckAt ?? now;
     const maxLayoverMinutes = flight.maxLayoverMinutes ?? null;
@@ -132610,6 +132687,7 @@ var flightDb = {
       scheduleOverride: flight.scheduleOverride ?? null,
       disableNotifications: flight.disableNotifications ? 1 : 0,
       status,
+      wasBooked,
       isPaused,
       nextCheckAt,
       currentPrice,
@@ -132640,70 +132718,21 @@ var flightDb = {
     return result.lastInsertRowid;
   },
   update: (id, data2) => {
-    const current = flightDb.getById(id);
-    if (!current) return;
-    const merged = {
-      ...current,
-      ...data2,
-      departureTime: data2.departureTime !== void 0 ? data2.departureTime : current.departureTime ?? null,
-      arrivalTime: data2.arrivalTime !== void 0 ? data2.arrivalTime : current.arrivalTime ?? null,
-      arrivalDayOffset: data2.arrivalDayOffset !== void 0 ? data2.arrivalDayOffset : current.arrivalDayOffset ?? null,
-      legs: data2.legs !== void 0 ? data2.legs : current.legs ?? null,
-      taxesAmount: data2.taxesAmount !== void 0 ? data2.taxesAmount : current.taxesAmount ?? null,
-      taxesCurrency: data2.taxesCurrency !== void 0 ? data2.taxesCurrency : current.taxesCurrency ?? null,
-      bookingAirline: data2.bookingAirline !== void 0 ? data2.bookingAirline?.trim() ? data2.bookingAirline.trim().toUpperCase() : data2.airline ?? current.airline ?? null : current.bookingAirline ?? data2.airline ?? current.airline ?? null,
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    };
-    const stmt = db_default.prepare(`
-      UPDATE flights SET
-        searchMode = @searchMode,
-        origin = @origin,
-        destination = @destination,
-        departureDate = @departureDate,
-        departureTime = @departureTime,
-        arrivalTime = @arrivalTime,
-        arrivalDayOffset = @arrivalDayOffset,
-        airline = @airline,
-        bookingAirline = @bookingAirline,
-        flightNumber = @flightNumber,
-        legs = @legs,
-        includedAirlines = @includedAirlines,
-        excludedAirlines = @excludedAirlines,
-        pnr = @pnr,
-        fareTier = @fareTier,
-        cabinClass = @cabinClass,
-        baselinePrice = @baselinePrice,
-        purchasePrice = @purchasePrice,
-        originalPurchasePrice = @originalPurchasePrice,
-        targetPrice = @targetPrice,
-        minDropDollar = @minDropDollar,
-        minDropPercent = @minDropPercent,
-        notes = @notes,
-        scheduleOverride = @scheduleOverride,
-        disableNotifications = @disableNotifications,
-        status = @status,
-        isPaused = @isPaused,
-        nextCheckAt = @nextCheckAt,
-        earliestDeparture = @earliestDeparture,
-        latestDeparture = @latestDeparture,
-        noRedeye = @noRedeye,
-        priceTrackingDirection = @priceTrackingDirection,
-        minIncreaseDollar = @minIncreaseDollar,
-        minIncreasePercent = @minIncreasePercent,
-        maxStops = @maxStops,
-        currency = @currency,
-        taxesAmount = @taxesAmount,
-        taxesCurrency = @taxesCurrency,
-        monitorRouteAlternatives = @monitorRouteAlternatives,
-        bookingDate = @bookingDate,
-        isManual = @isManual,
-        maxLayoverMinutes = @maxLayoverMinutes,
-        excludedConnectingAirports = @excludedConnectingAirports,
-        maxTotalDurationMinutes = @maxTotalDurationMinutes,
-        updatedAt = @updatedAt
-      WHERE id = @id
-    `);
-    stmt.run(merged);
+    const setClauses = [];
+    const params = { id, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+    for (const [key, rawVal] of Object.entries(data2)) {
+      if (!WRITABLE_FLIGHT_COLUMNS.has(key) || rawVal === void 0) continue;
+      if (key === "bookingAirline") {
+        const trimmed = typeof rawVal === "string" ? rawVal.trim().toUpperCase() : "";
+        params[key] = trimmed || null;
+      } else {
+        params[key] = rawVal;
+      }
+      setClauses.push(`${key} = @${key}`);
+    }
+    if (setClauses.length === 0) return;
+    setClauses.push("updatedAt = @updatedAt");
+    db_default.prepare(`UPDATE flights SET ${setClauses.join(", ")} WHERE id = @id`).run(params);
   },
   updatePrice: (id, currentPrice) => {
     const stmt = db_default.prepare(`
@@ -132737,10 +132766,20 @@ var flightDb = {
       db_default.prepare("UPDATE flights SET status = @status, nextCheckAt = NULL, updatedAt = @now WHERE id = @id").run({ id, status, now });
       return;
     }
-    db_default.prepare("UPDATE flights SET status = @status, updatedAt = @now WHERE id = @id").run({ id, status, now });
+    const wasBooked = status === "Booked" ? 1 : 0;
+    db_default.prepare("UPDATE flights SET status = @status, wasBooked = @wasBooked, updatedAt = @now WHERE id = @id").run({ id, status, wasBooked, now });
   },
   updatePaused: (id, isPaused, nextCheckAt) => {
     db_default.prepare("UPDATE flights SET isPaused = @isPaused, nextCheckAt = @nextCheckAt, updatedAt = @now WHERE id = @id").run({ id, isPaused, nextCheckAt, now: (/* @__PURE__ */ new Date()).toISOString() });
+  },
+  expirePastFlights: (todayDateStr) => {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const info = db_default.prepare(`
+        UPDATE flights
+        SET status = 'Past', nextCheckAt = NULL, updatedAt = @now
+        WHERE status != 'Past' AND departureDate < @today
+      `).run({ today: todayDateStr, now });
+    return info.changes;
   },
   rebook: (id, newPrice, details) => {
     const flight = flightDb.getById(id);
@@ -134648,6 +134687,8 @@ function evaluateOpenFareScraperVersion(reportedVersion) {
 
 // src/services/ssrfDnsGuard.ts
 var import_dns = __toESM(require("dns"));
+var import_http = __toESM(require("http"));
+var import_https = __toESM(require("https"));
 var import_net = __toESM(require("net"));
 
 // src/utils/ssrfValidation.ts
@@ -134780,8 +134821,9 @@ async function assertSafeResolvedHost(rawHostOrUrl) {
   if (!host || isBlockedSsrfHost(host)) {
     throw new Error("Outbound connection blocked: restricted loopback or metadata host");
   }
-  if (import_net.default.isIP(host) !== 0) {
-    return;
+  const ipFamily = import_net.default.isIP(host);
+  if (ipFamily !== 0) {
+    return [{ address: host, family: ipFamily }];
   }
   let records;
   try {
@@ -134801,6 +134843,74 @@ async function assertSafeResolvedHost(rawHostOrUrl) {
       );
     }
   }
+  return records;
+}
+function createPinnedLookup(records) {
+  return (_hostname, options, callback) => {
+    if (options && options.all) {
+      callback(null, records);
+      return;
+    }
+    const preferred = options?.family === 4 || options?.family === 6 ? records.find((r) => r.family === options.family) ?? records[0] : records[0];
+    callback(null, preferred.address, preferred.family);
+  };
+}
+async function pinnedFetch(rawUrl, options = {}) {
+  const parsed = new URL(rawUrl);
+  const records = await assertSafeResolvedHost(rawUrl);
+  const transport = parsed.protocol === "https:" ? import_https.default : import_http.default;
+  const timeoutMs = options.timeoutMs ?? 1e4;
+  return new Promise((resolve, reject) => {
+    const req = transport.request(
+      parsed,
+      {
+        method: options.method || "GET",
+        headers: options.headers,
+        lookup: createPinnedLookup(records),
+        timeout: timeoutMs
+      },
+      (res) => {
+        const status = res.statusCode ?? 500;
+        if (status >= 300 && status < 400 && res.headers.location) {
+          res.resume();
+          reject(new Error(`Outbound HTTP redirect (${status}) blocked for security`));
+          return;
+        }
+        const chunks = [];
+        res.on("data", (chunk) => {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        });
+        res.on("end", () => {
+          const responseHeaders = new Headers();
+          for (const [key, val2] of Object.entries(res.headers)) {
+            if (Array.isArray(val2)) {
+              for (const v of val2) responseHeaders.append(key, v);
+            } else if (typeof val2 === "string") {
+              responseHeaders.set(key, val2);
+            }
+          }
+          const bodyBuffer = Buffer.concat(chunks);
+          const isNullBodyStatus = status === 204 || status === 205 || status === 304;
+          resolve(
+            new Response(isNullBodyStatus ? null : bodyBuffer, {
+              status,
+              statusText: res.statusMessage || "",
+              headers: responseHeaders
+            })
+          );
+        });
+        res.on("error", reject);
+      }
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error(`Request timed out after ${timeoutMs}ms`));
+    });
+    req.on("error", reject);
+    if (options.body !== void 0) {
+      req.write(options.body);
+    }
+    req.end();
+  });
 }
 
 // src/services/providers/openFareScraper.ts
@@ -134824,18 +134934,16 @@ function normalizeScraperBaseUrl(rawUrl) {
 }
 async function checkScraperHealth(baseUrl, apiKey) {
   const normalizedBaseUrl = normalizeScraperBaseUrl(baseUrl);
-  await assertSafeResolvedHost(normalizedBaseUrl);
   const cleanKey = apiKey.trim();
   let res;
   try {
-    res = await fetch(`${normalizedBaseUrl}/api/v1/health`, {
+    res = await pinnedFetch(`${normalizedBaseUrl}/api/v1/health`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${cleanKey}`,
         Accept: "application/json"
       },
-      cache: "no-store",
-      signal: AbortSignal.timeout(5e3)
+      timeoutMs: 5e3
     });
   } catch (err) {
     const rawMsg = err?.message || String(err);
@@ -135005,8 +135113,7 @@ var checkOpenFareScraperPrice = async (flight, baseUrl, apiKey, currency = "USD"
   );
   let res;
   try {
-    await assertSafeResolvedHost(normalizedBaseUrl);
-    res = await fetch(`${normalizedBaseUrl}/api/v1/scrape`, {
+    res = await pinnedFetch(`${normalizedBaseUrl}/api/v1/scrape`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${trimmedKey}`,
@@ -135014,8 +135121,7 @@ var checkOpenFareScraperPrice = async (flight, baseUrl, apiKey, currency = "USD"
         Accept: "application/json"
       },
       body: JSON.stringify(payload),
-      cache: "no-store",
-      signal: AbortSignal.timeout(9e4)
+      timeoutMs: 9e4
     });
   } catch (err) {
     const safeMsg = redactScraperSecrets(err?.message || String(err));
@@ -135648,7 +135754,6 @@ ${body}`
 // src/services/notifications/channels/generic.ts
 var sendGenericWebhook = async (webhookUrl, title, body) => {
   try {
-    await assertSafeResolvedHost(webhookUrl);
     const payload = {
       title,
       body,
@@ -135657,11 +135762,11 @@ var sendGenericWebhook = async (webhookUrl, title, body) => {
       type: "info",
       timestamp: (/* @__PURE__ */ new Date()).toISOString()
     };
-    const res = await fetch(webhookUrl, {
+    const res = await pinnedFetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(1e4)
+      timeoutMs: 1e4
     });
     if (res.ok || res.status === 204) {
       return { success: true };
@@ -135679,17 +135784,21 @@ var sendGenericWebhook = async (webhookUrl, title, body) => {
 };
 
 // src/services/notifications/channels/smtp.ts
+var import_net2 = __toESM(require("net"));
 var import_nodemailer = __toESM(require_nodemailer());
 var sendSmtpEmail = async (settings, title, body, htmlBody) => {
   try {
     if (!settings.smtpHost || !settings.smtpPort || !settings.smtpTo || !settings.smtpFrom) {
       return { success: false, error: "Incomplete SMTP configuration (Host, Port, From, and To are required)" };
     }
-    await assertSafeResolvedHost(settings.smtpHost);
+    const originalHost = settings.smtpHost.trim();
+    const resolvedRecords = await assertSafeResolvedHost(originalHost);
+    const pinnedHost = resolvedRecords[0].address;
     const transporter = import_nodemailer.default.createTransport({
-      host: settings.smtpHost,
+      host: pinnedHost,
       port: settings.smtpPort,
       secure: settings.smtpPort === 465,
+      tls: import_net2.default.isIP(originalHost) === 0 ? { servername: originalHost } : void 0,
       connectionTimeout: 1e4,
       greetingTimeout: 1e4,
       socketTimeout: 15e3,
@@ -136325,7 +136434,14 @@ async function finalizeFlightCheck(flight, settings, result) {
       sourceUsed: result.sourceUsed
     });
   }
-  const nextCheckAt = calculateNextCheck(flight, settings);
+  const freshFlight = flightDb.getById(flight.id);
+  if (!freshFlight) {
+    return {
+      rateLimitedCircuitBreaker: false,
+      nextCheckAt: null
+    };
+  }
+  const nextCheckAt = freshFlight.isPaused === 1 || freshFlight.isManual === 1 || freshFlight.status === "Past" ? null : calculateNextCheck(freshFlight, settings);
   flightDb.updateNextCheckAt(flight.id, nextCheckAt);
   return {
     rateLimitedCircuitBreaker: false,
@@ -136399,10 +136515,6 @@ var formatDateKeyInTimezone = (input, timezone) => {
 var getTodayDateString = (timezone) => {
   return formatDateKeyInTimezone(/* @__PURE__ */ new Date(), timezone);
 };
-var isFlightExpired = (departureDate, timezone) => {
-  const localToday = getTodayDateString(timezone);
-  return localToday > departureDate;
-};
 var subtractDaysFromDateString = (dateStr, days) => {
   const parts = dateStr.split("-");
   const year = parseInt(parts[0], 10);
@@ -136443,18 +136555,16 @@ var canMakeApiCall = (settings) => {
 
 // src/services/scheduler.ts
 var expireOldFlights = (timezone) => {
-  const flights = flightDb.getAll().filter((f) => f.status !== "Past");
-  for (const flight of flights) {
-    if (isFlightExpired(flight.departureDate, timezone)) {
-      console.log(`Flight ${flight.id} departed (${flight.departureDate}). Marking as Past.`);
-      flightDb.updateStatus(flight.id, "Past");
-    }
+  const todayStr = getTodayDateString(timezone);
+  const expiredCount = flightDb.expirePastFlights(todayStr);
+  if (expiredCount > 0) {
+    console.log(`Marked ${expiredCount} departed flight(s) (before ${todayStr}) as Past.`);
   }
   const settings = settingsDb.get();
   const retentionDays = settings?.pastFlightRetentionDays;
   if (typeof retentionDays === "number" && retentionDays > 0) {
-    const todayStr = getTodayDateString(timezone);
-    const cutoffDate = subtractDaysFromDateString(todayStr, retentionDays);
+    const todayStr2 = getTodayDateString(timezone);
+    const cutoffDate = subtractDaysFromDateString(todayStr2, retentionDays);
     const purgedCount = flightDb.purgePastFlights(cutoffDate);
     if (purgedCount > 0) {
       console.log(
@@ -141041,6 +141151,9 @@ var imapAccountUpdateSchema = external_exports.object({
   folder: external_exports.string().trim().min(1).max(128).optional(),
   enabled: external_exports.number().min(0).max(1).optional()
 });
+var imapAccountToggleSchema = external_exports.object({
+  enabled: external_exports.union([external_exports.number().int().min(0).max(1), external_exports.boolean()]).transform((val2) => val2 === true || val2 === 1 ? 1 : 0)
+});
 var emailQueueItemEditSchema = external_exports.object({
   eventType: external_exports.enum(["new_booking", "rebook", "schedule_change", "cancellation"]).optional(),
   pnr: external_exports.string().trim().toUpperCase().max(10).optional().nullable().or(external_exports.literal("")),
@@ -141303,12 +141416,15 @@ async function syncGitHubMetadata(options) {
 }
 
 // src/services/emailScanner/imapClient.ts
+var import_net3 = __toESM(require("net"));
 var import_imapflow = __toESM(require_imap_flow());
-function createImapClient(config) {
+function createImapClient(config, pinnedHost) {
+  const originalHost = config.host.trim();
   return new import_imapflow.ImapFlow({
-    host: config.host,
+    host: pinnedHost,
     port: config.port,
     secure: config.tls,
+    servername: import_net3.default.isIP(originalHost) === 0 ? originalHost : void 0,
     auth: {
       user: config.username,
       pass: config.password
@@ -141330,15 +141446,18 @@ async function safeLogout(client) {
   }
 }
 async function fetchNewMessages(account, plaintextPassword, maxMessages = 50) {
-  await assertSafeResolvedHost(account.host);
-  const client = createImapClient({
-    host: account.host,
-    port: account.port,
-    tls: account.tls === 1,
-    username: account.username,
-    password: plaintextPassword,
-    folder: account.folder || "INBOX"
-  });
+  const resolvedRecords = await assertSafeResolvedHost(account.host);
+  const client = createImapClient(
+    {
+      host: account.host,
+      port: account.port,
+      tls: account.tls === 1,
+      username: account.username,
+      password: plaintextPassword,
+      folder: account.folder || "INBOX"
+    },
+    resolvedRecords[0].address
+  );
   try {
     await client.connect();
     const targetFolder = (account.folder || "INBOX").trim() || "INBOX";
@@ -157944,7 +158063,7 @@ function isDuplicateEmailEvent(normalizedMessageId, dedupeKey) {
 }
 
 // src/services/emailScanner/scannerService.ts
-var import_crypto12 = __toESM(require("crypto"));
+var import_crypto13 = __toESM(require("crypto"));
 
 // src/db/imapAccounts.ts
 function toPublicAccount(account) {
@@ -168347,7 +168466,7 @@ function isFlightAllowedByWatchFilters(flight, airlineCode) {
 }
 function isTrackedBookedFlight(flight) {
   if (flight.status === "Past") {
-    return flight.purchasePrice !== null && flight.purchasePrice !== void 0 && flight.purchasePrice > 0 || Boolean(flight.pnr && flight.pnr.trim());
+    return flight.wasBooked === 1;
   }
   return flight.status === "Booked";
 }
@@ -168601,7 +168720,7 @@ async function parseEmailBuffer(rawSource, options) {
   };
 }
 async function scanAccount(account, lockOwnerPrefix = "scanner") {
-  const lockOwner = `${lockOwnerPrefix}:${process.pid}:${import_crypto12.default.randomUUID()}`;
+  const lockOwner = `${lockOwnerPrefix}:${process.pid}:${import_crypto13.default.randomUUID()}`;
   if (!imapAccountsDb.acquireScanLock(account.id, lockOwner)) {
     return {
       accountId: account.id,

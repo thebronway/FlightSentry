@@ -10,6 +10,15 @@ const MIN_ENV_SECRET_LENGTH = 16;
 const ENCRYPTED_PAYLOAD_REGEX = /^v1:[a-f0-9]{24}:[a-f0-9]{32}:[a-f0-9]*$/i;
 
 let cachedKey: Buffer | null = null;
+let decryptionMismatchDetected = false;
+
+export function hasEncryptionKeyMismatch(): boolean {
+  return decryptionMismatchDetected;
+}
+
+export function resetEncryptionKeyMismatchFlag(): void {
+  decryptionMismatchDetected = false;
+}
 
 function getKeyFilePath(): string {
   return getDataFilePath('.encryption_key');
@@ -95,6 +104,7 @@ export function decryptIfEncrypted(value?: string | null): string | null {
   try {
     return decryptSecret(value);
   } catch (err) {
+    decryptionMismatchDetected = true;
     console.error('[Crypto] Failed to decrypt stored credential:', err);
     return null;
   }

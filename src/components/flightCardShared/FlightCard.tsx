@@ -42,7 +42,7 @@ export default function FlightCard({
 
   const isPast = flight.status === 'Past';
   const isBooked = isPast
-    ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+    ? flight.wasBooked === 1
     : flight.status === 'Booked';
   const hasPurchasePrice =
     flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;

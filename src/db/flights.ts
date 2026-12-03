@@ -26,8 +26,86 @@ const FLIGHT_WITH_STATS_CTE = `
   )
 `;
 
+export interface FlightQueryFilters {
+  status?: Flight['status'];
+  isPaused?: 0 | 1;
+  searchMode?: Flight['searchMode'];
+  isManual?: 0 | 1;
+}
+
+const WRITABLE_FLIGHT_COLUMNS = new Set<string>([
+  'searchMode',
+  'origin',
+  'destination',
+  'departureDate',
+  'departureTime',
+  'arrivalTime',
+  'arrivalDayOffset',
+  'airline',
+  'bookingAirline',
+  'flightNumber',
+  'legs',
+  'includedAirlines',
+  'excludedAirlines',
+  'pnr',
+  'fareTier',
+  'cabinClass',
+  'baselinePrice',
+  'purchasePrice',
+  'originalPurchasePrice',
+  'targetPrice',
+  'currentPrice',
+  'minDropDollar',
+  'minDropPercent',
+  'notes',
+  'scheduleOverride',
+  'disableNotifications',
+  'status',
+  'wasBooked',
+  'isPaused',
+  'nextCheckAt',
+  'earliestDeparture',
+  'latestDeparture',
+  'noRedeye',
+  'priceTrackingDirection',
+  'minIncreaseDollar',
+  'minIncreasePercent',
+  'maxStops',
+  'currency',
+  'taxesAmount',
+  'taxesCurrency',
+  'monitorRouteAlternatives',
+  'bookingDate',
+  'isManual',
+  'maxLayoverMinutes',
+  'excludedConnectingAirports',
+  'maxTotalDurationMinutes',
+]);
+
 export const flightDb = {
-  getAll: (): Flight[] => {
+  getAll: (filters?: FlightQueryFilters): Flight[] => {
+    const whereClauses: string[] = [];
+    const params: Record<string, unknown> = {};
+
+    if (filters?.status !== undefined) {
+      whereClauses.push('f.status = @status');
+      params.status = filters.status;
+    }
+    if (filters?.isPaused !== undefined) {
+      whereClauses.push('f.isPaused = @isPaused');
+      params.isPaused = filters.isPaused;
+    }
+    if (filters?.searchMode !== undefined) {
+      whereClauses.push('f.searchMode = @searchMode');
+      params.searchMode = filters.searchMode;
+    }
+    if (filters?.isManual !== undefined) {
+      whereClauses.push('f.isManual = @isManual');
+      params.isManual = filters.isManual;
+    }
+
+    const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+
     return db.prepare(`
       ${FLIGHT_WITH_STATS_CTE}
       SELECT
@@ -38,8 +116,9 @@ export const flightDb = {
       FROM flights f
       LEFT JOIN history_stats hs ON hs.flightId = f.id
       LEFT JOIN latest_meta lm ON lm.flightId = f.id
+      ${whereSql}
       ORDER BY f.departureDate ASC
-    `).all() as Flight[];
+    `).all(params) as Flight[];
   },
 
   getById: (id: number): Flight | undefined => {
@@ -160,7 +239,7 @@ export const flightDb = {
         searchMode, origin, destination, departureDate, departureTime, arrivalTime, arrivalDayOffset, airline, bookingAirline, flightNumber, legs,
         includedAirlines, excludedAirlines, pnr, fareTier, cabinClass, baselinePrice,
         purchasePrice, originalPurchasePrice, targetPrice, currentPrice, minDropDollar, minDropPercent,
-        notes, scheduleOverride, disableNotifications, nextCheckAt, status, isPaused,
+        notes, scheduleOverride, disableNotifications, nextCheckAt, status, wasBooked, isPaused,
         earliestDeparture, latestDeparture, noRedeye, priceTrackingDirection,
         minIncreaseDollar, minIncreasePercent, maxStops, currency,
         taxesAmount, taxesCurrency,
@@ -171,7 +250,7 @@ export const flightDb = {
         @searchMode, @origin, @destination, @departureDate, @departureTime, @arrivalTime, @arrivalDayOffset, @airline, @bookingAirline, @flightNumber, @legs,
         @includedAirlines, @excludedAirlines, @pnr, @fareTier, @cabinClass, @baselinePrice,
         @purchasePrice, @originalPurchasePrice, @targetPrice, @currentPrice, @minDropDollar, @minDropPercent,
-        @notes, @scheduleOverride, @disableNotifications, @nextCheckAt, @status, @isPaused,
+        @notes, @scheduleOverride, @disableNotifications, @nextCheckAt, @status, @wasBooked, @isPaused,
         @earliestDeparture, @latestDeparture, @noRedeye, @priceTrackingDirection,
         @minIncreaseDollar, @minIncreasePercent, @maxStops, @currency,
         @taxesAmount, @taxesCurrency,
@@ -203,6 +282,14 @@ export const flightDb = {
     const bookingDate = flight.bookingDate ?? null;
     const isManual = flight.isManual ? 1 : 0;
     const status = flight.status || 'Watching';
+    const wasBooked =
+      flight.wasBooked !== undefined
+        ? flight.wasBooked
+          ? 1
+          : 0
+        : status === 'Booked'
+        ? 1
+        : 0;
     const isPaused = flight.isPaused || isManual === 1 ? 1 : 0;
     const nextCheckAt =
       isPaused === 1 || isManual === 1 || status === 'Past'
@@ -234,6 +321,7 @@ export const flightDb = {
       scheduleOverride: flight.scheduleOverride ?? null,
       disableNotifications: flight.disableNotifications ? 1 : 0,
       status,
+      wasBooked,
       isPaused,
       nextCheckAt,
       currentPrice,
@@ -265,73 +353,24 @@ export const flightDb = {
   },
 
   update: (id: number, data: Partial<Flight>): void => {
-    const current = flightDb.getById(id);
-    if (!current) return;
-    const merged = {
-      ...current,
-      ...data,
-      departureTime: data.departureTime !== undefined ? data.departureTime : (current.departureTime ?? null),
-      arrivalTime: data.arrivalTime !== undefined ? data.arrivalTime : (current.arrivalTime ?? null),
-      arrivalDayOffset: data.arrivalDayOffset !== undefined ? data.arrivalDayOffset : (current.arrivalDayOffset ?? null),
-      legs: data.legs !== undefined ? data.legs : (current.legs ?? null),
-      taxesAmount: data.taxesAmount !== undefined ? data.taxesAmount : (current.taxesAmount ?? null),
-      taxesCurrency: data.taxesCurrency !== undefined ? data.taxesCurrency : (current.taxesCurrency ?? null),
-      bookingAirline:
-        data.bookingAirline !== undefined
-          ? (data.bookingAirline?.trim() ? data.bookingAirline.trim().toUpperCase() : (data.airline ?? current.airline ?? null))
-          : (current.bookingAirline ?? data.airline ?? current.airline ?? null),
-      updatedAt: new Date().toISOString(),
-    };
-    const stmt = db.prepare(`
-      UPDATE flights SET
-        searchMode = @searchMode,
-        origin = @origin,
-        destination = @destination,
-        departureDate = @departureDate,
-        departureTime = @departureTime,
-        arrivalTime = @arrivalTime,
-        arrivalDayOffset = @arrivalDayOffset,
-        airline = @airline,
-        bookingAirline = @bookingAirline,
-        flightNumber = @flightNumber,
-        legs = @legs,
-        includedAirlines = @includedAirlines,
-        excludedAirlines = @excludedAirlines,
-        pnr = @pnr,
-        fareTier = @fareTier,
-        cabinClass = @cabinClass,
-        baselinePrice = @baselinePrice,
-        purchasePrice = @purchasePrice,
-        originalPurchasePrice = @originalPurchasePrice,
-        targetPrice = @targetPrice,
-        minDropDollar = @minDropDollar,
-        minDropPercent = @minDropPercent,
-        notes = @notes,
-        scheduleOverride = @scheduleOverride,
-        disableNotifications = @disableNotifications,
-        status = @status,
-        isPaused = @isPaused,
-        nextCheckAt = @nextCheckAt,
-        earliestDeparture = @earliestDeparture,
-        latestDeparture = @latestDeparture,
-        noRedeye = @noRedeye,
-        priceTrackingDirection = @priceTrackingDirection,
-        minIncreaseDollar = @minIncreaseDollar,
-        minIncreasePercent = @minIncreasePercent,
-        maxStops = @maxStops,
-        currency = @currency,
-        taxesAmount = @taxesAmount,
-        taxesCurrency = @taxesCurrency,
-        monitorRouteAlternatives = @monitorRouteAlternatives,
-        bookingDate = @bookingDate,
-        isManual = @isManual,
-        maxLayoverMinutes = @maxLayoverMinutes,
-        excludedConnectingAirports = @excludedConnectingAirports,
-        maxTotalDurationMinutes = @maxTotalDurationMinutes,
-        updatedAt = @updatedAt
-      WHERE id = @id
-    `);
-    stmt.run(merged);
+    const setClauses: string[] = [];
+    const params: Record<string, unknown> = { id, updatedAt: new Date().toISOString() };
+
+    for (const [key, rawVal] of Object.entries(data)) {
+      if (!WRITABLE_FLIGHT_COLUMNS.has(key) || rawVal === undefined) continue;
+      if (key === 'bookingAirline') {
+        const trimmed = typeof rawVal === 'string' ? rawVal.trim().toUpperCase() : '';
+        params[key] = trimmed || null;
+      } else {
+        params[key] = rawVal;
+      }
+      setClauses.push(`${key} = @${key}`);
+    }
+
+    if (setClauses.length === 0) return;
+
+    setClauses.push('updatedAt = @updatedAt');
+    db.prepare(`UPDATE flights SET ${setClauses.join(', ')} WHERE id = @id`).run(params);
   },
   
   updatePrice: (id: number, currentPrice: number): void => {
@@ -374,13 +413,26 @@ export const flightDb = {
         .run({ id, status, now });
       return;
     }
-    db.prepare('UPDATE flights SET status = @status, updatedAt = @now WHERE id = @id')
-      .run({ id, status, now });
+    const wasBooked = status === 'Booked' ? 1 : 0;
+    db.prepare('UPDATE flights SET status = @status, wasBooked = @wasBooked, updatedAt = @now WHERE id = @id')
+      .run({ id, status, wasBooked, now });
   },
 
   updatePaused: (id: number, isPaused: 0 | 1, nextCheckAt: string | null): void => {
     db.prepare('UPDATE flights SET isPaused = @isPaused, nextCheckAt = @nextCheckAt, updatedAt = @now WHERE id = @id')
       .run({ id, isPaused, nextCheckAt, now: new Date().toISOString() });
+  },
+
+  expirePastFlights: (todayDateStr: string): number => {
+    const now = new Date().toISOString();
+    const info = db
+      .prepare(`
+        UPDATE flights
+        SET status = 'Past', nextCheckAt = NULL, updatedAt = @now
+        WHERE status != 'Past' AND departureDate < @today
+      `)
+      .run({ today: todayDateStr, now });
+    return info.changes;
   },
 
   rebook: (

@@ -1,4 +1,6 @@
 import dns from 'dns';
+import http from 'http';
+import https from 'https';
 import net from 'net';
 import { isBlockedSsrfHost } from '@/utils/ssrfValidation';
 
@@ -11,12 +13,13 @@ function normalizeLookupHostname(rawHost: string): string {
 }
 
 /**
- * Resolves DNS A/AAAA records for a hostname (or checks a literal IP directly)
- * and throws an error if the literal host or any resolved IP address targets
- * loopback, unspecified, link-local, or cloud metadata ranges.
+ * Resolves DNS A/AAAA records for a hostname (or checks a literal IP directly),
+ * throws an error if the literal host or any resolved IP address targets
+ * loopback, unspecified, link-local, or cloud metadata ranges, and returns
+ * the validated lookup records for connection pinning.
  * Private LAN IPs and internal Docker service names remain permitted.
  */
-export async function assertSafeResolvedHost(rawHostOrUrl: string): Promise<void> {
+export async function assertSafeResolvedHost(rawHostOrUrl: string): Promise<dns.LookupAddress[]> {
   let candidateHost = rawHostOrUrl.trim();
   if (/^https?:\/\//i.test(candidateHost)) {
     let parsed: URL;
@@ -40,8 +43,9 @@ export async function assertSafeResolvedHost(rawHostOrUrl: string): Promise<void
   }
 
   // Literal IPv4 / IPv6 addresses were already validated by isBlockedSsrfHost above
-  if (net.isIP(host) !== 0) {
-    return;
+  const ipFamily = net.isIP(host);
+  if (ipFamily !== 0) {
+    return [{ address: host, family: ipFamily as 4 | 6 }];
   }
 
   let records: dns.LookupAddress[];
@@ -64,4 +68,104 @@ export async function assertSafeResolvedHost(rawHostOrUrl: string): Promise<void
       );
     }
   }
+
+  return records;
+}
+
+export function createPinnedLookup(records: dns.LookupAddress[]): net.LookupFunction {
+  return (
+    _hostname: string,
+    options: dns.LookupOptions,
+    callback: (
+      err: NodeJS.ErrnoException | null,
+      address: string | dns.LookupAddress[],
+      family?: number
+    ) => void
+  ) => {
+    if (options && options.all) {
+      callback(null, records);
+      return;
+    }
+    const preferred =
+      options?.family === 4 || options?.family === 6
+        ? records.find((r) => r.family === options.family) ?? records[0]
+        : records[0];
+    callback(null, preferred.address, preferred.family);
+  };
+}
+
+export interface PinnedFetchOptions {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  timeoutMs?: number;
+}
+
+/**
+ * Executes an HTTP/HTTPS request pinned to the pre-validated DNS lookup records
+ * and rejects HTTP 3xx redirects to prevent redirect-based SSRF bypasses.
+ */
+export async function pinnedFetch(
+  rawUrl: string,
+  options: PinnedFetchOptions = {}
+): Promise<Response> {
+  const parsed = new URL(rawUrl);
+  const records = await assertSafeResolvedHost(rawUrl);
+  const transport = parsed.protocol === 'https:' ? https : http;
+  const timeoutMs = options.timeoutMs ?? 10_000;
+
+  return new Promise<Response>((resolve, reject) => {
+    const req = transport.request(
+      parsed,
+      {
+        method: options.method || 'GET',
+        headers: options.headers,
+        lookup: createPinnedLookup(records),
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const status = res.statusCode ?? 500;
+        if (status >= 300 && status < 400 && res.headers.location) {
+          res.resume();
+          reject(new Error(`Outbound HTTP redirect (${status}) blocked for security`));
+          return;
+        }
+
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer | string) => {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        });
+        res.on('end', () => {
+          const responseHeaders = new Headers();
+          for (const [key, val] of Object.entries(res.headers)) {
+            if (Array.isArray(val)) {
+              for (const v of val) responseHeaders.append(key, v);
+            } else if (typeof val === 'string') {
+              responseHeaders.set(key, val);
+            }
+          }
+          const bodyBuffer = Buffer.concat(chunks);
+          const isNullBodyStatus = status === 204 || status === 205 || status === 304;
+          resolve(
+            new Response(isNullBodyStatus ? null : bodyBuffer, {
+              status,
+              statusText: res.statusMessage || '',
+              headers: responseHeaders,
+            })
+          );
+        });
+        res.on('error', reject);
+      }
+    );
+
+    req.on('timeout', () => {
+      req.destroy(new Error(`Request timed out after ${timeoutMs}ms`));
+    });
+    req.on('error', reject);
+
+    if (options.body !== undefined) {
+      req.write(options.body);
+    }
+    req.end();
+  });
 }

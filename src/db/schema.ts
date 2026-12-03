@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS flights (
     disableNotifications INTEGER NOT NULL DEFAULT 0 CHECK (disableNotifications IN (0, 1)),
     nextCheckAt TEXT,
     status TEXT NOT NULL DEFAULT 'Watching' CHECK (status IN ('Watching', 'Booked', 'Past')),
+    wasBooked INTEGER NOT NULL DEFAULT 0 CHECK (wasBooked IN (0, 1)),
     isPaused INTEGER NOT NULL DEFAULT 0 CHECK (isPaused IN (0, 1)),
     earliestDeparture TEXT,
     latestDeparture TEXT,
@@ -47,7 +48,9 @@ CREATE TABLE IF NOT EXISTS flights (
     excludedConnectingAirports TEXT,
     maxTotalDurationMinutes INTEGER CHECK (maxTotalDurationMinutes IS NULL OR maxTotalDurationMinutes > 0),
     createdAt TEXT NOT NULL,
-    updatedAt TEXT NOT NULL
+    updatedAt TEXT NOT NULL,
+    CHECK (isManual = 0 OR isPaused = 1),
+    CHECK ((isPaused = 0 AND status != 'Past') OR nextCheckAt IS NULL)
 );
 
 CREATE INDEX IF NOT EXISTS idx_flights_due_queue
@@ -72,16 +75,19 @@ CREATE TABLE IF NOT EXISTS price_history (
 CREATE INDEX IF NOT EXISTS idx_price_history_flight_status_checked
     ON price_history(flightId, status, checkedAt DESC);
 
+CREATE INDEX IF NOT EXISTS idx_price_history_flight_checked
+    ON price_history(flightId, checkedAt DESC, id DESC);
+
 CREATE TABLE IF NOT EXISTS datasource_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     provider TEXT NOT NULL,
     route TEXT,
     flightNumber TEXT,
     departureDate TEXT,
-    status TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('Success', 'SoldOut', 'Error', 'RateLimited', 'Paused', 'Manual')),
     statusCode INTEGER,
     errorMessage TEXT,
-    durationMs INTEGER,
+    durationMs INTEGER CHECK (durationMs IS NULL OR durationMs >= 0),
     queriedAt TEXT NOT NULL
 );
 
@@ -95,7 +101,7 @@ CREATE TABLE IF NOT EXISTS settings (
     dataSourceStrategy TEXT NOT NULL DEFAULT 'serpapi,searchapi,openfarescraper',
     notificationsEnabled INTEGER NOT NULL DEFAULT 1 CHECK (notificationsEnabled IN (0, 1)),
     smtpHost TEXT,
-    smtpPort INTEGER,
+    smtpPort INTEGER CHECK (smtpPort IS NULL OR (smtpPort BETWEEN 1 AND 65535)),
     smtpUser TEXT,
     smtpPass TEXT,
     smtpFrom TEXT,
@@ -167,13 +173,13 @@ CREATE TABLE IF NOT EXISTS imap_accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     label TEXT NOT NULL,
     host TEXT NOT NULL,
-    port INTEGER NOT NULL DEFAULT 993,
+    port INTEGER NOT NULL DEFAULT 993 CHECK (port BETWEEN 1 AND 65535),
     tls INTEGER NOT NULL DEFAULT 1 CHECK (tls IN (0, 1)),
     username TEXT NOT NULL,
     encryptedPassword TEXT NOT NULL,
     folder TEXT NOT NULL DEFAULT 'INBOX',
     enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
-    lastUid INTEGER NOT NULL DEFAULT 0,
+    lastUid INTEGER NOT NULL DEFAULT 0 CHECK (lastUid >= 0),
     uidValidity INTEGER,
     baselineTimestamp TEXT NOT NULL,
     lastCheckedAt TEXT,
@@ -202,10 +208,10 @@ CREATE TABLE IF NOT EXISTS email_queue (
     arrivalTime TEXT,
     cabinClass TEXT CHECK (cabinClass IS NULL OR cabinClass IN ('economy', 'premium_economy', 'business', 'first')),
     fareTier TEXT CHECK (fareTier IS NULL OR fareTier IN ('Basic Economy', 'Standard')),
-    price REAL,
+    price REAL CHECK (price IS NULL OR price >= 0),
     currency TEXT,
     isPoints INTEGER NOT NULL DEFAULT 0 CHECK (isPoints IN (0, 1)),
-    taxesAmount REAL,
+    taxesAmount REAL CHECK (taxesAmount IS NULL OR taxesAmount >= 0),
     taxesCurrency TEXT,
     transactionDate TEXT,
     matchedFlightId INTEGER,
@@ -276,7 +282,7 @@ CREATE TABLE IF NOT EXISTS auth_config (
     username TEXT NOT NULL DEFAULT 'admin',
     passwordHash TEXT,
     passwordSalt TEXT,
-    sessionDurationDays INTEGER NOT NULL DEFAULT 30,
+    sessionDurationDays INTEGER NOT NULL DEFAULT 30 CHECK (sessionDurationDays BETWEEN 1 AND 365),
     updatedAt TEXT NOT NULL
 );
 
@@ -298,7 +304,7 @@ CREATE TABLE IF NOT EXISTS auth_passkeys (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     credentialId TEXT NOT NULL UNIQUE,
     publicKey TEXT NOT NULL,
-    counter INTEGER NOT NULL DEFAULT 0,
+    counter INTEGER NOT NULL DEFAULT 0 CHECK (counter >= 0),
     transports TEXT CHECK (transports IS NULL OR json_valid(transports)),
     deviceType TEXT,
     backedUp INTEGER NOT NULL DEFAULT 0 CHECK (backedUp IN (0, 1)),
@@ -318,7 +324,7 @@ CREATE INDEX IF NOT EXISTS idx_auth_webauthn_challenges_expires
 
 CREATE TABLE IF NOT EXISTS auth_login_attempts (
     ipAddress TEXT PRIMARY KEY,
-    failedCount INTEGER NOT NULL DEFAULT 0,
+    failedCount INTEGER NOT NULL DEFAULT 0 CHECK (failedCount >= 0),
     lockedUntil TEXT,
     lastAttemptAt TEXT NOT NULL
 );
@@ -357,7 +363,7 @@ CREATE INDEX IF NOT EXISTS idx_api_request_logs_created
 CREATE TABLE IF NOT EXISTS api_key_rate_limits (
     apiKeyId INTEGER NOT NULL,
     windowStartMs INTEGER NOT NULL,
-    requestCount INTEGER NOT NULL DEFAULT 0,
+    requestCount INTEGER NOT NULL DEFAULT 0 CHECK (requestCount >= 0),
     PRIMARY KEY (apiKeyId, windowStartMs),
     FOREIGN KEY (apiKeyId) REFERENCES api_keys(id) ON DELETE CASCADE
 );
@@ -379,8 +385,8 @@ CREATE TABLE IF NOT EXISTS search_telemetry (
     failoverReason TEXT,
     previousProvider TEXT,
     previousProviderLabel TEXT,
-    attemptNumber INTEGER NOT NULL DEFAULT 1,
-    totalProviders INTEGER NOT NULL DEFAULT 1,
+    attemptNumber INTEGER NOT NULL DEFAULT 1 CHECK (attemptNumber >= 1),
+    totalProviders INTEGER NOT NULL DEFAULT 1 CHECK (totalProviders >= 1),
     startedAt TEXT NOT NULL,
     updatedAt TEXT NOT NULL,
     completedAt TEXT,

@@ -157,6 +157,12 @@ export function updateFlight(
   });
 
   const nextStatus: FlightStatus = patch.status ?? existing.status;
+  const nextWasBooked: 0 | 1 =
+    nextStatus === 'Booked'
+      ? 1
+      : nextStatus === 'Watching'
+      ? 0
+      : existing.wasBooked ?? 0;
   const nextIsPaused: 0 | 1 =
     isPointsFlight || effectiveIsManual === 1
       ? 1
@@ -216,6 +222,7 @@ export function updateFlight(
       taxesCurrency,
       isManual: effectiveIsManual,
       status: nextStatus,
+      wasBooked: nextWasBooked,
       isPaused: nextIsPaused,
       nextCheckAt,
       disableNotifications:

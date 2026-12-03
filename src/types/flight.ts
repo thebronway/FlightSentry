@@ -43,6 +43,7 @@ export interface Flight {
   disableNotifications: SqlBool;
   nextCheckAt: string | null; // ISO DateTime for queue processing (NULL when paused/manual/past)
   status: FlightStatus;
+  wasBooked?: SqlBool;
   isPaused: SqlBool;
   createdAt: string;
   updatedAt: string;

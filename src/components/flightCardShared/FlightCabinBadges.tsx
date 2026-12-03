@@ -19,7 +19,7 @@ export default function FlightCabinBadges({
 }: FlightCabinBadgesProps) {
   const isBooked =
     flight.status === 'Past'
-      ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+      ? flight.wasBooked === 1
       : flight.status === 'Booked';
   const hasRebookSavings =
     isBooked &&

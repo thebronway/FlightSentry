@@ -1,6 +1,6 @@
 {
   "name": "flightsentry",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -10,6 +10,8 @@
     "worker": "node dist/worker.cjs",
     "worker:dev": "tsx src/services/background.ts",
     "openapi:export": "tsx scripts/export-openapi.ts",
+    "prebuild": "npm run openapi:export",
+    "pretest": "npm run openapi:export",
     "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",

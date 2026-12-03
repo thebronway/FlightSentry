@@ -5,6 +5,7 @@ import { requireApiAuth } from '@/services/auth/apiGuard';
 import { isEnvAuthManaged } from '@/services/auth/bootstrap';
 import { verifyPassword } from '@/services/auth/password';
 import { clearSessionCookie } from '@/services/auth/session';
+import { checkLoginRateLimit, getClientIp, recordFailedLogin, resetLoginRateLimit } from '@/services/auth/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +36,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const ipAddress = getClientIp(req);
+    const rateLimit = checkLoginRateLimit(ipAddress);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: `Too many failed password attempts. Try again in ${rateLimit.retryAfterSeconds}s.`,
+          retryAfterSeconds: rateLimit.retryAfterSeconds,
+        },
+        {
+          status: 429,
+          headers: {
+            ...NO_STORE_HEADERS,
+            'Retry-After': String(rateLimit.retryAfterSeconds),
+          },
+        }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const parsed = authDisableSchema.safeParse(body);
     if (!parsed.success) {
@@ -48,12 +67,29 @@ export async function POST(req: NextRequest) {
       currentConfig.passwordSalt
     );
     if (!validPassword) {
+      const failure = recordFailedLogin(ipAddress);
+      if (failure.locked) {
+        return NextResponse.json(
+          {
+            error: `Too many failed password attempts. Locked for ${failure.retryAfterSeconds}s.`,
+            retryAfterSeconds: failure.retryAfterSeconds,
+          },
+          {
+            status: 429,
+            headers: {
+              ...NO_STORE_HEADERS,
+              'Retry-After': String(failure.retryAfterSeconds),
+            },
+          }
+        );
+      }
       return NextResponse.json(
         { error: 'Current password is incorrect.' },
         { status: 401, headers: NO_STORE_HEADERS }
       );
     }
 
+    resetLoginRateLimit(ipAddress);
     authDb.disableAuth();
 
     const response = NextResponse.json(

@@ -5,7 +5,7 @@ import { requireApiAuth } from '@/services/auth/apiGuard';
 import { isEnvAuthManaged } from '@/services/auth/bootstrap';
 import { hashPassword, verifyPassword } from '@/services/auth/password';
 import { issueSessionAndAttachCookie } from '@/services/auth/session';
-import { getClientIp } from '@/services/auth/rateLimit';
+import { checkLoginRateLimit, getClientIp, recordFailedLogin, resetLoginRateLimit } from '@/services/auth/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,8 +35,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: msg }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
+    const ipAddress = getClientIp(req);
     const currentConfig = authDb.getConfig();
     if (currentConfig.enabled === 1) {
+      const rateLimit = checkLoginRateLimit(ipAddress);
+      if (!rateLimit.allowed) {
+        return NextResponse.json(
+          {
+            error: `Too many failed password attempts. Try again in ${rateLimit.retryAfterSeconds}s.`,
+            retryAfterSeconds: rateLimit.retryAfterSeconds,
+          },
+          {
+            status: 429,
+            headers: {
+              ...NO_STORE_HEADERS,
+              'Retry-After': String(rateLimit.retryAfterSeconds),
+            },
+          }
+        );
+      }
+
       const currentPassword = (parsed.data.currentPassword || '').trim();
       if (!currentPassword) {
         return NextResponse.json(
@@ -51,11 +69,29 @@ export async function POST(req: NextRequest) {
         currentConfig.passwordSalt
       );
       if (!validCurrent) {
+        const failure = recordFailedLogin(ipAddress);
+        if (failure.locked) {
+          return NextResponse.json(
+            {
+              error: `Too many failed password attempts. Locked for ${failure.retryAfterSeconds}s.`,
+              retryAfterSeconds: failure.retryAfterSeconds,
+            },
+            {
+              status: 429,
+              headers: {
+                ...NO_STORE_HEADERS,
+                'Retry-After': String(failure.retryAfterSeconds),
+              },
+            }
+          );
+        }
         return NextResponse.json(
           { error: 'Current password is incorrect.' },
           { status: 401, headers: NO_STORE_HEADERS }
         );
       }
+
+      resetLoginRateLimit(ipAddress);
     }
 
     const { hash, salt } = await hashPassword(parsed.data.newPassword);
@@ -77,7 +113,7 @@ export async function POST(req: NextRequest) {
       { headers: NO_STORE_HEADERS }
     );
 
-    issueSessionAndAttachCookie(req, response, updated.username, getClientIp(req));
+    issueSessionAndAttachCookie(req, response, updated.username, ipAddress);
     return response;
   } catch (error) {
     console.error('[Auth] Failed to configure credentials:', error);

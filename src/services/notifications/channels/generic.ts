@@ -1,4 +1,4 @@
-import { assertSafeResolvedHost } from '@/services/ssrfDnsGuard';
+import { pinnedFetch } from '@/services/ssrfDnsGuard';
 
 export const sendGenericWebhook = async (
   webhookUrl: string,
@@ -6,8 +6,6 @@ export const sendGenericWebhook = async (
   body: string
 ): Promise<{ success: boolean; error?: string }> => {
   try {
-    await assertSafeResolvedHost(webhookUrl);
-
     const payload = {
       title,
       body,
@@ -17,11 +15,11 @@ export const sendGenericWebhook = async (
       timestamp: new Date().toISOString(),
     };
 
-    const res = await fetch(webhookUrl, {
+    const res = await pinnedFetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(10_000),
+      timeoutMs: 10_000,
     });
 
     if (res.ok || res.status === 204) {

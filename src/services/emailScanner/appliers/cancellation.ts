@@ -1,7 +1,6 @@
 import { EmailQueueItem } from '../../../types';
 import { emailQueueDb } from '../../../db/emailQueue';
 import { flightDb } from '../../../db/flights';
-import { historyDb } from '../../../db/history';
 import type { ApplyQueueItemResult } from '../queueApplier';
 
 export function applyCancellationEvent(
@@ -22,7 +21,6 @@ export function applyCancellationEvent(
   }
 
   const deletedFlightId = targetFlight.id;
-  historyDb.deleteByFlightId(deletedFlightId);
   flightDb.delete(deletedFlightId);
 
   emailQueueDb.markApplied(queueItemId);

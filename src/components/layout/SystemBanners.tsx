@@ -118,11 +118,38 @@ export default function SystemBanners() {
 
   const hasUpdateBanner = Boolean(status.showUpdateBanner && status.latestVersion);
   const hasAnnouncements = status.announcements.length > 0;
+  const hasKeyMismatch = Boolean(status.encryptionKeyMismatch);
 
-  if (!hasUpdateBanner && !hasAnnouncements) return null;
+  if (!hasUpdateBanner && !hasAnnouncements && !hasKeyMismatch) return null;
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-3">
+      {/* Encryption Key Mismatch Warning */}
+      {hasKeyMismatch && (
+        <div
+          role="alert"
+          className="rounded-lg px-4 py-3 border shadow-sm bg-amber-950/45 border-amber-700/70 text-amber-100 flex items-start gap-3"
+        >
+          <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
+          <div className="text-xs sm:text-sm min-w-0 space-y-1">
+            <div className="font-bold text-white">
+              Encryption Key Mismatch Detected
+            </div>
+            <p className="text-xs leading-relaxed opacity-95">
+              One or more stored API keys, webhook URLs, or passwords could not be decrypted with the active{' '}
+              <code className="px-1 py-0.5 rounded bg-black/30 border border-white/10 font-mono text-[11px]">
+                ENCRYPTION_SECRET
+              </code>
+              . Restore the original encryption key or re-enter the affected credentials in{' '}
+              <a href="/settings/data-sources" className="underline font-semibold text-amber-300 hover:text-white">
+                Settings
+              </a>
+              .
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Update Available Banner */}
       {hasUpdateBanner && status.latestVersion && (
         <div

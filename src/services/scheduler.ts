@@ -4,16 +4,14 @@ import { settingsDb } from '../db/settings';
 import { executeSearchStrategy } from './providers/datasource';
 import { finalizeFlightCheck } from './flights/finalizeFlightCheck';
 import { checkAndResetQuota, canMakeApiCall } from './quota';
-import { getTodayDateString, isFlightExpired, subtractDaysFromDateString } from '../utils/date';
+import { getTodayDateString, subtractDaysFromDateString } from '../utils/date';
 import { isPointsCurrency } from '../utils/format';
 
 export const expireOldFlights = (timezone: string): void => {
-  const flights = flightDb.getAll().filter(f => f.status !== 'Past');
-  for (const flight of flights) {
-    if (isFlightExpired(flight.departureDate, timezone)) {
-      console.log(`Flight ${flight.id} departed (${flight.departureDate}). Marking as Past.`);
-      flightDb.updateStatus(flight.id, 'Past');
-    }
+  const todayStr = getTodayDateString(timezone);
+  const expiredCount = flightDb.expirePastFlights(todayStr);
+  if (expiredCount > 0) {
+    console.log(`Marked ${expiredCount} departed flight(s) (before ${todayStr}) as Past.`);
   }
 
   const settings = settingsDb.get();

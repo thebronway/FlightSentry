@@ -31,7 +31,7 @@ export default function HistoryModalHeader({
 }: Props) {
   const isPurchased =
     flight.status === 'Past'
-      ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+      ? flight.wasBooked === 1
       : flight.status === 'Booked';
   const operatingAirlines = useMemo(() => getOperatingAirlines(flight), [flight]);
   const googleFlightsUrl = getGoogleFlightsUrl(flight, settings?.currency);

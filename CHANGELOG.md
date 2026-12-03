@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-03*  
-*Current Version: v1.0.19*
+*Current Version: v1.0.20*
 
 ## Changelog
+
+### Release v1.0.20
+- Regenerated `docs/openapi.json` to clear Git merge conflict markers and added `tests/publicApi/openapi.test.ts` to assert valid JSON and version/spec parity on `npm test`.
+- Re-read the fresh flight row in `finalizeFlightCheck()` before writing `nextCheckAt` so in-flight price checks do not overwrite user pause, manual/points, or archive edits; refactored `flightDb.update()` to dynamic `SET` clauses, converted `expireOldFlights()` to a single SQL `UPDATE`, and pushed `status`, `isPaused`, `searchMode`, and `isManual` filters into SQLite for `GET /api/v1/flights`.
+- Added DNS-pinned outbound connections and redirect blocking (`pinnedFetch()` / `createPinnedLookup()`) across `openFareScraper.ts`, `generic.ts`, `smtp.ts`, and `imapClient.ts`, enforced login rate limiting on `POST /api/auth/setup` and `POST /api/auth/disable`, added `object-src 'none'` to `Content-Security-Policy` in `next.config.js`, validated `PATCH /api/email-scanner/accounts/[id]` with Zod, and surfaced an encryption key mismatch warning banner in `SystemBanners` when `decryptIfEncrypted()` fails.
+- Persisted `wasBooked` on `flights` to replace `Past` flight `purchasePrice || pnr` heuristics across serializers, correlator, and UI components; added table-level `flights` invariants, port/counter/status `CHECK` constraints across auxiliary tables, and `idx_price_history_flight_checked` in `src/db/schema.ts`; and removed redundant `historyDb.deleteByFlightId()` calls prior to cascading `flightDb.delete()`.
 
 ### Release v1.0.19
 - Extracted a shared `FloatingToast` component and `useToast` hook (with hover/focus timer pause and optional `document.body` portal) across Settings, Onboarding, and Dashboard, a shared `finalizeFlightCheck()` helper for `scheduler.ts` and `checkFlight.ts`, and `isSafeHttpUrl()` in `src/utils/url.ts`, and reused `getPastFlightsSummary()` in `dashboard/layout.tsx` and `serverPreload.ts`.

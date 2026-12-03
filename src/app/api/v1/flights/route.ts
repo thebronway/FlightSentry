@@ -82,18 +82,24 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const defaultCurrency = (settings.currency || 'USD').trim();
-    let flights = flightDb.getAll();
+    const STATUS_MAP: Record<string, 'Watching' | 'Booked' | 'Past'> = {
+      watching: 'Watching',
+      booked: 'Booked',
+      past: 'Past',
+    };
+    const MODE_MAP: Record<string, 'Route' | 'FlightNumber'> = {
+      route: 'Route',
+      flightnumber: 'FlightNumber',
+    };
 
-    if (statusParam) {
-      flights = flights.filter((f) => f.status.toLowerCase() === statusParam);
-    }
-    if (isPausedFilter !== null) {
-      flights = flights.filter((f) => (f.isPaused === 1) === isPausedFilter);
-    }
-    if (searchModeParam) {
-      flights = flights.filter((f) => f.searchMode.toLowerCase() === searchModeParam);
-    }
+    const defaultCurrency = (settings.currency || 'USD').trim();
+    let flights = flightDb.getAll({
+      status: statusParam ? STATUS_MAP[statusParam] : undefined,
+      isPaused: isPausedFilter !== null ? (isPausedFilter ? 1 : 0) : undefined,
+      searchMode: searchModeParam ? MODE_MAP[searchModeParam] : undefined,
+      isManual: isManualFilter !== null ? (isManualFilter ? 1 : 0) : undefined,
+    });
+
     if (airlineParam) {
       flights = flights.filter((f) => {
         const primary = (f.airline || '').toUpperCase();
@@ -110,9 +116,6 @@ export async function GET(req: NextRequest) {
       flights = flights.filter((f) =>
         (f.destination || '').split(',').map((t) => t.trim().toUpperCase()).filter(Boolean).includes(destinationParam)
       );
-    }
-    if (isManualFilter !== null) {
-      flights = flights.filter((f) => (f.isManual === 1) === isManualFilter);
     }
     if (currencyParam) {
       flights = flights.filter((f) => (f.currency || defaultCurrency).toLowerCase() === currencyParam);

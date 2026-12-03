@@ -33,7 +33,10 @@ describe('crypto & secret masking', () => {
     expect(cryptoMod.decryptIfEncrypted(null)).toBeNull();
   });
 
-  it('rejects tampered ciphertext', () => {
+  it('rejects tampered ciphertext and flags encryption key mismatch', () => {
+    cryptoMod.resetEncryptionKeyMismatchFlag();
+    expect(cryptoMod.hasEncryptionKeyMismatch()).toBe(false);
+
     const encrypted = cryptoMod.encryptSecret('sensitive-value');
     const parts = encrypted.split(':');
     const flipped = parts[3].startsWith('0') ? `1${parts[3].slice(1)}` : `0${parts[3].slice(1)}`;
@@ -41,6 +44,8 @@ describe('crypto & secret masking', () => {
 
     expect(() => cryptoMod.decryptSecret(tampered)).toThrow();
     expect(cryptoMod.decryptIfEncrypted(tampered)).toBeNull();
+    expect(cryptoMod.hasEncryptionKeyMismatch()).toBe(true);
+    cryptoMod.resetEncryptionKeyMismatchFlag();
   });
 
   it('masks webhook URLs and strips raw secrets for client serialization', () => {

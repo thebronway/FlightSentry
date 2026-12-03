@@ -170,7 +170,7 @@ export function serializePublicFlightSummary(
 ): PublicFlightSummary {
   const isBooked =
     flight.status === 'Past'
-      ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+      ? flight.wasBooked === 1
       : flight.status === 'Booked';
   const benchmark =
     isBooked && flight.purchasePrice && flight.purchasePrice > 0

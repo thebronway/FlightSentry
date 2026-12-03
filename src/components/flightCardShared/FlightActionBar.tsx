@@ -41,7 +41,7 @@ export default function FlightActionBar({
   const isFlightBusy = loadingFlightId === flight.id;
   const isPast = flight.status === 'Past';
   const isPurchased = isPast
-    ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+    ? flight.wasBooked === 1
     : flight.status === 'Booked';
   const isManualOrPoints = flight.isManual === 1 || isPointsCurrency(flight.currency);
   const googleFlightsUrl = getGoogleFlightsUrl(flight, settings?.currency);

@@ -32,4 +32,5 @@ export interface UpdateBannerStatus {
   lastCheckedAt: string | null;
   lastSyncStatus: 'never' | 'ok' | 'offline' | 'error';
   announcements: AnnouncementItem[];
+  encryptionKeyMismatch?: boolean;
 }

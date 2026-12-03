@@ -1,7 +1,7 @@
 import dns from 'dns';
 import { describe, it, expect, vi } from 'vitest';
 import { isBlockedSsrfHost, isSafeOutboundHttpUrl, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl } from '@/utils/ssrfValidation';
-import { assertSafeResolvedHost } from '@/services/ssrfDnsGuard';
+import { assertSafeResolvedHost, createPinnedLookup } from '@/services/ssrfDnsGuard';
 
 describe('ssrfValidation', () => {
   describe('isBlockedSsrfHost', () => {
@@ -122,13 +122,27 @@ describe('ssrfValidation', () => {
       );
     });
 
-    it('permits Docker service names, public domains, and private LAN IPs', async () => {
+    it('permits Docker service names, public domains, and private LAN IPs and returns pinned records', async () => {
       vi.spyOn(dns.promises, 'lookup').mockResolvedValueOnce([
         { address: '172.18.0.5', family: 4 },
       ] as any);
-      await expect(assertSafeResolvedHost('http://openfarescraper:4001')).resolves.toBeUndefined();
+      const dockerRecords = await assertSafeResolvedHost('http://openfarescraper:4001');
+      expect(dockerRecords).toEqual([{ address: '172.18.0.5', family: 4 }]);
 
-      await expect(assertSafeResolvedHost('http://192.168.1.50:4001')).resolves.toBeUndefined();
+      const lanRecords = await assertSafeResolvedHost('http://192.168.1.50:4001');
+      expect(lanRecords).toEqual([{ address: '192.168.1.50', family: 4 }]);
+
+      const lookup = createPinnedLookup(dockerRecords);
+      const resolved = await new Promise<{ address: string | dns.LookupAddress[]; family?: number }>(
+        (resolve, reject) => {
+          lookup('openfarescraper', {}, (err, address, family) => {
+            if (err) reject(err);
+            else resolve({ address, family });
+          });
+        }
+      );
+      expect(resolved).toEqual({ address: '172.18.0.5', family: 4 });
+
       await expect(assertSafeResolvedHost('http://127.0.0.1:4000')).rejects.toThrow(
         /restricted loopback or metadata host/i
       );

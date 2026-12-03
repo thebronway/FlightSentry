@@ -1,6 +1,4 @@
-import db from '@/db';
 import { flightDb } from '@/db/flights';
-import { historyDb } from '@/db/history';
 import { FlightServiceError } from './errors';
 
 export function deleteFlight(id: number, options?: { requireExisting?: boolean }): void {
@@ -11,8 +9,5 @@ export function deleteFlight(id: number, options?: { requireExisting?: boolean }
     }
   }
 
-  db.transaction(() => {
-    historyDb.deleteByFlightId(id);
-    flightDb.delete(id);
-  })();
+  flightDb.delete(id);
 }

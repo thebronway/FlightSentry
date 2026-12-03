@@ -25,12 +25,7 @@ function isFlightAllowedByWatchFilters(flight: Flight, airlineCode: string): boo
 
 function isTrackedBookedFlight(flight: Flight): boolean {
   if (flight.status === 'Past') {
-    return (
-      (flight.purchasePrice !== null &&
-        flight.purchasePrice !== undefined &&
-        flight.purchasePrice > 0) ||
-      Boolean(flight.pnr && flight.pnr.trim())
-    );
+    return flight.wasBooked === 1;
   }
   return flight.status === 'Booked';
 }

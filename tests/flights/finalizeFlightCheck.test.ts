@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Flight, Settings } from '@/types';
 
+const mockGetById = vi.fn();
 const mockUpdateScheduleTimes = vi.fn();
 const mockUpdateNextCheckAt = vi.fn();
 const mockInsertHistory = vi.fn();
@@ -10,6 +11,7 @@ const mockEvaluatePrice = vi.fn();
 
 vi.mock('@/db/flights', () => ({
   flightDb: {
+    getById: (...args: unknown[]) => mockGetById(...args),
     updateScheduleTimes: (...args: unknown[]) => mockUpdateScheduleTimes(...args),
     updateNextCheckAt: (...args: unknown[]) => mockUpdateNextCheckAt(...args),
   },
@@ -63,6 +65,7 @@ const baseSettings = {
 describe('finalizeFlightCheck', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetById.mockReturnValue(baseFlight);
   });
 
   it('triggers circuit breaker for metered RateLimited responses without incrementing quota', async () => {
@@ -124,5 +127,38 @@ describe('finalizeFlightCheck', () => {
       expect.objectContaining({ airline: 'DL', flightNumber: '452', sourceUsed: 'serpapi' })
     );
     expect(mockUpdateNextCheckAt).toHaveBeenCalledWith(7, '2026-12-10T11:00:00.000Z');
+  });
+
+  it('preserves nextCheckAt = null when a flight is paused, switched to manual, or archived mid-check', async () => {
+    for (const mutated of [
+      { ...baseFlight, isPaused: 1 as const, nextCheckAt: null },
+      { ...baseFlight, isManual: 1 as const, isPaused: 1 as const, nextCheckAt: null },
+      { ...baseFlight, status: 'Past' as const, nextCheckAt: null },
+    ]) {
+      vi.clearAllMocks();
+      mockGetById.mockReturnValueOnce(mutated);
+
+      const res = await finalizeFlightCheck(baseFlight, baseSettings, {
+        status: 'Success',
+        price: 260,
+        sourceUsed: 'serpapi',
+      });
+
+      expect(res.nextCheckAt).toBeNull();
+      expect(mockUpdateNextCheckAt).toHaveBeenCalledWith(7, null);
+    }
+  });
+
+  it('skips updateNextCheckAt if the flight was deleted while the check was in flight', async () => {
+    mockGetById.mockReturnValueOnce(undefined);
+
+    const res = await finalizeFlightCheck(baseFlight, baseSettings, {
+      status: 'SoldOut',
+      price: null,
+      sourceUsed: 'serpapi',
+    });
+
+    expect(res.nextCheckAt).toBeNull();
+    expect(mockUpdateNextCheckAt).not.toHaveBeenCalled();
   });
 });

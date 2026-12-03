@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { imapAccountsDb } from '@/db/imapAccounts';
-import { imapAccountUpdateSchema } from '@/utils/validation';
+import { imapAccountToggleSchema, imapAccountUpdateSchema } from '@/utils/validation';
 import { decryptSecret, encryptSecret, probeMailbox } from '@/services/emailScanner';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 
@@ -124,10 +124,14 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       return NextResponse.json({ error: 'IMAP account not found' }, { status: 404 });
     }
 
-    const body = await req.json();
-    const enabled = body?.enabled === 1 || body?.enabled === true ? 1 : 0;
+    const body = await req.json().catch(() => ({}));
+    const parsed = imapAccountToggleSchema.safeParse(body);
+    if (!parsed.success) {
+      const msg = parsed.error.issues[0]?.message || 'Invalid IMAP account status update';
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
 
-    imapAccountsDb.update(id, { enabled });
+    imapAccountsDb.update(id, { enabled: parsed.data.enabled });
     return NextResponse.json({ account: imapAccountsDb.getPublicById(id) });
   } catch (error: any) {
     return NextResponse.json(

@@ -4,7 +4,7 @@ import { normalizeAirlineCode, getAirlineName, cleanFlightNumber, expandAlliance
 import { resolveToAirportList } from '../../utils/coLocations';
 import { evaluateOpenFareScraperVersion } from '../../utils/openFareScraperVersion';
 import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
-import { assertSafeResolvedHost } from '../ssrfDnsGuard';
+import { pinnedFetch } from '../ssrfDnsGuard';
 import { redactProviderSecrets } from './secretRedaction';
 import { matchAndFilterItineraries } from './itineraryMatcher';
 
@@ -114,19 +114,17 @@ export async function checkScraperHealth(
   apiKey: string
 ): Promise<ScraperHealthResponse> {
   const normalizedBaseUrl = normalizeScraperBaseUrl(baseUrl);
-  await assertSafeResolvedHost(normalizedBaseUrl);
   const cleanKey = apiKey.trim();
 
   let res: Response;
   try {
-    res = await fetch(`${normalizedBaseUrl}/api/v1/health`, {
+    res = await pinnedFetch(`${normalizedBaseUrl}/api/v1/health`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${cleanKey}`,
         Accept: 'application/json',
       },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5_000),
+      timeoutMs: 5_000,
     });
   } catch (err: any) {
     const rawMsg = err?.message || String(err);
@@ -351,8 +349,7 @@ export const checkOpenFareScraperPrice = async (
 
   let res: Response;
   try {
-    await assertSafeResolvedHost(normalizedBaseUrl);
-    res = await fetch(`${normalizedBaseUrl}/api/v1/scrape`, {
+    res = await pinnedFetch(`${normalizedBaseUrl}/api/v1/scrape`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${trimmedKey}`,
@@ -360,8 +357,7 @@ export const checkOpenFareScraperPrice = async (
         Accept: 'application/json',
       },
       body: JSON.stringify(payload),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(90_000),
+      timeoutMs: 90_000,
     });
   } catch (err: any) {
     const safeMsg = redactScraperSecrets(err?.message || String(err));

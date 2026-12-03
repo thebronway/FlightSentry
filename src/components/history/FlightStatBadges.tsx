@@ -26,7 +26,7 @@ export default function FlightStatBadges({
 }: Props) {
   const isBooked =
     flight.status === 'Past'
-      ? Boolean((flight.purchasePrice && flight.purchasePrice > 0) || flight.pnr)
+      ? flight.wasBooked === 1
       : flight.status === 'Booked';
   const hasPurchasePrice =
     flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;

@@ -371,7 +371,7 @@ export default function DashboardClient({
       {(() => {
         const isBooked = (f: Flight) =>
           f.status === 'Past'
-            ? Boolean((f.purchasePrice && f.purchasePrice > 0) || f.pnr)
+            ? f.wasBooked === 1
             : f.status === 'Booked';
         const allActive = sortedFlights.filter(f => f.status !== 'Past');
         const allPast = sortedFlights.filter(f => f.status === 'Past');

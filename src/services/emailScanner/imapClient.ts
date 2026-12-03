@@ -1,3 +1,4 @@
+import net from 'net';
 import { ImapFlow } from 'imapflow';
 import { ImapAccount } from '../../types';
 import { assertSafeResolvedHost } from '../ssrfDnsGuard';
@@ -30,11 +31,13 @@ export interface FetchNewMessagesResult {
   baselineReset: boolean;
 }
 
-function createImapClient(config: ImapConnectionConfig): ImapFlow {
+function createImapClient(config: ImapConnectionConfig, pinnedHost: string): ImapFlow {
+  const originalHost = config.host.trim();
   return new ImapFlow({
-    host: config.host,
+    host: pinnedHost,
     port: config.port,
     secure: config.tls,
+    servername: net.isIP(originalHost) === 0 ? originalHost : undefined,
     auth: {
       user: config.username,
       pass: config.password,
@@ -59,8 +62,8 @@ async function safeLogout(client: ImapFlow): Promise<void> {
 }
 
 export async function probeMailbox(config: ImapConnectionConfig): Promise<MailboxProbeResult> {
-  await assertSafeResolvedHost(config.host);
-  const client = createImapClient(config);
+  const resolvedRecords = await assertSafeResolvedHost(config.host);
+  const client = createImapClient(config, resolvedRecords[0].address);
   try {
     await client.connect();
     const targetFolder = (config.folder || 'INBOX').trim() || 'INBOX';
@@ -91,15 +94,18 @@ export async function fetchNewMessages(
   plaintextPassword: string,
   maxMessages = 50
 ): Promise<FetchNewMessagesResult> {
-  await assertSafeResolvedHost(account.host);
-  const client = createImapClient({
-    host: account.host,
-    port: account.port,
-    tls: account.tls === 1,
-    username: account.username,
-    password: plaintextPassword,
-    folder: account.folder || 'INBOX',
-  });
+  const resolvedRecords = await assertSafeResolvedHost(account.host);
+  const client = createImapClient(
+    {
+      host: account.host,
+      port: account.port,
+      tls: account.tls === 1,
+      username: account.username,
+      password: plaintextPassword,
+      folder: account.folder || 'INBOX',
+    },
+    resolvedRecords[0].address
+  );
 
   try {
     await client.connect();

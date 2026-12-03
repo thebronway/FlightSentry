@@ -53,6 +53,12 @@ export const imapAccountUpdateSchema = z.object({
   enabled: z.number().min(0).max(1).optional(),
 });
 
+export const imapAccountToggleSchema = z.object({
+  enabled: z
+    .union([z.number().int().min(0).max(1), z.boolean()])
+    .transform((val) => (val === true || val === 1 ? 1 : 0)),
+});
+
 export const emailQueueItemEditSchema = z.object({
   eventType: z.enum(['new_booking', 'rebook', 'schedule_change', 'cancellation']).optional(),
   pnr: z.string().trim().toUpperCase().max(10).optional().nullable().or(z.literal('')),
