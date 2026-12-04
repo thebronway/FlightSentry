@@ -53,22 +53,29 @@ export function useSearchProgress(disabled: boolean = false) {
     const nextList: LiveSearchDisplayItem[] = [];
 
     for (const item of backendItems) {
-      const itemStartMs = Date.parse(item.startedAt);
-
-      // Pair any matching optimistic client placeholder with this backend telemetry record
-      optimisticMap.forEach((opt, token) => {
-        if (matchedOptimisticTokens.has(token)) return;
-        const timeDelta = Number.isNaN(itemStartMs) ? 0 : itemStartMs - opt.startedAtMs;
-        const kindMatches = item.searchKind === opt.searchKind;
-        const flightMatches =
-          opt.flightId && item.flightId ? opt.flightId === item.flightId : true;
-        if (kindMatches && flightMatches && timeDelta >= -3000 && timeDelta <= 20000) {
-          matchedOptimisticTokens.add(token);
-          if (dismissed.has(token)) {
-            dismissed.add(item.id);
-          }
+      // 1. Deterministic pairing via X-Search-Token correlation ID
+      if (optimisticMap.has(item.id)) {
+        matchedOptimisticTokens.add(item.id);
+        if (dismissed.has(item.id)) {
+          dismissed.add(item.id);
         }
-      });
+      } else {
+        // 2. Fallback pairing for uncorrelated searches (e.g. background worker)
+        const itemStartMs = Date.parse(item.startedAt);
+        optimisticMap.forEach((opt, token) => {
+          if (matchedOptimisticTokens.has(token)) return;
+          const timeDelta = Number.isNaN(itemStartMs) ? 0 : itemStartMs - opt.startedAtMs;
+          const kindMatches = item.searchKind === opt.searchKind;
+          const flightMatches =
+            opt.flightId && item.flightId ? opt.flightId === item.flightId : true;
+          if (kindMatches && flightMatches && timeDelta >= -3000 && timeDelta <= 20000) {
+            matchedOptimisticTokens.add(token);
+            if (dismissed.has(token)) {
+              dismissed.add(item.id);
+            }
+          }
+        });
+      }
 
       if (dismissed.has(item.id)) {
         continue;

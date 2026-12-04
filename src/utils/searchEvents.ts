@@ -20,7 +20,7 @@ export interface ClientSearchFinishPayload {
   errorMessage?: string | null;
 }
 
-export function buildFlightContextLabel(flight: Partial<Flight>): {
+export function formatFlightSearchContext(flight: Partial<Flight>): {
   context: string;
   route: string | null;
   flightNumber: string | null;
@@ -49,6 +49,8 @@ export function buildFlightContextLabel(flight: Partial<Flight>): {
 
   return { context, route, flightNumber };
 }
+
+export const buildFlightContextLabel = formatFlightSearchContext;
 
 export function notifySearchStarted(params: {
   flightId?: number | null;

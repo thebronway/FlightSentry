@@ -93,7 +93,10 @@ export function useFlightActions(
 
       try {
         setLoadingFlightId(flightId);
-        const res = await fetch(`/api/flights/${flightId}/check`, { method: 'POST' });
+        const res = await fetch(`/api/flights/${flightId}/check`, {
+          method: 'POST',
+          headers: { 'X-Search-Token': searchToken },
+        });
         if (res.ok) {
           checkOk = true;
           onRefresh();

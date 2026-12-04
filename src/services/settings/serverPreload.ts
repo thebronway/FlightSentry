@@ -12,7 +12,10 @@ import { getUpdateBannerStatus } from '@/services/githubSync';
 import { isEnvAuthManaged } from '@/services/auth/bootstrap';
 import { SESSION_COOKIE_NAME, verifySignedSessionToken } from '@/services/auth/session';
 import { getPastFlightsSummary } from '@/services/flights/cleanupPast';
+import { normalizeStrategyOrder } from '@/utils/settingsHelpers';
 import { ApiKeyPublic, AuthPasskeyPublic, AuthSessionPublic, AuthStatusResponse, EmailScanLog, Flight, ImapAccountPublic, Settings, UpdateBannerStatus } from '@/types';
+
+export { normalizeStrategyOrder };
 
 export interface PastFlightsSummarySnapshot {
   totalPastCount: number;
@@ -36,22 +39,6 @@ export interface SettingsPreloadData {
   imapAccounts: ImapAccountPublic[];
   emailScanLogs: EmailScanLog[];
   security: SecurityPreloadSnapshot;
-}
-
-export function normalizeStrategyOrder(rawStrategy?: string | null): string {
-  const allKeys = ['serpapi', 'searchapi', 'openfarescraper'];
-  const normalized = (rawStrategy || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => allKeys.includes(s));
-  const result: string[] = [];
-  for (const key of normalized) {
-    if (!result.includes(key)) result.push(key);
-  }
-  for (const key of allKeys) {
-    if (!result.includes(key)) result.push(key);
-  }
-  return result.join(',');
 }
 
 export function buildServerAuthStatus(): { status: AuthStatusResponse; currentSessionId: string | null } {

@@ -1,41 +1,11 @@
-import { Flight, RouteItinerary, RouteSegment, AdapterExecutionOptions } from '../../types';
+import { Flight, AdapterExecutionOptions } from '../../types';
 import { DataSourceResult } from './datasource';
-import { normalizeAirlineCode, getAirlineName, cleanFlightNumber, expandAlliancesToAirlines } from '../../utils/airline';
+import { normalizeAirlineCode, expandAlliancesToAirlines } from '../../utils/airline';
 import { resolveToApiAirportCodes } from '../../utils/coLocations';
 import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
 import { redactProviderSecrets } from './secretRedaction';
 import { matchAndFilterItineraries } from './itineraryMatcher';
-
-interface SerpApiAirportPoint {
-  id?: string;
-  code?: string;
-  time?: string;
-}
-
-interface SerpApiFlightLeg {
-  airline?: string;
-  flight_number?: string | number;
-  departure_airport?: SerpApiAirportPoint;
-  arrival_airport?: SerpApiAirportPoint;
-  duration?: number;
-}
-
-interface SerpApiLayover {
-  duration?: number | string;
-}
-
-interface SerpApiFlightOption {
-  price?: number | string;
-  total_duration?: number;
-  flights?: SerpApiFlightLeg[];
-  layovers?: SerpApiLayover[];
-}
-
-interface SerpApiResponse {
-  best_flights?: SerpApiFlightOption[];
-  other_flights?: SerpApiFlightOption[];
-  error?: string;
-}
+import { GoogleFlightsJsonResponse, mapGoogleFlightsOptions } from './googleFlightsJsonMapper';
 
 export const checkFlightPrice = async (
   flight: Flight,
@@ -151,7 +121,7 @@ export const checkFlightPrice = async (
       return { price: null, status: 'Error', errorMessage: `SerpAPI HTTP ${response.status}: ${safeMessage}` };
     }
 
-    const data = (await response.json()) as SerpApiResponse;
+    const data = (await response.json()) as GoogleFlightsJsonResponse;
     options?.onRawPayload?.(data);
     const bestFlights = data.best_flights || [];
     const otherFlights = data.other_flights || [];
@@ -170,76 +140,9 @@ export const checkFlightPrice = async (
       return { price: null, status: 'SoldOut', errorMessage: 'SerpAPI returned 0 flight itineraries for this route and date' };
     }
 
-    const extractPrice = (raw: number | string | undefined): number => {
-      if (typeof raw === 'number' && !isNaN(raw) && raw > 0) return raw;
-      if (typeof raw === 'string') {
-        const parsed = parseFloat(raw.replace(/[^0-9.]/g, ''));
-        if (!isNaN(parsed) && parsed > 0) return parsed;
-      }
-      return 0;
-    };
-
-    // Parse and retain all structured competitor itineraries
-    const parsedItineraries: RouteItinerary[] = allFlights
-      .filter((f) => extractPrice(f.price) > 0)
-      .map((f): RouteItinerary => {
-        const firstLeg: SerpApiFlightLeg = f.flights?.[0] || {};
-        const lastLeg: SerpApiFlightLeg = f.flights?.[f.flights.length - 1] || firstLeg;
-        const rawAirline = firstLeg.airline || '';
-        const rawFlightNum = (firstLeg.flight_number || '').toString();
-        const code = normalizeAirlineCode(rawAirline, rawFlightNum);
-        const flightNum = cleanFlightNumber(rawFlightNum, code);
-        const stops = Math.max(0, (f.flights?.length || 1) - 1);
-
-        const rawDep = firstLeg.departure_airport?.id || firstLeg.departure_airport?.code;
-        const rawArr = lastLeg.arrival_airport?.id || lastLeg.arrival_airport?.code;
-        const legOrigin = typeof rawDep === 'string' && rawDep.trim().length === 3 ? rawDep.trim().toUpperCase() : undefined;
-        const legDestination = typeof rawArr === 'string' && rawArr.trim().length === 3 ? rawArr.trim().toUpperCase() : undefined;
-
-        const layoverAirports = (f.flights && f.flights.length > 1)
-          ? f.flights.slice(0, -1).map((leg) => (leg.arrival_airport?.id || leg.arrival_airport?.code || '').trim().toUpperCase()).filter((c) => c.length === 3)
-          : undefined;
-
-        let maxLayoverMinutes: number | undefined = undefined;
-        if (Array.isArray(f.layovers) && f.layovers.length > 0) {
-          const durations = f.layovers.map((l) => Number(l.duration)).filter((d) => !isNaN(d) && d > 0);
-          if (durations.length > 0) maxLayoverMinutes = Math.max(...durations);
-        }
-
-        const mappedLegs: RouteSegment[] | undefined = Array.isArray(f.flights)
-          ? f.flights.map((leg) => {
-              const segRawNum = (leg.flight_number || '').toString();
-              const segCode = normalizeAirlineCode(leg.airline || '', segRawNum);
-              return {
-                airline: segCode,
-                flightNumber: cleanFlightNumber(segRawNum, segCode),
-                origin: (leg.departure_airport?.id || leg.departure_airport?.code || '').trim().toUpperCase(),
-                destination: (leg.arrival_airport?.id || leg.arrival_airport?.code || '').trim().toUpperCase(),
-                departureTime: leg.departure_airport?.time || '',
-                arrivalTime: leg.arrival_airport?.time || '',
-                durationMinutes: typeof leg.duration === 'number' ? leg.duration : 0,
-              };
-            })
-          : undefined;
-
-        return {
-          airline: code,
-          airlineName: firstLeg.airline || getAirlineName(code),
-          flightNumber: flightNum,
-          origin: legOrigin,
-          destination: legDestination,
-          price: extractPrice(f.price),
-          departureTime: firstLeg.departure_airport?.time,
-          arrivalTime: lastLeg.arrival_airport?.time,
-          duration: f.total_duration ? `${Math.floor(f.total_duration / 60)}h ${f.total_duration % 60}m` : undefined,
-          durationMinutes: typeof f.total_duration === 'number' ? f.total_duration : undefined,
-          stops,
-          isNonstop: stops === 0,
-          layoverAirports,
-          maxLayoverMinutes,
-          legs: mappedLegs,
-        };
-      });
+    const parsedItineraries = mapGoogleFlightsOptions(allFlights, {
+      combineAirportDateAndTime: false,
+    });
 
     return matchAndFilterItineraries(flight, parsedItineraries, {
       providerLabel: 'SerpAPI',

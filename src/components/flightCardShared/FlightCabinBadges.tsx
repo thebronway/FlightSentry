@@ -3,6 +3,7 @@
 import { Flight } from '@/types';
 import { CABIN_LABEL_MAP, CONDENSED_CABIN_LABEL_MAP } from '@/hooks/useFlightActions';
 import { formatCurrency } from '@/utils/format';
+import { isBookedFlight } from '@/utils/flightHelpers';
 
 interface FlightCabinBadgesProps {
   flight: Flight;
@@ -17,10 +18,7 @@ export default function FlightCabinBadges({
   showRebookSavings = true,
   showPnr = true,
 }: FlightCabinBadgesProps) {
-  const isBooked =
-    flight.status === 'Past'
-      ? flight.wasBooked === 1
-      : flight.status === 'Booked';
+  const isBooked = isBookedFlight(flight);
   const hasRebookSavings =
     isBooked &&
     flight.purchasePrice !== null &&

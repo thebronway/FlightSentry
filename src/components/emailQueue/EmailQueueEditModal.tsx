@@ -1,14 +1,13 @@
 'use client';
 
-import { useEffect, useState, FormEvent } from 'react';
-import { X, Pencil, Check, Trash2, AlertCircle, DollarSign, Coins, Compass } from 'lucide-react';
+import { X, Pencil, Check, Trash2, AlertCircle, Compass } from 'lucide-react';
 import { CabinClass, EmailQueueEventType, EmailQueueItem, FareTier } from '@/types';
-import { getCurrencySymbol, isPointsCurrency } from '@/utils/format';
 import { isValidAirlineCode } from '@/utils/airline';
-import { notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import ModalShell from '@/components/common/ModalShell';
 import SettingsSelect from '../settings/shared/SettingsSelect';
 import { ActiveFlightSummary } from './EmailQueueItemCard';
+import EmailQueuePaymentSection from './EmailQueuePaymentSection';
+import { useEmailQueueEditState } from './useEmailQueueEditState';
 
 interface Props {
   isOpen: boolean;
@@ -29,172 +28,54 @@ export default function EmailQueueEditModal({
   onClose,
   onApplied,
 }: Props) {
-  const [eventType, setEventType] = useState<EmailQueueEventType>('new_booking');
-  const [matchedFlightId, setMatchedFlightId] = useState<string>('');
-  const [origin, setOrigin] = useState('');
-  const [destination, setDestination] = useState('');
-  const [airline, setAirline] = useState('');
-  const [flightNumber, setFlightNumber] = useState('');
-  const [departureDate, setDepartureDate] = useState('');
-  const [departureTime, setDepartureTime] = useState('');
-  const [arrivalTime, setArrivalTime] = useState('');
-  const [pnr, setPnr] = useState('');
-  const [isPoints, setIsPoints] = useState(false);
-  const [price, setPrice] = useState('');
-  const [currency, setCurrency] = useState('USD');
-  const [taxesAmount, setTaxesAmount] = useState('');
-  const [cabinClass, setCabinClass] = useState<CabinClass>('economy');
-  const [fareTier, setFareTier] = useState<FareTier>('Standard');
-
-  const [detectingRoute, setDetectingRoute] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen || !item) return;
-    setError(null);
-    setEventType(item.eventType);
-    setMatchedFlightId(item.matchedFlightId ? String(item.matchedFlightId) : '');
-    setOrigin(item.origin || '');
-    setDestination(item.destination || '');
-    setAirline(item.airline || '');
-    setFlightNumber(item.flightNumber || '');
-    setDepartureDate(item.departureDate || '');
-    setDepartureTime(item.departureTime || '');
-    setArrivalTime(item.arrivalTime || '');
-    setPnr(item.pnr || '');
-
-    const itemIsPoints = Boolean(
-      item.isPoints === 1 ||
-        isPointsCurrency(item.currency) ||
-        (item.currency && pointsCurrencies.includes(item.currency))
-    );
-    setIsPoints(itemIsPoints);
-    setPrice(item.price !== null && item.price !== undefined ? String(item.price) : '');
-    setCurrency(
-      itemIsPoints
-        ? item.currency || 'PTS'
-        : item.currency || defaultFiatCurrency || 'USD'
-    );
-    setTaxesAmount(
-      item.taxesAmount !== null && item.taxesAmount !== undefined ? String(item.taxesAmount) : ''
-    );
-    setCabinClass(item.cabinClass || 'economy');
-    setFareTier(item.fareTier || 'Standard');
-  }, [isOpen, item, pointsCurrencies, defaultFiatCurrency]);
+  const {
+    eventType,
+    setEventType,
+    matchedFlightId,
+    setMatchedFlightId,
+    origin,
+    setOrigin,
+    destination,
+    setDestination,
+    airline,
+    setAirline,
+    flightNumber,
+    setFlightNumber,
+    departureDate,
+    setDepartureDate,
+    departureTime,
+    setDepartureTime,
+    arrivalTime,
+    setArrivalTime,
+    pnr,
+    setPnr,
+    isPoints,
+    price,
+    setPrice,
+    currency,
+    setCurrency,
+    taxesAmount,
+    setTaxesAmount,
+    cabinClass,
+    setCabinClass,
+    fareTier,
+    setFareTier,
+    detectingRoute,
+    submitting,
+    error,
+    handlePaymentModeSwitch,
+    handleAutoDetectRoute,
+    handleSubmit,
+  } = useEmailQueueEditState({
+    isOpen,
+    item,
+    pointsCurrencies,
+    defaultFiatCurrency,
+    onClose,
+    onApplied,
+  });
 
   if (!isOpen || !item) return null;
-
-  const handlePaymentModeSwitch = (nextIsPoints: boolean) => {
-    setIsPoints(nextIsPoints);
-    if (nextIsPoints) {
-      const nextCurr =
-        isPointsCurrency(currency) || pointsCurrencies.includes(currency)
-          ? currency
-          : 'PTS';
-      setCurrency(nextCurr);
-    } else {
-      setCurrency(defaultFiatCurrency || 'USD');
-    }
-  };
-
-  const handleAutoDetectRoute = async () => {
-    const cleanCarrier = airline.trim().toUpperCase();
-    const cleanNum = flightNumber.trim().replace(/\D+/g, '');
-    if (!isValidAirlineCode(cleanCarrier) || !cleanNum) {
-      setError('Enter a valid 2-letter carrier code and flight number first to auto-detect the route.');
-      return;
-    }
-
-    setDetectingRoute(true);
-    setError(null);
-    const searchToken = notifySearchStarted({
-      searchKind: 'route_lookup',
-      context: `${cleanCarrier} ${cleanNum} • Route Lookup`,
-      flightNumber: `${cleanCarrier} ${cleanNum}`,
-      providerLabel: 'Aviation Route DBs',
-    });
-    let detectOk = false;
-    let detectErr: string | null = null;
-    try {
-      const res = await fetch('/api/flights/lookup-route', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          airline: cleanCarrier,
-          flightNumber: cleanNum,
-          departureDate: departureDate || undefined,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success && data.origin && data.destination) {
-        detectOk = true;
-        setOrigin(data.origin);
-        setDestination(data.destination);
-      } else {
-        detectErr = data.error || `Could not auto-detect route for ${cleanCarrier} ${cleanNum}.`;
-        setError(detectErr);
-      }
-    } catch (err: any) {
-      detectErr = err?.message || 'Route lookup failed';
-      setError(detectErr);
-    } finally {
-      notifySearchFinished(searchToken, { ok: detectOk, errorMessage: detectErr });
-      setDetectingRoute(false);
-    }
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError(null);
-
-    try {
-      const parsedPrice = price.trim() !== '' ? Number(price) : null;
-      const parsedTaxes = taxesAmount.trim() !== '' ? Number(taxesAmount) : null;
-      const parsedFlightId = matchedFlightId.trim() !== '' ? Number(matchedFlightId) : null;
-      const normalizedCurrency = isPoints
-        ? currency.trim() || 'PTS'
-        : currency.trim().toUpperCase() || defaultFiatCurrency || 'USD';
-
-      const res = await fetch(`/api/email-queue/${item.id}/apply`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          eventType,
-          matchedFlightId: parsedFlightId,
-          origin: origin.trim().toUpperCase(),
-          destination: destination.trim().toUpperCase(),
-          airline: airline.trim().toUpperCase(),
-          flightNumber: flightNumber.trim(),
-          departureDate: departureDate.trim(),
-          departureTime: departureTime.trim(),
-          arrivalTime: arrivalTime.trim(),
-          pnr: pnr.trim().toUpperCase(),
-          isPoints: isPoints ? 1 : 0,
-          price: parsedPrice,
-          currency: normalizedCurrency,
-          taxesAmount: isPoints ? parsedTaxes : null,
-          taxesCurrency: isPoints && parsedTaxes ? defaultFiatCurrency || 'USD' : null,
-          cabinClass,
-          fareTier,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Failed to apply edited email event');
-        return;
-      }
-
-      onApplied(item.id);
-      onClose();
-    } catch (err: any) {
-      setError(err?.message || 'Network error applying email event');
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   return (
     <ModalShell
@@ -411,138 +292,20 @@ export default function EmailQueueEditModal({
               </div>
             </div>
 
-            {/* Booking Payment Type Toggle: Cash Fare vs Points / Miles */}
-            <div className="p-3.5 rounded-xl bg-gunmetal-canvas/70 border border-gunmetal-border space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  Booking Payment Type
-                </span>
-                <div className="inline-flex rounded-lg bg-gunmetal-canvas border border-gunmetal-border p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => handlePaymentModeSwitch(false)}
-                    className={`min-h-[44px] sm:min-h-[34px] px-3 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                      !isPoints
-                        ? 'bg-gunmetal-border text-slate-100 border border-slate-500 shadow-sm'
-                        : 'text-gunmetal-muted hover:text-slate-200'
-                    }`}
-                  >
-                    <DollarSign className="w-3.5 h-3.5" />
-                    <span>Cash Fare</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePaymentModeSwitch(true)}
-                    className={`min-h-[44px] sm:min-h-[34px] px-3 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                      isPoints
-                        ? 'bg-amber-950/60 text-amber-300 border border-amber-700/60 shadow-sm'
-                        : 'text-gunmetal-muted hover:text-slate-200'
-                    }`}
-                  >
-                    <Coins className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Points / Miles</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className={`grid grid-cols-1 ${isPoints ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3`}>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    PNR / Confirmation
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={10}
-                    value={pnr}
-                    onChange={(e) => setPnr(e.target.value.toUpperCase())}
-                    placeholder="JIFIPH"
-                    className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    {isPoints ? 'Points Redeemed' : 'Price Paid'}
-                  </label>
-                  <input
-                    type="number"
-                    step={isPoints ? '1' : '0.01'}
-                    min="0"
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                    placeholder={isPoints ? '15400' : '348.20'}
-                    className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    {isPoints ? 'Points Program' : 'Currency'}
-                  </label>
-                  {isPoints ? (
-                    <SettingsSelect
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value)}
-                    >
-                      {pointsCurrencies.length === 0 && (
-                        <option value="PTS" className="bg-gunmetal-card text-slate-200">
-                          PTS (Points)
-                        </option>
-                      )}
-                      {currency &&
-                        currency !== 'PTS' &&
-                        !pointsCurrencies.includes(currency) && (
-                          <option value={currency} className="bg-gunmetal-card text-slate-200">
-                            {currency} (Detected)
-                          </option>
-                        )}
-                      {pointsCurrencies.map((p) => (
-                        <option key={p} value={p} className="bg-gunmetal-card text-slate-200">
-                          {p}
-                        </option>
-                      ))}
-                      {pointsCurrencies.length > 0 && (
-                        <option value="PTS" className="bg-gunmetal-card text-slate-200">
-                          PTS (Generic Points)
-                        </option>
-                      )}
-                    </SettingsSelect>
-                  ) : (
-                    <input
-                      type="text"
-                      maxLength={5}
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                      placeholder={defaultFiatCurrency || 'USD'}
-                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
-                    />
-                  )}
-                </div>
-
-                {isPoints && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Taxes &amp; Fees ({getCurrencySymbol(defaultFiatCurrency)})
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={taxesAmount}
-                      onChange={(e) => setTaxesAmount(e.target.value)}
-                      placeholder="5.60"
-                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {isPoints && (
-                <p className="text-[11px] text-amber-200/85">
-                  Points bookings are added in <strong>Points-Only Manual Tracking</strong> mode (automated API checks disabled).
-                </p>
-              )}
-            </div>
+            <EmailQueuePaymentSection
+              isPoints={isPoints}
+              pnr={pnr}
+              price={price}
+              currency={currency}
+              taxesAmount={taxesAmount}
+              pointsCurrencies={pointsCurrencies}
+              defaultFiatCurrency={defaultFiatCurrency}
+              onPaymentModeSwitch={handlePaymentModeSwitch}
+              onPnrChange={setPnr}
+              onPriceChange={setPrice}
+              onCurrencyChange={setCurrency}
+              onTaxesAmountChange={setTaxesAmount}
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

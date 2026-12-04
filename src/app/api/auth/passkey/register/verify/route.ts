@@ -3,12 +3,9 @@ import { requireApiAuth } from '@/services/auth/apiGuard';
 import { passkeyRegisterVerifySchema } from '@/utils/authValidation';
 import { verifyAndSavePasskeyRegistration } from '@/services/auth/webauthn';
 import { authDb } from '@/db/auth';
+import { NO_STORE_HEADERS } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
-
-const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-};
 
 export async function POST(req: NextRequest) {
   const authCheck = await requireApiAuth(req);

@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { SearchMode } from '@/types';
 import { matchesAirportOrMetro } from '@/utils/coLocations';
-import { isValidAirlineCode, normalizeAirlineCode } from '@/utils/airline';
+import { resolveCarrierInput } from '@/utils/airline';
 import type { DetectedRouteCandidate } from '@/services/providers/flightLookup';
 import { notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 
@@ -23,12 +23,7 @@ interface UseRouteLookupParams {
 }
 
 function resolveLookupCarrier(rawAirline: string, rawFlightNum?: string): string {
-  const trimmed = (rawAirline || '').trim();
-  if (!trimmed) return '';
-  const norm = normalizeAirlineCode(trimmed, rawFlightNum);
-  if (norm !== 'UN' && isValidAirlineCode(norm)) return norm;
-  const upper = trimmed.toUpperCase();
-  return isValidAirlineCode(upper) ? upper : '';
+  return resolveCarrierInput('', rawAirline, { flightNumber: rawFlightNum, requireValid: true });
 }
 
 export function useRouteLookup({
@@ -95,7 +90,10 @@ export function useRouteLookup({
       try {
         const res = await fetch('/api/flights/lookup-route', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Search-Token': searchToken,
+          },
           signal: controller.signal,
           body: JSON.stringify({
             airline: cleanAirline,

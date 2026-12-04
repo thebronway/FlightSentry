@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
+import { isBookedFlight } from '@/utils/flightHelpers';
 import { getCurrentPriceAirline, getOperatingAirlines } from '@/utils/airline';
 import AirlineBadge from '../common/AirlineBadge';
 import FlightStatusBadges from './FlightStatusBadges';
@@ -41,9 +42,7 @@ export default function FlightCard({
   const [isTopHovered, setIsTopHovered] = useState(false);
 
   const isPast = flight.status === 'Past';
-  const isBooked = isPast
-    ? flight.wasBooked === 1
-    : flight.status === 'Booked';
+  const isBooked = isBookedFlight(flight);
   const hasPurchasePrice =
     flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
   const benchmarkPrice = isBooked && hasPurchasePrice ? flight.purchasePrice! : flight.baselinePrice;

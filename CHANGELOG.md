@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-03*  
-*Current Version: v1.0.20*
+*Current Version: v1.0.21*
 
 ## Changelog
+
+### Release v1.0.21
+- Consolidated duplicated domain, settings, HTTP, webhook, and provider mapping logic into shared utilities (`flightHelpers.ts`, `settingsHelpers.ts`, `httpHeaders.ts`, `sharedWebhook.ts`, `googleFlightsJsonMapper.ts`, `resolveCarrierInput`, and `formatFlightSearchContext`) and refactored callers across routes, services, and UI components.
+- Decomposed `ConvertFlightModal.tsx`, `EmailQueueEditModal.tsx`, `OnboardingModal.tsx`, `PricingAndAlertsSection.tsx`, and `DashboardClient.tsx` into focused hooks and sub-components, and replaced `JSON.stringify` dirty/poll checks with shallow field comparisons.
+- Added deterministic `X-Search-Token` search-progress correlation in `useSearchProgress.ts` and `beginSearchTelemetry()`, runtime array/object guards for `metadata` / `latestMetadata` JSON parsing, and bounded parallel IMAP polling via `Promise.allSettled` in `scanAllEnabledAccounts()`.
+- Removed dead exports, unused imports/parameters, and deprecated `swcMinify` in `next.config.js`, updated `.github/announcements.json` example copy to reference `OpenFareScraper`, added `scripts/test.sh`, and expanded Vitest coverage for `/api/v1/*` auth/scopes/rate limits, `routeIntelligence`, `flights` services, and shared utilities.
 
 ### Release v1.0.20
 - Regenerated `docs/openapi.json` to clear Git merge conflict markers and added `tests/publicApi/openapi.test.ts` to assert valid JSON and version/spec parity on `npm test`.

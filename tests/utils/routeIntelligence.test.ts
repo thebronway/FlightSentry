@@ -1,0 +1,80 @@
+import { describe, it, expect } from 'vitest';
+import type { PriceHistory, RouteItinerary } from '@/types';
+import { selectDiverseItineraries, ensureStopCategoryRepresentation, computeCheckStopPrices, computeStopComparisonMetrics } from '@/utils/routeIntelligence';
+
+describe('routeIntelligence: carrierDiversity, stopDiversity & stopMetrics', () => {
+  it('guarantees at least one lowest fare per operating carrier before filling remaining slots', () => {
+    const itineraries: RouteItinerary[] = [
+      { airline: 'NK', flightNumber: '101', price: 100, departureTime: '08:00', stops: 0, isNonstop: true },
+      { airline: 'NK', flightNumber: '102', price: 110, departureTime: '10:00', stops: 0, isNonstop: true },
+      { airline: 'NK', flightNumber: '103', price: 120, departureTime: '12:00', stops: 0, isNonstop: true },
+      { airline: 'DL', flightNumber: '201', price: 250, departureTime: '09:00', stops: 0, isNonstop: true },
+      { airline: 'UA', flightNumber: '301', price: 260, departureTime: '11:00', stops: 1, isNonstop: false },
+    ];
+
+    const diverse = selectDiverseItineraries(itineraries, 3, true);
+    expect(diverse).toHaveLength(3);
+    expect(diverse.map((i) => i.airline)).toEqual(['NK', 'DL', 'UA']);
+    expect(diverse[0].price).toBe(100);
+
+    const strictPrice = selectDiverseItineraries(itineraries, 3, false);
+    expect(strictPrice.map((i) => i.airline)).toEqual(['NK', 'NK', 'NK']);
+  });
+
+  it('preserves both nonstop and connecting representation within maxLimit', () => {
+    const itineraries: RouteItinerary[] = [
+      { airline: 'DL', flightNumber: '1', price: 200, stops: 0, isNonstop: true },
+      { airline: 'AA', flightNumber: '2', price: 210, stops: 0, isNonstop: true },
+      { airline: 'UA', flightNumber: '3', price: 220, stops: 0, isNonstop: true },
+      { airline: 'B6', flightNumber: '4', price: 350, stops: 1, isNonstop: false },
+    ];
+
+    const selected = ensureStopCategoryRepresentation(itineraries, 3, false);
+    expect(selected).toHaveLength(3);
+    expect(selected.some((i) => i.stops === 0)).toBe(true);
+    expect(selected.some((i) => i.stops === 1)).toBe(true);
+  });
+
+  it('computes per-check and historical nonstop vs with-stops breakdowns', () => {
+    const history: PriceHistory[] = [
+      {
+        id: 1,
+        flightId: 10,
+        price: 280,
+        status: 'Success',
+        checkedAt: '2026-12-01T12:00:00.000Z',
+        metadata: JSON.stringify([
+          { airline: 'DL', price: 320, stops: 0, isNonstop: true },
+          { airline: 'UA', price: 280, stops: 1, isNonstop: false },
+        ]),
+      },
+      {
+        id: 2,
+        flightId: 10,
+        price: 260,
+        status: 'Success',
+        checkedAt: '2026-12-02T12:00:00.000Z',
+        metadata: JSON.stringify([
+          { airline: 'DL', price: 300, stops: 0, isNonstop: true },
+          { airline: 'UA', price: 260, stops: 1, isNonstop: false },
+        ]),
+      },
+    ];
+
+    const single = computeCheckStopPrices(history[0], null);
+    expect(single).toEqual({ nonstop: 320, withStops: 280, overall: 280 });
+
+    const metrics = computeStopComparisonMetrics(history, {
+      currentPrice: 260,
+      baselinePrice: 280,
+      purchasePrice: null,
+      maxStops: null,
+    });
+
+    expect(metrics.hasNonstopData).toBe(true);
+    expect(metrics.hasWithStopsData).toBe(true);
+    expect(metrics.current).toEqual({ nonstop: 300, withStops: 260, overall: 260 });
+    expect(metrics.allTimeLow).toEqual({ nonstop: 300, withStops: 260, overall: 260 });
+    expect(metrics.allTimeHigh).toEqual({ nonstop: 320, withStops: 280, overall: 280 });
+  });
+});

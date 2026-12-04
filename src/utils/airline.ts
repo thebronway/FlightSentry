@@ -1,6 +1,7 @@
 export * from './airlineThemes';
 import { AIRLINE_THEMES, AIRLINE_ALIASES } from './airlineThemes';
 import { buildGoogleFlightsUrl } from './googleFlightsUrl';
+import { parseItineraryMetadata } from './flightHelpers';
 
 export const INVALID_AIRLINE_CODES = new Set(['XX', 'UN']);
 export const IATA_CARRIER_REGEX = /^(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2}$/;
@@ -10,6 +11,32 @@ export function isValidAirlineCode(code?: string | null): boolean {
   const upper = code.trim().toUpperCase();
   if (INVALID_AIRLINE_CODES.has(upper)) return false;
   return IATA_CARRIER_REGEX.test(upper);
+}
+
+/**
+ * Resolves a carrier code from a committed tag value or uncommitted draft text.
+ * If `requireValid` is true, returns `''` when the resolved code is not a valid IATA carrier.
+ */
+export function resolveCarrierInput(
+  committed?: string | null,
+  draft?: string | null,
+  options?: { flightNumber?: string; requireValid?: boolean }
+): string {
+  const cleanCommitted = (committed || '').trim().toUpperCase();
+  if (cleanCommitted) {
+    if (!options?.requireValid || isValidAirlineCode(cleanCommitted)) {
+      return cleanCommitted;
+    }
+  }
+  const rawDraft = (draft || '').trim();
+  if (!rawDraft) return '';
+  const norm = normalizeAirlineCode(rawDraft, options?.flightNumber);
+  if (norm !== 'UN' && isValidAirlineCode(norm)) return norm;
+  const upper = rawDraft.toUpperCase();
+  if (options?.requireValid) {
+    return isValidAirlineCode(upper) ? upper : '';
+  }
+  return upper;
 }
 
 export function normalizeAirlineCode(rawNameOrCode: string, rawFlightNum?: string): string {
@@ -248,16 +275,10 @@ export function getOperatingAirlines(flight: {
     return [];
   }
   const set = new Set<string>();
-  if (flight.latestMetadata) {
-    try {
-      const parsed = JSON.parse(flight.latestMetadata);
-      if (Array.isArray(parsed)) {
-        parsed.forEach((it: any) => {
-          if (it.airline) set.add(it.airline.toUpperCase());
-        });
-      }
-    } catch {
-      // Ignored
+  const parsedItineraries = parseItineraryMetadata(flight.latestMetadata);
+  for (const it of parsedItineraries) {
+    if (typeof it.airline === 'string' && it.airline.trim()) {
+      set.add(it.airline.toUpperCase());
     }
   }
   if (set.size === 0 && flight.includedAirlines) {
@@ -286,23 +307,17 @@ export function getCurrentPriceAirline(flight: {
   if (isFlightNumMode) {
     return { code: flight.airline || '', flightNumber: flight.flightNumber || null };
   }
-  if (flight.latestMetadata) {
-    try {
-      const parsed = JSON.parse(flight.latestMetadata);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const exactMatch = parsed.find((it: any) => it.price === flight.currentPrice && it.airline);
-        if (exactMatch) {
-          return { code: exactMatch.airline.toUpperCase(), flightNumber: exactMatch.flightNumber || null };
-        }
-        const sortedByPrice = [...parsed]
-          .filter((it: any) => it.airline && typeof it.price === 'number')
-          .sort((a: any, b: any) => a.price - b.price);
-        if (sortedByPrice.length > 0) {
-          return { code: sortedByPrice[0].airline.toUpperCase(), flightNumber: sortedByPrice[0].flightNumber || null };
-        }
-      }
-    } catch {
-      // Ignored
+  const parsed = parseItineraryMetadata(flight.latestMetadata);
+  if (parsed.length > 0) {
+    const exactMatch = parsed.find((it) => it.price === flight.currentPrice && typeof it.airline === 'string' && it.airline);
+    if (exactMatch) {
+      return { code: exactMatch.airline.toUpperCase(), flightNumber: exactMatch.flightNumber || null };
+    }
+    const sortedByPrice = [...parsed]
+      .filter((it) => typeof it.airline === 'string' && it.airline && typeof it.price === 'number')
+      .sort((a, b) => a.price - b.price);
+    if (sortedByPrice.length > 0) {
+      return { code: sortedByPrice[0].airline.toUpperCase(), flightNumber: sortedByPrice[0].flightNumber || null };
     }
   }
   if (flight.airline) {

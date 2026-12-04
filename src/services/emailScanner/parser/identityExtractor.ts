@@ -30,7 +30,7 @@ export function detectCarrierFromText(text: string): string | null {
   return detectAirlineInText(text);
 }
 
-export function isKnownTravelSender(domain: string, _text?: string): boolean {
+export function isKnownTravelSender(domain: string): boolean {
   if (!domain) return false;
   if (detectCarrierFromDomain(domain)) return true;
   if (OTA_DOMAINS.some((ota) => domain === ota || domain.endsWith(`.${ota}`))) {

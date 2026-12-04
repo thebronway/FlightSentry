@@ -2,6 +2,7 @@
 
 import { PriceHistory } from '@/types';
 import { formatCurrency } from '@/utils/format';
+import { parseMetadataObject } from '@/utils/flightHelpers';
 
 const SOURCE_LABEL_MAP: Record<string, string> = {
   serpapi: 'SerpAPI',
@@ -22,14 +23,10 @@ export default function HistoryCheckBadges({ record, currency }: Props) {
   let creditClaimed = 0;
 
   if (record.status === 'Booked' && record.metadata) {
-    try {
-      const meta = JSON.parse(record.metadata);
-      if (meta.milestone === 'Rebooked Flight') {
-        isRebooked = true;
-        creditClaimed = Number(meta.creditClaimed || 0);
-      }
-    } catch {
-      // Ignored
+    const meta = parseMetadataObject(record.metadata);
+    if (meta && meta.milestone === 'Rebooked Flight') {
+      isRebooked = true;
+      creditClaimed = Number(meta.creditClaimed || 0);
     }
   }
 

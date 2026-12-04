@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { parsePointsCurrencies } from '@/utils/flightHelpers';
 import SettingsCard from '@/components/settings/shared/SettingsCard';
 import SystemTimezoneCard from '@/components/settings/general/SystemTimezoneCard';
 import DisplayCurrencyCard from '@/components/settings/general/DisplayCurrencyCard';
@@ -9,18 +10,10 @@ import PointsCurrenciesCard from '@/components/settings/general/PointsCurrencies
 import { OnboardingStepProps } from '../types';
 
 export default function GeneralStep({ settings, onChange }: OnboardingStepProps) {
-  const pointsList: string[] = useMemo(() => {
-    if (!settings.pointsCurrencies) return [];
-    try {
-      const parsed =
-        typeof settings.pointsCurrencies === 'string'
-          ? JSON.parse(settings.pointsCurrencies)
-          : settings.pointsCurrencies;
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }, [settings.pointsCurrencies]);
+  const pointsList: string[] = useMemo(
+    () => parsePointsCurrencies(settings.pointsCurrencies),
+    [settings.pointsCurrencies]
+  );
 
   const handleAddPointsCurrency = async (name: string) => {
     const trimmed = name.trim();

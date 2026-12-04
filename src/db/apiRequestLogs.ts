@@ -38,11 +38,4 @@ export const apiRequestLogsDb = {
     });
     tx();
   },
-
-  listRecent: (limit = 100): ApiRequestLog[] => {
-    const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)));
-    return db
-      .prepare('SELECT * FROM api_request_logs ORDER BY createdAt DESC, id DESC LIMIT ?')
-      .all(safeLimit) as ApiRequestLog[];
-  },
 };

@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { Flight } from '@/types';
 import { StopComparisonMetrics } from '@/utils/routeIntelligence';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
+import { isBookedFlight } from '@/utils/flightHelpers';
 import { getCurrentPriceAirline } from '@/utils/airline';
 import AirlineBadge from '../common/AirlineBadge';
 import StopPriceComparisonNote from './StopPriceComparisonNote';
@@ -24,10 +25,7 @@ export default function FlightStatBadges({
   stopComparison,
   showStopComparison = false,
 }: Props) {
-  const isBooked =
-    flight.status === 'Past'
-      ? flight.wasBooked === 1
-      : flight.status === 'Booked';
+  const isBooked = isBookedFlight(flight);
   const hasPurchasePrice =
     flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
   const benchmarkPrice = isBooked && hasPurchasePrice ? flight.purchasePrice! : flight.baselinePrice;

@@ -1,20 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiKeysDb } from '@/db/apiKeys';
 import { requireApiAuth } from '@/services/auth/apiGuard';
+import { NO_STORE_HEADERS, parsePositiveIntParam } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
-
-const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-};
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   const authCheck = await requireApiAuth(req);
   if (authCheck.response) return authCheck.response;
 
   try {
-    const id = parseInt(params.id, 10);
-    if (Number.isNaN(id) || id <= 0) {
+    const id = parsePositiveIntParam(params.id);
+    if (!id) {
       return NextResponse.json(
         { error: 'Invalid API key ID' },
         { status: 400, headers: NO_STORE_HEADERS }

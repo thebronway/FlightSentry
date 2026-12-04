@@ -9,19 +9,14 @@ import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPrelo
 import FlightCard from '@/components/flightCardShared/FlightCard';
 import FlightCardCondensed from '@/components/flightCardCondensed/FlightCardCondensed';
 import QuotaRibbon from '@/components/quotaRibbon/QuotaRibbon';
-import HistoryModal from '@/components/history/HistoryModal';
-import FlightModal from '@/components/flightModal/FlightModal';
-import ConvertFlightModal from '@/components/convertModal/ConvertFlightModal';
-import DeleteConfirmationModal from '@/components/modals/DeleteConfirmationModal';
-import ManualPriceEntryModal from '@/components/history/ManualPriceEntryModal';
-import RebookFlightModal from '@/components/history/RebookFlightModal';
-import EmailQueueModal from '@/components/emailQueue/EmailQueueModal';
-import OnboardingModal from '@/components/onboarding/OnboardingModal';
 import { ChevronRight, AlertTriangle, Play } from 'lucide-react';
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
+import { isBookedFlight } from '@/utils/flightHelpers';
 import { useToast } from '@/hooks/useToast';
 import FloatingToast from '@/components/common/FloatingToast';
 import DashboardToolbar, { FilterOption, SortOption, ViewMode } from './DashboardToolbar';
+import DashboardModals from './DashboardModals';
+import { useDashboardPreferences } from './useDashboardPreferences';
 import { useDashboardRouteModal } from './useDashboardRouteModal';
 
 interface DashboardClientProps {
@@ -61,9 +56,14 @@ export default function DashboardClient({
   const [deletingFlight, setDeletingFlight] = useState<Flight | null>(null);
   const [manualEntryFlight, setManualEntryFlight] = useState<Flight | null>(null);
   const [rebookingFlight, setRebookingFlight] = useState<Flight | null>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode ?? 'cards');
-  const [sortBy, setSortBy] = useState<SortOption>(initialSortBy ?? 'departure-soonest');
-  const [filterBy, setFilterBy] = useState<FilterOption>(initialFilterBy ?? 'all');
+  const {
+    viewMode,
+    sortBy,
+    filterBy,
+    handleFilterChange,
+    handleSortChange,
+    handleViewModeChange,
+  } = useDashboardPreferences({ initialViewMode, initialFilterBy, initialSortBy });
   const [quotaRefreshTrigger, setQuotaRefreshTrigger] = useState(0);
   const [showPastFlights, setShowPastFlights] = useState(false);
   const [queueRefreshKey, setQueueRefreshKey] = useState(0);
@@ -146,34 +146,9 @@ export default function DashboardClient({
     }
   };
 
-  useEffect(() => { 
+  useEffect(() => {
     fetchFlights();
     fetchSettings();
-
-    // Hydrate persisted session view preferences if SSR cookies were not yet set
-    try {
-      if (initialFilterBy === undefined) {
-        const savedFilter = sessionStorage.getItem('flightsentry_dashboard_filter') as FilterOption | null;
-        if (savedFilter && ['all', 'watching', 'booked'].includes(savedFilter)) {
-          setFilterBy(savedFilter);
-          document.cookie = `flightsentry_dashboard_filter=${savedFilter}; Path=/; SameSite=Lax`;
-        }
-      }
-      if (initialSortBy === undefined) {
-        const savedSort = sessionStorage.getItem('flightsentry_dashboard_sort') as SortOption | null;
-        if (savedSort && ['departure-soonest', 'departure-latest', 'price-low', 'price-high', 'route-az'].includes(savedSort)) {
-          setSortBy(savedSort);
-          document.cookie = `flightsentry_dashboard_sort=${savedSort}; Path=/; SameSite=Lax`;
-        }
-      }
-      if (initialViewMode === undefined) {
-        const savedView = sessionStorage.getItem('flightsentry_dashboard_view') as ViewMode | null;
-        if (savedView && ['cards', 'condensed'].includes(savedView)) {
-          setViewMode(savedView);
-          document.cookie = `flightsentry_dashboard_view=${savedView}; Path=/; SameSite=Lax`;
-        }
-      }
-    } catch {}
 
     const handleOpenQueueEvent = () => {
       setQueueRefreshKey(prev => prev + 1);
@@ -245,30 +220,6 @@ export default function DashboardClient({
   );
 
   const dsStatus = useMemo(() => getDataSourceStatus(settings), [settings]);
-
-  const handleFilterChange = (filter: FilterOption) => {
-    setFilterBy(filter);
-    try {
-      sessionStorage.setItem('flightsentry_dashboard_filter', filter);
-      document.cookie = `flightsentry_dashboard_filter=${filter}; Path=/; SameSite=Lax`;
-    } catch {}
-  };
-
-  const handleSortChange = (sort: SortOption) => {
-    setSortBy(sort);
-    try {
-      sessionStorage.setItem('flightsentry_dashboard_sort', sort);
-      document.cookie = `flightsentry_dashboard_sort=${sort}; Path=/; SameSite=Lax`;
-    } catch {}
-  };
-
-  const handleViewModeChange = (mode: ViewMode) => {
-    setViewMode(mode);
-    try {
-      sessionStorage.setItem('flightsentry_dashboard_view', mode);
-      document.cookie = `flightsentry_dashboard_view=${mode}; Path=/; SameSite=Lax`;
-    } catch {}
-  };
 
   const handleUnpauseAll = async () => {
     if (!settings) return;
@@ -369,22 +320,18 @@ export default function DashboardClient({
       />
 
       {(() => {
-        const isBooked = (f: Flight) =>
-          f.status === 'Past'
-            ? f.wasBooked === 1
-            : f.status === 'Booked';
         const allActive = sortedFlights.filter(f => f.status !== 'Past');
         const allPast = sortedFlights.filter(f => f.status === 'Past');
 
         const activeFlights = allActive.filter(f => {
-          if (filterBy === 'watching') return !isBooked(f);
-          if (filterBy === 'booked') return isBooked(f);
+          if (filterBy === 'watching') return !isBookedFlight(f);
+          if (filterBy === 'booked') return isBookedFlight(f);
           return true;
         });
 
         const pastFlights = allPast.filter(f => {
-          if (filterBy === 'watching') return !isBooked(f);
-          if (filterBy === 'booked') return isBooked(f);
+          if (filterBy === 'watching') return !isBookedFlight(f);
+          if (filterBy === 'booked') return isBookedFlight(f);
           return true;
         });
 
@@ -484,55 +431,33 @@ export default function DashboardClient({
 
       {children}
 
-      <HistoryModal 
-        flight={activeHistoryFlight} 
+      <DashboardModals
         settings={settings}
-        onClose={handleCloseRouteModal} 
-        onUpdateFlight={handleRefreshAll}
-      />
-
-      <ManualPriceEntryModal
-        isOpen={Boolean(manualEntryFlight)}
-        flight={manualEntryFlight}
-        onClose={() => setManualEntryFlight(null)}
-        onSuccess={handleRefreshAll}
-      />
-
-      <RebookFlightModal
-        isOpen={Boolean(rebookingFlight)}
-        flight={rebookingFlight}
-        onClose={() => setRebookingFlight(null)}
-        onSuccess={handleRefreshAll}
-      />
-      
-      <FlightModal 
-         isOpen={isFlightModalOpen} 
-         onClose={handleCloseRouteModal} 
-         onSuccess={handleRefreshAll} 
-         initialFlight={activeEditingFlight} 
-         settings={settings}
-      />
-
-      <ConvertFlightModal
-        isOpen={Boolean(convertingFlight)}
-        flight={convertingFlight}
-        onClose={() => setConvertingFlight(null)}
-        onSuccess={handleRefreshAll}
-      />
-
-      <DeleteConfirmationModal
-        isOpen={Boolean(deletingFlight)}
-        flight={deletingFlight}
-        onClose={() => setDeletingFlight(null)}
-        onSuccess={handleRefreshAll}
-      />
-
-      <EmailQueueModal
-        isOpen={routeModal.type === 'email-queue'}
-        highlightedItemId={routeModal.type === 'email-queue' ? routeModal.highlightedItemId : null}
-        refreshTrigger={queueRefreshKey}
-        onClose={handleCloseRouteModal}
-        onQueueMutated={handleRefreshAll}
+        activeHistoryFlight={activeHistoryFlight}
+        activeEditingFlight={activeEditingFlight}
+        isFlightModalOpen={isFlightModalOpen}
+        manualEntryFlight={manualEntryFlight}
+        rebookingFlight={rebookingFlight}
+        convertingFlight={convertingFlight}
+        deletingFlight={deletingFlight}
+        isEmailQueueOpen={routeModal.type === 'email-queue'}
+        highlightedQueueItemId={routeModal.type === 'email-queue' ? routeModal.highlightedItemId : null}
+        queueRefreshKey={queueRefreshKey}
+        isOnboardingOpen={routeModal.type === 'onboarding'}
+        onboardingStepId={routeModal.type === 'onboarding' ? routeModal.stepId : 'welcome'}
+        initialScraperHealth={initialScraperHealth}
+        initialImapAccounts={initialImapAccounts}
+        initialAuthStatus={initialAuthStatus}
+        initialPastSummary={initialPastSummary}
+        onCloseRouteModal={handleCloseRouteModal}
+        onRefreshAll={handleRefreshAll}
+        onCloseManualEntry={() => setManualEntryFlight(null)}
+        onCloseRebook={() => setRebookingFlight(null)}
+        onCloseConvert={() => setConvertingFlight(null)}
+        onCloseDelete={() => setDeletingFlight(null)}
+        onSettingsUpdated={setSettings}
+        onOnboardingStepChange={handleOnboardingStepChange}
+        onOnboardingComplete={handleOnboardingComplete}
       />
 
       <FloatingToast
@@ -540,20 +465,6 @@ export default function DashboardClient({
         onDismiss={dismissActionToast}
         onPause={pauseActionToastTimer}
         onResume={resumeActionToastTimer}
-      />
-
-      <OnboardingModal
-        isOpen={routeModal.type === 'onboarding'}
-        launchContext="dashboard"
-        activeStepId={routeModal.type === 'onboarding' ? routeModal.stepId : 'welcome'}
-        settings={settings}
-        initialScraperHealth={initialScraperHealth}
-        initialImapAccounts={initialImapAccounts}
-        initialAuthStatus={initialAuthStatus}
-        initialPastSummary={initialPastSummary}
-        onSettingsUpdated={setSettings}
-        onStepChange={handleOnboardingStepChange}
-        onComplete={handleOnboardingComplete}
       />
     </div>
   );

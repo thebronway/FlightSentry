@@ -1,12 +1,9 @@
 import { NextResponse } from 'next/server';
 import db from '@/db';
 import packageInfo from '../../../../package.json';
+import { NO_STORE_HEADERS } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
-
-const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-};
 
 export async function GET() {
   try {

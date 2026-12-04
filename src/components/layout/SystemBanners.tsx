@@ -13,6 +13,41 @@ export const UPDATES_CHANGED_EVENT = 'flightsentry:updates-changed';
 const CHANGELOG_URL = 'https://github.com/thebronway/FlightSentry/blob/main/CHANGELOG.md';
 const DOCKER_HUB_URL = 'https://hub.docker.com/r/thebronway/flightsentry';
 
+function areUpdateStatusesEqual(
+  a: UpdateBannerStatus | null,
+  b: UpdateBannerStatus
+): boolean {
+  if (!a) return false;
+  if (
+    a.currentVersion !== b.currentVersion ||
+    a.latestVersion !== b.latestVersion ||
+    a.updateAvailable !== b.updateAvailable ||
+    a.showUpdateBanner !== b.showUpdateBanner ||
+    a.githubSyncEnabled !== b.githubSyncEnabled ||
+    a.lastCheckedAt !== b.lastCheckedAt ||
+    a.lastSyncStatus !== b.lastSyncStatus ||
+    Boolean(a.encryptionKeyMismatch) !== Boolean(b.encryptionKeyMismatch) ||
+    a.announcements.length !== b.announcements.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.announcements.length; i++) {
+    const x = a.announcements[i];
+    const y = b.announcements[i];
+    if (
+      x.id !== y.id ||
+      x.severity !== y.severity ||
+      x.title !== y.title ||
+      x.message !== y.message ||
+      x.linkUrl !== y.linkUrl ||
+      x.linkText !== y.linkText
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export default function SystemBanners() {
   const pathname = usePathname();
   const isLoginPage = pathname === '/login';
@@ -25,14 +60,12 @@ export default function SystemBanners() {
       const res = await fetch('/api/updates', { cache: 'no-store' });
       if (res.ok) {
         const data: UpdateBannerStatus = await res.json();
-        setStatus(prev =>
-          JSON.stringify(prev) === JSON.stringify(data) ? prev : data
-        );
+        setStatus(prev => (areUpdateStatusesEqual(prev, data) ? prev : data));
       }
     } catch {
       // Silent fallback when offline or restarting
     }
-  }, []);
+  }, [isLoginPage]);
 
   useEffect(() => {
     if (isLoginPage) return;

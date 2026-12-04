@@ -7,7 +7,6 @@ import { expandAlliancesToAirlines, resolveAllianceKey } from '@/utils/airlineTh
 import { resolveLoyaltyProgram } from '@/utils/loyaltyPrograms';
 import { normalizeAirlineCode, isValidAirlineCode } from '@/utils/airline';
 import AirlineTagInput from '../common/AirlineTagInput';
-import RouteCorridorCoLocationSection from './RouteCorridorCoLocationSection';
 import { TrackingOption } from './useFlightModalState';
 
 interface Props {

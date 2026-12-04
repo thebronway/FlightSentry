@@ -1,5 +1,6 @@
 import { CabinClass, FareTier, Flight, FlightStatus, PriceHistory, PriceTrackingDirection, RouteItinerary, SearchMode, Settings, TrackedFlightLeg } from '@/types';
 import { getLayoverAirports, parseFlightLegs } from '@/utils/flightLegs';
+import { isBookedFlight, parseItineraryMetadata } from '@/utils/flightHelpers';
 import { CoLocationInfo, getActiveCoLocationBadge, getCoLocationInfo } from '@/utils/coLocations';
 import { resolveAllianceKey } from '@/utils/airlineThemes';
 import { CarrierMatrixRow, StopComparisonMetrics, computeCarrierMatrix, computeStopComparisonMetrics, isConnectingItinerary, isNonstopItinerary } from '@/utils/routeIntelligence';
@@ -124,31 +125,16 @@ function extractCarrierOnlyList(airlinesOrAlliances?: string | null): string[] {
 }
 
 function extractLatestStopBreakdown(flight: Flight): PublicFlightStopBreakdown {
-  if (flight.latestMetadata) {
-    try {
-      const parsed = JSON.parse(flight.latestMetadata);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const valid = (parsed as RouteItinerary[]).filter(
-          (it) => typeof it.price === 'number' && it.price > 0
-        );
-        if (valid.length > 0) {
-          const nonstopPrices = valid
-            .filter(isNonstopItinerary)
-            .map((it) => it.price);
-          const withStopsPrices = valid
-            .filter(isConnectingItinerary)
-            .map((it) => it.price);
-          return {
-            nonstop:
-              nonstopPrices.length > 0 ? Math.min(...nonstopPrices) : null,
-            withStops:
-              withStopsPrices.length > 0 ? Math.min(...withStopsPrices) : null,
-          };
-        }
-      }
-    } catch {
-      // Ignore malformed metadata JSON
-    }
+  const valid = parseItineraryMetadata(flight.latestMetadata).filter(
+    (it) => typeof it.price === 'number' && it.price > 0
+  );
+  if (valid.length > 0) {
+    const nonstopPrices = valid.filter(isNonstopItinerary).map((it) => it.price);
+    const withStopsPrices = valid.filter(isConnectingItinerary).map((it) => it.price);
+    return {
+      nonstop: nonstopPrices.length > 0 ? Math.min(...nonstopPrices) : null,
+      withStops: withStopsPrices.length > 0 ? Math.min(...withStopsPrices) : null,
+    };
   }
 
   if (flight.maxStops === 0 && flight.currentPrice > 0) {
@@ -168,10 +154,7 @@ export function serializePublicFlightSummary(
   flight: Flight,
   defaultCurrency = 'USD'
 ): PublicFlightSummary {
-  const isBooked =
-    flight.status === 'Past'
-      ? flight.wasBooked === 1
-      : flight.status === 'Booked';
+  const isBooked = isBookedFlight(flight);
   const benchmark =
     isBooked && flight.purchasePrice && flight.purchasePrice > 0
       ? flight.purchasePrice

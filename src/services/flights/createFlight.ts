@@ -57,6 +57,7 @@ export interface CreateFlightInput {
   maxTotalDurationMinutes?: number | null;
   status?: FlightStatus;
   runInitialCheck?: boolean;
+  searchToken?: string | null;
 }
 
 export interface CreateFlightResult {
@@ -324,7 +325,9 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     disableNotifications: input.disableNotifications ? 1 : 0,
   };
 
-  const searchResult = await executeSearchStrategy(probeFlight, settings);
+  const searchResult = await executeSearchStrategy(probeFlight, settings, {
+    searchToken: input.searchToken,
+  });
 
   if (searchResult.status === 'Success' && searchResult.price !== null) {
     liveSearchResultPrice = searchResult.price;

@@ -28,7 +28,8 @@ export interface RouteLookupResult {
 export const lookupFlightRoute = async (
   airline: string,
   flightNumber: string,
-  departureDate?: string | null
+  departureDate?: string | null,
+  options?: { searchToken?: string | null }
 ): Promise<RouteLookupResult> => {
   const normalizedCarrier = normalizeAirlineCode(airline, flightNumber);
   const cleanAirline =
@@ -44,6 +45,7 @@ export const lookupFlightRoute = async (
   console.log(`[FlightLookup] Zero-quota route detection started: Key="${flightKey}", ICAO="${icaoKey}"`);
 
   const telemetryId = beginSearchTelemetry({
+    id: options?.searchToken,
     searchKind: 'route_lookup',
     context: `${cleanAirline} ${cleanFlightNumber} • Route Lookup`,
     flightNumber: `${cleanAirline} ${cleanFlightNumber}`,

@@ -451,19 +451,37 @@ export async function scanAccount(
   }
 }
 
+const DEFAULT_IMAP_SCAN_CONCURRENCY = 3;
+
 export async function scanAllEnabledAccounts(
-  lockOwnerPrefix = 'scanner'
+  lockOwnerPrefix = 'scanner',
+  maxConcurrency = DEFAULT_IMAP_SCAN_CONCURRENCY
 ): Promise<BatchScanResult> {
   const enabledAccounts = imapAccountsDb.getEnabled();
-  const accountResults: AccountScanResult[] = [];
+  const accountResults: AccountScanResult[] = new Array(enabledAccounts.length);
   const allQueuedItems: EmailQueueItem[] = [];
   let totalMessagesFetched = 0;
 
-  for (const account of enabledAccounts) {
-    const result = await scanAccount(account, lockOwnerPrefix);
-    accountResults.push(result);
-    totalMessagesFetched += result.messagesFetched;
-    allQueuedItems.push(...result.queuedItems);
+  if (enabledAccounts.length > 0) {
+    const concurrency = Math.max(1, Math.min(maxConcurrency, enabledAccounts.length));
+    let nextIndex = 0;
+
+    const worker = async () => {
+      while (nextIndex < enabledAccounts.length) {
+        const idx = nextIndex++;
+        const account = enabledAccounts[idx];
+        accountResults[idx] = await scanAccount(account, lockOwnerPrefix);
+      }
+    };
+
+    const workers = Array.from({ length: concurrency }, () => worker());
+    await Promise.allSettled(workers);
+
+    for (const result of accountResults) {
+      if (!result) continue;
+      totalMessagesFetched += result.messagesFetched;
+      allQueuedItems.push(...result.queuedItems);
+    }
   }
 
   return {
@@ -471,6 +489,6 @@ export async function scanAllEnabledAccounts(
     totalMessagesFetched,
     totalEventsQueued: allQueuedItems.length,
     queuedItems: allQueuedItems,
-    accountResults,
+    accountResults: accountResults.filter(Boolean),
   };
 }

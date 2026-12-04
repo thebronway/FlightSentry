@@ -21,7 +21,7 @@ export function extractHeuristicFlightEvents(params: {
   });
 
   const domain = resolveSenderDomain(preprocessed.effectiveFromAddress);
-  if (!isKnownTravelSender(domain, preprocessed.combinedText)) {
+  if (!isKnownTravelSender(domain)) {
     return [];
   }
 

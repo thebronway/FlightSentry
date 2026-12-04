@@ -3,12 +3,9 @@ import { apiKeysDb } from '@/db/apiKeys';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 import { generateApiKeyMaterial } from '@/services/auth/apiKeys';
 import { createApiKeySchema } from '@/utils/validation';
+import { NO_STORE_HEADERS } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
-
-const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-};
 
 export async function GET(req: NextRequest) {
   const authCheck = await requireApiAuth(req);

@@ -6,12 +6,9 @@ import { isEnvAuthManaged } from '@/services/auth/bootstrap';
 import { hashPassword, verifyPassword } from '@/services/auth/password';
 import { issueSessionAndAttachCookie } from '@/services/auth/session';
 import { checkLoginRateLimit, getClientIp, recordFailedLogin, resetLoginRateLimit } from '@/services/auth/rateLimit';
+import { NO_STORE_HEADERS } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
-
-const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-};
 
 export async function POST(req: NextRequest) {
   try {

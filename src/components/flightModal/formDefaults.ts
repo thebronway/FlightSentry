@@ -1,8 +1,11 @@
 import { FareTier, CabinClass, PriceTrackingDirection, Flight, Settings, TrackedFlightLeg } from '@/types';
-import { isValidAirlineCode, normalizeAirlineCode } from '@/utils/airline';
+import { resolveCarrierInput } from '@/utils/airline';
 import { getTodayDateString } from '@/utils/date';
 import { isPointsCurrency } from '@/utils/format';
 import { parseFlightLegs } from '@/utils/flightLegs';
+import { isBookedFlight } from '@/utils/flightHelpers';
+
+export { resolveCarrierInput };
 
 export type TrackingOption = 'route_watch' | 'flight_watch' | 'flight_booked';
 export type PaymentType = 'cash' | 'points';
@@ -100,16 +103,6 @@ export const DEFAULT_FORM_STATE: FlightFormState = {
   maxTotalDurationMinutes: null,
 };
 
-export function resolveCarrierInput(committed: string, draft: string): string {
-  const cleanCommitted = (committed || '').trim().toUpperCase();
-  if (cleanCommitted) return cleanCommitted;
-  const rawDraft = (draft || '').trim();
-  if (!rawDraft) return '';
-  const norm = normalizeAirlineCode(rawDraft);
-  if (norm !== 'UN' && isValidAirlineCode(norm)) return norm;
-  return rawDraft.toUpperCase();
-}
-
 export function buildInitialFormState(
   initialFlight: Flight | null | undefined,
   defaultSettings: Settings | null,
@@ -162,10 +155,7 @@ export function buildInitialFormState(
     }
   }
 
-  const isBooked =
-    initialFlight.status === 'Past'
-      ? initialFlight.wasBooked === 1
-      : initialFlight.status === 'Booked';
+  const isBooked = isBookedFlight(initialFlight);
   const trackingType: TrackingOption = isBooked
     ? 'flight_booked'
     : initialFlight.searchMode === 'FlightNumber' && Boolean(initialFlight.flightNumber)

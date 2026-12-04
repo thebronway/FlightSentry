@@ -6,12 +6,9 @@ import { issueSessionAndAttachCookie } from '@/services/auth/session';
 import { checkLoginRateLimit, getClientIp, recordFailedLogin, resetLoginRateLimit } from '@/services/auth/rateLimit';
 import { bootstrapAuthFromEnv } from '@/services/auth/bootstrap';
 import { validateInternalMutationRequest } from '@/services/auth/apiGuard';
+import { NO_STORE_HEADERS } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
-
-const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-};
 
 export async function POST(req: NextRequest) {
   const csrfResponse = validateInternalMutationRequest(req);

@@ -1,16 +1,8 @@
 import { Settings } from '@/types';
 import { isPointsCurrency } from '@/utils/format';
+import { parsePointsCurrencies } from '@/utils/flightHelpers';
 
-export function parsePointsCurrencies(raw?: string | string[] | null): string[] {
-  if (!raw) return [];
-  if (Array.isArray(raw)) return raw.filter((item): item is string => typeof item === 'string');
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
-  } catch {
-    return [];
-  }
-}
+export { parsePointsCurrencies };
 
 export function isFlightPointsCurrency(currency: string | null | undefined, settings: Settings): boolean {
   if (!currency) return false;

@@ -7,6 +7,7 @@ import { checkOpenFareScraperPrice as queryOpenFareScraper, checkScraperHealth }
 import { redactProviderSecrets } from './secretRedaction';
 import { ensureStopCategoryRepresentation } from '../../utils/routeIntelligence';
 import { beginSearchTelemetry, finishSearchTelemetry, formatProviderLabel, recordSearchAttempt, recordSearchFailover } from '../searchTelemetry';
+import { getOrderedProviders } from '../../utils/settingsHelpers';
 
 export type DataSourceProvider = 'serpapi' | 'searchapi' | 'openfarescraper';
 
@@ -23,19 +24,18 @@ export interface DataSourceResult {
   errorMessage?: string | null;
 }
 
-export const executeSearchStrategy = async (flight: Flight, settings: Settings): Promise<DataSourceResult> => {
+export const executeSearchStrategy = async (
+  flight: Flight,
+  settings: Settings,
+  options?: { searchToken?: string | null }
+): Promise<DataSourceResult> => {
   const isEnabled = (val: any) => val === 1 || val === true || val === '1' || val === 'true';
   const isPaused = (val: any) => val === 1 || val === true || val === '1' || val === 'true';
 
   console.log(`[Router] --- Check Flight #${flight.id} (${flight.origin} -> ${flight.destination}) ---`);
   console.log(`[Router] Configured Order: "${settings.dataSourceStrategy}" | Mode: "${settings.fallbackStrategyMode}"`);
 
-  const ALL_PROVIDERS: DataSourceProvider[] = ['serpapi', 'searchapi', 'openfarescraper'];
-  const rawOrder = (settings.dataSourceStrategy || '').split(',').map(s => s.trim()).filter(Boolean) as DataSourceProvider[];
-  const configuredOrder: DataSourceProvider[] = [
-    ...rawOrder.filter(p => ALL_PROVIDERS.includes(p)),
-    ...ALL_PROVIDERS.filter(p => !rawOrder.includes(p)),
-  ];
+  const configuredOrder: DataSourceProvider[] = getOrderedProviders(settings.dataSourceStrategy);
 
   const scraperUrl = (settings.openfareScraperUrl || '').trim();
   const scraperKey = (settings.openfareScraperApiKey || '').trim();
@@ -162,6 +162,7 @@ export const executeSearchStrategy = async (flight: Flight, settings: Settings):
     const emptyMsg =
       'No eligible data source providers available (check enabled state, pause status, credentials, and quota)';
     const emptyTelemetryId = beginSearchTelemetry({
+      id: options?.searchToken,
       flight,
       searchKind: 'fare_search',
       activeProvider: 'none',
@@ -234,6 +235,7 @@ export const executeSearchStrategy = async (flight: Flight, settings: Settings):
   }
 
   const telemetryId = beginSearchTelemetry({
+    id: options?.searchToken,
     flight,
     searchKind: 'fare_search',
     activeProvider: executionQueue[0],

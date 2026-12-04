@@ -1,0 +1,453 @@
+'use client';
+
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { Flight, TrackedFlightLeg } from '@/types';
+import { isPointsCurrency } from '@/utils/format';
+import { parsePointsCurrencies } from '@/utils/flightHelpers';
+import { isValidAirlineCode, resolveCarrierInput } from '@/utils/airline';
+import { isMetroCode } from '@/utils/coLocations';
+import { getTodayDateString } from '@/utils/date';
+import { parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
+import { normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
+import { parseMonitoredCandidates, ConvertCandidateFlight } from './MonitoredFlightCandidates';
+
+interface UseConvertFlightStateParams {
+  isOpen: boolean;
+  flight: Flight | null;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export function useConvertFlightState({
+  isOpen,
+  flight,
+  onClose,
+  onSuccess,
+}: UseConvertFlightStateParams) {
+  const [itineraryType, setItineraryType] = useState<'nonstop' | 'layover'>('nonstop');
+  const [purchasePrice, setPurchasePrice] = useState('');
+  const [bookingDate, setBookingDate] = useState('');
+  const [airline, setAirline] = useState('');
+  const [draftAirline, setDraftAirline] = useState('');
+  const [flightNumber, setFlightNumber] = useState('');
+  const [legs, setLegs] = useState<TrackedFlightLeg[]>([]);
+  const [pnr, setPnr] = useState('');
+  const [currency, setCurrency] = useState('');
+  const [taxesAmount, setTaxesAmount] = useState('');
+  const [pointsCurrencies, setPointsCurrencies] = useState<string[]>([]);
+  const [fiatCurrency, setFiatCurrency] = useState('USD');
+  const [timezone, setTimezone] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [monitorRouteAlternatives, setMonitorRouteAlternatives] = useState(true);
+  const [origin, setOrigin] = useState('');
+  const [destination, setDestination] = useState('');
+  const [includedAirlines, setIncludedAirlines] = useState('');
+  const [excludedAirlines, setExcludedAirlines] = useState('');
+  const [maxStops, setMaxStops] = useState<number | null>(null);
+  const [earliestDeparture, setEarliestDeparture] = useState('');
+  const [latestDeparture, setLatestDeparture] = useState('');
+  const [noRedeye, setNoRedeye] = useState(false);
+  const [maxLayoverMinutes, setMaxLayoverMinutes] = useState<number | null>(null);
+  const [excludedConnectingAirports, setExcludedConnectingAirports] = useState('');
+  const [maxTotalDurationMinutes, setMaxTotalDurationMinutes] = useState<number | null>(null);
+  const [selectedCandidateKey, setSelectedCandidateKey] = useState<string | null>(null);
+
+  const prevIsOpenRef = useRef(false);
+  const prevFlightIdRef = useRef<number | undefined>(undefined);
+
+  const candidateFlights = useMemo(
+    () => parseMonitoredCandidates(flight?.latestMetadata),
+    [flight?.latestMetadata]
+  );
+
+  const handleSelectCandidate = (c: ConvertCandidateFlight) => {
+    setError(null);
+    setDraftAirline('');
+    setPurchasePrice(String(c.price));
+    setSelectedCandidateKey(c.key);
+    if (c.legs && c.legs.length >= 2) {
+      setItineraryType('layover');
+      setLegs(normalizeLegsChain(c.legs));
+      setAirline(c.legs[0].airline);
+      setFlightNumber(c.legs[0].flightNumber);
+    } else {
+      setItineraryType('nonstop');
+      setLegs([]);
+      setAirline(c.airline);
+      setFlightNumber(c.flightNumber || '');
+    }
+  };
+
+  const handleSelectCustom = () => {
+    setError(null);
+    setSelectedCandidateKey('custom');
+    setItineraryType('nonstop');
+    setLegs([]);
+    setAirline('');
+    setDraftAirline('');
+    setFlightNumber('');
+    setPurchasePrice('');
+  };
+
+  const handleItineraryTypeChange = (nextType: 'nonstop' | 'layover') => {
+    setError(null);
+    if (nextType === 'layover') {
+      if (legs.length >= 2) {
+        setItineraryType('layover');
+        return;
+      }
+      const carryAirline = resolveCarrierInput(airline, draftAirline);
+      const initialLegs = createInitialConnectingLegs({
+        airline: carryAirline,
+        flightNumber,
+        origin: origin || flight?.origin,
+        destination: destination || flight?.destination,
+      });
+      setDraftAirline('');
+      setLegs(initialLegs);
+      setItineraryType('layover');
+    } else {
+      if (legs.length > 0) {
+        setAirline(legs[0].airline || airline);
+        setFlightNumber(legs[0].flightNumber || flightNumber);
+      }
+      setLegs([]);
+      setItineraryType('nonstop');
+    }
+  };
+
+  const handleUpdateLeg = (index: number, patch: Partial<TrackedFlightLeg>) => {
+    setError(null);
+    setSelectedCandidateKey('custom');
+    setLegs(prev => {
+      const synced = patchConnectingLeg(prev, index, patch);
+      if (synced[0]) {
+        setAirline(synced[0].airline);
+        setFlightNumber(synced[0].flightNumber);
+      }
+      return synced;
+    });
+  };
+
+  const handleAddLeg = () => {
+    setError(null);
+    setSelectedCandidateKey('custom');
+    setLegs(prev => appendConnectingLeg(prev));
+  };
+
+  const handleRemoveLeg = (index: number) => {
+    setError(null);
+    setSelectedCandidateKey('custom');
+    setLegs(prev => {
+      if (prev.length <= 2) {
+        const first = prev[0];
+        setAirline(first?.airline || airline);
+        setFlightNumber(first?.flightNumber || flightNumber);
+        setItineraryType('nonstop');
+        return [];
+      }
+      return removeConnectingLegAt(prev, index);
+    });
+  };
+
+  useEffect(() => {
+    const isOpening = isOpen && !prevIsOpenRef.current;
+    const isFlightChanged = isOpen && flight?.id !== prevFlightIdRef.current;
+
+    if (isOpening || isFlightChanged) {
+      if (flight) {
+        const todayStr = getTodayDateString(timezone);
+        const existingLegs = parseFlightLegs(flight.legs);
+        const isWatchedSpecificFlight =
+          flight.searchMode === 'FlightNumber' &&
+          (existingLegs.length >= 2 || Boolean(flight.airline && flight.flightNumber));
+
+        if (existingLegs.length >= 2) {
+          setItineraryType('layover');
+          setLegs(normalizeLegsChain(existingLegs));
+          setAirline(existingLegs[0].airline);
+          setFlightNumber(existingLegs[0].flightNumber);
+        } else if (isWatchedSpecificFlight) {
+          setItineraryType('nonstop');
+          setLegs([]);
+          setAirline((flight.airline || '').trim().toUpperCase());
+          setFlightNumber((flight.flightNumber || '').trim());
+        } else {
+          setItineraryType('nonstop');
+          setLegs([]);
+          setAirline('');
+          setFlightNumber('');
+        }
+
+        setDraftAirline('');
+        setPurchasePrice(
+          isWatchedSpecificFlight && flight.currentPrice > 0 ? String(flight.currentPrice) : ''
+        );
+        setBookingDate(flight.bookingDate || todayStr);
+        setPnr(flight.pnr || '');
+        setCurrency(flight.currency || fiatCurrency || 'USD');
+        setTaxesAmount(
+          flight.taxesAmount !== null && flight.taxesAmount !== undefined && flight.taxesAmount > 0
+            ? String(flight.taxesAmount)
+            : ''
+        );
+        setSelectedCandidateKey(null);
+
+        setMonitorRouteAlternatives(true);
+        setOrigin(flight.origin || '');
+        setDestination(flight.destination || '');
+        setIncludedAirlines(flight.includedAirlines || '');
+        setExcludedAirlines(flight.excludedAirlines || '');
+        setMaxStops(flight.maxStops !== undefined && flight.maxStops !== null ? flight.maxStops : null);
+        setEarliestDeparture(flight.earliestDeparture || '');
+        setLatestDeparture(flight.latestDeparture || '');
+        setNoRedeye(flight.noRedeye === 1);
+        setMaxLayoverMinutes(
+          flight.maxLayoverMinutes !== undefined && flight.maxLayoverMinutes !== null
+            ? flight.maxLayoverMinutes
+            : null
+        );
+        setExcludedConnectingAirports(flight.excludedConnectingAirports || '');
+        setMaxTotalDurationMinutes(
+          flight.maxTotalDurationMinutes !== undefined && flight.maxTotalDurationMinutes !== null
+            ? flight.maxTotalDurationMinutes
+            : null
+        );
+        setError(null);
+      }
+    }
+
+    prevIsOpenRef.current = isOpen;
+    prevFlightIdRef.current = flight?.id;
+  }, [isOpen, flight, timezone, fiatCurrency]);
+
+  useEffect(() => {
+    if (isOpen) {
+      fetch('/api/settings')
+        .then(res => res.json())
+        .then(data => {
+          if (data.currency) setFiatCurrency(data.currency);
+          if (data.timezone) {
+            setTimezone(data.timezone);
+            setBookingDate(prev => prev || getTodayDateString(data.timezone));
+          }
+          if (data.pointsCurrencies) {
+            setPointsCurrencies(parsePointsCurrencies(data.pointsCurrencies));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [isOpen]);
+
+  const isPoints = pointsCurrencies.includes(currency) || isPointsCurrency(currency);
+  const todayStr = getTodayDateString(timezone);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!flight) return;
+    setLoading(true);
+    setError(null);
+
+    const priceNum = parseFloat(purchasePrice);
+    if (isNaN(priceNum) || priceNum <= 0) {
+      setError('Please enter a valid purchase price.');
+      setLoading(false);
+      return;
+    }
+
+    if (bookingDate && bookingDate > todayStr) {
+      setError('Booking date cannot be in the future.');
+      setLoading(false);
+      return;
+    }
+
+    const rawTaxes = isPoints && taxesAmount.trim() !== '' ? parseFloat(taxesAmount) : null;
+    if (rawTaxes !== null && (isNaN(rawTaxes) || rawTaxes < 0)) {
+      setError('Taxes & fees must be zero or a positive amount.');
+      setLoading(false);
+      return;
+    }
+    const normalizedTaxesAmount = rawTaxes !== null && rawTaxes > 0 ? rawTaxes : null;
+    const normalizedTaxesCurrency = normalizedTaxesAmount ? fiatCurrency : null;
+
+    const isLayoverMode = itineraryType === 'layover' && legs.length >= 2;
+    const resolvedAirline = resolveCarrierInput(airline, draftAirline);
+
+    if (isLayoverMode) {
+      for (let i = 0; i < legs.length; i++) {
+        const leg = legs[i];
+        const legLabel = `Leg ${i + 1}`;
+        if (!isValidAirlineCode(leg.airline)) {
+          setError(`${legLabel}: Carrier must be a valid 2-character IATA airline code (e.g. DL, B6).`);
+          setLoading(false);
+          return;
+        }
+        if (!leg.flightNumber || !/^\d+$/.test(leg.flightNumber.trim())) {
+          setError(`${legLabel}: Numeric flight number is required.`);
+          setLoading(false);
+          return;
+        }
+        if (!/^[A-Z]{3}$/.test(leg.origin) || isMetroCode(leg.origin)) {
+          setError(`${legLabel}: Origin must be a single 3-letter IATA airport code.`);
+          setLoading(false);
+          return;
+        }
+        if (!/^[A-Z]{3}$/.test(leg.destination) || isMetroCode(leg.destination)) {
+          setError(`${legLabel}: Destination must be a single 3-letter IATA airport code.`);
+          setLoading(false);
+          return;
+        }
+        if (leg.origin === leg.destination) {
+          setError(`${legLabel}: Origin and destination airports must be different.`);
+          setLoading(false);
+          return;
+        }
+      }
+      if (legs[0].origin === legs[legs.length - 1].destination) {
+        setError('Initial origin and final destination airports must be different.');
+        setLoading(false);
+        return;
+      }
+    } else {
+      if (!resolvedAirline) {
+        setError('Please enter the airline carrier code.');
+        setLoading(false);
+        return;
+      }
+      if (!isValidAirlineCode(resolvedAirline)) {
+        setError("Carrier must be a valid 2-character IATA airline code (e.g. DL, B6, 9W) and cannot be 'XX' or 'UN'.");
+        setLoading(false);
+        return;
+      }
+      if (!flightNumber.trim() || !/^\d+$/.test(flightNumber.trim())) {
+        setError('Flight number is required for booked flights.');
+        setLoading(false);
+        return;
+      }
+    }
+
+    const serializedLegs = isLayoverMode ? serializeFlightLegs(legs) : null;
+    const payloadAirline = isLayoverMode ? legs[0].airline.trim().toUpperCase() : resolvedAirline;
+    const payloadFlightNumber = isLayoverMode
+      ? legs[0].flightNumber.trim()
+      : flightNumber.trim();
+    const payloadOrigin = isLayoverMode
+      ? legs[0].origin
+      : origin.trim().toUpperCase();
+    const payloadDestination = isLayoverMode
+      ? legs[legs.length - 1].destination
+      : destination.trim().toUpperCase();
+
+    try {
+      const res = await fetch(`/api/flights/${flight.id}/convert`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          purchasePrice: priceNum,
+          bookingDate: bookingDate || todayStr,
+          airline: payloadAirline,
+          flightNumber: payloadFlightNumber,
+          legs: serializedLegs,
+          pnr: pnr.trim().toUpperCase() || null,
+          currency: currency || fiatCurrency,
+          taxesAmount: normalizedTaxesAmount,
+          taxesCurrency: normalizedTaxesCurrency,
+          monitorRouteAlternatives: isPoints ? 0 : (monitorRouteAlternatives ? 1 : 0),
+          origin: payloadOrigin,
+          destination: payloadDestination,
+          includedAirlines: includedAirlines ? includedAirlines.trim().toUpperCase() : null,
+          excludedAirlines: excludedAirlines ? excludedAirlines.trim().toUpperCase() : null,
+          maxStops: maxStops !== null && maxStops !== undefined ? maxStops : null,
+          earliestDeparture: earliestDeparture ? earliestDeparture.trim() : null,
+          latestDeparture: latestDeparture ? latestDeparture.trim() : null,
+          noRedeye: noRedeye ? 1 : 0,
+          maxLayoverMinutes:
+            maxLayoverMinutes !== null && maxLayoverMinutes !== undefined
+              ? maxLayoverMinutes
+              : null,
+          excludedConnectingAirports: excludedConnectingAirports
+            ? excludedConnectingAirports.trim().toUpperCase()
+            : null,
+          maxTotalDurationMinutes:
+            maxTotalDurationMinutes !== null && maxTotalDurationMinutes !== undefined
+              ? maxTotalDurationMinutes
+              : null,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed to convert flight to booked');
+      }
+
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      setError(err.message || 'Error converting flight');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return {
+    itineraryType,
+    purchasePrice,
+    setPurchasePrice,
+    bookingDate,
+    setBookingDate,
+    airline,
+    setAirline,
+    setDraftAirline,
+    flightNumber,
+    setFlightNumber,
+    legs,
+    pnr,
+    setPnr,
+    currency,
+    setCurrency,
+    taxesAmount,
+    setTaxesAmount,
+    pointsCurrencies,
+    fiatCurrency,
+    loading,
+    error,
+    isPoints,
+    todayStr,
+    monitorRouteAlternatives,
+    setMonitorRouteAlternatives,
+    origin,
+    setOrigin,
+    destination,
+    setDestination,
+    includedAirlines,
+    setIncludedAirlines,
+    excludedAirlines,
+    setExcludedAirlines,
+    maxStops,
+    setMaxStops,
+    earliestDeparture,
+    setEarliestDeparture,
+    latestDeparture,
+    setLatestDeparture,
+    noRedeye,
+    setNoRedeye,
+    maxLayoverMinutes,
+    setMaxLayoverMinutes,
+    excludedConnectingAirports,
+    setExcludedConnectingAirports,
+    maxTotalDurationMinutes,
+    setMaxTotalDurationMinutes,
+    selectedCandidateKey,
+    setSelectedCandidateKey,
+    candidateFlights,
+    handleSelectCandidate,
+    handleSelectCustom,
+    handleItineraryTypeChange,
+    handleUpdateLeg,
+    handleAddLeg,
+    handleRemoveLeg,
+    handleSubmit,
+  };
+}

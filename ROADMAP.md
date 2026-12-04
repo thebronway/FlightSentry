@@ -1,26 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-03*  
-*Current Version: v1.0.20*
+*Current Version: v1.0.21*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.21: Deduplication, Monolith Decomposition & Test Coverage
-- **Consolidate Duplicated Domain, Settings, Provider & Route Helpers**
-  - *Problem:* Identical helper logic is duplicated across multiple modules: `pointsCurrencies` JSON parsing (7 copies), `isBookedFlight` checks (8+ copies), flight context label formatting (`searchTelemetry.ts` vs. `searchEvents.ts`), `resolveCarrierInput` (5 copies), `normalizeStrategyOrder` & settings patch diffing (`SettingsForm`, `OnboardingModal`, `DataSourcesTab`, `DataSourcesStep`, `serverPreload`, `datasource.ts`), `NO_STORE_HEADERS` & positive integer path-param parsing (16+ API routes), webhook `fetch` + HTML error stripping (`discord.ts`, `slack.ts`, `generic.ts`), and Google Flights JSON leg/layover mapping (`serpapi.ts` and `searchapi.ts`).
-  - *Proposed Solution:* Extract single shared utilities (`parsePointsCurrencies`, `isBookedFlight`, `formatFlightSearchContext`, `resolveCarrierInput`, `settingsHelpers.ts`, `httpHeaders.ts`, `sharedWebhook.ts`, and `googleFlightsJsonMapper.ts`) and refactor all callers to import them directly.
-- **Decompose Remaining Oversized Modals, Sections & Dashboard State**
-  - *Problem:* `ConvertFlightModal.tsx` (~530 lines), `EmailQueueEditModal.tsx` (~465 lines), `DashboardClient.tsx` (~450 lines), `OnboardingModal.tsx` (~445 lines), and `PricingAndAlertsSection.tsx` (~415 lines) combine state hooks, persistence effects, validation, and multi-mode JSX in single files.
-  - *Proposed Solution:* Split `ConvertFlightModal` (`useConvertFlightState.ts` + form sub-sections), `EmailQueueEditModal` (`useEmailQueueEditState.ts` + field sections), `OnboardingModal` (`useOnboardingAutoSave.ts` + `OnboardingStepperHeader.tsx`), `PricingAndAlertsSection` (`BaselineFareCard.tsx`, `AlertDirectionAndThresholds.tsx`, `TrackingTogglesCard.tsx`), and extract `useDashboardPreferences.ts` + `DashboardModals.tsx` from `DashboardClient.tsx` while replacing `JSON.stringify` dirty/poll comparisons with shallow field checks.
-- **Deterministic Search Progress Correlation & Bounded Parallel IMAP Scanning**
-  - *Problem:* `useSearchProgress.ts` pairs optimistic client search notifications with backend `search_telemetry` rows using a fuzzy `-3s..+20s` timestamp window, and `scanAllEnabledAccounts()` polls IMAP accounts sequentially so one slow server blocks remaining accounts.
-  - *Proposed Solution:* Pass an optional client correlation token (`X-Search-Token`) from manual check/lookup requests into `beginSearchTelemetry` for exact pairing in `useSearchProgress.ts`, add runtime array/object guards around `metadata` / `latestMetadata` JSON parsing, and poll enabled IMAP accounts with bounded concurrency via `Promise.allSettled`.
-- **Dead-Code Sweep & Expanded Unit / API Regression Tests**
-  - *Problem:* Dead exports and outdated config/copy remain (`flightDb.getNextDueFlight`, `apiRequestLogsDb.listRecent`, unused `RouteCorridorCoLocationSection` import in `RouteSection.tsx`, unused `_text` param in `isKnownTravelSender`, `export * from '../crypto'` in `emailScanner/index.ts`, unused re-exports in `GeneralTab.tsx`, deprecated `swcMinify` in `next.config.js`, and legacy `Fast-Flights`/`HasData` names in `.github/announcements.json`), and `tests/` lacks coverage for `/api/v1/*` auth/scopes, `routeIntelligence`, and `flights` service flows.
-  - *Proposed Solution:* Remove all dead exports/imports/config keys, update `.github/announcements.json` example copy to reference `OpenFareScraper` and current providers, and add Vitest suites covering `/api/v1/*` bearer scopes & rate limits, `stopMetrics`/`carrierDiversity`, and `createFlight`/`convertFlight`/`rebookFlight`.
 
 ### Release v1.0.22: Design System (`DESIGN_GUIDE.md`) & UX Nitpick Polish
 - **Upgrade Remaining Sub-`44px` Mobile Controls & Refactor `MaskedSecretInput`**
@@ -69,3 +55,11 @@ This document tracks planned security hardening, stability fixes, component dedu
   - Sections and layout for both **FlightSentry** and **OpenFareScraper** (including API documentation)
   - Follow `DESIGN_GUIDE.md` (additional marketing/documentation elements permitted)
   - Capture updated product screenshots (no public demo or hosted version at launch)
+
+
+- Changes auto-saved · Editable anytime in Settings flickers on onboarding modal sometimes
+  - other things slightly flicker when updating in orboarding modal
+- when entering an API key, I put it in, the help text reappears, but then if I click out it shows the… That's fucking confusing.
+- Round-Trip Pricing (Especially International Flights):
+- Passenger Count (Adults > 1) for Group/Family Seat Buckets:
+- 1-Click Database Backup / Export (or JSON Export) in Settings:

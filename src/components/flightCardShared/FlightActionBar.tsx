@@ -5,6 +5,7 @@ import { RefreshCw, Clock, Pause, Play, Trash2, Pencil, ShoppingBag, Coins, Rota
 import GoogleIcon from '../common/GoogleIcon';
 import Tooltip from '../common/Tooltip';
 import { isPointsCurrency } from '@/utils/format';
+import { isBookedFlight } from '@/utils/flightHelpers';
 import { getGoogleFlightsUrl } from '@/utils/airline';
 import { useFlightActions } from '@/hooks/useFlightActions';
 
@@ -40,9 +41,7 @@ export default function FlightActionBar({
   const { toggleStatus, checkNow, loadingFlightId } = useFlightActions(onRefresh, onActionError);
   const isFlightBusy = loadingFlightId === flight.id;
   const isPast = flight.status === 'Past';
-  const isPurchased = isPast
-    ? flight.wasBooked === 1
-    : flight.status === 'Booked';
+  const isPurchased = isBookedFlight(flight);
   const isManualOrPoints = flight.isManual === 1 || isPointsCurrency(flight.currency);
   const googleFlightsUrl = getGoogleFlightsUrl(flight, settings?.currency);
   const isCard = variant === 'card';

@@ -14,6 +14,7 @@ export async function lookupAndLogFlightRoute(params: {
   airline?: string | null;
   flightNumber?: string | null;
   departureDate?: string | null;
+  searchToken?: string | null;
 }): Promise<LookupRouteOutput> {
   const startTime = Date.now();
   const rawAirline = params.airline?.trim();
@@ -42,7 +43,9 @@ export async function lookupAndLogFlightRoute(params: {
   }
 
   try {
-    const result = await lookupFlightRoute(cleanAirline, cleanFlightNumber, departureDate);
+    const result = await lookupFlightRoute(cleanAirline, cleanFlightNumber, departureDate, {
+      searchToken: params.searchToken,
+    });
     const durationMs = Date.now() - startTime;
 
     const routeSummary =

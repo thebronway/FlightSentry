@@ -1,0 +1,234 @@
+'use client';
+
+import { useEffect, useState, FormEvent } from 'react';
+import { CabinClass, EmailQueueEventType, EmailQueueItem, FareTier } from '@/types';
+import { isPointsCurrency } from '@/utils/format';
+import { isValidAirlineCode } from '@/utils/airline';
+import { notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
+
+interface UseEmailQueueEditStateParams {
+  isOpen: boolean;
+  item: EmailQueueItem | null;
+  pointsCurrencies: string[];
+  defaultFiatCurrency: string;
+  onClose: () => void;
+  onApplied: (queueItemId: number) => void;
+}
+
+export function useEmailQueueEditState({
+  isOpen,
+  item,
+  pointsCurrencies,
+  defaultFiatCurrency,
+  onClose,
+  onApplied,
+}: UseEmailQueueEditStateParams) {
+  const [eventType, setEventType] = useState<EmailQueueEventType>('new_booking');
+  const [matchedFlightId, setMatchedFlightId] = useState<string>('');
+  const [origin, setOrigin] = useState('');
+  const [destination, setDestination] = useState('');
+  const [airline, setAirline] = useState('');
+  const [flightNumber, setFlightNumber] = useState('');
+  const [departureDate, setDepartureDate] = useState('');
+  const [departureTime, setDepartureTime] = useState('');
+  const [arrivalTime, setArrivalTime] = useState('');
+  const [pnr, setPnr] = useState('');
+  const [isPoints, setIsPoints] = useState(false);
+  const [price, setPrice] = useState('');
+  const [currency, setCurrency] = useState('USD');
+  const [taxesAmount, setTaxesAmount] = useState('');
+  const [cabinClass, setCabinClass] = useState<CabinClass>('economy');
+  const [fareTier, setFareTier] = useState<FareTier>('Standard');
+
+  const [detectingRoute, setDetectingRoute] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !item) return;
+    setError(null);
+    setEventType(item.eventType);
+    setMatchedFlightId(item.matchedFlightId ? String(item.matchedFlightId) : '');
+    setOrigin(item.origin || '');
+    setDestination(item.destination || '');
+    setAirline(item.airline || '');
+    setFlightNumber(item.flightNumber || '');
+    setDepartureDate(item.departureDate || '');
+    setDepartureTime(item.departureTime || '');
+    setArrivalTime(item.arrivalTime || '');
+    setPnr(item.pnr || '');
+
+    const itemIsPoints = Boolean(
+      item.isPoints === 1 ||
+        isPointsCurrency(item.currency) ||
+        (item.currency && pointsCurrencies.includes(item.currency))
+    );
+    setIsPoints(itemIsPoints);
+    setPrice(item.price !== null && item.price !== undefined ? String(item.price) : '');
+    setCurrency(
+      itemIsPoints
+        ? item.currency || 'PTS'
+        : item.currency || defaultFiatCurrency || 'USD'
+    );
+    setTaxesAmount(
+      item.taxesAmount !== null && item.taxesAmount !== undefined ? String(item.taxesAmount) : ''
+    );
+    setCabinClass(item.cabinClass || 'economy');
+    setFareTier(item.fareTier || 'Standard');
+  }, [isOpen, item, pointsCurrencies, defaultFiatCurrency]);
+
+  const handlePaymentModeSwitch = (nextIsPoints: boolean) => {
+    setIsPoints(nextIsPoints);
+    if (nextIsPoints) {
+      const nextCurr =
+        isPointsCurrency(currency) || pointsCurrencies.includes(currency)
+          ? currency
+          : 'PTS';
+      setCurrency(nextCurr);
+    } else {
+      setCurrency(defaultFiatCurrency || 'USD');
+    }
+  };
+
+  const handleAutoDetectRoute = async () => {
+    const cleanCarrier = airline.trim().toUpperCase();
+    const cleanNum = flightNumber.trim().replace(/\D+/g, '');
+    if (!isValidAirlineCode(cleanCarrier) || !cleanNum) {
+      setError('Enter a valid 2-letter carrier code and flight number first to auto-detect the route.');
+      return;
+    }
+
+    setDetectingRoute(true);
+    setError(null);
+    const searchToken = notifySearchStarted({
+      searchKind: 'route_lookup',
+      context: `${cleanCarrier} ${cleanNum} • Route Lookup`,
+      flightNumber: `${cleanCarrier} ${cleanNum}`,
+      providerLabel: 'Aviation Route DBs',
+    });
+    let detectOk = false;
+    let detectErr: string | null = null;
+    try {
+      const res = await fetch('/api/flights/lookup-route', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Search-Token': searchToken,
+        },
+        body: JSON.stringify({
+          airline: cleanCarrier,
+          flightNumber: cleanNum,
+          departureDate: departureDate || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.origin && data.destination) {
+        detectOk = true;
+        setOrigin(data.origin);
+        setDestination(data.destination);
+      } else {
+        detectErr = data.error || `Could not auto-detect route for ${cleanCarrier} ${cleanNum}.`;
+        setError(detectErr);
+      }
+    } catch (err: any) {
+      detectErr = err?.message || 'Route lookup failed';
+      setError(detectErr);
+    } finally {
+      notifySearchFinished(searchToken, { ok: detectOk, errorMessage: detectErr });
+      setDetectingRoute(false);
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!item) return;
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      const parsedPrice = price.trim() !== '' ? Number(price) : null;
+      const parsedTaxes = taxesAmount.trim() !== '' ? Number(taxesAmount) : null;
+      const parsedFlightId = matchedFlightId.trim() !== '' ? Number(matchedFlightId) : null;
+      const normalizedCurrency = isPoints
+        ? currency.trim() || 'PTS'
+        : currency.trim().toUpperCase() || defaultFiatCurrency || 'USD';
+
+      const res = await fetch(`/api/email-queue/${item.id}/apply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventType,
+          matchedFlightId: parsedFlightId,
+          origin: origin.trim().toUpperCase(),
+          destination: destination.trim().toUpperCase(),
+          airline: airline.trim().toUpperCase(),
+          flightNumber: flightNumber.trim(),
+          departureDate: departureDate.trim(),
+          departureTime: departureTime.trim(),
+          arrivalTime: arrivalTime.trim(),
+          pnr: pnr.trim().toUpperCase(),
+          isPoints: isPoints ? 1 : 0,
+          price: parsedPrice,
+          currency: normalizedCurrency,
+          taxesAmount: isPoints ? parsedTaxes : null,
+          taxesCurrency: isPoints && parsedTaxes ? defaultFiatCurrency || 'USD' : null,
+          cabinClass,
+          fareTier,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to apply edited email event');
+        return;
+      }
+
+      onApplied(item.id);
+      onClose();
+    } catch (err: any) {
+      setError(err?.message || 'Network error applying email event');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return {
+    eventType,
+    setEventType,
+    matchedFlightId,
+    setMatchedFlightId,
+    origin,
+    setOrigin,
+    destination,
+    setDestination,
+    airline,
+    setAirline,
+    flightNumber,
+    setFlightNumber,
+    departureDate,
+    setDepartureDate,
+    departureTime,
+    setDepartureTime,
+    arrivalTime,
+    setArrivalTime,
+    pnr,
+    setPnr,
+    isPoints,
+    price,
+    setPrice,
+    currency,
+    setCurrency,
+    taxesAmount,
+    setTaxesAmount,
+    cabinClass,
+    setCabinClass,
+    fareTier,
+    setFareTier,
+    detectingRoute,
+    submitting,
+    error,
+    handlePaymentModeSwitch,
+    handleAutoDetectRoute,
+    handleSubmit,
+  };
+}

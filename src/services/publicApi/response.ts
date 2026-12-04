@@ -3,10 +3,9 @@ import { AuthContext, PublicApiErrorEnvelope } from '@/types';
 import { ApiKeyRateLimitResult } from '@/services/auth/apiKeyRateLimit';
 import { apiRequestLogsDb } from '@/db/apiRequestLogs';
 import { getClientIp } from '@/services/auth/rateLimit';
+import { NO_STORE_HEADERS } from '@/utils/httpHeaders';
 
-export const PUBLIC_API_NO_STORE_HEADERS: Record<string, string> = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-};
+export const PUBLIC_API_NO_STORE_HEADERS = NO_STORE_HEADERS;
 
 export function attachRateLimitHeaders(
   res: NextResponse,

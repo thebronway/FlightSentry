@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { imapAccountsDb } from '@/db/imapAccounts';
 import { imapConnectionTestSchema } from '@/utils/validation';
-import { decryptSecret, probeMailbox } from '@/services/emailScanner';
+import { decryptSecret } from '@/services/crypto';
+import { probeMailbox } from '@/services/emailScanner';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 
 export const dynamic = 'force-dynamic';

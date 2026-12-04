@@ -12,7 +12,7 @@ import AirlineTagInput from '../common/AirlineTagInput';
 import Tooltip from '../common/Tooltip';
 import { checkLoyaltyCarrierCompatibility } from '@/utils/loyaltyPrograms';
 import { isPointsCurrency } from '@/utils/format';
-import { normalizeAirlineCode, isValidAirlineCode } from '@/utils/airline';
+import { resolveCarrierInput } from '@/utils/airline';
 import type { DetectedRouteCandidate, RouteAlertState } from '@/hooks/useRouteLookup';
 
 interface Props {
@@ -98,18 +98,8 @@ export default function FlightIdentitySection({
   const [draftAirline, setDraftAirline] = useState('');
   const [draftBookingAirline, setDraftBookingAirline] = useState('');
 
-  const resolveEffectiveCarrier = (committed: string, draft: string): string => {
-    if (committed.trim()) return committed.trim().toUpperCase();
-    const raw = draft.trim();
-    if (!raw) return '';
-    const norm = normalizeAirlineCode(raw);
-    if (norm !== 'UN' && isValidAirlineCode(norm)) return norm;
-    const upper = raw.toUpperCase();
-    return isValidAirlineCode(upper) ? upper : '';
-  };
-
-  const effectiveAirline = resolveEffectiveCarrier(airline, draftAirline);
-  const effectiveBookingAirline = resolveEffectiveCarrier(bookingAirline, draftBookingAirline);
+  const effectiveAirline = resolveCarrierInput(airline, draftAirline, { requireValid: true });
+  const effectiveBookingAirline = resolveCarrierInput(bookingAirline, draftBookingAirline, { requireValid: true });
   const canLookup = effectiveAirline.length >= 2 && flightNumber.trim().replace(/\D/g, '').length >= 1;
   const activePointsMode = isPoints || isPointsCurrency(currency);
   const loyaltyCheck = activePointsMode

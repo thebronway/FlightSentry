@@ -5,6 +5,7 @@ import { Flight, PriceHistory, Settings } from '@/types';
 import RouteCorridorSummary from './RouteCorridorSummary';
 import CarrierBreakdownTable from '../carrierBreakdown/CarrierBreakdownTable';
 import { computeRouteCorridor, computeStopComparisonMetrics, filterHistoryForStopView, StopViewMode } from '@/utils/routeIntelligence';
+import { isBookedFlight } from '@/utils/flightHelpers';
 import { buildDayGroups, useFlightHistory } from './useFlightHistory';
 import HistoryModalHeader from './HistoryModalHeader';
 import HistoryStopFilterBar from './HistoryStopFilterBar';
@@ -68,9 +69,7 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
   const isFlightNumMode = Boolean(flight.searchMode === 'FlightNumber' && flight.flightNumber);
   const isRouteMode = !isFlightNumMode;
   const isPast = flight.status === 'Past';
-  const isPurchased = isPast
-    ? flight.wasBooked === 1
-    : flight.status === 'Booked';
+  const isPurchased = isBookedFlight(flight);
 
   const canToggleStops =
     isRouteMode || flight.monitorRouteAlternatives === 1 || history.some(h => Boolean(h.metadata));

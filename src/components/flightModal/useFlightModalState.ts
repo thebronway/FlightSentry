@@ -5,6 +5,7 @@ import { SearchMode, Flight, Settings, TrackedFlightLeg } from '@/types';
 import { useRouteLookup } from '@/hooks/useRouteLookup';
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
 import { isPointsCurrency } from '@/utils/format';
+import { parsePointsCurrencies } from '@/utils/flightHelpers';
 import { sanitizeSingleAirportCode, normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import { buildInitialFormState, DEFAULT_FORM_STATE, FlightFormState, ItineraryType, PaymentType, resolveCarrierInput, TrackingOption } from './formDefaults';
@@ -42,18 +43,10 @@ export function useFlightModalState({
 
   const dsStatus = useMemo(() => getDataSourceStatus(defaultSettings), [defaultSettings]);
 
-  const pointsList: string[] = useMemo(() => {
-    if (!defaultSettings?.pointsCurrencies) return [];
-    try {
-      const parsed =
-        typeof defaultSettings.pointsCurrencies === 'string'
-          ? JSON.parse(defaultSettings.pointsCurrencies)
-          : defaultSettings.pointsCurrencies;
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }, [defaultSettings?.pointsCurrencies]);
+  const pointsList: string[] = useMemo(
+    () => parsePointsCurrencies(defaultSettings?.pointsCurrencies),
+    [defaultSettings?.pointsCurrencies]
+  );
 
   const isPointsFlight = useMemo(() => {
     return (
@@ -453,7 +446,10 @@ export function useFlightModalState({
 
       const res = await fetch(endpoint, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(searchToken ? { 'X-Search-Token': searchToken } : {}),
+        },
         body: JSON.stringify(payload),
       });
 

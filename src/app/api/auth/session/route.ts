@@ -3,12 +3,9 @@ import { authDb } from '@/db/auth';
 import { AuthStatusResponse } from '@/types';
 import { authenticateApiRequest } from '@/services/auth/apiGuard';
 import { bootstrapAuthFromEnv, isEnvAuthManaged } from '@/services/auth/bootstrap';
+import { NO_STORE_HEADERS } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
-
-const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-};
 
 export async function GET(req: NextRequest) {
   try {

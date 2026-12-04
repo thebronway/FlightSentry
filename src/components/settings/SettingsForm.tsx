@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Settings as SettingsType } from '@/types';
+import { diffSettingsPatch, normalizeStrategyOrder } from '@/utils/settingsHelpers';
 import { useToast } from '@/hooks/useToast';
 import FloatingToast from '@/components/common/FloatingToast';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
@@ -90,19 +91,7 @@ export default function SettingsForm({
       })
       .then(data => {
         if (!data) return;
-        const allKeys = ['serpapi', 'searchapi', 'openfarescraper'];
-        const normalized = (data.dataSourceStrategy || '')
-          .split(',')
-          .map((s: string) => s.trim())
-          .filter((s: string) => allKeys.includes(s));
-        const existing: string[] = [];
-        normalized.forEach((k: string) => {
-          if (!existing.includes(k)) existing.push(k);
-        });
-        allKeys.forEach(k => {
-          if (!existing.includes(k)) existing.push(k);
-        });
-        const full = { ...data, dataSourceStrategy: existing.join(',') };
+        const full = { ...data, dataSourceStrategy: normalizeStrategyOrder(data.dataSourceStrategy) };
         setSettings(full);
         lastSavedRef.current = full;
       });
@@ -111,15 +100,7 @@ export default function SettingsForm({
   const persistSettings = async (updatedSettings: SettingsType): Promise<boolean> => {
     try {
       const prev = lastSavedRef.current;
-      const patch: Record<string, unknown> = {};
-      if (prev) {
-        for (const [key, val] of Object.entries(updatedSettings)) {
-          if (key.startsWith('has') || key.startsWith('masked') || key === 'id') continue;
-          if ((prev as any)[key] !== val) {
-            patch[key] = val;
-          }
-        }
-      }
+      const patch = diffSettingsPatch(prev, updatedSettings);
       if (prev && Object.keys(patch).length === 0) {
         return true;
       }
@@ -127,7 +108,7 @@ export default function SettingsForm({
       const res = await fetch('/api/settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(prev ? patch : updatedSettings),
+        body: JSON.stringify(patch),
       });
       if (res.ok) {
         const saved = await res.json();

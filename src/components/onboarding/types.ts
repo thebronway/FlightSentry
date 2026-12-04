@@ -1,5 +1,6 @@
 import { AuthStatusResponse, Settings } from '@/types';
 import { SettingsTabId } from '@/components/settings/settingsTabs';
+import { parsePointsCurrencies } from '@/utils/flightHelpers';
 
 export type OnboardingStepId =
   | 'welcome'
@@ -135,16 +136,7 @@ export function evaluateOnboardingSummary(
   authStatus?: AuthStatusResponse | null,
   imapAccountCount: number = 0
 ): OnboardingChecklistItem[] {
-  let pointsCount = 0;
-  try {
-    const parsed =
-      typeof settings.pointsCurrencies === 'string'
-        ? JSON.parse(settings.pointsCurrencies)
-        : settings.pointsCurrencies;
-    if (Array.isArray(parsed)) pointsCount = parsed.length;
-  } catch {
-    pointsCount = 0;
-  }
+  const pointsCount = parsePointsCurrencies(settings.pointsCurrencies).length;
 
   const serpReady =
     settings.serpApiEnabled === 1 &&

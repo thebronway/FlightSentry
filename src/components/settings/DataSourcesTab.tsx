@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Settings } from '@/types';
+import { getOrderedProviders } from '@/utils/settingsHelpers';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import DataSourceLogsModal from './DataSourceLogsModal';
@@ -53,16 +54,7 @@ export default function DataSourcesTab({
   onAdjustUsage,
   onNotify,
 }: Props) {
-  type AllProviderKey = MeteredProviderKey | 'openfarescraper';
-  const allProviderKeys: AllProviderKey[] = ['serpapi', 'searchapi', 'openfarescraper'];
-  const providerOrder = (settings.dataSourceStrategy || 'serpapi,searchapi,openfarescraper')
-    .split(',')
-    .map(s => s.trim())
-    .filter((k): k is AllProviderKey => allProviderKeys.includes(k as AllProviderKey));
-
-  allProviderKeys.forEach(k => {
-    if (!providerOrder.includes(k)) providerOrder.push(k);
-  });
+  const providerOrder = getOrderedProviders(settings.dataSourceStrategy);
 
   const [selectedLogsProvider, setSelectedLogsProvider] = useState<string | null>(null);
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { emailQueueDb } from '@/db/emailQueue';
 import { requireApiAuth } from '@/services/auth/apiGuard';
+import { parsePositiveIntParam } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,8 +10,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (authCheck.response) return authCheck.response;
 
   try {
-    const id = parseInt(params.id, 10);
-    if (Number.isNaN(id) || id <= 0) {
+    const id = parsePositiveIntParam(params.id);
+    if (!id) {
       return NextResponse.json({ error: 'Invalid queue item ID' }, { status: 400 });
     }
 

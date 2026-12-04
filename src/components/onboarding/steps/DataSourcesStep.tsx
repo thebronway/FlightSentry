@@ -1,6 +1,7 @@
 'use client';
 
 import { Compass } from 'lucide-react';
+import { getOrderedProviders } from '@/utils/settingsHelpers';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import SettingsCard from '@/components/settings/shared/SettingsCard';
 import QueryRoutingStrategyCard from '@/components/settings/datasources/QueryRoutingStrategyCard';
@@ -29,14 +30,7 @@ export default function DataSourcesStep({
   onScraperHealthUpdated,
   onNotify,
 }: DataSourcesStepProps) {
-  const allKeys: ProviderKey[] = ['serpapi', 'searchapi', 'openfarescraper'];
-  const providerOrder = (settings.dataSourceStrategy || 'serpapi,searchapi,openfarescraper')
-    .split(',')
-    .map((s) => s.trim())
-    .filter((k): k is ProviderKey => allKeys.includes(k as ProviderKey));
-  allKeys.forEach((k) => {
-    if (!providerOrder.includes(k)) providerOrder.push(k);
-  });
+  const providerOrder = getOrderedProviders(settings.dataSourceStrategy);
 
   const moveProvider = (index: number, dir: -1 | 1) => {
     const next = [...providerOrder];

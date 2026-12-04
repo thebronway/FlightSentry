@@ -7,14 +7,9 @@ import { settingsDb } from '@/db/settings';
 import { requirePublicApiAuth } from '@/services/auth/apiGuard';
 import { badRequestError, notFoundError, publicApiJson } from '@/services/publicApi/response';
 import { serializePublicFlightSummary } from '@/services/publicApi/flightSerializer';
+import { parsePositiveIntParam } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
-
-function parseQueueId(rawId: string): number | null {
-  if (!/^\d+$/.test(rawId)) return null;
-  const parsed = parseInt(rawId, 10);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
 
 export async function POST(
   req: NextRequest,
@@ -24,7 +19,7 @@ export async function POST(
   if (authCheck.response) return authCheck.response;
 
   try {
-    const id = parseQueueId(params.id);
+    const id = parsePositiveIntParam(params.id);
     if (!id) {
       return authCheck.finish(
         badRequestError(

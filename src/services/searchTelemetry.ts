@@ -2,6 +2,9 @@ import crypto from 'crypto';
 import { Flight, SearchTelemetryKind } from '../types';
 import { searchTelemetryDb } from '../db/searchTelemetry';
 import { redactProviderSecrets } from './providers/secretRedaction';
+import { formatFlightSearchContext } from '../utils/searchEvents';
+
+export { formatFlightSearchContext };
 
 const PROVIDER_DISPLAY_LABELS: Record<string, string> = {
   openfarescraper: 'OpenFareScraper',
@@ -26,37 +29,8 @@ export function sanitizeTelemetryMessage(raw?: string | null): string | null {
   return cleaned || null;
 }
 
-export function formatFlightSearchContext(flight: Partial<Flight>): {
-  context: string;
-  route: string | null;
-  flightNumber: string | null;
-} {
-  const origin = (flight.origin || '').trim().toUpperCase();
-  const destination = (flight.destination || '').trim().toUpperCase();
-  const route = origin && destination ? `${origin} → ${destination}` : null;
-
-  const airline = (flight.airline || '').trim().toUpperCase();
-  const num = (flight.flightNumber || '').trim();
-  const flightNumber =
-    airline && num && airline !== 'ALL'
-      ? `${airline} ${num}`
-      : airline && airline !== 'ALL'
-      ? airline
-      : null;
-
-  let context = 'Flight Fare Search';
-  if (flightNumber && route) {
-    context = `${flightNumber} • ${route}`;
-  } else if (route) {
-    context = route;
-  } else if (flightNumber) {
-    context = flightNumber;
-  }
-
-  return { context, route, flightNumber };
-}
-
 export interface BeginSearchTelemetryParams {
+  id?: string | null;
   flight?: Partial<Flight>;
   searchKind: SearchTelemetryKind;
   context?: string;
@@ -68,7 +42,7 @@ export interface BeginSearchTelemetryParams {
 }
 
 export function beginSearchTelemetry(params: BeginSearchTelemetryParams): string {
-  const id = crypto.randomUUID();
+  const id = params.id && params.id.trim() ? params.id.trim() : crypto.randomUUID();
   const nowIso = new Date().toISOString();
   const derived = params.flight ? formatFlightSearchContext(params.flight) : null;
 

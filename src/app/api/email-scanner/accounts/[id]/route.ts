@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { imapAccountsDb } from '@/db/imapAccounts';
 import { imapAccountToggleSchema, imapAccountUpdateSchema } from '@/utils/validation';
-import { decryptSecret, encryptSecret, probeMailbox } from '@/services/emailScanner';
+import { decryptSecret, encryptSecret } from '@/services/crypto';
+import { probeMailbox } from '@/services/emailScanner';
 import { requireApiAuth } from '@/services/auth/apiGuard';
+import { parsePositiveIntParam } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,8 +13,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
   if (authCheck.response) return authCheck.response;
 
   try {
-    const id = parseInt(params.id, 10);
-    if (Number.isNaN(id) || id <= 0) {
+    const id = parsePositiveIntParam(params.id);
+    if (!id) {
       return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
     }
 
@@ -114,8 +116,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (authCheck.response) return authCheck.response;
 
   try {
-    const id = parseInt(params.id, 10);
-    if (Number.isNaN(id) || id <= 0) {
+    const id = parsePositiveIntParam(params.id);
+    if (!id) {
       return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
     }
 
@@ -146,8 +148,8 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
   if (authCheck.response) return authCheck.response;
 
   try {
-    const id = parseInt(params.id, 10);
-    if (Number.isNaN(id) || id <= 0) {
+    const id = parsePositiveIntParam(params.id);
+    if (!id) {
       return NextResponse.json({ error: 'Invalid account ID' }, { status: 400 });
     }
 

@@ -11,6 +11,7 @@ import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';
 import FlightTargetAlertChip from '../flightCardShared/FlightTargetAlertChip';
 import { getGoogleFlightsUrl, getOperatingAirlines } from '@/utils/airline';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
+import { isBookedFlight } from '@/utils/flightHelpers';
 
 interface Props {
   flight: Flight;
@@ -29,10 +30,7 @@ export default function HistoryModalHeader({
   onOpenManualEntry,
   onOpenRebook,
 }: Props) {
-  const isPurchased =
-    flight.status === 'Past'
-      ? flight.wasBooked === 1
-      : flight.status === 'Booked';
+  const isPurchased = isBookedFlight(flight);
   const operatingAirlines = useMemo(() => getOperatingAirlines(flight), [flight]);
   const googleFlightsUrl = getGoogleFlightsUrl(flight, settings?.currency);
 

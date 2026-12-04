@@ -4,7 +4,7 @@ import { Fragment, useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowDown, ArrowRight, CheckCircle2, GitBranch, Loader2, Plus, Search, Trash2 } from 'lucide-react';
 import { TrackedFlightLeg } from '@/types';
 import AirlineTagInput from '../common/AirlineTagInput';
-import { isValidAirlineCode, normalizeAirlineCode } from '@/utils/airline';
+import { resolveCarrierInput } from '@/utils/airline';
 import { notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 
 interface DetectedLegCandidate {
@@ -53,13 +53,10 @@ export default function ConnectingLegsSection({
   const resolveCarrierFromData = useCallback(
     (leg: TrackedFlightLeg | undefined, idx: number, drafts: Record<number, string>): string => {
       if (!leg) return '';
-      if (leg.airline && isValidAirlineCode(leg.airline)) return leg.airline;
-      const raw = (drafts[idx] || '').trim();
-      if (!raw) return '';
-      const norm = normalizeAirlineCode(raw, leg.flightNumber);
-      if (norm !== 'UN' && isValidAirlineCode(norm)) return norm;
-      const upper = raw.toUpperCase();
-      return isValidAirlineCode(upper) ? upper : '';
+      return resolveCarrierInput(leg.airline, drafts[idx], {
+        flightNumber: leg.flightNumber,
+        requireValid: true,
+      });
     },
     []
   );
@@ -131,7 +128,10 @@ export default function ConnectingLegsSection({
       try {
         const res = await fetch('/api/flights/lookup-route', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Search-Token': searchToken,
+          },
           body: JSON.stringify({
             airline: carrier,
             flightNumber: flightNum,

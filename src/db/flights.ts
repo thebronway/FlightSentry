@@ -145,19 +145,6 @@ export const flightDb = {
       WHERE f.id = @id
     `).get({ id }) as Flight | undefined;
   },
-  getNextDueFlight: (): Flight | undefined => {
-    const now = new Date().toISOString();
-    return db.prepare(`
-      SELECT * FROM flights
-      WHERE status IN ('Watching', 'Booked')
-        AND isPaused = 0
-        AND isManual = 0
-        AND nextCheckAt IS NOT NULL
-        AND nextCheckAt <= @now
-      ORDER BY nextCheckAt ASC
-      LIMIT 1
-    `).get({ now }) as Flight | undefined;
-  },
   acquireCheckLease: (
     flightId: number,
     owner: string,

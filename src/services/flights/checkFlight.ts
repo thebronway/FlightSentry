@@ -21,7 +21,8 @@ export interface CheckFlightResult {
 
 export async function runLiveFlightCheck(
   id: number,
-  leasePrefix: 'web' | 'api-v1'
+  leasePrefix: 'web' | 'api-v1',
+  options?: { searchToken?: string | null }
 ): Promise<CheckFlightResult> {
   const flight = flightDb.getById(id);
   if (!flight) {
@@ -75,7 +76,9 @@ export async function runLiveFlightCheck(
 
   try {
     const previousPrice = flight.currentPrice;
-    const result = await executeSearchStrategy(flight, settings);
+    const result = await executeSearchStrategy(flight, settings, {
+      searchToken: options?.searchToken,
+    });
     const finalized = await finalizeFlightCheck(flight, settings, result);
 
     if (finalized.rateLimitedCircuitBreaker) {

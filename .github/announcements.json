@@ -13,8 +13,8 @@
     "id": "example-scraper-advisory-warning",
     "active": false,
     "severity": "warning",
-    "title": "Temporary Upstream Changes Affecting Unmetered Scrapers",
-    "message": "Recent upstream changes may cause intermittent rate limits on **Fast-Flights**. If you experience missed checks, enable a free metered API provider such as *SerpAPI*, *SearchApi.io*, or *HasData* under **Settings → Data Sources**.",
+    "title": "Temporary Upstream Changes Affecting Self-Hosted Scrapers",
+    "message": "Recent upstream changes may cause intermittent rate limits on **OpenFareScraper**. If you experience missed checks, enable a free metered API provider such as *SerpAPI* or *SearchApi.io* under **Settings → Data Sources**.",
     "linkUrl": "https://github.com/thebronway/FlightSentry/issues",
     "linkText": "Track Issue Status",
     "expiresAt": "2027-06-01T00:00:00Z"

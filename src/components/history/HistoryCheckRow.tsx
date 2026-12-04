@@ -2,6 +2,7 @@
 
 import { Flight, PriceHistory, TimeFormat } from '@/types';
 import { formatCurrency } from '@/utils/format';
+import { parseItineraryMetadata } from '@/utils/flightHelpers';
 import { formatTimeInTimezone } from '@/utils/date';
 import AirlineBadge from '../common/AirlineBadge';
 import RoutePairPills from '../common/RoutePairPills';
@@ -42,24 +43,18 @@ export default function HistoryCheckRow({
   // Resolve route for this check record
   let checkOrigin = flight.origin || '';
   let checkDestination = flight.destination || '';
-  if (record.metadata) {
-    try {
-      const meta = JSON.parse(record.metadata);
-      if (Array.isArray(meta) && meta.length > 0) {
-        const matchingIt =
-          meta.find(
-            (it: any) =>
-              it.origin &&
-              it.destination &&
-              (it.price === record.price || (record.airline && it.airline === record.airline))
-          ) || meta[0];
-        if (matchingIt?.origin && matchingIt?.destination) {
-          checkOrigin = matchingIt.origin;
-          checkDestination = matchingIt.destination;
-        }
-      }
-    } catch {
-      // Ignored
+  const meta = parseItineraryMetadata(record.metadata);
+  if (meta.length > 0) {
+    const matchingIt =
+      meta.find(
+        (it) =>
+          it.origin &&
+          it.destination &&
+          (it.price === record.price || (record.airline && it.airline === record.airline))
+      ) || meta[0];
+    if (matchingIt?.origin && matchingIt?.destination) {
+      checkOrigin = matchingIt.origin;
+      checkDestination = matchingIt.destination;
     }
   }
 

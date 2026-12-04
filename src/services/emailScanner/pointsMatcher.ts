@@ -1,5 +1,6 @@
 import { getAirlineName } from '../../utils/airline';
 import { LOYALTY_PROGRAMS } from '../../utils/loyaltyPrograms';
+export { parsePointsCurrencies as parseConfiguredPointsCurrencies } from '../../utils/flightHelpers';
 
 function getCarrierLoyaltyKeywords(upperCarrier: string): string[] {
   const keywords = new Set<string>();
@@ -17,22 +18,6 @@ function getCarrierLoyaltyKeywords(upperCarrier: string): string[] {
     keywords.add(airlineName.toLowerCase());
   }
   return Array.from(keywords);
-}
-
-export function parseConfiguredPointsCurrencies(rawPointsCurrencies?: string | null): string[] {
-  if (!rawPointsCurrencies) return [];
-  try {
-    const parsed =
-      typeof rawPointsCurrencies === 'string'
-        ? JSON.parse(rawPointsCurrencies)
-        : rawPointsCurrencies;
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .map((item) => (typeof item === 'string' ? item.trim() : ''))
-      .filter((item) => item.length > 0);
-  } catch {
-    return [];
-  }
 }
 
 const GENERIC_POINTS_LABELS = new Set(['pts', 'point', 'points', 'mile', 'miles']);

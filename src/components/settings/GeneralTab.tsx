@@ -4,15 +4,14 @@ import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { Compass } from 'lucide-react';
 import { Settings, Flight, UpdateBannerStatus } from '@/types';
+import { parsePointsCurrencies } from '@/utils/flightHelpers';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import SettingsCard from './shared/SettingsCard';
-import DisplayCurrencyCard, { SUPPORTED_CURRENCIES } from './general/DisplayCurrencyCard';
-import PointsCurrenciesCard, { POPULAR_POINTS_PRESETS } from './general/PointsCurrenciesCard';
+import DisplayCurrencyCard from './general/DisplayCurrencyCard';
+import PointsCurrenciesCard from './general/PointsCurrenciesCard';
 import SystemTimezoneCard from './general/SystemTimezoneCard';
 import AppVersionSupportCard from './general/AppVersionSupportCard';
 import CurrencyWarningModal from './general/CurrencyWarningModal';
-
-export { SUPPORTED_CURRENCIES, POPULAR_POINTS_PRESETS };
 
 interface Props {
   settings: Settings;
@@ -52,17 +51,10 @@ export default function GeneralTab({
     return counts;
   }, [flights]);
 
-  const pointsList: string[] = useMemo(() => {
-    if (!settings.pointsCurrencies) return [];
-    try {
-      const parsed = typeof settings.pointsCurrencies === 'string'
-        ? JSON.parse(settings.pointsCurrencies)
-        : settings.pointsCurrencies;
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }, [settings.pointsCurrencies]);
+  const pointsList: string[] = useMemo(
+    () => parsePointsCurrencies(settings.pointsCurrencies),
+    [settings.pointsCurrencies]
+  );
 
   const handleAddPointsCurrency = async (nameToAdd: string) => {
     const trimmed = nameToAdd.trim();

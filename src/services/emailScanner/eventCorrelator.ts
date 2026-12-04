@@ -1,6 +1,7 @@
 import { Flight, ParsedFlightEmailEvent } from '../../types';
 import { emailQueueDb } from '../../db/emailQueue';
 import { matchesAirportOrMetro } from '../../utils/coLocations';
+import { isBookedFlight } from '../../utils/flightHelpers';
 
 function isFlightAllowedByWatchFilters(flight: Flight, airlineCode: string): boolean {
   if (!airlineCode) return true;
@@ -23,13 +24,6 @@ function isFlightAllowedByWatchFilters(flight: Flight, airlineCode: string): boo
   return true;
 }
 
-function isTrackedBookedFlight(flight: Flight): boolean {
-  if (flight.status === 'Past') {
-    return flight.wasBooked === 1;
-  }
-  return flight.status === 'Booked';
-}
-
 function findBookedFlightForRebook(
   event: ParsedFlightEmailEvent,
   flights: Flight[]
@@ -48,7 +42,7 @@ function findBookedFlightForRebook(
     flights.find(
       (f) =>
         f.status !== 'Past' &&
-        isTrackedBookedFlight(f) &&
+        isBookedFlight(f) &&
         (f.airline || '').trim().toUpperCase() === eventAirline &&
         (f.flightNumber || '').trim() === eventFlightNum &&
         f.departureDate === eventDate &&

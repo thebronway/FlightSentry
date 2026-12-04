@@ -2,6 +2,7 @@
 
 import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
+import { isBookedFlight } from '@/utils/flightHelpers';
 import { getCurrentPriceAirline } from '@/utils/airline';
 import { formatScheduleTime } from '@/utils/scheduleTime';
 import AirlineBadge from '../common/AirlineBadge';
@@ -43,9 +44,7 @@ export default function CondensedFlightRow({
 }: CondensedFlightRowProps) {
   const effectiveCurrency = flight.currency || settings?.currency || 'USD';
   const isPast = flight.status === 'Past';
-  const isBooked = isPast
-    ? flight.wasBooked === 1
-    : flight.status === 'Booked';
+  const isBooked = isBookedFlight(flight);
   const hasPurchasePrice =
     flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
   const benchmarkPrice = isBooked && hasPurchasePrice ? flight.purchasePrice! : flight.baselinePrice;
