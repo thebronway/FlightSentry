@@ -43,10 +43,24 @@ export default function SettingsForm({
     setActiveTab(resolvedTab);
   }, [resolvedTab]);
 
+  useEffect(() => {
+    const handlePopState = () => {
+      const match = window.location.pathname.match(/^\/settings\/([^/]+)/);
+      const next = normalizeSettingsTab(match?.[1]);
+      if (next) {
+        setActiveTab(next);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const handleTabChange = (nextTab: SettingsTabId) => {
     if (nextTab === activeTab) return;
     setActiveTab(nextTab);
-    router.push(`/settings/${nextTab}`);
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', `/settings/${nextTab}`);
+    }
   };
 
   // Status & toast states

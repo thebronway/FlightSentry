@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, ReactNode } from 'react';
+import { useEffect, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { acquireModalLock, releaseModalLock } from './modalState';
 
@@ -44,13 +44,6 @@ export default function ModalShell({
   panelClassName = '',
   children,
 }: ModalShellProps) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    return () => setMounted(false);
-  }, []);
-
   useEffect(() => {
     if (!isOpen) return;
     acquireModalLock();
@@ -70,7 +63,7 @@ export default function ModalShell({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose, disableEscape]);
 
-  if (!isOpen || !mounted || typeof document === 'undefined') return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const tierStyle = TIER_CLASSES[tier];
 
@@ -79,10 +72,10 @@ export default function ModalShell({
       role="dialog"
       aria-modal="true"
       aria-labelledby={ariaLabelledBy}
-      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center bg-black/75 backdrop-blur-sm transition-colors ${tierStyle.backdrop}`}
+      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center bg-black/75 backdrop-blur-sm transform-gpu transition-colors ${tierStyle.backdrop}`}
     >
       <div
-        className={`bg-gunmetal-card shadow-2xl flex flex-col overflow-hidden ${tierStyle.panel} ${panelClassName}`.trim()}
+        className={`bg-gunmetal-card shadow-2xl flex flex-col overflow-hidden transform-gpu ${tierStyle.panel} ${panelClassName}`.trim()}
       >
         {children}
       </div>

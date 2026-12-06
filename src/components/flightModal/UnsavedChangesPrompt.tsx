@@ -18,7 +18,7 @@ export default function UnsavedChangesPrompt({ isOpen, onConfirm, onCancel }: Pr
       onClose={onCancel}
       tier="tier1"
       zIndexClass="z-[60]"
-      panelClassName="p-5 space-y-4 animate-in fade-in zoom-in-95 duration-150"
+      panelClassName="p-5 space-y-4"
     >
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-2.5 text-amber-400">

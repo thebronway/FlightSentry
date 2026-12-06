@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-06*  
-*Current Version: v1.0.25*
+*Current Version: v1.0.26*
 
 ## Changelog
+
+### Release v1.0.26
+- Removed the two-pass `mounted` state from `ModalShell.tsx`, added `transform-gpu` to modal backdrops and panels, added `scrollbar-gutter: stable` in `src/app/globals.css` with `padding-right` scrollbar compensation in `modalState.ts`, added `[overflow-anchor:none]` to `HistoryModal.tsx`, and removed no-op `tailwindcss-animate` classes across modal components.
+- Skipped redundant initial client fetches in `DashboardClient.tsx` and `QuotaRibbon.tsx` when SSR preload props are present, gated background refreshes on `routeModal.type === 'none' && !isAnyModalOpen()`, consolidated duplicate mount fetches with shallow array comparison in `useFlightHistory.ts`, paused idle 4s polling in `useSearchProgress.ts` while a modal is open, and passed preloaded `initialStatus` from `RootLayout` into `SystemBanners.tsx`.
+- Replaced `isAutoSaving` state with a `useRef` in `useOnboardingAutoSave.ts`, unified saved secret masking and placeholder behavior in `MaskedSecretInput.tsx`, paused `SystemTimezoneCard.tsx`'s 1-second clock interval when occluded by a modal, and made Settings tab switches client-instant via `window.history.pushState`.
+- Split initial `loading` from background `isRefreshing` in `EmailQueueModal.tsx`, guarded late `defaultSettings` hydration in `useFlightModalState.ts` and `useConvertFlightState.ts` without overwriting dirty edits, and moved action bars into sticky `ModalShell` footers across `EmailQueueEditModal`, `ManualPriceEntryModal`, `RebookFlightModal`, and `DeleteConfirmationModal`.
 
 ### Release v1.0.25
 - Replaced regex HTML/JSON-LD scraping in `schemaOrgParser.ts` with a single Cheerio DOM pass, unified PNR validation (`isValidPnrCode()`), airport validation (`isValidIataAirport()`), currency classification (`isPointsCurrency()`), event-classification helpers (`hasCancellationSignal()` / `hasScheduleChangeSignal()`), and ISO date prefix extraction (`extractIsoDatePrefix()`), and read `node-ical` `VCALENDAR` `method` metadata directly in `icsParser.ts`.

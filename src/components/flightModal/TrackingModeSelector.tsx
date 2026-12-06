@@ -224,7 +224,7 @@ export default function TrackingModeSelector({
       </div>
 
       {(isManual || paymentType === 'points') && (
-        <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border text-[11px] text-slate-300 flex items-center gap-2 animate-in fade-in duration-150">
+        <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border text-[11px] text-slate-300 flex items-center gap-2">
           <Wrench className="w-4 h-4 text-sky-400 flex-shrink-0" />
           <span>
             {paymentType === 'points' ? (

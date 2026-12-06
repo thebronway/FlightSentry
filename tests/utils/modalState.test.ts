@@ -19,7 +19,7 @@ describe('modalState: ref-counted body scroll lock & open-modal signal', () => {
   });
 
   it('tracks nested modal locks accurately and ignores unbalanced releases', () => {
-    const mockBody = { style: { overflow: 'auto' } };
+    const mockBody = { style: { overflow: 'auto', paddingRight: '' } };
     vi.stubGlobal('document', { body: mockBody });
 
     expect(isAnyModalOpen()).toBe(false);
@@ -78,5 +78,33 @@ describe('modalState: ref-counted body scroll lock & open-modal signal', () => {
     unsubscribe();
     acquireModalLock();
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it('compensates scrollbar width with body paddingRight on lock and restores on unlock', () => {
+    const mockBody = { style: { overflow: 'auto', paddingRight: '4px' } };
+    vi.stubGlobal('document', {
+      body: mockBody,
+      documentElement: { clientWidth: 1265 },
+    });
+    vi.stubGlobal('window', {
+      innerWidth: 1280,
+      getComputedStyle: () => ({ paddingRight: '4px' }),
+    });
+
+    acquireModalLock();
+    expect(mockBody.style.overflow).toBe('hidden');
+    expect(mockBody.style.paddingRight).toBe('19px');
+
+    // Nested modal does not double-add scrollbar width
+    acquireModalLock();
+    expect(mockBody.style.paddingRight).toBe('19px');
+
+    releaseModalLock();
+    expect(mockBody.style.paddingRight).toBe('19px');
+
+    // Final release restores original paddingRight
+    releaseModalLock();
+    expect(mockBody.style.overflow).toBe('auto');
+    expect(mockBody.style.paddingRight).toBe('4px');
   });
 });

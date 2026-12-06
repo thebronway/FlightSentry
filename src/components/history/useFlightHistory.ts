@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Flight, PriceHistory } from '@/types';
 import { formatDateKeyInTimezone } from '@/utils/date';
 import { DayGroup } from './types';
@@ -58,16 +58,44 @@ export function buildDayGroups(
     });
 }
 
+function arePriceHistoriesEqual(a: PriceHistory[], b: PriceHistory[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.id !== y.id ||
+      x.price !== y.price ||
+      x.status !== y.status ||
+      x.checkedAt !== y.checkedAt ||
+      x.airline !== y.airline ||
+      x.flightNumber !== y.flightNumber ||
+      x.sourceUsed !== y.sourceUsed ||
+      x.metadata !== y.metadata
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function useFlightHistory(flight: Flight | null, timezone?: string | null) {
   const [history, setHistory] = useState<PriceHistory[]>([]);
   const [loading, setLoading] = useState(false);
+  const lastLoadedVersionRef = useRef<{
+    id: number;
+    currentPrice: number;
+    updatedAt: string;
+  } | null>(null);
 
   const loadHistory = useCallback((flightId: number, silent = false) => {
     if (!silent) setLoading(true);
     fetch(`/api/history/${flightId}`)
       .then(res => res.json())
       .then(data => {
-        setHistory(Array.isArray(data) ? data : []);
+        const next: PriceHistory[] = Array.isArray(data) ? data : [];
+        setHistory(prev => (arePriceHistoriesEqual(prev, next) ? prev : next));
       })
       .catch(err => {
         console.error('Failed to load history:', err);
@@ -78,41 +106,53 @@ export function useFlightHistory(flight: Flight | null, timezone?: string | null
   }, []);
 
   useEffect(() => {
-    if (flight?.id) {
-      loadHistory(flight.id, false);
-
-      const handleVisibilityOrFocus = () => {
-        if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-          loadHistory(flight.id, true);
-        }
-      };
-
-      window.addEventListener('focus', handleVisibilityOrFocus);
-      document.addEventListener('visibilitychange', handleVisibilityOrFocus);
-
-      // Silent background polling every 30s while modal is open
-      const pollInterval = setInterval(() => {
-        if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-          loadHistory(flight.id, true);
-        }
-      }, 30000);
-
-      return () => {
-        window.removeEventListener('focus', handleVisibilityOrFocus);
-        document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-        clearInterval(pollInterval);
-      };
-    } else {
+    if (!flight?.id) {
+      lastLoadedVersionRef.current = null;
       setHistory([]);
+      return;
     }
-  }, [flight?.id, loadHistory]);
 
-  // Silently reload history points whenever the parent flight price updates
-  useEffect(() => {
-    if (flight?.id) {
+    const prev = lastLoadedVersionRef.current;
+    const isNewFlight = !prev || prev.id !== flight.id;
+    const isFlightMutated =
+      Boolean(prev) &&
+      prev!.id === flight.id &&
+      (prev!.currentPrice !== flight.currentPrice || prev!.updatedAt !== flight.updatedAt);
+
+    if (isNewFlight) {
+      loadHistory(flight.id, false);
+    } else if (isFlightMutated) {
       loadHistory(flight.id, true);
     }
-  }, [flight?.currentPrice, flight?.updatedAt, flight?.id, loadHistory]);
+
+    lastLoadedVersionRef.current = {
+      id: flight.id,
+      currentPrice: flight.currentPrice,
+      updatedAt: flight.updatedAt,
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadHistory(flight.id, true);
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    // Silent background polling every 30s while modal is open
+    const pollInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadHistory(flight.id, true);
+      }
+    }, 30000);
+
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      clearInterval(pollInterval);
+    };
+  }, [flight?.id, flight?.currentPrice, flight?.updatedAt, loadHistory]);
 
   const dayGroups: DayGroup[] = useMemo(
     () => buildDayGroups(history, timezone),

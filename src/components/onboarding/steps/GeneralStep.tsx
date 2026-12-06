@@ -59,6 +59,7 @@ export default function GeneralStep({ settings, onChange }: OnboardingStepProps)
       <SystemTimezoneCard
         timezone={settings.timezone || 'UTC'}
         timeFormat={settings.timeFormat || '12h'}
+        pauseWhenModalOpen={false}
         onChangeTimeFormat={(nextFormat) => onChange({ ...settings, timeFormat: nextFormat })}
       />
 

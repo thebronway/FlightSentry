@@ -304,7 +304,7 @@ export default function FlightIdentitySection({
           </div>
 
           {loyaltyCheck.hasWarning && loyaltyCheck.message && (
-            <div className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-950/35 border border-amber-700/60 text-xs text-amber-200 animate-in fade-in duration-150">
+            <div className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-950/35 border border-amber-700/60 text-xs text-amber-200">
               <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
               <div className="leading-relaxed">
                 <span className="font-semibold text-amber-100">Carrier &amp; Miles Notice: </span>

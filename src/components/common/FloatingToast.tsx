@@ -30,7 +30,7 @@ export default function FloatingToast({
       onMouseLeave={onResume}
       onFocus={onPause}
       onBlur={onResume}
-      className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 ${zIndexClass} animate-in fade-in slide-in-from-bottom-2 duration-200`}
+      className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 ${zIndexClass}`}
     >
       <div
         className={`flex items-start gap-3 px-4 py-3 rounded-xl border shadow-2xl shadow-black/80 backdrop-blur-md text-sm font-semibold max-w-full sm:max-w-md ${

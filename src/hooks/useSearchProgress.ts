@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { SearchTelemetryItem } from '@/types';
 import { SEARCH_STARTED_EVENT, SEARCH_FINISHED_EVENT, ClientSearchStartPayload, ClientSearchFinishPayload } from '@/utils/searchEvents';
+import { isAnyModalOpen } from '@/components/common/modalState';
 
 const AUTO_DISMISS_DELAY_MS = 1000;
 const FAILED_AUTO_DISMISS_DELAY_MS = 8000;
@@ -199,6 +200,10 @@ export function useSearchProgress(disabled: boolean = false) {
   const pollTelemetry = useCallback(async () => {
     if (disabled || isFetchingRef.current) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+    const hasActiveClientSearch =
+      optimisticEntriesRef.current.size > 0 || Date.now() < fastPollUntilRef.current;
+    if (isAnyModalOpen() && !hasActiveClientSearch) return;
 
     isFetchingRef.current = true;
     try {

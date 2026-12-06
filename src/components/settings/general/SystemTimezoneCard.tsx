@@ -3,11 +3,13 @@
 import { useState, useEffect } from 'react';
 import { Clock } from 'lucide-react';
 import { TimeFormat } from '@/types';
+import { isAnyModalOpen, subscribeModalState } from '@/components/common/modalState';
 import SettingsCard from '../shared/SettingsCard';
 
 interface Props {
   timezone: string;
   timeFormat: TimeFormat;
+  pauseWhenModalOpen?: boolean;
   onChangeTimeFormat: (format: TimeFormat) => void;
 }
 
@@ -32,6 +34,7 @@ function formatConfiguredClock(timezone: string, timeFormat: TimeFormat): string
 export default function SystemTimezoneCard({
   timezone,
   timeFormat,
+  pauseWhenModalOpen = true,
   onChangeTimeFormat,
 }: Props) {
   const [currentTime, setCurrentTime] = useState<string>(() =>
@@ -39,14 +42,43 @@ export default function SystemTimezoneCard({
   );
 
   useEffect(() => {
+    let interval: ReturnType<typeof setInterval> | null = null;
+
     const updateClock = () => {
       setCurrentTime(formatConfiguredClock(timezone, timeFormat));
     };
 
-    updateClock();
-    const interval = setInterval(updateClock, 1000);
-    return () => clearInterval(interval);
-  }, [timezone, timeFormat]);
+    const startTicking = () => {
+      if (interval) return;
+      updateClock();
+      interval = setInterval(updateClock, 1000);
+    };
+
+    const stopTicking = () => {
+      if (!interval) return;
+      clearInterval(interval);
+      interval = null;
+    };
+
+    if (!pauseWhenModalOpen || !isAnyModalOpen()) {
+      startTicking();
+    }
+
+    const unsubscribe = pauseWhenModalOpen
+      ? subscribeModalState((modalOpen) => {
+          if (modalOpen) {
+            stopTicking();
+          } else {
+            startTicking();
+          }
+        })
+      : undefined;
+
+    return () => {
+      stopTicking();
+      unsubscribe?.();
+    };
+  }, [timezone, timeFormat, pauseWhenModalOpen]);
 
   return (
     <SettingsCard className="space-y-3">

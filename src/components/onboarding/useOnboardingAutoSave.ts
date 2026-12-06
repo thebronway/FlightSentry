@@ -28,9 +28,9 @@ export function useOnboardingAutoSave({
   showFeedback,
 }: UseOnboardingAutoSaveParams) {
   const [draftSettings, setDraftSettings] = useState<Settings | null>(settings);
-  const [isAutoSaving, setIsAutoSaving] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
 
+  const isAutoSavingRef = useRef(false);
   const lastPersistedSettingsRef = useRef<Settings | null>(settings);
   const lastServerSettingsRef = useRef<Settings | null>(settings);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -67,7 +67,7 @@ export function useOnboardingAutoSave({
       if (mode === 'navigation') {
         setIsNavigating(true);
       } else {
-        setIsAutoSaving(true);
+        isAutoSavingRef.current = true;
       }
 
       try {
@@ -116,7 +116,7 @@ export function useOnboardingAutoSave({
         if (mode === 'navigation') {
           setIsNavigating(false);
         } else {
-          setIsAutoSaving(false);
+          isAutoSavingRef.current = false;
         }
       }
     },
@@ -171,7 +171,6 @@ export function useOnboardingAutoSave({
   return {
     draftSettings,
     setDraftSettings,
-    isAutoSaving,
     isNavigating,
     lastPersistedSettingsRef: lastServerSettingsRef,
     syncFromSettings,

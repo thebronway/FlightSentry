@@ -5,6 +5,7 @@ import SystemBanners from '@/components/layout/SystemBanners';
 import SearchProgressPopup from '@/components/common/SearchProgressPopup';
 import { getServerAuthSnapshot } from '@/services/auth/serverSession';
 import { getUpdateBannerStatus } from '@/services/githubSync';
+import type { UpdateBannerStatus } from '@/types';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -25,13 +26,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const authSnapshot = getServerAuthSnapshot();
   const initialAuthEnabled = authSnapshot.authEnabled && authSnapshot.authenticated;
 
-  let initialLatestVersion: string | null = null;
+  let initialUpdateStatus: UpdateBannerStatus | null = null;
   if (!authSnapshot.authEnabled || authSnapshot.authenticated) {
     try {
-      const updateStatus = await getUpdateBannerStatus({ triggerBackgroundRefresh: false });
-      initialLatestVersion = updateStatus.latestVersion;
+      initialUpdateStatus = await getUpdateBannerStatus({ triggerBackgroundRefresh: false });
     } catch {
-      initialLatestVersion = null;
+      initialUpdateStatus = null;
     }
   }
 
@@ -39,12 +39,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className="dark">
       <body className="antialiased min-h-screen flex flex-col">
         <Navbar initialAuthEnabled={initialAuthEnabled} />
-        <SystemBanners />
+        <SystemBanners initialStatus={initialUpdateStatus} />
         <main className="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {children}
         </main>
         <SearchProgressPopup />
-        <Footer initialLatestVersion={initialLatestVersion} />
+        <Footer initialLatestVersion={initialUpdateStatus?.latestVersion ?? null} />
       </body>
     </html>
   );

@@ -67,7 +67,7 @@ export default function ScheduledTimesCollapse({
       </button>
 
       {isTimesExpanded && (
-        <div className="pt-3 mt-3 border-t border-gunmetal-border/60 grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end animate-in fade-in duration-150">
+        <div className="pt-3 mt-3 border-t border-gunmetal-border/60 grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
               {isMultiLeg ? 'First Leg Departure' : 'Departure Time'}

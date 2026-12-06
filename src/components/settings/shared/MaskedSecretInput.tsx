@@ -34,18 +34,26 @@ export default function MaskedSecretInput({
 }: MaskedSecretInputProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [pendingMask, setPendingMask] = useState(false);
+  const [hadSavedOnFocus, setHadSavedOnFocus] = useState(false);
 
-  const showMasked = (hasSavedValue || pendingMask) && !isEditing && !value;
-  const canClear = !disabled && (hasSavedValue || pendingMask || Boolean(value));
+  const isSaved = hasSavedValue || pendingMask;
+  const showMasked = !isEditing && isSaved;
+  const canClear = !disabled && (isSaved || Boolean(value));
 
   const handleFocus = () => {
     if (disabled) return;
+    const wasSaved = hasSavedValue || pendingMask;
+    setHadSavedOnFocus(wasSaved);
     setIsEditing(true);
     setPendingMask(false);
+    if (wasSaved && value) {
+      onChange('');
+    }
   };
 
   const handleBlur = () => {
     setIsEditing(false);
+    setHadSavedOnFocus(false);
     const trimmed = value.trim();
     if (trimmed) {
       setPendingMask(true);
@@ -59,6 +67,7 @@ export default function MaskedSecretInput({
     if (disabled) return;
     setIsEditing(false);
     setPendingMask(false);
+    setHadSavedOnFocus(false);
     onChange('');
     onClear();
   };
@@ -79,7 +88,7 @@ export default function MaskedSecretInput({
         onKeyDown={e => {
           if (e.key === 'Enter') e.currentTarget.blur();
         }}
-        placeholder={hasSavedValue ? 'Enter new value to replace...' : placeholder}
+        placeholder={isEditing && hadSavedOnFocus ? 'Enter new value to replace...' : placeholder}
         className={`w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border pl-3 ${
           canClear ? 'pr-10' : 'pr-3'
         } py-2 rounded-md bg-gunmetal-canvas ${

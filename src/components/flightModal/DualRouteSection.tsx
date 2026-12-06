@@ -57,7 +57,7 @@ export default function DualRouteSection({
       </label>
 
       {monitorRouteAlternatives && (
-        <div className="pt-3 border-t border-gunmetal-border/70 space-y-4 animate-in fade-in duration-150">
+        <div className="pt-3 border-t border-gunmetal-border/70 space-y-4">
           <RouteCorridorCoLocationSection
             origin={origin}
             destination={destination}

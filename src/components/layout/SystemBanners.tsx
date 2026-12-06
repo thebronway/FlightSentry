@@ -49,10 +49,14 @@ function areUpdateStatusesEqual(
   return true;
 }
 
-export default function SystemBanners() {
+interface SystemBannersProps {
+  initialStatus?: UpdateBannerStatus | null;
+}
+
+export default function SystemBanners({ initialStatus = null }: SystemBannersProps) {
   const pathname = usePathname();
   const isLoginPage = pathname === '/login';
-  const [status, setStatus] = useState<UpdateBannerStatus | null>(null);
+  const [status, setStatus] = useState<UpdateBannerStatus | null>(initialStatus);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const loadStatus = useCallback(async () => {
@@ -70,7 +74,9 @@ export default function SystemBanners() {
 
   useEffect(() => {
     if (isLoginPage) return;
-    void loadStatus();
+    if (!initialStatus) {
+      void loadStatus();
+    }
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible' && !isAnyModalOpen()) {
@@ -105,7 +111,7 @@ export default function SystemBanners() {
       window.removeEventListener(UPDATES_CHANGED_EVENT, handleExternalUpdate);
       clearInterval(pollInterval);
     };
-  }, [isLoginPage, loadStatus]);
+  }, [isLoginPage, initialStatus, loadStatus]);
 
   if (isLoginPage) return null;
 

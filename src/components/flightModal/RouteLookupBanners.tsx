@@ -31,7 +31,7 @@ export default function RouteLookupBanners({
 }: Props) {
   if (routeAlert === 'multiple' && detectedRoutes.length > 1) {
     return (
-      <div className="p-3 rounded-lg bg-sky-950/35 border border-sky-700/60 text-xs text-sky-200 space-y-2.5 animate-in fade-in duration-150">
+      <div className="p-3 rounded-lg bg-sky-950/35 border border-sky-700/60 text-xs text-sky-200 space-y-2.5">
         <div className="flex items-start gap-2.5">
           <GitBranch className="w-4 h-4 text-sky-400 flex-shrink-0 mt-0.5" />
           <div className="flex-1">
@@ -63,7 +63,7 @@ export default function RouteLookupBanners({
 
   if (routeAlert === 'confirmed' && detectedRoute) {
     return (
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-lg bg-emerald-950/35 border border-emerald-800/60 text-xs text-emerald-300 animate-in fade-in duration-150">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-lg bg-emerald-950/35 border border-emerald-800/60 text-xs text-emerald-300">
         <div className="flex items-start gap-2.5">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
           <div className="flex-1">
@@ -101,7 +101,7 @@ export default function RouteLookupBanners({
 
   if (routeAlert === 'mismatch' && detectedRoute) {
     return (
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-lg bg-amber-950/30 border border-amber-800/50 text-xs text-amber-300 animate-in fade-in duration-150">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-lg bg-amber-950/30 border border-amber-800/50 text-xs text-amber-300">
         <div className="flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
           <div>

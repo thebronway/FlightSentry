@@ -103,7 +103,7 @@ export default function CadenceOverridesSection({
       </button>
 
       {isExpanded && (
-        <div className="pt-3 mt-3 border-t border-gunmetal-border/70 grid grid-cols-1 sm:grid-cols-3 gap-3 animate-in fade-in duration-150">
+        <div className="pt-3 mt-3 border-t border-gunmetal-border/70 grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label className="block text-xs font-medium text-slate-300 mb-1">Far Out (&gt;90d)</label>
           <div className="relative">

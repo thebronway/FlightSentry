@@ -52,7 +52,7 @@ export default function DashboardClient({
   const [flights, setFlights] = useState<Flight[]>(initialFlights ?? []);
   const [flightsLoaded, setFlightsLoaded] = useState<boolean>(initialFlights !== undefined);
   const [settings, setSettings] = useState<Settings | null>(initialSettings);
-  const [settingsSynced, setSettingsSynced] = useState<boolean>(false);
+  const [settingsSynced, setSettingsSynced] = useState<boolean>(Boolean(initialSettings));
   const [convertingFlight, setConvertingFlight] = useState<Flight | null>(null);
   const [deletingFlight, setDeletingFlight] = useState<Flight | null>(null);
   const [manualEntryFlight, setManualEntryFlight] = useState<Flight | null>(null);
@@ -148,8 +148,12 @@ export default function DashboardClient({
   };
 
   useEffect(() => {
-    fetchFlights();
-    fetchSettings();
+    if (initialFlights === undefined) {
+      void fetchFlights();
+    }
+    if (!initialSettings) {
+      void fetchSettings();
+    }
 
     const handleOpenQueueEvent = () => {
       setQueueRefreshKey(prev => prev + 1);
@@ -159,7 +163,7 @@ export default function DashboardClient({
     return () => {
       window.removeEventListener('flightsentry:open-email-queue', handleOpenQueueEvent);
     };
-  }, [fetchFlights, fetchSettings]);
+  }, [initialFlights, initialSettings, fetchFlights, fetchSettings]);
 
   const {
     routeModal,
@@ -185,7 +189,7 @@ export default function DashboardClient({
 
     const handleSync = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (isAnyModalOpen()) return;
+      if (routeModal.type !== 'none' || isAnyModalOpen()) return;
       void fetchFlights();
       void fetchSettings();
       setQuotaRefreshTrigger(prev => prev + 1);
@@ -195,7 +199,12 @@ export default function DashboardClient({
     document.addEventListener('visibilitychange', handleSync);
 
     const pollInterval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !isAnyModalOpen()) {
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible' &&
+        routeModal.type === 'none' &&
+        !isAnyModalOpen()
+      ) {
         void fetchFlights();
         setQuotaRefreshTrigger(prev => prev + 1);
       }
@@ -206,7 +215,7 @@ export default function DashboardClient({
       document.removeEventListener('visibilitychange', handleSync);
       clearInterval(pollInterval);
     };
-  }, [isOnboardingRoute, fetchFlights, fetchSettings]);
+  }, [isOnboardingRoute, routeModal.type, fetchFlights, fetchSettings]);
 
   const handleOnboardingComplete = useCallback(
     async (updatedSettings?: Settings) => {
@@ -318,6 +327,7 @@ export default function DashboardClient({
         initialSettings={settings}
         initialScraperHealth={initialScraperHealth}
         initialCollapsed={initialQuotaCollapsed}
+        isModalOpen={routeModal.type !== 'none'}
         onSettingsChange={setSettings} 
       />
 

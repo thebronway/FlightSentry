@@ -106,7 +106,7 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
           onOpenRebook={() => setIsRebookOpen(true)}
         />
 
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-6 min-h-0">
+        <div className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-5 sm:space-y-6 min-h-0">
           {canToggleStops && (
             <HistoryStopFilterBar
               savedMaxStops={flight.maxStops}

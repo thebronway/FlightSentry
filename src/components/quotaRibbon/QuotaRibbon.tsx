@@ -13,6 +13,7 @@ interface Props {
   initialSettings?: SettingsType | null;
   initialScraperHealth?: ScraperHealthResponse | null;
   initialCollapsed?: boolean;
+  isModalOpen?: boolean;
   onSettingsChange?: (settings: SettingsType) => void;
 }
 
@@ -24,6 +25,7 @@ export default function QuotaRibbon({
   initialSettings = null,
   initialScraperHealth = null,
   initialCollapsed,
+  isModalOpen = false,
   onSettingsChange,
 }: Props) {
   const [settings, setSettings] = useState<SettingsType | null>(initialSettings);
@@ -178,8 +180,17 @@ export default function QuotaRibbon({
   }, [initialSettings]);
 
   useEffect(() => {
-    if (refreshTrigger === 0 && initialSettings && isAnyModalOpen()) return;
-    fetchSettings();
+    if (refreshTrigger === 0) {
+      if (initialSettings) {
+        if (!initialScraperHealth && !isModalOpen && !isAnyModalOpen()) {
+          void fetchRemoteScraperHealth(initialSettings);
+        }
+        return;
+      }
+      if (isModalOpen || isAnyModalOpen()) return;
+    }
+    void fetchSettings();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshTrigger]);
 
   if (!settings) return null;
