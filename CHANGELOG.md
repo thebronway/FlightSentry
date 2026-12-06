@@ -1,9 +1,14 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-05*  
-*Current Version: v1.0.22*
+*Current Version: v1.0.23*
 
 ## Changelog
+
+### Release v1.0.23
+- Centralized ref-counted `document.body` scroll locking and an `isAnyModalOpen()` signal in `ModalShell.tsx` (`modalState.ts`), removing the duplicate scroll lock in `OnboardingModal.tsx`, pausing background/focus polls in `DashboardClient`, `QuotaRibbon`, `Navbar`, and `SystemBanners` while any modal is open, and reusing preloaded `settings` props in `FlightModal` and `ConvertFlightModal`.
+- Separated background auto-save (`isAutoSaving`) from navigation flushes (`isNavigating`) in `useOnboardingAutoSave.ts` to eliminate button, footer copy, and parent re-render flickers, merged server `has*`/`masked*` metadata without overwriting live inputs, and refactored `MaskedSecretInput.tsx` to a single persistent `<input>` element.
+- Portaled `FloatingToast` and `SearchProgressPopup` to `document.body` at `z-[70]` above all primary (`z-50`) and nested (`z-[60]`) modals, removed the inline `"Querying live fare data..."` footer label from `FlightModal.tsx`, and updated `DESIGN_GUIDE.md` to v1.5.
 
 ### Release v1.0.22
 - Added a **Backup & Data** tab in Settings (`/settings/data`) with portable JSON export, schema-tolerant JSON import, and 1-click binary SQLite `.db` snapshot downloads (`VACUUM INTO`).

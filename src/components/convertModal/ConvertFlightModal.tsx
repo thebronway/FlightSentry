@@ -1,6 +1,6 @@
 'use client';
 
-import { Flight } from '@/types';
+import { Flight, Settings } from '@/types';
 import { X, ShoppingBag, Loader2, AlertCircle } from 'lucide-react';
 import ModalShell from '../common/ModalShell';
 import AirlineTagInput from '../common/AirlineTagInput';
@@ -15,6 +15,7 @@ import { useConvertFlightState } from './useConvertFlightState';
 interface Props {
   isOpen: boolean;
   flight: Flight | null;
+  settings?: Settings | null;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -22,6 +23,7 @@ interface Props {
 export default function ConvertFlightModal({
   isOpen,
   flight,
+  settings,
   onClose,
   onSuccess,
 }: Props) {
@@ -83,7 +85,7 @@ export default function ConvertFlightModal({
     handleAddLeg,
     handleRemoveLeg,
     handleSubmit,
-  } = useConvertFlightState({ isOpen, flight, onClose, onSuccess });
+  } = useConvertFlightState({ isOpen, flight, settings, onClose, onSuccess });
 
   if (!isOpen || !flight) return null;
 

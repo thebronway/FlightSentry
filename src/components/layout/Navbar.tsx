@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Settings, LayoutDashboard, Mail, LogOut, BookOpen } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
+import { isAnyModalOpen } from '@/components/common/modalState';
 
 interface NavbarProps {
   initialAuthEnabled?: boolean;
@@ -52,15 +53,19 @@ export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
     const handleQueueUpdated = () => {
       void fetchQueueCount();
     };
+    const handleFocusSync = () => {
+      if (isAnyModalOpen()) return;
+      void fetchQueueCount();
+    };
     const handleAuthChanged = () => {
       void fetchAuthStatus();
     };
 
     window.addEventListener('flightsentry:email-queue-updated', handleQueueUpdated);
     window.addEventListener('flightsentry:auth-changed', handleAuthChanged);
-    window.addEventListener('focus', handleQueueUpdated);
+    window.addEventListener('focus', handleFocusSync);
     const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !isAnyModalOpen()) {
         void fetchQueueCount();
       }
     }, 45000);
@@ -68,7 +73,7 @@ export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
     return () => {
       window.removeEventListener('flightsentry:email-queue-updated', handleQueueUpdated);
       window.removeEventListener('flightsentry:auth-changed', handleAuthChanged);
-      window.removeEventListener('focus', handleQueueUpdated);
+      window.removeEventListener('focus', handleFocusSync);
       clearInterval(interval);
     };
   }, [isLoginPage, fetchAuthStatus, fetchQueueCount]);

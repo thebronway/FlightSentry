@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { X } from 'lucide-react';
 
 interface MaskedSecretInputProps {
@@ -34,7 +34,6 @@ export default function MaskedSecretInput({
 }: MaskedSecretInputProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [pendingMask, setPendingMask] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const showMasked = (hasSavedValue || pendingMask) && !isEditing && !value;
   const canClear = !disabled && (hasSavedValue || pendingMask || Boolean(value));
@@ -66,44 +65,27 @@ export default function MaskedSecretInput({
 
   return (
     <div className="relative flex items-center">
-      {showMasked ? (
-        <input
-          id={id}
-          type="text"
-          readOnly
-          disabled={disabled}
-          value={maskedPreview || '••••••••••••'}
-          onFocus={() => {
-            handleFocus();
-            setTimeout(() => inputRef.current?.focus(), 0);
-          }}
-          onClick={() => {
-            handleFocus();
-            setTimeout(() => inputRef.current?.focus(), 0);
-          }}
-          className={`w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border pl-3 ${
-            canClear ? 'pr-10' : 'pr-3'
-          } py-2 rounded-md bg-gunmetal-canvas text-slate-400 focus:outline-none focus:border-slate-500 disabled:opacity-50 text-sm cursor-text ${className}`.trim()}
-        />
-      ) : (
-        <input
-          ref={inputRef}
-          id={id}
-          type={type}
-          disabled={disabled}
-          value={value}
-          onChange={e => onChange(e.target.value)}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          onKeyDown={e => {
-            if (e.key === 'Enter') e.currentTarget.blur();
-          }}
-          placeholder={hasSavedValue ? 'Enter new value to replace...' : placeholder}
-          className={`w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border pl-3 ${
-            canClear ? 'pr-10' : 'pr-3'
-          } py-2 rounded-md bg-gunmetal-canvas text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500 disabled:opacity-50 text-sm ${className}`.trim()}
-        />
-      )}
+      <input
+        id={id}
+        type={showMasked ? 'text' : type}
+        disabled={disabled}
+        value={showMasked ? (maskedPreview || '••••••••••••') : value}
+        onChange={e => {
+          if (showMasked) return;
+          onChange(e.target.value);
+        }}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        onKeyDown={e => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+        placeholder={hasSavedValue ? 'Enter new value to replace...' : placeholder}
+        className={`w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border pl-3 ${
+          canClear ? 'pr-10' : 'pr-3'
+        } py-2 rounded-md bg-gunmetal-canvas ${
+          showMasked ? 'text-slate-400' : 'text-slate-200'
+        } placeholder-slate-500 focus:outline-none focus:border-slate-500 disabled:opacity-50 text-sm ${className}`.trim()}
+      />
 
       {canClear && (
         <button

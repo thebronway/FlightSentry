@@ -6,6 +6,7 @@ import { ArrowUpCircle, BookOpen, Container, ExternalLink, Info, AlertTriangle, 
 import { UpdateBannerStatus } from '@/types';
 import { getVersionUpdateSeverity } from '@/utils/semver';
 import { isSafeHttpUrl } from '@/utils/url';
+import { isAnyModalOpen } from '@/components/common/modalState';
 import SafeRichText from '../common/SafeRichText';
 
 export const UPDATES_CHANGED_EVENT = 'flightsentry:updates-changed';
@@ -72,7 +73,13 @@ export default function SystemBanners() {
     void loadStatus();
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && !isAnyModalOpen()) {
+        void loadStatus();
+      }
+    };
+
+    const handleFocusSync = () => {
+      if (!isAnyModalOpen()) {
         void loadStatus();
       }
     };
@@ -81,19 +88,19 @@ export default function SystemBanners() {
       void loadStatus();
     };
 
-    window.addEventListener('focus', handleExternalUpdate);
+    window.addEventListener('focus', handleFocusSync);
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener(UPDATES_CHANGED_EVENT, handleExternalUpdate);
 
     // Visibility-aware background poll (every 5 minutes) so open tabs surface new banners automatically
     const pollInterval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !isAnyModalOpen()) {
         void loadStatus();
       }
     }, 5 * 60 * 1000);
 
     return () => {
-      window.removeEventListener('focus', handleExternalUpdate);
+      window.removeEventListener('focus', handleFocusSync);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener(UPDATES_CHANGED_EVENT, handleExternalUpdate);
       clearInterval(pollInterval);

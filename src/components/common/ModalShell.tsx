@@ -2,6 +2,7 @@
 
 import { useEffect, useState, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { acquireModalLock, releaseModalLock } from './modalState';
 
 export type ModalTier = 'tier1' | 'tier2' | 'tier3';
 
@@ -49,6 +50,14 @@ export default function ModalShell({
     setMounted(true);
     return () => setMounted(false);
   }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    acquireModalLock();
+    return () => {
+      releaseModalLock();
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !onClose || disableEscape) return;

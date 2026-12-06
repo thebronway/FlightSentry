@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Flight, TrackedFlightLeg } from '@/types';
+import { Flight, Settings, TrackedFlightLeg } from '@/types';
 import { isPointsCurrency } from '@/utils/format';
 import { parsePointsCurrencies } from '@/utils/flightHelpers';
 import { isValidAirlineCode, resolveCarrierInput } from '@/utils/airline';
@@ -14,6 +14,7 @@ import { parseMonitoredCandidates, ConvertCandidateFlight } from './MonitoredFli
 interface UseConvertFlightStateParams {
   isOpen: boolean;
   flight: Flight | null;
+  settings?: Settings | null;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -21,6 +22,7 @@ interface UseConvertFlightStateParams {
 export function useConvertFlightState({
   isOpen,
   flight,
+  settings,
   onClose,
   onSuccess,
 }: UseConvertFlightStateParams) {
@@ -34,9 +36,11 @@ export function useConvertFlightState({
   const [pnr, setPnr] = useState('');
   const [currency, setCurrency] = useState('');
   const [taxesAmount, setTaxesAmount] = useState('');
-  const [pointsCurrencies, setPointsCurrencies] = useState<string[]>([]);
-  const [fiatCurrency, setFiatCurrency] = useState('USD');
-  const [timezone, setTimezone] = useState<string | undefined>(undefined);
+  const [pointsCurrencies, setPointsCurrencies] = useState<string[]>(() =>
+    settings?.pointsCurrencies ? parsePointsCurrencies(settings.pointsCurrencies) : []
+  );
+  const [fiatCurrency, setFiatCurrency] = useState(() => settings?.currency || 'USD');
+  const [timezone, setTimezone] = useState<string | undefined>(() => settings?.timezone);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -224,6 +228,15 @@ export function useConvertFlightState({
   }, [isOpen, flight, timezone, fiatCurrency]);
 
   useEffect(() => {
+    if (settings) {
+      if (settings.currency) setFiatCurrency(settings.currency);
+      if (settings.timezone) {
+        setTimezone(settings.timezone);
+        setBookingDate(prev => prev || getTodayDateString(settings.timezone));
+      }
+      setPointsCurrencies(parsePointsCurrencies(settings.pointsCurrencies));
+      return;
+    }
     if (isOpen) {
       fetch('/api/settings')
         .then(res => res.json())
@@ -239,7 +252,7 @@ export function useConvertFlightState({
         })
         .catch(() => {});
     }
-  }, [isOpen]);
+  }, [isOpen, settings]);
 
   const isPoints = pointsCurrencies.includes(currency) || isPointsCurrency(currency);
   const todayStr = getTodayDateString(timezone);

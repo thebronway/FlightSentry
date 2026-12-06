@@ -12,7 +12,7 @@ interface OnboardingStepperHeaderProps {
   stepIndex: number;
   currentStep: OnboardingStepDefinition;
   isLastStep: boolean;
-  saving: boolean;
+  isNavigating: boolean;
   launchContext: 'dashboard' | 'settings';
   dismissLabelDesktop: string;
   onDismiss: () => void;
@@ -26,7 +26,7 @@ export default function OnboardingStepperHeader({
   stepIndex,
   currentStep,
   isLastStep,
-  saving,
+  isNavigating,
   launchContext,
   dismissLabelDesktop,
   onDismiss,
@@ -101,7 +101,7 @@ export default function OnboardingStepperHeader({
           {!isLastStep && (
             <button
               type="button"
-              disabled={saving}
+              disabled={isNavigating}
               onClick={onDismiss}
               className="hidden sm:inline-flex items-center justify-center min-h-[36px] px-3.5 py-1.5 rounded-lg bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-gunmetal-muted hover:text-slate-100 leading-none transition-colors cursor-pointer"
             >
@@ -110,7 +110,7 @@ export default function OnboardingStepperHeader({
           )}
           <button
             type="button"
-            disabled={saving}
+            disabled={isNavigating}
             onClick={onDismiss}
             aria-label={
               launchContext === 'settings'

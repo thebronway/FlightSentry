@@ -18,8 +18,8 @@ export default function FloatingToast({
   onDismiss,
   onPause,
   onResume,
-  zIndexClass = 'z-50',
-  portal = false,
+  zIndexClass = 'z-[70]',
+  portal = true,
 }: FloatingToastProps) {
   if (!toast) return null;
 

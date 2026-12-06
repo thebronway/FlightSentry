@@ -104,6 +104,7 @@ export default function DashboardModals({
       <ConvertFlightModal
         isOpen={Boolean(convertingFlight)}
         flight={convertingFlight}
+        settings={settings}
         onClose={onCloseConvert}
         onSuccess={onRefreshAll}
       />

@@ -1,23 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-05*  
-*Current Version: v1.0.22*
+*Current Version: v1.0.23*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.23: Modal Stability, Onboarding Anti-Flicker & Universal Toast Layering
-- **Centralize Body Scroll Locking & Pause Background Polling Across All Modals**
-  - *Problem:* `ModalShell.tsx` does not lock `document.body` scroll (only `OnboardingModal` does), allowing background scroll bleed, and `DashboardClient`, `QuotaRibbon`, `Navbar`, and `SystemBanners` continue firing background/focus polls while `FlightModal`, `HistoryModal`, `ConvertFlightModal`, `EmailQueueModal`, or confirmation sub-modals are open—causing React state flashes while scrolling or typing. Additionally, `FlightModal` and `ConvertFlightModal` re-fetch `/api/settings` even when preloaded `settings` props are already passed.
-  - *Proposed Solution:* Add ref-counted `document.body` scroll locking and a shared `isAnyModalOpen` signal inside `ModalShell.tsx` (removing the duplicate effect in `OnboardingModal.tsx`), pause `DashboardClient`, `QuotaRibbon`, `Navbar`, and `SystemBanners` background/focus polls whenever any modal is open, and reuse passed `settings` props inside `FlightModal` and `ConvertFlightModal`.
-- **Resolve `OnboardingModal` Auto-Save Status, Button & `MaskedSecretInput` Focus Flickers**
-  - *Problem:* Every 500ms debounced auto-save in `useOnboardingAutoSave.ts` flips `saving = true`, causing the footer copy (`"Saving changes..."` → `"Changes auto-saved..."`) and header/footer buttons (`disabled={saving}` opacity + `"Saving..."` label) to flash briefly, while `setDraftSettings(data)` overwrites live user input with sanitized server responses (`''` secrets) mid-edit and re-renders the parent page on every keystroke. Separately, `MaskedSecretInput.tsx` swaps between two `<input>` DOM nodes via `setTimeout(..., 0)` on focus/blur, causing placeholder/mask jumps when entering API keys or webhooks.
-  - *Proposed Solution:* Separate background `isAutoSaving` from navigation-blocking `isNavigating` so background auto-saves keep buttons enabled and labels stable, maintain steady footer status text, merge server `has*`/`masked*` metadata into `lastPersistedSettingsRef` without clobbering active `draftSettings` inputs, defer parent `onSettingsUpdated` sync until step change or modal close, and refactor `MaskedSecretInput.tsx` to use a single persistent `<input>` element without `setTimeout` DOM swapping.
-- **Standardize Floating Toasts & Search Progress Popups Above All Modals (`z-[70]`)**
-  - *Problem:* `SearchProgressPopup` and `FloatingToast` render at `z-50` earlier in the DOM than portaled `ModalShell` (`z-50` / `z-[60]`) dialogs, hiding live search progress and error/success toasts behind open modals. Meanwhile, `FlightModal.tsx` displays a non-standard inline pulsing blue `"Querying live fare data..."` label in its footer.
-  - *Proposed Solution:* Portal both `SearchProgressPopup` and `FloatingToast` to `document.body` at `z-[70]` (updating `DESIGN_GUIDE.md` z-index hierarchy: `z-50` primary modals, `z-[60]` nested sub-modals, `z-[70]` universal floating toasts & search progress popups), remove the inline `"Querying live fare data..."` text from `FlightModal.tsx`, and verify consistent toast behavior across all modals.
 
 ### Release v1.0.24: Azores Airlines (`S4`), Global Carrier Catalog Expansion & Parser De-Hacking
 
@@ -104,6 +93,16 @@ This document tracks planned security hardening, stability fixes, component dedu
 - **Replace Brittle Regex Hacks in `schemaOrgParser.ts`, `icsParser.ts` & `emailScanner`**
   - *Problem:* `schemaOrgParser.ts` uses regexes to scrape `<script type="application/ld+json">` tags and test for `itemscope` instead of Cheerio DOM selectors, uses `!/^[A-Z]{3}$/i.test(rawCurrency)` instead of `isPointsCurrency()`, and validates airport codes with raw `/^[A-Z]{3}$/` instead of `isValidIataAirport()`. Additionally, PNR regexes conflict across `schemaOrgParser.ts` (`5–8` chars) and `aviationValidator.ts` (`5–7` chars), `icsParser.ts` regex-scans raw text for `METHOD:CANCEL` and airport pairs, and `/^\d{4}-\d{2}-\d{2}/.test(...)` is duplicated across 7 files.
   - *Proposed Solution:* Parse JSON-LD and Microdata in a single Cheerio DOM pass in `schemaOrgParser.ts`, use `isPointsCurrency()` for currency classification, route `schemaOrgParser.ts` and `icsParser.ts` airport extraction through `isValidIataAirport()`, unify PNR validation into one shared helper, inspect `node-ical` calendar `method` metadata directly, extract a shared `extractIsoDatePrefix()` utility, and add regression tests.
+- **Replace Raw MIME `VCALENDAR` Regex Scanning in `envelopeUnwrapper.ts`**
+  - *Problem:* `extractInlineCalendarPayloads()` in `src/services/emailScanner/envelopeUnwrapper.ts` converts the raw MIME `Buffer` to UTF-8 and scans it with `/BEGIN:VCALENDAR[\s\S]*?END:VCALENDAR/gi`, which fails on Base64-encoded `text/calendar` parts and leaves quoted-printable soft line breaks (`=\r\n`) intact.
+  - *Proposed Solution:* Inspect `mailparser`'s decoded `text/calendar` MIME parts/attachments directly rather than regex-scanning raw RFC 822 buffers, falling back only to decoded text bodies when needed.
+- **Consolidate Duplicated Time-Parsing & Event-Classification Regexes**
+  - *Problem:* Clock-time parsing is split across three separate regex implementations (`cleanDisplayTime()` and `normalizeScheduleTime()` in `src/utils/scheduleTime.ts`, plus `parseTimeMinutes()` in `src/utils/routeIntelligence/itineraryFilter.ts`), while cancellation and schedule-change keyword regexes are duplicated with slight drift across `schemaOrgParser.ts`, `icsParser.ts`, and `identityExtractor.ts`.
+  - *Proposed Solution:* Route `cleanDisplayTime()` and `parseTimeMinutes()` through `normalizeScheduleTime()` as a single parser, and extract shared cancellation/schedule-change classification helpers in `src/services/emailScanner/parser/identityExtractor.ts`.
+- **Replace Fragile `Content-Disposition`, HTML-Error & Hostname Regexes**
+  - *Problem:* `JsonExportCard.tsx` and `SqliteSnapshotCard.tsx` duplicate `disposition.match(/filename="([^"]+)"/i)` (missing unquoted or RFC 5987 `filename*=` headers); `sharedWebhook.ts` detects HTML error pages via `/^<!doctype\s+html|^<html\b/i` without checking the `Content-Type` header; and `smtpHostSchema`, `imapHostSchema`, and `importBackup.ts` all duplicate `/^[a-zA-Z0-9.-]+$/` for host validation (accepting malformed strings like `...` while rejecting IPv6 literals).
+  - *Proposed Solution:* Extract a shared `parseContentDispositionFilename()` helper for backup downloads, check `res.headers.get('content-type')` alongside the HTML fallback in `sharedWebhook.ts`, and centralize hostname/IP validation in `src/utils/ssrfValidation.ts`.
+```[cite: 39, 40, 41, 42, 43]
 
 ### Release v1.0.25: Design System (`DESIGN_GUIDE.md`) Polish & Pre-Launch Field Testing
 - **Upgrade Remaining Sub-`44px` Mobile Controls & Refactor `MaskedSecretInput`**

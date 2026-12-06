@@ -11,6 +11,16 @@ interface UseOnboardingAutoSaveParams {
   showFeedback: (message: string, type?: 'success' | 'error') => void;
 }
 
+function extractServerSecretMetadata(data: Settings): Partial<Settings> {
+  const meta: Partial<Settings> = {};
+  for (const [key, val] of Object.entries(data)) {
+    if (key.startsWith('has') || key.startsWith('masked')) {
+      (meta as Record<string, unknown>)[key] = val;
+    }
+  }
+  return meta;
+}
+
 export function useOnboardingAutoSave({
   isOpen,
   settings,
@@ -18,17 +28,18 @@ export function useOnboardingAutoSave({
   showFeedback,
 }: UseOnboardingAutoSaveParams) {
   const [draftSettings, setDraftSettings] = useState<Settings | null>(settings);
-  const [saving, setSaving] = useState(false);
-  const [autoSavedPulse, setAutoSavedPulse] = useState(false);
+  const [isAutoSaving, setIsAutoSaving] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
 
   const lastPersistedSettingsRef = useRef<Settings | null>(settings);
+  const lastServerSettingsRef = useRef<Settings | null>(settings);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const syncFromSettings = useCallback((nextSettings: Settings | null) => {
-    setAutoSavedPulse(false);
     if (nextSettings) {
       setDraftSettings(nextSettings);
       lastPersistedSettingsRef.current = nextSettings;
+      lastServerSettingsRef.current = nextSettings;
     }
   }, []);
 
@@ -39,14 +50,26 @@ export function useOnboardingAutoSave({
   }, []);
 
   const persistSettings = useCallback(
-    async (updated: Settings, toastMessage?: string): Promise<boolean> => {
+    async (
+      updated: Settings,
+      options?: { mode?: 'background' | 'navigation'; toastMessage?: string }
+    ): Promise<boolean> => {
+      const mode = options?.mode ?? 'background';
       const prev = lastPersistedSettingsRef.current;
       const patch = diffSettingsPatch(prev, updated);
       if (prev && Object.keys(patch).length === 0) {
+        if (mode === 'navigation' && lastServerSettingsRef.current) {
+          onSettingsUpdated(lastServerSettingsRef.current);
+        }
         return true;
       }
 
-      setSaving(true);
+      if (mode === 'navigation') {
+        setIsNavigating(true);
+      } else {
+        setIsAutoSaving(true);
+      }
+
       try {
         const res = await fetch('/api/settings', {
           method: 'PATCH',
@@ -55,12 +78,29 @@ export function useOnboardingAutoSave({
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
-          lastPersistedSettingsRef.current = data;
-          setDraftSettings(data);
-          onSettingsUpdated(data);
-          setAutoSavedPulse(true);
-          if (toastMessage) {
-            showFeedback(toastMessage, 'success');
+          const savedServer = data as Settings;
+          const secretMeta = extractServerSecretMetadata(savedServer);
+          lastServerSettingsRef.current = savedServer;
+          lastPersistedSettingsRef.current = { ...updated, ...secretMeta };
+
+          // Merge only server-computed has*/masked* flags without clobbering active user inputs
+          setDraftSettings((current) => {
+            if (!current) return savedServer;
+            let metaChanged = false;
+            for (const [k, v] of Object.entries(secretMeta)) {
+              if ((current as unknown as Record<string, unknown>)[k] !== v) {
+                metaChanged = true;
+                break;
+              }
+            }
+            return metaChanged ? { ...current, ...secretMeta } : current;
+          });
+
+          if (mode === 'navigation') {
+            onSettingsUpdated(savedServer);
+          }
+          if (options?.toastMessage) {
+            showFeedback(options.toastMessage, 'success');
           }
           return true;
         }
@@ -73,7 +113,11 @@ export function useOnboardingAutoSave({
         showFeedback(err?.message || 'Network error saving settings', 'error');
         return false;
       } finally {
-        setSaving(false);
+        if (mode === 'navigation') {
+          setIsNavigating(false);
+        } else {
+          setIsAutoSaving(false);
+        }
       }
     },
     [onSettingsUpdated, showFeedback]
@@ -88,7 +132,7 @@ export function useOnboardingAutoSave({
       clearTimeout(autoSaveTimerRef.current);
     }
     autoSaveTimerRef.current = setTimeout(() => {
-      void persistSettings(draftSettings);
+      void persistSettings(draftSettings, { mode: 'background' });
     }, 500);
 
     return () => {
@@ -105,10 +149,13 @@ export function useOnboardingAutoSave({
       autoSaveTimerRef.current = null;
     }
     if (areSettingsShallowEqual(draftSettings, lastPersistedSettingsRef.current)) {
+      if (lastServerSettingsRef.current) {
+        onSettingsUpdated(lastServerSettingsRef.current);
+      }
       return true;
     }
-    return persistSettings(draftSettings);
-  }, [draftSettings, persistSettings]);
+    return persistSettings(draftSettings, { mode: 'navigation' });
+  }, [draftSettings, onSettingsUpdated, persistSettings]);
 
   const markOnboardingCompleted = useCallback(async (): Promise<Settings | undefined> => {
     if (!draftSettings) return undefined;
@@ -117,16 +164,16 @@ export function useOnboardingAutoSave({
       autoSaveTimerRef.current = null;
     }
     const finalized: Settings = { ...draftSettings, onboardingCompleted: 1 };
-    const ok = await persistSettings(finalized);
-    return ok ? finalized : draftSettings;
+    const ok = await persistSettings(finalized, { mode: 'navigation' });
+    return ok ? lastServerSettingsRef.current ?? finalized : draftSettings;
   }, [draftSettings, persistSettings]);
 
   return {
     draftSettings,
     setDraftSettings,
-    saving,
-    autoSavedPulse,
-    lastPersistedSettingsRef,
+    isAutoSaving,
+    isNavigating,
+    lastPersistedSettingsRef: lastServerSettingsRef,
     syncFromSettings,
     flushPendingChanges,
     markOnboardingCompleted,

@@ -92,13 +92,13 @@ export function useFlightModalState({
   useEffect(() => {
     if (settings) {
       setDefaultSettings(settings);
-    } else {
+    } else if (isOpen) {
       fetch('/api/settings')
         .then((res) => res.json())
         .then((data) => setDefaultSettings(data))
         .catch((err) => console.error('Failed to load global settings in modal:', err));
     }
-  }, [settings]);
+  }, [settings, isOpen]);
 
   useEffect(() => {
     const isOpening = isOpen && !prevIsOpenRef.current;

@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { Loader2, AlertTriangle, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { useSearchProgress } from '@/hooks/useSearchProgress';
@@ -7,18 +9,24 @@ import { useSearchProgress } from '@/hooks/useSearchProgress';
 export default function SearchProgressPopup() {
   const pathname = usePathname();
   const isLoginPage = pathname === '/login';
+  const [mounted, setMounted] = useState(false);
   const { searches, dismissSearch } = useSearchProgress(isLoginPage);
 
-  if (isLoginPage || searches.length === 0) {
+  useEffect(() => {
+    setMounted(true);
+    return () => setMounted(false);
+  }, []);
+
+  if (isLoginPage || !mounted || searches.length === 0 || typeof document === 'undefined') {
     return null;
   }
 
-  return (
+  return createPortal(
     <div
       role="status"
       aria-live="polite"
       aria-label="Live flight search progress"
-      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 sm:w-[26rem] max-w-full sm:max-w-md flex flex-col gap-2.5 pointer-events-none"
+      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-[70] sm:w-[26rem] max-w-full sm:max-w-md flex flex-col gap-2.5 pointer-events-none"
     >
       {searches.map((item) => {
         const isCompleted = item.status === 'completed';
@@ -152,6 +160,7 @@ export default function SearchProgressPopup() {
           </div>
         );
       })}
-    </div>
+    </div>,
+    document.body
   );
 }

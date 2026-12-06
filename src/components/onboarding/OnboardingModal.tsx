@@ -78,8 +78,7 @@ export default function OnboardingModal({
   const {
     draftSettings,
     setDraftSettings,
-    saving,
-    autoSavedPulse,
+    isNavigating,
     lastPersistedSettingsRef,
     syncFromSettings,
     flushPendingChanges,
@@ -120,16 +119,6 @@ export default function OnboardingModal({
     wasOpenRef.current = isOpen;
   }, [isOpen, activeStepId, settings, draftSettings, dismissFeedback, syncFromSettings]);
 
-  // Lock background page scroll while modal is open to prevent double vertical scrollbars
-  useEffect(() => {
-    if (!isOpen || typeof document === 'undefined') return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [isOpen]);
-
   // Synchronously reset scroll position to top before paint when opening or switching steps
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -139,13 +128,13 @@ export default function OnboardingModal({
   }, [stepIndex, isOpen]);
 
   const handleFinishAndClose = useCallback(async () => {
-    if (!draftSettings || saving) return;
+    if (!draftSettings || isNavigating) return;
     const finalized = await markOnboardingCompleted();
     await onComplete(finalized);
-  }, [draftSettings, saving, markOnboardingCompleted, onComplete]);
+  }, [draftSettings, isNavigating, markOnboardingCompleted, onComplete]);
 
   const handleDismiss = useCallback(async () => {
-    if (!draftSettings || saving) return;
+    if (!draftSettings || isNavigating) return;
     if (launchContext === 'settings') {
       await flushPendingChanges();
       const latest = lastPersistedSettingsRef.current ?? draftSettings;
@@ -162,17 +151,17 @@ export default function OnboardingModal({
     } else {
       await onComplete(finalized);
     }
-  }, [draftSettings, saving, launchContext, flushPendingChanges, markOnboardingCompleted, onDismiss, onComplete]);
+  }, [draftSettings, isNavigating, launchContext, flushPendingChanges, markOnboardingCompleted, onDismiss, onComplete]);
 
   const handleJumpToSettingsTab = useCallback(
     async (tab: SettingsTabId) => {
-      if (saving) return;
+      if (isNavigating) return;
       await flushPendingChanges();
       if (onNavigateToSettingsTab) {
         onNavigateToSettingsTab(tab);
       }
     },
-    [saving, flushPendingChanges, onNavigateToSettingsTab]
+    [isNavigating, flushPendingChanges, onNavigateToSettingsTab]
   );
 
   if (!isOpen || !draftSettings) return null;
@@ -294,14 +283,14 @@ export default function OnboardingModal({
         onClose={() => void handleDismiss()}
         tier="tier3"
         ariaLabelledBy="onboarding-modal-title"
-        disableEscape={saving}
+        disableEscape={isNavigating}
       >
           <OnboardingStepperHeader
             isOpen={isOpen}
             stepIndex={stepIndex}
             currentStep={currentStep}
             isLastStep={isLastStep}
-            saving={saving}
+            isNavigating={isNavigating}
             launchContext={launchContext}
             dismissLabelDesktop={dismissLabelDesktop}
             onDismiss={() => void handleDismiss()}
@@ -330,7 +319,7 @@ export default function OnboardingModal({
               {!isFirstStep && (
                 <button
                   type="button"
-                  disabled={saving}
+                  disabled={isNavigating}
                   onClick={() => void goBack()}
                   className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 text-xs font-semibold text-slate-200 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
@@ -340,16 +329,12 @@ export default function OnboardingModal({
               )}
 
               <span className="text-[11px] text-gunmetal-muted">
-                {saving
-                  ? 'Saving changes...'
-                  : autoSavedPulse
-                  ? 'Changes auto-saved · Editable anytime in Settings'
-                  : 'All changes auto-save · Editable anytime in Settings'}
+                All changes auto-save · Editable anytime in Settings
               </span>
 
               <button
                 type="button"
-                disabled={saving}
+                disabled={isNavigating}
                 onClick={() => void handleDismiss()}
                 className="sm:hidden min-h-[44px] px-3 py-1.5 text-xs font-semibold text-gunmetal-muted hover:text-slate-100 bg-gunmetal-canvas border border-gunmetal-border rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer"
               >
@@ -359,12 +344,12 @@ export default function OnboardingModal({
 
             <button
               type="button"
-              disabled={saving}
+              disabled={isNavigating}
               onClick={() => void goNext()}
               className="min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-colors bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-slate-100 hover:text-white inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
             >
               <span>
-                {saving
+                {isNavigating
                   ? 'Saving...'
                   : isFirstStep
                   ? 'Start Guided Setup'
@@ -382,8 +367,6 @@ export default function OnboardingModal({
         onDismiss={dismissFeedback}
         onPause={pauseFeedbackTimer}
         onResume={resumeFeedbackTimer}
-        zIndexClass="z-[60]"
-        portal
       />
     </>
   );

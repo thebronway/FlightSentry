@@ -1,7 +1,7 @@
 # FlightSentry Design System & Brand Guide
 
-*Last updated: 2026-12-02*  
-*Version: 1.4* 
+*Last updated: 2026-12-05*  
+*Version: 1.5*
 
 ## 1. Purpose & Brand Philosophy
 
@@ -248,7 +248,7 @@ All modals render via the shared `ModalShell` (`src/components/common/ModalShell
   - Major out of date: `bg-rose-950/60 border-rose-800/60 text-rose-300` (hover: `hover:bg-rose-900/75 hover:border-rose-700/80 hover:text-rose-100`).
 - **Floating Toasts & Search Progress Popups (Universal Feedback Standard):**
   - Usage: Floating toasts are the standard feedback mechanism across Settings, Onboarding, and Dashboard actions—do not use native browser `alert()`/`confirm()` dialogs or ad-hoc inline save/test status banners.
-  - Container: `fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 max-w-full sm:max-w-md` (use `z-[60]` when triggered from inside an active modal such as `OnboardingModal`).
+  - Container: Portaled to `document.body` at `fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-[70] max-w-full sm:max-w-md` so toasts and search progress popups always appear above all open modals.
   - Card surface: `bg-gunmetal-card/95 backdrop-blur-md border rounded-xl shadow-2xl shadow-black/80 px-4 py-3 text-sm font-semibold text-slate-100` with `w-5 h-5` semantic status icons (`emerald-400`, `amber-400`, `rose-400`, `sky-400`) and a manual `X` dismiss button.
   - Timing: Auto-dismiss after `5,000ms` for success confirmations and `8,000ms` for error alerts, pausing the timer on pointer hover or focus.
 - **Tooltips & Quota Progress Bars:**
@@ -265,8 +265,9 @@ All modals render via the shared `ModalShell` (`src/components/common/ModalShell
 | **Sticky Modal Footer / Chart Tooltip** | `z-20` | Modal action footers and interactive SVG chart scrubbers. |
 | **Sticky App Chrome** | `z-30` | Persistent navigation or page headers. |
 | **Dropdown Menus** | `z-40` | Custom select menus and popovers. |
-| **Modals, Tooltips & Floating Toasts** | `z-50` | Primary dialog backdrops, hover tooltips, Settings toast, and SearchProgressPopup. |
+| **Primary Modals & Tooltips** | `z-50` | Primary dialog backdrops and hover tooltips. |
 | **Nested Sub-Modals** | `z-[60]` | Secondary modals opened on top of an active `z-50` modal (e.g., `EmailQueueEditModal`). |
+| **Universal Floating Toasts & Search Progress** | `z-[70]` | Portaled `FloatingToast` and `SearchProgressPopup` overlays above all modals. |
 
 ---
 

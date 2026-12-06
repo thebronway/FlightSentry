@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Settings as SettingsType } from '@/types';
 import { QuotaPauseKey, QuotaSourceItem } from './types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
+import { isAnyModalOpen } from '@/components/common/modalState';
 import QuotaRibbonHeader from './QuotaRibbonHeader';
 import QuotaSourceCard from './QuotaSourceCard';
 
@@ -177,6 +178,7 @@ export default function QuotaRibbon({
   }, [initialSettings]);
 
   useEffect(() => {
+    if (refreshTrigger === 0 && initialSettings && isAnyModalOpen()) return;
     fetchSettings();
   }, [refreshTrigger]);
 

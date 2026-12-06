@@ -14,6 +14,7 @@ import { getDataSourceStatus } from '@/utils/dataSourceStatus';
 import { isBookedFlight } from '@/utils/flightHelpers';
 import { useToast } from '@/hooks/useToast';
 import FloatingToast from '@/components/common/FloatingToast';
+import { isAnyModalOpen } from '@/components/common/modalState';
 import DashboardToolbar, { FilterOption, SortOption, ViewMode } from './DashboardToolbar';
 import DashboardModals from './DashboardModals';
 import { useDashboardPreferences } from './useDashboardPreferences';
@@ -178,12 +179,13 @@ export default function DashboardClient({
     settingsSynced,
   });
 
-  // Background & focus sync paused while onboarding modal is open to avoid visual flicker
+  // Background & focus sync paused while any modal is open to avoid visual flicker
   useEffect(() => {
     if (isOnboardingRoute) return;
 
     const handleSync = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (isAnyModalOpen()) return;
       void fetchFlights();
       void fetchSettings();
       setQuotaRefreshTrigger(prev => prev + 1);
@@ -193,7 +195,7 @@ export default function DashboardClient({
     document.addEventListener('visibilitychange', handleSync);
 
     const pollInterval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !isAnyModalOpen()) {
         void fetchFlights();
         setQuotaRefreshTrigger(prev => prev + 1);
       }

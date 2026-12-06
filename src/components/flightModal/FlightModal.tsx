@@ -391,12 +391,7 @@ export default function FlightModal({
         {/* Solid Footer: Placed outside the scrollable body so content can never bleed through */}
         <div className="bg-gunmetal-card border-t border-gunmetal-border px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 z-20 flex-shrink-0">
           <div className="text-xs flex items-center gap-1.5 font-medium">
-            {loading && !initialFlight && !isPointsFlight && !formData.isManual ? (
-              <span className="text-sky-400 flex items-center gap-2 animate-pulse">
-                <span className="w-2 h-2 rounded-full bg-sky-400"></span>
-                Querying live fare data...
-              </span>
-            ) : isAutomatedSubmissionBlocked ? (
+            {isAutomatedSubmissionBlocked ? (
               <span className="text-amber-300/90">
                 Enable Manual Mode, select Points / Miles, or activate a data source to submit.
               </span>

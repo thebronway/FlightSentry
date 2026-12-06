@@ -1,0 +1,82 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  acquireModalLock,
+  releaseModalLock,
+  isAnyModalOpen,
+  getOpenModalCount,
+  subscribeModalState,
+  resetModalLockState,
+} from '@/components/common/modalState';
+
+describe('modalState: ref-counted body scroll lock & open-modal signal', () => {
+  beforeEach(() => {
+    resetModalLockState();
+  });
+
+  afterEach(() => {
+    resetModalLockState();
+    vi.unstubAllGlobals();
+  });
+
+  it('tracks nested modal locks accurately and ignores unbalanced releases', () => {
+    const mockBody = { style: { overflow: 'auto' } };
+    vi.stubGlobal('document', { body: mockBody });
+
+    expect(isAnyModalOpen()).toBe(false);
+    expect(getOpenModalCount()).toBe(0);
+
+    // Primary modal opens
+    acquireModalLock();
+    expect(isAnyModalOpen()).toBe(true);
+    expect(getOpenModalCount()).toBe(1);
+    expect(mockBody.style.overflow).toBe('hidden');
+
+    // Nested sub-modal opens on top
+    acquireModalLock();
+    expect(isAnyModalOpen()).toBe(true);
+    expect(getOpenModalCount()).toBe(2);
+    expect(mockBody.style.overflow).toBe('hidden');
+
+    // Nested sub-modal closes; primary modal remains open and scroll stays locked
+    releaseModalLock();
+    expect(isAnyModalOpen()).toBe(true);
+    expect(getOpenModalCount()).toBe(1);
+    expect(mockBody.style.overflow).toBe('hidden');
+
+    // Primary modal closes; original body overflow is restored
+    releaseModalLock();
+    expect(isAnyModalOpen()).toBe(false);
+    expect(getOpenModalCount()).toBe(0);
+    expect(mockBody.style.overflow).toBe('auto');
+
+    // Extra release is a safe no-op
+    releaseModalLock();
+    expect(isAnyModalOpen()).toBe(false);
+    expect(getOpenModalCount()).toBe(0);
+  });
+
+  it('notifies subscribers only on closed->open and open->closed transitions', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeModalState(listener);
+
+    acquireModalLock();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenLastCalledWith(true);
+
+    // Nested modal does not re-emit
+    acquireModalLock();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    releaseModalLock();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    // Final modal close emits false
+    releaseModalLock();
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(listener).toHaveBeenLastCalledWith(false);
+
+    unsubscribe();
+    acquireModalLock();
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+});
