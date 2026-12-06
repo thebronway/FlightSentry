@@ -1,9 +1,12 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-05*  
-*Current Version: v1.0.23*
+*Current Version: v1.0.24*
 
 ## Changelog
+
+### Release v1.0.24
+- Added 67 additional regional and global carriers across `AIRLINE_THEMES`, `AIRLINE_ALIASES`, `IATA_TO_ICAO`, and `INTERNATIONAL_AIRLINE_DOMAINS`, pruned defunct regional codes (`CP`, `ZW`, `3M`, `ZK`), and synced `AIRLINE_ALLIANCES` (`TG`, `MS`, `OU`, `CA`, `ZH` added to Star Alliance; `AZ` removed from SkyTeam; `WY` added to oneworld) with unit tests in `tests/utils/airline.test.ts`.
 
 ### Release v1.0.23
 - Centralized ref-counted `document.body` scroll locking and an `isAnyModalOpen()` signal in `ModalShell.tsx` (`modalState.ts`), removing the duplicate scroll lock in `OnboardingModal.tsx`, pausing background/focus polls in `DashboardClient`, `QuotaRibbon`, `Navbar`, and `SystemBanners` while any modal is open, and reusing preloaded `settings` props in `FlightModal` and `ConvertFlightModal`.

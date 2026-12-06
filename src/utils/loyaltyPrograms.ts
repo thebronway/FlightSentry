@@ -34,7 +34,7 @@ export const LOYALTY_PROGRAMS: LoyaltyProgramDefinition[] = [
     keywords: ['mileageplus', 'mileage plus', 'ua', 'united', 'star alliance'],
     hostCarriers: ['UA'],
     alliance: 'STAR_ALLIANCE',
-    partnerCarriers: ['B6', 'EI', 'VA', 'EY', 'EN', 'WK', '4Y', 'EW', 'YX', 'G3', 'AD', 'ZK'],
+    partnerCarriers: ['B6', 'EI', 'VA', 'EY', 'EN', 'WK', '4Y', 'EW', 'YX', 'G3', 'AD'],
   },
   {
     id: 'trueblue',
