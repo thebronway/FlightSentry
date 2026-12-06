@@ -16,6 +16,7 @@ import SchedulingTab from './SchedulingTab';
 import NotificationsTab from './NotificationsTab';
 import EmailScannerTab from './EmailScannerTab';
 import SecurityTab from './SecurityTab';
+import DataTab from './DataTab';
 import OnboardingModal from '@/components/onboarding/OnboardingModal';
 
 interface SettingsFormProps {
@@ -323,6 +324,20 @@ export default function SettingsForm({
       {activeTab === 'security' && (
         <SecurityTab
           initialSecurity={initialData?.security}
+          onNotify={showToast}
+        />
+      )}
+
+      {activeTab === 'data' && (
+        <DataTab
+          onSettingsImported={(updated) => {
+            const normalized = {
+              ...updated,
+              dataSourceStrategy: normalizeStrategyOrder(updated.dataSourceStrategy),
+            };
+            setSettings(normalized);
+            lastSavedRef.current = normalized;
+          }}
           onNotify={showToast}
         />
       )}

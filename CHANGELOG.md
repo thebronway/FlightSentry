@@ -1,9 +1,14 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-03*  
-*Current Version: v1.0.21*
+*Last updated: 2026-12-05*  
+*Current Version: v1.0.22*
 
 ## Changelog
+
+### Release v1.0.22
+- Added a **Backup & Data** tab in Settings (`/settings/data`) with portable JSON export, schema-tolerant JSON import, and 1-click binary SQLite `.db` snapshot downloads (`VACUUM INTO`).
+- Added `GET /api/settings/backup` and `GET /api/settings/backup/sqlite` with selectable export scopes (**Settings & Preferences**, **API Keys, Webhooks & Passwords**, and **Tracked Flights & Price History**) and a Tier-1 confirmation modal warning when exporting plaintext credentials.
+- Added `POST /api/settings/backup` to strip unknown legacy columns, apply `schema.ts` defaults for new columns, validate outbound URLs/hosts against SSRF rules, re-encrypt imported credentials with the active `ENCRYPTION_SECRET`, and commit inside an atomic SQLite transaction.
 
 ### Release v1.0.21
 - Consolidated duplicated domain, settings, HTTP, webhook, and provider mapping logic into shared utilities (`flightHelpers.ts`, `settingsHelpers.ts`, `httpHeaders.ts`, `sharedWebhook.ts`, `googleFlightsJsonMapper.ts`, `resolveCarrierInput`, and `formatFlightSearchContext`) and refactored callers across routes, services, and UI components.

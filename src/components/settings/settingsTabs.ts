@@ -5,7 +5,8 @@ export type SettingsTabId =
   | 'search-preferences'
   | 'notifications'
   | 'email-scanner'
-  | 'security';
+  | 'security'
+  | 'data';
 
 export interface SettingsTabDefinition {
   id: SettingsTabId;
@@ -22,6 +23,7 @@ export const SETTINGS_TABS: SettingsTabDefinition[] = [
   { id: 'notifications', label: 'Notifications' },
   { id: 'email-scanner', label: 'Email Scanner' },
   { id: 'security', label: 'Security' },
+  { id: 'data', label: 'Backup & Data' },
 ];
 
 const LEGACY_TAB_ALIASES: Record<string, SettingsTabId> = {
