@@ -2,7 +2,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { Settings } from '@/types';
 import { parsePointsCurrencies, isBookedFlight, parseItineraryMetadata, parseMetadataObject } from '@/utils/flightHelpers';
 import { getOrderedProviders, normalizeStrategyOrder, diffSettingsPatch, areSettingsShallowEqual } from '@/utils/settingsHelpers';
-import { parsePositiveIntParam, parseSearchTokenHeader } from '@/utils/httpHeaders';
+import { parseContentDispositionFilename, parsePositiveIntParam, parseSearchTokenHeader } from '@/utils/httpHeaders';
+import { cleanDisplayTime, formatScheduleTime, normalizeScheduleTime } from '@/utils/scheduleTime';
+import { parseTimeMinutes } from '@/utils/routeIntelligence/itineraryFilter';
 import { mapGoogleFlightsOptions, extractGoogleFlightsPrice } from '@/services/providers/googleFlightsJsonMapper';
 import { postJsonWebhook } from '@/services/notifications/channels/sharedWebhook';
 
@@ -119,5 +121,50 @@ describe('shared v1.0.21 utilities', () => {
 
     expect(res.success).toBe(false);
     expect(res.error).toBe('Discord HTTP 502: Bad Gateway');
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('<div>Proxy Error</div>', {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      })
+    );
+
+    const htmlHeaderRes = await postJsonWebhook('https://discord.com/api/webhooks/1/2', { ok: true }, {
+      label: 'Discord',
+    });
+    expect(htmlHeaderRes.success).toBe(false);
+    expect(htmlHeaderRes.error).toBe('Discord HTTP 503: Service Unavailable');
+  });
+
+  it('parses quoted, unquoted, and RFC 5987 Content-Disposition filenames safely', () => {
+    expect(
+      parseContentDispositionFilename('attachment; filename="flightsentry-backup-2026-12-05.json"')
+    ).toBe('flightsentry-backup-2026-12-05.json');
+    expect(
+      parseContentDispositionFilename('attachment; filename=snapshot.db')
+    ).toBe('snapshot.db');
+    expect(
+      parseContentDispositionFilename("attachment; filename*=UTF-8''my%20backup%202026.json")
+    ).toBe('my backup 2026.json');
+    expect(
+      parseContentDispositionFilename('attachment; filename="../../etc/passwd"')
+    ).toBe('passwd');
+    expect(parseContentDispositionFilename('')).toBeNull();
+  });
+
+  it('parses 12h, 24h, and ISO timestamps consistently across scheduleTime and itineraryFilter', () => {
+    expect(normalizeScheduleTime('2026-12-20T08:15:00-05:00')).toBe('08:15');
+    expect(normalizeScheduleTime('2026-12-20 2:30 PM')).toBe('14:30');
+    expect(normalizeScheduleTime('12:05 AM')).toBe('00:05');
+
+    expect(cleanDisplayTime('2026-12-20 14:30')).toBe('2:30 PM');
+    expect(cleanDisplayTime('00:05')).toBe('12:05 AM');
+    expect(formatScheduleTime('2:30 PM', '24h')).toBe('14:30');
+
+    expect(parseTimeMinutes('2026-12-20 22:30')).toBe(22 * 60 + 30);
+    expect(parseTimeMinutes('2:30 PM')).toBe(14 * 60 + 30);
+    expect(parseTimeMinutes('12:00 AM')).toBe(0);
+    expect(parseTimeMinutes('invalid')).toBeNull();
   });
 });

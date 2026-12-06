@@ -1,8 +1,9 @@
 import ical from 'node-ical';
 import { EmailQueueEventType, ParsedFlightEmailEvent } from '../../types';
 import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from '../../utils/airline';
-import { NON_AIRPORT_CODES } from './parser/constants';
-import { detectCarrierFromText, extractPnr } from './parser/identityExtractor';
+import { extractIsoDatePrefix } from '../../utils/date';
+import { isValidIataAirport } from './parser/aviationValidator';
+import { detectCarrierFromText, extractPnr, hasCancellationSignal } from './parser/identityExtractor';
 
 function formatDateUtcOrIso(dateVal: unknown): { date: string | null; time: string | null } {
   if (!dateVal) return { date: null, time: null };
@@ -28,7 +29,11 @@ function extractIataPair(text: string): { origin: string | null; destination: st
   while ((match = pairRegex.exec(text)) !== null) {
     const orig = match[1].toUpperCase();
     const dest = match[2].toUpperCase();
-    if (orig !== dest && !NON_AIRPORT_CODES.has(orig) && !NON_AIRPORT_CODES.has(dest)) {
+    if (
+      orig !== dest &&
+      isValidIataAirport(orig, { allowProseAmbiguous: true }) &&
+      isValidIataAirport(dest, { allowProseAmbiguous: true })
+    ) {
       return { origin: orig, destination: dest };
     }
   }
@@ -39,7 +44,7 @@ function extractIataPair(text: string): { origin: string | null; destination: st
   let pMatch: RegExpExecArray | null;
   while ((pMatch = parenRegex.exec(text)) !== null) {
     const code = pMatch[1].toUpperCase();
-    if (!NON_AIRPORT_CODES.has(code) && !codes.includes(code)) {
+    if (isValidIataAirport(code, { allowProseAmbiguous: true }) && !codes.includes(code)) {
       codes.push(code);
       if (codes.length === 2) {
         return { origin: codes[0], destination: codes[1] };
@@ -89,19 +94,25 @@ export function extractIcsFlightEvents(
   }
 
   const events: ParsedFlightEmailEvent[] = [];
-  const fallbackTxDate =
-    emailDate && /^\d{4}-\d{2}-\d{2}/.test(emailDate) ? emailDate.slice(0, 10) : null;
+  const fallbackTxDate = extractIsoDatePrefix(emailDate);
 
   for (const rawIcs of icsPayloads) {
     if (!rawIcs || !rawIcs.trim()) continue;
 
-    const methodCancel = /^METHOD:CANCEL\b/im.test(rawIcs);
     let parsedComponents: Record<string, any>;
     try {
       parsedComponents = ical.sync.parseICS(rawIcs);
     } catch {
       continue;
     }
+
+    const methodCancel = Object.values(parsedComponents).some(
+      (comp) =>
+        comp &&
+        comp.type === 'VCALENDAR' &&
+        typeof comp.method === 'string' &&
+        comp.method.trim().toUpperCase() === 'CANCEL'
+    );
 
     for (const comp of Object.values(parsedComponents)) {
       if (!comp || comp.type !== 'VEVENT') continue;
@@ -118,9 +129,7 @@ export function extractIcsFlightEvents(
       const isCancelled =
         methodCancel ||
         statusStr === 'CANCELLED' ||
-        /\b(?:flight|reservation|booking|trip|itinerary)\s+(?:(?:has|have)\s+been\s+|was\s+|were\s+|is\s+)?cancel(?:l)?ed\b/i.test(
-          combinedEventText
-        );
+        hasCancellationSignal(combinedEventText);
 
       const eventType: EmailQueueEventType = isCancelled ? 'cancellation' : 'new_booking';
 

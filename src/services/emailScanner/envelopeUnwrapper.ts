@@ -29,12 +29,14 @@ export function isFlightSentrySelfEmail(
   return false;
 }
 
-function extractInlineCalendarPayloads(rawSource: Buffer): string[] {
-  const rawStr = rawSource.toString('utf8');
+function extractInlineCalendarPayloadsFromText(decodedText: string): string[] {
+  if (!decodedText || !decodedText.includes('BEGIN:VCALENDAR')) {
+    return [];
+  }
   const payloads: string[] = [];
   const vcalRegex = /BEGIN:VCALENDAR[\s\S]*?END:VCALENDAR/gi;
   let match: RegExpExecArray | null;
-  while ((match = vcalRegex.exec(rawStr)) !== null) {
+  while ((match = vcalRegex.exec(decodedText)) !== null) {
     payloads.push(match[0]);
   }
   return payloads;
@@ -69,12 +71,17 @@ export async function unwrapEmailEnvelope(
     const fname = (att.filename || '').toLowerCase();
 
     if (
-      (ctype === 'text/calendar' || ctype === 'application/ics' || fname.endsWith('.ics')) &&
+      (ctype.startsWith('text/calendar') ||
+        ctype.startsWith('application/ics') ||
+        fname.endsWith('.ics')) &&
       Buffer.isBuffer(att.content)
     ) {
-      icsPayloads.push(att.content.toString('utf8'));
+      const decoded = att.content.toString('utf8').trim();
+      if (decoded) {
+        icsPayloads.push(decoded);
+      }
     } else if (
-      (ctype === 'message/rfc822' || fname.endsWith('.eml')) &&
+      (ctype.startsWith('message/rfc822') || fname.endsWith('.eml')) &&
       Buffer.isBuffer(att.content) &&
       !rfc822Buffer
     ) {
@@ -82,9 +89,9 @@ export async function unwrapEmailEnvelope(
     }
   }
 
-  // Fallback for multipart/alternative text/calendar parts not surfaced as attachments
-  if (icsPayloads.length === 0) {
-    const inlineCalendars = extractInlineCalendarPayloads(rawSource);
+  // Fallback only to mailparser's decoded text body when a calendar block is pasted inline
+  if (icsPayloads.length === 0 && textBody) {
+    const inlineCalendars = extractInlineCalendarPayloadsFromText(textBody);
     icsPayloads.push(...inlineCalendars);
   }
 

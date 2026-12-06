@@ -21,6 +21,59 @@ function normalizeHostname(rawHost: string): string {
   return trimmed;
 }
 
+function isValidIpv4Literal(host: string): boolean {
+  const match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!match) return false;
+  for (let i = 1; i <= 4; i++) {
+    const octet = Number(match[i]);
+    if (octet < 0 || octet > 255) return false;
+  }
+  return true;
+}
+
+function isValidIpv6Literal(host: string): boolean {
+  if (!host.includes(':')) return false;
+  try {
+    const parsed = new URL(`http://[${host}]`);
+    return parsed.hostname === `[${host.toLowerCase()}]` || parsed.hostname.startsWith('[');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validates that a host string is a syntactically valid RFC 1123 hostname
+ * (including single-label Docker service names), IPv4 address, or IPv6 literal
+ * (bare or bracketed). Rejects malformed inputs like `...` or leading/trailing hyphens.
+ */
+export function isValidNetworkHost(rawHost: string): boolean {
+  if (!rawHost || typeof rawHost !== 'string') return false;
+  const trimmed = rawHost.trim();
+  if (!trimmed || trimmed.length > 255 || /\s/.test(trimmed)) return false;
+
+  const isBracketed = trimmed.startsWith('[') && trimmed.endsWith(']');
+  const unwrapped = isBracketed ? trimmed.slice(1, -1) : trimmed;
+  if (!unwrapped) return false;
+
+  if (isBracketed || unwrapped.includes(':')) {
+    return isValidIpv6Literal(unwrapped);
+  }
+
+  // Strip a single optional trailing FQDN dot before validating labels
+  const withoutTrailingDot = unwrapped.endsWith('.') ? unwrapped.slice(0, -1) : unwrapped;
+  if (!withoutTrailingDot || withoutTrailingDot.includes('..')) return false;
+
+  // All-numeric dotted form must be a valid IPv4 address
+  if (/^\d+(?:\.\d+)+$/.test(withoutTrailingDot)) {
+    return isValidIpv4Literal(withoutTrailingDot);
+  }
+
+  const labels = withoutTrailingDot.split('.');
+  return labels.every(
+    (label) => label.length >= 1 && label.length <= 63 && /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/.test(label)
+  );
+}
+
 /**
  * Returns true if the hostname or IP targets loopback, unspecified (0.0.0.0/::),
  * IPv4 link-local / cloud metadata (169.254.0.0/16), Alibaba metadata (100.100.100.200),

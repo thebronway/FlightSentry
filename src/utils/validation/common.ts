@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { isMetroCode } from '../coLocations';
 import { isValidAirlineCode } from '../airline';
 import { isAllianceKey } from '../airlineThemes';
-import { isBlockedSsrfHost, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl, isSafeOutboundHttpUrl } from '../ssrfValidation';
+import { isBlockedSsrfHost, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl, isSafeOutboundHttpUrl, isValidNetworkHost } from '../ssrfValidation';
 
 export const INVALID_AIRLINE_MESSAGE =
   "Carrier must be a valid 2-character IATA code (e.g. DL, B6, 9W) and cannot be 'XX' or 'UN'";
@@ -145,7 +145,7 @@ export const smtpHostSchema = z
   .trim()
   .max(255)
   .refine(
-    (val) => !val || (/^[a-zA-Z0-9.-]+$/.test(val) && !isBlockedSsrfHost(val)),
+    (val) => !val || (isValidNetworkHost(val) && !isBlockedSsrfHost(val)),
     'SMTP host must be a valid hostname or non-loopback/non-metadata IP address'
   )
   .optional()

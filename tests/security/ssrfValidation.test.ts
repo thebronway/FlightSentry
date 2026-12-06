@@ -1,9 +1,42 @@
 import dns from 'dns';
 import { describe, it, expect, vi } from 'vitest';
-import { isBlockedSsrfHost, isSafeOutboundHttpUrl, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl } from '@/utils/ssrfValidation';
+import { isBlockedSsrfHost, isSafeOutboundHttpUrl, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl, isValidNetworkHost } from '@/utils/ssrfValidation';
 import { assertSafeResolvedHost, createPinnedLookup } from '@/services/ssrfDnsGuard';
 
 describe('ssrfValidation', () => {
+  describe('isValidNetworkHost', () => {
+    it('accepts valid hostnames, Docker service names, IPv4, and IPv6 literals', () => {
+      const valid = [
+        'smtp.gmail.com',
+        'openfarescraper',
+        'mail-01.internal.local',
+        '192.168.1.50',
+        '2001:db8::1',
+        '[2001:db8::1]',
+      ];
+      for (const host of valid) {
+        expect(isValidNetworkHost(host), `expected ${host} to be valid`).toBe(true);
+      }
+    });
+
+    it('rejects malformed hostnames, dot-only strings, and invalid IPv4 octets', () => {
+      const invalid = [
+        '',
+        '...',
+        '.example.com',
+        '-bad.example.com',
+        'bad-.example.com',
+        'a..b.com',
+        '999.999.999.999',
+        'smtp gmail.com',
+        'http://smtp.gmail.com',
+      ];
+      for (const host of invalid) {
+        expect(isValidNetworkHost(host), `expected ${host} to be invalid`).toBe(false);
+      }
+    });
+  });
+
   describe('isBlockedSsrfHost', () => {
     it('blocks loopback, unspecified, and cloud metadata hosts', () => {
       const blocked = [

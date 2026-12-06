@@ -14,6 +14,7 @@ import { extractIcsFlightEvents } from './icsParser';
 import { extractHeuristicFlightEvents } from './heuristicParser';
 import { parseConfiguredPointsCurrencies } from './pointsMatcher';
 import { buildEventDedupeKey, isDuplicateEmailEvent } from './deduplicator';
+import { extractIsoDatePrefix } from '../../utils/date';
 import { detectCarrierFromDomain, detectCarrierFromText, isKnownTravelSender, resolveSenderDomain } from './parser/identityExtractor';
 import { validateRequiredFlightFields } from './parser/aviationValidator';
 import { preprocessEmailContent } from './parser/textPreprocessor';
@@ -79,8 +80,7 @@ export async function parseEmailBuffer(
   }
 
   const configuredPointsCurrencies = parseConfiguredPointsCurrencies(settings?.pointsCurrencies);
-  const fallbackTxDate =
-    emailDate && /^\d{4}-\d{2}-\d{2}/.test(emailDate) ? emailDate.slice(0, 10) : null;
+  const fallbackTxDate = extractIsoDatePrefix(emailDate);
 
   let events = extractSchemaOrgFlightEvents(
     htmlBody,
@@ -219,10 +219,7 @@ export async function inspectEmailBuffer(rawSource: Buffer): Promise<EmailParseD
   }
 
   const effectiveTransactionDate =
-    enrichedEvents[0]?.transactionDate ||
-    (parsed.emailDate && /^\d{4}-\d{2}-\d{2}/.test(parsed.emailDate)
-      ? parsed.emailDate.slice(0, 10)
-      : null);
+    enrichedEvents[0]?.transactionDate || extractIsoDatePrefix(parsed.emailDate);
 
   return {
     messageId: parsed.messageId,
@@ -311,10 +308,7 @@ export async function scanAccount(
       const effectiveEmailDate =
         parsedEmail.emailDate ||
         (msg.internalDate ? msg.internalDate.toISOString() : null);
-      const fallbackTxDate =
-        effectiveEmailDate && /^\d{4}-\d{2}-\d{2}/.test(effectiveEmailDate)
-          ? effectiveEmailDate.slice(0, 10)
-          : null;
+      const fallbackTxDate = extractIsoDatePrefix(effectiveEmailDate);
 
       if (parsedEmail.events.length === 0) {
         emailScanLogsDb.insert({

@@ -93,4 +93,34 @@ describe('extractSchemaOrgFlightEvents', () => {
       departureDate: '2026-12-22',
     });
   });
+
+  it('rejects invalid IATA airport codes and 8-char or stopword PNRs in JSON-LD', () => {
+    const html = `
+      <html>
+        <head>
+          <script type="application/ld+json">
+            {
+              "@context": "http://schema.org",
+              "@type": "FlightReservation",
+              "reservationNumber": "TOOLONG8",
+              "reservationFor": {
+                "@type": "Flight",
+                "flightNumber": "DL 452",
+                "airline": { "@type": "Airline", "iataCode": "DL" },
+                "departureAirport": { "@type": "Airport", "iataCode": "ZZZ" },
+                "arrivalAirport": { "@type": "Airport", "iataCode": "LAX" },
+                "departureTime": "2026-12-20T08:15:00-05:00"
+              }
+            }
+          </script>
+        </head>
+      </html>
+    `;
+
+    const events = extractSchemaOrgFlightEvents(html, 'Flight Receipt', '');
+    expect(events).toHaveLength(1);
+    expect(events[0].pnr).toBeNull();
+    expect(events[0].origin).toBeNull();
+    expect(events[0].destination).toBe('LAX');
+  });
 });

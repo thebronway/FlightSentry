@@ -41,8 +41,12 @@ export async function postJsonWebhook(
       return { success: true };
     }
 
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
     const errText = (await res.text()).trim();
-    const isHtml = /^<!doctype\s+html|^<html\b/i.test(errText);
+    const isHtml =
+      contentType.includes('text/html') ||
+      contentType.includes('application/xhtml+xml') ||
+      /^<!doctype\s+html|^<html\b/i.test(errText);
     const detail = isHtml
       ? res.statusText || 'Endpoint rejected request (HTML error page returned)'
       : errText.replace(/\s+/g, ' ').slice(0, 200);

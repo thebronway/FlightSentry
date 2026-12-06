@@ -50,4 +50,22 @@ describe('extractIcsFlightEvents', () => {
     expect(events[0].eventType).toBe('cancellation');
     expect(events[0].pnr).toBe('Z9Y8X7');
   });
+
+  it('ignores non-IATA 3-letter tokens when extracting airport pairs from .ics summaries', () => {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'SUMMARY:Flight DL 452 ZZZ -> QQQ (DCA) to (LAX)',
+      'DESCRIPTION:Confirmation Code: K9XZ4B',
+      'DTSTART:20261220T130000Z',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const events = extractIcsFlightEvents([ics], 'Delta Itinerary', '');
+    expect(events).toHaveLength(1);
+    expect(events[0].origin).toBe('DCA');
+    expect(events[0].destination).toBe('LAX');
+  });
 });

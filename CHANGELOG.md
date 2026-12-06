@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-05*  
-*Current Version: v1.0.24*
+*Last updated: 2026-12-06*  
+*Current Version: v1.0.25*
 
 ## Changelog
+
+### Release v1.0.25
+- Replaced regex HTML/JSON-LD scraping in `schemaOrgParser.ts` with a single Cheerio DOM pass, unified PNR validation (`isValidPnrCode()`), airport validation (`isValidIataAirport()`), currency classification (`isPointsCurrency()`), event-classification helpers (`hasCancellationSignal()` / `hasScheduleChangeSignal()`), and ISO date prefix extraction (`extractIsoDatePrefix()`), and read `node-ical` `VCALENDAR` `method` metadata directly in `icsParser.ts`.
+- Replaced raw MIME `Buffer` `VCALENDAR` regex scanning in `envelopeUnwrapper.ts` with `mailparser`'s decoded `text/calendar` parts and decoded `textBody` fallback, fixing Base64 and quoted-printable calendar attachments.
+- Consolidated `cleanDisplayTime()` and `parseTimeMinutes()` onto `normalizeScheduleTime()` as a single clock-time parser.
+- Extracted `parseContentDispositionFilename()` for backup downloads, added `Content-Type` HTML detection in `sharedWebhook.ts`, and centralized hostname/IPv4/IPv6 validation via `isValidNetworkHost()` in `src/utils/ssrfValidation.ts`, with unit and regression tests.
 
 ### Release v1.0.24
 - Added 67 additional regional and global carriers across `AIRLINE_THEMES`, `AIRLINE_ALIASES`, `IATA_TO_ICAO`, and `INTERNATIONAL_AIRLINE_DOMAINS`, pruned defunct regional codes (`CP`, `ZW`, `3M`, `ZK`), and synced `AIRLINE_ALLIANCES` (`TG`, `MS`, `OU`, `CA`, `ZH` added to Star Alliance; `AZ` removed from SkyTeam; `WY` added to oneworld) with unit tests in `tests/utils/airline.test.ts`.

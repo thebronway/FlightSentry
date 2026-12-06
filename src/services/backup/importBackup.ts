@@ -1,7 +1,7 @@
 import db from '@/db';
 import { encryptIfPlaintext, encryptSecret } from '@/services/crypto';
 import { SETTINGS_SECRET_FIELDS } from '@/services/settings/secretMasking';
-import { isBlockedSsrfHost, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl, isSafeOutboundHttpUrl } from '@/utils/ssrfValidation';
+import { isBlockedSsrfHost, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl, isSafeOutboundHttpUrl, isValidNetworkHost } from '@/utils/ssrfValidation';
 import { BackupImportSummary } from './types';
 
 const SECRET_FIELD_SET = new Set<string>(SETTINGS_SECRET_FIELDS);
@@ -49,7 +49,7 @@ function validateSettingField(key: string, value: unknown): { ok: boolean; value
       return { ok: true, value: trimmed };
     }
     if (key === 'smtpHost') {
-      if (!/^[a-zA-Z0-9.-]+$/.test(trimmed) || isBlockedSsrfHost(trimmed)) {
+      if (!isValidNetworkHost(trimmed) || isBlockedSsrfHost(trimmed)) {
         return { ok: false, value: null, warning: 'Skipped unsafe smtpHost' };
       }
       return { ok: true, value: trimmed };
@@ -168,7 +168,7 @@ export function importBackupJson(rawPayload: unknown): BackupImportSummary {
           summary.warnings.push('Skipped incomplete IMAP account entry.');
           continue;
         }
-        if (!/^[a-zA-Z0-9.-]+$/.test(host) || isBlockedSsrfHost(host)) {
+        if (!isValidNetworkHost(host) || isBlockedSsrfHost(host)) {
           summary.warnings.push(`Skipped IMAP account "${label}" with unsafe host.`);
           continue;
         }

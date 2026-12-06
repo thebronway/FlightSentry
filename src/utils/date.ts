@@ -165,3 +165,10 @@ export const subtractDaysFromDateString = (dateStr: string, days: number): strin
   const dt = new Date(Date.UTC(year, month, day - safeDays));
   return dt.toISOString().split('T')[0];
 };
+
+export const extractIsoDatePrefix = (raw?: string | null): string | null => {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : null;
+};

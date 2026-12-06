@@ -1,4 +1,5 @@
 import { RouteItinerary } from '@/types';
+import { normalizeScheduleTime } from '@/utils/scheduleTime';
 
 export interface SearchPreferenceOptions {
   earliestDeparture?: string | null;
@@ -35,22 +36,13 @@ export function parseDurationMinutes(durationStr?: string | null): number | null
 }
 
 export function parseTimeMinutes(timeStr?: string | null): number | null {
-  if (!timeStr) return null;
-  const str = String(timeStr).trim();
-  if (!str || str.includes('undefined')) return null;
+  const normalized = normalizeScheduleTime(timeStr);
+  if (!normalized) return null;
 
-  const timePart = str.includes(' ')
-    ? str.split(' ')[1]
-    : str.includes('T')
-    ? str.split('T')[1]
-    : str;
-
-  const match = timePart.match(/^(\d{1,2}):(\d{2})/);
-  if (!match) return null;
-
-  const hours = parseInt(match[1], 10);
-  const minutes = parseInt(match[2], 10);
-  if (isNaN(hours) || isNaN(minutes)) return null;
+  const [hStr, mStr] = normalized.split(':');
+  const hours = parseInt(hStr, 10);
+  const minutes = parseInt(mStr, 10);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
 
   return hours * 60 + minutes;
 }

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Database, Download, Loader2 } from 'lucide-react';
+import { parseContentDispositionFilename } from '@/utils/httpHeaders';
 import SettingsCard from '../shared/SettingsCard';
 
 interface Props {
@@ -26,10 +27,10 @@ export default function SqliteSnapshotCard({ onNotify }: Props) {
       }
 
       const blob = await res.blob();
-      const disposition = res.headers.get('Content-Disposition') || '';
-      const nameMatch = disposition.match(/filename="([^"]+)"/i);
+      const disposition = res.headers.get('Content-Disposition');
       const fileName =
-        nameMatch?.[1] || `flightsentry-snapshot-${new Date().toISOString().slice(0, 10)}.db`;
+        parseContentDispositionFilename(disposition) ||
+        `flightsentry-snapshot-${new Date().toISOString().slice(0, 10)}.db`;
 
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');

@@ -7,6 +7,7 @@ import { emailScanLogsDb } from '@/db/emailScanLogs';
 import { flightDb } from '@/db/flights';
 import { settingsDb } from '@/db/settings';
 import { sendEmailQueueAlert } from '@/services/notifications';
+import { extractIsoDatePrefix } from '@/utils/date';
 import { EmailQueueItem } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -65,10 +66,7 @@ export async function POST(req: NextRequest) {
     const accountLabel = fileName ? `Manual Upload (${fileName})` : 'Manual .eml Upload';
     const fallbackId = parsedEmail.messageId || `manual:${Date.now()}`;
     const existingFlights = flightDb.getAll();
-    const fallbackTxDate =
-      parsedEmail.emailDate && /^\d{4}-\d{2}-\d{2}/.test(parsedEmail.emailDate)
-        ? parsedEmail.emailDate.slice(0, 10)
-        : null;
+    const fallbackTxDate = extractIsoDatePrefix(parsedEmail.emailDate);
 
     if (parsedEmail.events.length === 0) {
       emailScanLogsDb.insert({

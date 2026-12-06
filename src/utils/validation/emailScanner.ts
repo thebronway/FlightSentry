@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isValidAirlineCode } from '../airline';
-import { isBlockedSsrfHost } from '../ssrfValidation';
+import { isBlockedSsrfHost, isValidNetworkHost } from '../ssrfValidation';
 import { INVALID_AIRLINE_MESSAGE } from './common';
 
 const imapHostSchema = z
@@ -8,7 +8,10 @@ const imapHostSchema = z
   .trim()
   .min(1, 'IMAP host is required')
   .max(255)
-  .regex(/^[a-zA-Z0-9.-]+$/, 'IMAP host must be a valid hostname or IP address')
+  .refine(
+    (val) => isValidNetworkHost(val),
+    'IMAP host must be a valid hostname or IP address'
+  )
   .refine(
     (val) => !isBlockedSsrfHost(val),
     'IMAP host cannot target loopback or cloud metadata addresses'

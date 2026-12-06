@@ -1,7 +1,7 @@
 import { airport, airline } from 'aviation-codes/validate';
 import { ParsedFlightEmailEvent } from '../../../types';
 import { isValidAirlineCode } from '../../../utils/airline';
-import { NON_AIRPORT_CODES } from './constants';
+import { MONTH_MAP, NON_AIRPORT_CODES, PNR_STOPWORDS } from './constants';
 
 // Real 2-character IATA airline codes that frequently collide with common words, states, or tokens in prose.
 // Only accepted when corroborated by the email's resolved carrier (e.g., sender domain or explicit airline name).
@@ -59,6 +59,15 @@ export function isValidIataAirline(
   return true;
 }
 
+export function isValidPnrCode(raw?: string | null): boolean {
+  if (!raw || typeof raw !== 'string') return false;
+  const code = raw.trim().toUpperCase();
+  if (!/^(?=.*[A-Z])[A-Z0-9]{5,7}$/.test(code)) return false;
+  if (PNR_STOPWORDS.has(code)) return false;
+  if (MONTH_MAP[code.toLowerCase()]) return false;
+  return true;
+}
+
 export function validateRequiredFlightFields(
   event: ParsedFlightEmailEvent
 ): { valid: boolean; missingFields: string[] } {
@@ -86,7 +95,7 @@ export function validateRequiredFlightFields(
   if (!/^\d{1,4}$/.test(flightNumber)) {
     missingFields.push('flightNumber');
   }
-  if (!/^(?=.*[A-Z])[A-Z0-9]{5,7}$/.test(pnr)) {
+  if (!isValidPnrCode(pnr)) {
     missingFields.push('pnr');
   }
 

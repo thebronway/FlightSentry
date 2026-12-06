@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import { extractIsoDatePrefix } from '../../../utils/date';
 import { MONTH_MAP } from './constants';
 
 export interface PreprocessedEmail {
@@ -113,11 +114,7 @@ export function extractTransactionDateFromText(
   }
 
   // 5. Fallback to the email header Date
-  if (emailDate && /^\d{4}-\d{2}-\d{2}/.test(emailDate)) {
-    return emailDate.slice(0, 10);
-  }
-
-  return null;
+  return extractIsoDatePrefix(emailDate);
 }
 
 export function preprocessEmailContent(params: {

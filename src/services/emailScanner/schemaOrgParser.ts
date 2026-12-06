@@ -2,7 +2,10 @@ import * as cheerio from 'cheerio';
 import type { AnyNode } from 'domhandler';
 import { CabinClass, EmailParserSource, EmailQueueEventType, FareTier, ParsedFlightEmailEvent } from '../../types';
 import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from '../../utils/airline';
+import { isPointsCurrency } from '../../utils/format';
 import { resolvePointsCurrencyLabel } from './pointsMatcher';
+import { isValidIataAirport, isValidPnrCode } from './parser/aviationValidator';
+import { hasCancellationSignal, hasScheduleChangeSignal } from './parser/identityExtractor';
 import { extractPaymentDetails } from './parser/paymentExtractor';
 import { extractPaymentWindow, extractTransactionDateFromText, stripHtml } from './parser/textPreprocessor';
 
@@ -132,12 +135,7 @@ function extractMicrodataScope($: cheerio.CheerioAPI, rootEl: AnyNode): Record<s
   walk(rootEl);
   return result;
 }
-
-function extractHtmlMicrodataReservations(htmlContent: string): any[] {
-  if (!htmlContent || !/itemscope/i.test(htmlContent)) {
-    return [];
-  }
-  const $ = cheerio.load(htmlContent);
+function extractHtmlMicrodataReservations($: cheerio.CheerioAPI): any[] {
   const reservations: any[] = [];
   $('[itemscope][itemtype*="FlightReservation"]').each((_idx, el) => {
     // Skip nested FlightReservation inside another FlightReservation
@@ -155,25 +153,13 @@ function classifyEventType(
   bodyText: string
 ): EmailQueueEventType {
   const statusStr = typeof reservationStatus === 'string' ? reservationStatus.toLowerCase() : '';
-  const combined = `${subject}\n${bodyText}`.toLowerCase();
+  const combined = `${subject}\n${bodyText}`;
 
-  if (
-    statusStr.includes('cancel') ||
-    /\b(?:flight|reservation|booking|trip|itinerary)\s+(?:(?:has|have)\s+been\s+|was\s+|were\s+|is\s+)?cancel(?:l)?ed\b/.test(
-      combined
-    ) ||
-    /\bcancel(?:l)?ation\s+confirmation\b/.test(combined)
-  ) {
+  if (statusStr.includes('cancel') || hasCancellationSignal(combined)) {
     return 'cancellation';
   }
 
-  if (
-    statusStr.includes('rescheduled') ||
-    /\b(?:schedule|flight|itinerary|time)\s+change\b/.test(combined) ||
-    /\bflight\s+number\s+(?:has\s+)?changed\b/.test(combined) ||
-    /\breaccommodat(?:ed|ion)\b/.test(combined) ||
-    /\bupdated\s+itinerary\b/.test(combined)
-  ) {
+  if (statusStr.includes('rescheduled') || hasScheduleChangeSignal(combined)) {
     return 'schedule_change';
   }
 
@@ -183,13 +169,24 @@ function classifyEventType(
 function extractAirportCode(airportObj: any): string | null {
   if (!airportObj) return null;
   if (typeof airportObj === 'string') {
-    const m = airportObj.trim().toUpperCase().match(/\b([A-Z]{3})\b/);
-    return m ? m[1] : null;
+    const upper = airportObj.trim().toUpperCase();
+    const matches = upper.match(/\b[A-Z]{3}\b/g);
+    if (matches) {
+      for (const candidate of matches) {
+        if (isValidIataAirport(candidate, { allowProseAmbiguous: true })) {
+          return candidate;
+        }
+      }
+    }
+    return null;
   }
   if (typeof airportObj === 'object') {
     const code = airportObj.iataCode || airportObj.identifier || airportObj.code;
-    if (typeof code === 'string' && /^[A-Z]{3}$/i.test(code.trim())) {
-      return code.trim().toUpperCase();
+    if (typeof code === 'string') {
+      const upper = code.trim().toUpperCase();
+      if (isValidIataAirport(upper, { allowProseAmbiguous: true })) {
+        return upper;
+      }
     }
   }
   return null;
@@ -206,32 +203,28 @@ export function extractSchemaOrgFlightEvents(
     return [];
   }
 
+  const $ = cheerio.load(htmlContent);
   const taggedReservations: Array<{ res: any; source: EmailParserSource }> = [];
 
   // 1. JSON-LD <script type="application/ld+json">
-  if (htmlContent.includes('ld+json')) {
-    const scriptRegex =
-      /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-    let match: RegExpExecArray | null;
-    while ((match = scriptRegex.exec(htmlContent)) !== null) {
-      const rawJson = (match[1] || '').trim();
-      if (!rawJson) continue;
-      try {
-        const parsed = JSON.parse(rawJson);
-        const found: any[] = [];
-        collectFlightReservations(parsed, found);
-        for (const res of found) {
-          taggedReservations.push({ res, source: 'schema_org' });
-        }
-      } catch {
-        // Ignore malformed JSON-LD blocks
+  $('script[type="application/ld+json"]').each((_idx, el) => {
+    const rawJson = $(el).text().trim();
+    if (!rawJson) return;
+    try {
+      const parsed = JSON.parse(rawJson);
+      const found: any[] = [];
+      collectFlightReservations(parsed, found);
+      for (const res of found) {
+        taggedReservations.push({ res, source: 'schema_org' });
       }
+    } catch {
+      // Ignore malformed JSON-LD blocks
     }
-  }
+  });
 
   // 2. HTML Microdata [itemscope][itemtype*="FlightReservation"]
   if (taggedReservations.length === 0) {
-    const microdataRes = extractHtmlMicrodataReservations(htmlContent);
+    const microdataRes = extractHtmlMicrodataReservations($);
     for (const res of microdataRes) {
       taggedReservations.push({ res, source: 'schema_org_microdata' });
     }
@@ -256,16 +249,13 @@ export function extractSchemaOrgFlightEvents(
         ? res.reservationId
         : null;
     const rawPnr = rawPnrCandidate ? rawPnrCandidate.trim().toUpperCase() : null;
-    const pnr = rawPnr && /^[A-Z0-9]{5,8}$/.test(rawPnr) ? rawPnr : null;
+    const pnr = rawPnr && isValidPnrCode(rawPnr) ? rawPnr : null;
     const eventType = classifyEventType(res.reservationStatus, subject, cleanBody);
 
     const rawPrice = res.totalPrice !== undefined ? Number(res.totalPrice) : NaN;
     const parsedPrice = !Number.isNaN(rawPrice) && rawPrice > 0 ? rawPrice : null;
     const rawCurrency = typeof res.priceCurrency === 'string' ? res.priceCurrency.trim() : '';
-    const isPoints = Boolean(
-      rawCurrency &&
-        (rawCurrency.toUpperCase() === 'PTS' || !/^[A-Z]{3}$/i.test(rawCurrency))
-    );
+    const isPoints = Boolean(rawCurrency && isPointsCurrency(rawCurrency));
     const currency = rawCurrency
       ? isPoints
         ? rawCurrency

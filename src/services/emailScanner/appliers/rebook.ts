@@ -2,6 +2,7 @@ import { EmailQueueItem } from '../../../types';
 import { emailQueueDb } from '../../../db/emailQueue';
 import { flightDb } from '../../../db/flights';
 import { isValidAirlineCode } from '../../../utils/airline';
+import { extractIsoDatePrefix } from '../../../utils/date';
 import type { ApplyQueueItemResult } from '../queueApplier';
 
 export function applyRebookEvent(
@@ -44,12 +45,12 @@ export function applyRebookEvent(
       : targetFlight.destination;
   const updatedPnr = item.pnr ? item.pnr.trim().toUpperCase() : targetFlight.pnr;
 
-  const checkedAt =
-    item.transactionDate && /^\d{4}-\d{2}-\d{2}/.test(item.transactionDate)
-      ? new Date(`${item.transactionDate.slice(0, 10)}T12:00:00.000Z`).toISOString()
-      : item.emailDate && !Number.isNaN(new Date(item.emailDate).getTime())
-      ? new Date(item.emailDate).toISOString()
-      : new Date().toISOString();
+  const txDatePrefix = extractIsoDatePrefix(item.transactionDate);
+  const checkedAt = txDatePrefix
+    ? new Date(`${txDatePrefix}T12:00:00.000Z`).toISOString()
+    : item.emailDate && !Number.isNaN(new Date(item.emailDate).getTime())
+    ? new Date(item.emailDate).toISOString()
+    : new Date().toISOString();
 
   flightDb.rebook(targetFlight.id, item.price, {
     airline: updatedCarrier,

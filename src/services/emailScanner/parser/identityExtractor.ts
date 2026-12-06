@@ -1,7 +1,7 @@
 import { EmailQueueEventType } from '../../../types';
 import { detectAirlineInText, isValidAirlineCode, normalizeAirlineCode, resolveAirlineFromDomain } from '../../../utils/airline';
-import { INTERNATIONAL_AIRLINE_DOMAINS, MONTH_MAP, OTA_DOMAINS, PNR_STOPWORDS } from './constants';
-import { isValidIataAirline } from './aviationValidator';
+import { INTERNATIONAL_AIRLINE_DOMAINS, OTA_DOMAINS } from './constants';
+import { isValidIataAirline, isValidPnrCode } from './aviationValidator';
 
 export function resolveSenderDomain(fromAddress?: string | null): string {
   if (!fromAddress) return '';
@@ -39,6 +39,20 @@ export function isKnownTravelSender(domain: string): boolean {
   return false;
 }
 
+export function hasCancellationSignal(text: string): boolean {
+  if (!text) return false;
+  return /\b(?:(?:flight|reservation|booking|trip|itinerary|ticket)\s+(?:(?:has|have)\s+been\s+|was\s+|were\s+|is\s+)?cancel(?:ed|led)|cancel(?:l)?ation\b|voided\s+ticket)\b/i.test(
+    text
+  );
+}
+
+export function hasScheduleChangeSignal(text: string): boolean {
+  if (!text) return false;
+  return /\b(?:(?:schedule|flight(?:\s+time)?|itinerary|time)\s+change|updated\s+itinerary|new\s+(?:departure|arrival)\s+time|flight\s+(?:schedule\s+|number\s+)?(?:has\s+)?changed|time\s+has\s+changed|rebooked|reaccommodat(?:ed|ion))\b/i.test(
+    text
+  );
+}
+
 export function classifyEventType(
   subject: string,
   text: string
@@ -60,19 +74,11 @@ export function classifyEventType(
     return null;
   }
 
-  if (
-    /\b(?:(?:flight|reservation|booking|trip|itinerary|ticket)\s+(?:(?:has|have)\s+been\s+|was\s+|were\s+|is\s+)?cancel(?:ed|led)|cancel(?:l)?ation\b|voided\s+ticket)\b/i.test(
-      combined
-    )
-  ) {
+  if (hasCancellationSignal(combined)) {
     return 'cancellation';
   }
 
-  if (
-    /\b(?:schedule\s+change|flight\s+time\s+change|itinerary\s+change|updated\s+itinerary|new\s+departure\s+time|new\s+arrival\s+time|flight\s+(?:schedule\s+)?has\s+changed|time\s+has\s+changed|rebooked|reaccommodat(?:ed|ion))\b/i.test(
-      combined
-    )
-  ) {
+  if (hasScheduleChangeSignal(combined)) {
     return 'schedule_change';
   }
 
@@ -87,14 +93,6 @@ export function classifyEventType(
   return null;
 }
 
-function isValidPnrCandidate(candidate: string): boolean {
-  const code = candidate.toUpperCase();
-  if (!/^(?=.*[A-Z])[A-Z0-9]{5,7}$/.test(code)) return false;
-  if (PNR_STOPWORDS.has(code)) return false;
-  if (MONTH_MAP[code.toLowerCase()]) return false;
-  return true;
-}
-
 export function extractPnr(text: string, subject?: string): string | null {
   // Require explicit confirmation/locator label (never bare "confirmation" followed by prose like "confirmation email")
   // and verify the captured PNR token is uppercase in the raw text.
@@ -104,7 +102,7 @@ export function extractPnr(text: string, subject?: string): string | null {
   while ((match = labeledRegex.exec(text)) !== null) {
     const rawToken = match[1];
     if (rawToken !== rawToken.toUpperCase()) continue;
-    if (isValidPnrCandidate(rawToken)) {
+    if (isValidPnrCode(rawToken)) {
       return rawToken;
     }
   }
@@ -115,7 +113,7 @@ export function extractPnr(text: string, subject?: string): string | null {
     );
     if (subjectSuffixMatch) {
       const candidate = subjectSuffixMatch[1];
-      if (isValidPnrCandidate(candidate)) {
+      if (isValidPnrCode(candidate)) {
         return candidate;
       }
     }

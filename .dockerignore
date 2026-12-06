@@ -12,5 +12,6 @@ data
 config
 tests
 vitest.config.ts
+*.tsbuildinfo
 
 .prompt

@@ -3,7 +3,7 @@ import { emailQueueDb } from '../../../db/emailQueue';
 import { flightDb } from '../../../db/flights';
 import { historyDb } from '../../../db/history';
 import { isValidAirlineCode } from '../../../utils/airline';
-import { getTodayDateString } from '../../../utils/date';
+import { extractIsoDatePrefix, getTodayDateString } from '../../../utils/date';
 import { isPointsCurrency } from '../../../utils/format';
 import { calculateNextCheck } from '../../../utils/queue';
 import { parseConfiguredPointsCurrencies, resolvePointsCurrencyLabel } from '../pointsMatcher';
@@ -73,11 +73,9 @@ export function applyNewBookingEvent(
     : (item.currency || settings.currency || 'USD').trim().toUpperCase();
 
   const bookingDate =
-    item.transactionDate && /^\d{4}-\d{2}-\d{2}/.test(item.transactionDate)
-      ? item.transactionDate.slice(0, 10)
-      : item.emailDate && /^\d{4}-\d{2}-\d{2}/.test(item.emailDate)
-      ? item.emailDate.slice(0, 10)
-      : getTodayDateString(settings.timezone);
+    extractIsoDatePrefix(item.transactionDate) ||
+    extractIsoDatePrefix(item.emailDate) ||
+    getTodayDateString(settings.timezone);
 
   const normalizedTaxesAmount =
     isPointsBooking &&

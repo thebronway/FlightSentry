@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Download, FileJson, KeyRound, Loader2 } from 'lucide-react';
+import { parseContentDispositionFilename } from '@/utils/httpHeaders';
 import SettingsCard from '../shared/SettingsCard';
 import PlaintextSecretWarningModal from './PlaintextSecretWarningModal';
 
@@ -39,10 +40,10 @@ export default function JsonExportCard({ onNotify }: Props) {
       }
 
       const blob = await res.blob();
-      const disposition = res.headers.get('Content-Disposition') || '';
-      const nameMatch = disposition.match(/filename="([^"]+)"/i);
+      const disposition = res.headers.get('Content-Disposition');
       const fileName =
-        nameMatch?.[1] || `flightsentry-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        parseContentDispositionFilename(disposition) ||
+        `flightsentry-backup-${new Date().toISOString().slice(0, 10)}.json`;
 
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');

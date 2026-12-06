@@ -3,17 +3,11 @@ export function cleanDisplayTime(timeStr?: string): string | null {
   const str = timeStr.trim();
   if (!str || str.includes('undefined')) return null;
 
+  const formatted = formatScheduleTime(str, '12h');
+  if (formatted) return formatted;
+
   const timePart = str.includes(' ') ? str.split(' ')[1] : str.includes('T') ? str.split('T')[1] : str;
-  const match = timePart.match(/^(\d{1,2}):(\d{2})/);
-  if (!match) return timePart.length <= 8 ? timePart : null;
-
-  const hours = parseInt(match[1], 10);
-  const minutes = match[2];
-  if (isNaN(hours)) return null;
-
-  const period = hours >= 12 ? 'PM' : 'AM';
-  const displayHours = hours % 12 || 12;
-  return `${displayHours}:${minutes} ${period}`;
+  return timePart.length <= 8 ? timePart : null;
 }
 
 export function normalizeScheduleTime(raw?: string | null): string | null {
