@@ -183,7 +183,7 @@ export default function QuotaCategorySummaryPill({
         )}
 
         {summary.hasPartialPause && (
-          <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-amber-950/70 border border-amber-600/60 text-amber-300 font-sans text-[10px] font-semibold">
+          <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-600/60 text-amber-300 font-sans text-[10px] font-semibold">
             <Pause className="w-2.5 h-2.5 text-amber-400 flex-shrink-0" />
             <span>{summary.pausedSources.length} paused</span>
           </span>

@@ -200,7 +200,7 @@ export default function PriceChart({
                   fill="#9aa0a6"
                   fontSize="10"
                   textAnchor="end"
-                  fontFamily="sans-serif"
+                  fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
                 >
                   {formatCurrency(val, currency)}
                 </text>
@@ -227,7 +227,7 @@ export default function PriceChart({
                 fill="#94a3b8"
                 fontSize="10"
                 fontWeight="600"
-                fontFamily="sans-serif"
+                fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
               >
                 {benchmarkLabel}: {formatCurrency(benchmarkPrice, currency)}
               </text>
@@ -363,7 +363,7 @@ export default function PriceChart({
                   fill="#9aa0a6"
                   fontSize="9"
                   textAnchor="middle"
-                  fontFamily="sans-serif"
+                  fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
                 >
                   {currDate}
                 </text>

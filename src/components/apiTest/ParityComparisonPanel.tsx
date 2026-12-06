@@ -201,7 +201,7 @@ export default function ParityComparisonPanel({
             target="_blank"
             rel="noopener noreferrer"
             title={`Open ${query.origin} → ${query.destination} on Google Flights`}
-            className="min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded border bg-gunmetal-canvas hover:bg-[#4285F4]/15 border-gunmetal-border text-slate-200 hover:text-[#4285F4] font-sans font-semibold transition-colors"
+            className="min-h-[44px] sm:min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded border bg-gunmetal-canvas hover:bg-[#4285F4]/15 border-gunmetal-border text-slate-200 hover:text-[#4285F4] font-sans font-semibold transition-colors"
           >
             <GoogleIcon className="w-3.5 h-3.5 flex-shrink-0" />
             <span>Google Flights</span>

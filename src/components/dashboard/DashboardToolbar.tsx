@@ -51,7 +51,7 @@ export default function DashboardToolbar({
             }`}
           >
             <span>All</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded bg-gunmetal-canvas text-slate-300 font-mono">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-gunmetal-canvas text-slate-300 font-mono">
               {activeOnly.length}
             </span>
           </button>
@@ -65,7 +65,7 @@ export default function DashboardToolbar({
             }`}
           >
             <span>Watching</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded bg-sky-950/60 text-sky-300 border border-sky-800/40 font-mono">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-950/60 text-sky-300 border border-sky-800/40 font-mono">
               {watchingTotal}
             </span>
           </button>
@@ -79,7 +79,7 @@ export default function DashboardToolbar({
             }`}
           >
             <span>Booked</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/40 font-mono">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/40 font-mono">
               {bookedTotal}
             </span>
           </button>
@@ -102,7 +102,7 @@ export default function DashboardToolbar({
         </div>
 
         {/* View Mode Toggle */}
-        <div className="hidden min-[1287px]:flex items-center min-h-[44px] sm:h-[38px] border border-gunmetal-border rounded-md bg-gunmetal-card p-0.5 shadow-sm">
+        <div className="hidden xl:flex items-center min-h-[44px] sm:h-[38px] border border-gunmetal-border rounded-md bg-gunmetal-card p-0.5 shadow-sm">
           <button
             type="button"
             onClick={() => onViewModeChange('cards')}

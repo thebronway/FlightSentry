@@ -60,7 +60,7 @@ export default function PointsCurrenciesCard({ pointsList, usageCounts = {}, onA
               <span>{curr}</span>
               {inUseCount > 0 && (
                 <span
-                  className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-gunmetal-canvas border border-gunmetal-border text-gunmetal-muted"
+                  className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gunmetal-canvas border border-gunmetal-border text-gunmetal-muted"
                   title={`Used by ${inUseCount} tracked ${inUseCount === 1 ? 'flight' : 'flights'}`}
                 >
                   {inUseCount}
@@ -77,7 +77,7 @@ export default function PointsCurrenciesCard({ pointsList, usageCounts = {}, onA
                 }}
                 title={`Remove ${curr}`}
                 aria-label={`Remove ${curr}`}
-                className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas rounded transition-colors cursor-pointer"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[28px] inline-flex items-center justify-center text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas rounded transition-colors cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

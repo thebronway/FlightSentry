@@ -29,43 +29,14 @@ function ProviderRawAccordion({ item }: ProviderRawAccordionProps) {
 
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!formattedJson) return;
+    if (!formattedJson || typeof navigator === 'undefined' || !navigator.clipboard) return;
 
-    let didCopy = false;
-
-    if (typeof navigator !== 'undefined' && navigator.clipboard && window.isSecureContext) {
-      try {
-        await navigator.clipboard.writeText(formattedJson);
-        didCopy = true;
-      } catch {
-        // Fall through to legacy textarea copy
-      }
-    }
-
-    if (!didCopy && typeof document !== 'undefined') {
-      const textarea = document.createElement('textarea');
-      textarea.value = formattedJson;
-      textarea.setAttribute('readonly', '');
-      textarea.style.position = 'fixed';
-      textarea.style.top = '-9999px';
-      textarea.style.left = '-9999px';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      try {
-        textarea.focus();
-        textarea.select();
-        textarea.setSelectionRange(0, formattedJson.length);
-        didCopy = document.execCommand('copy');
-      } catch {
-        didCopy = false;
-      } finally {
-        document.body.removeChild(textarea);
-      }
-    }
-
-    if (didCopy) {
+    try {
+      await navigator.clipboard.writeText(formattedJson);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard API unavailable in non-secure context or denied by browser
     }
   };
 
@@ -110,7 +81,7 @@ function ProviderRawAccordion({ item }: ProviderRawAccordionProps) {
           <button
             type="button"
             onClick={handleCopy}
-            className="min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold bg-gunmetal-card border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border transition-colors cursor-pointer"
+            className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold bg-gunmetal-card border border-gunmetal-border text-slate-300 hover:text-white hover:bg-gunmetal-border transition-colors cursor-pointer"
           >
             {copied ? (
               <>

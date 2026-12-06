@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { BookOpen, ChevronsDownUp, ChevronsUpDown, ExternalLink, HelpCircle, Search, X } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, ExternalLink, HelpCircle, Search, X } from 'lucide-react';
 import { DOCS_LINKS } from '@/utils/docsLinks';
+import DocsSectionTabs from '@/components/common/DocsSectionTabs';
 import { FAQ_CATEGORIES, FAQ_ITEMS, FaqCategoryId } from './faqData';
 import FaqAccordionItem from './FaqAccordionItem';
 
@@ -83,14 +83,8 @@ export default function HelpCenterView() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
-          <Link
-            href="/guide"
-            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs sm:text-sm font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1.5 transition-colors"
-          >
-            <BookOpen className="w-4 h-4 text-sky-400" />
-            <span>Workflow Guide</span>
-          </Link>
+        <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
+          <DocsSectionTabs activeTab="help" />
           <a
             href={DOCS_LINKS.home}
             target="_blank"
@@ -121,7 +115,7 @@ export default function HelpCenterView() {
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md text-gunmetal-muted hover:text-slate-100 cursor-pointer"
+                className="absolute right-0 sm:right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-md text-gunmetal-muted hover:text-slate-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

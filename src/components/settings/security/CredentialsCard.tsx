@@ -151,7 +151,7 @@ export default function CredentialsCard({ status, onSaved, onError }: Props) {
                   type="button"
                   onClick={() => setShowCurrent((prev) => !prev)}
                   aria-label={showCurrent ? 'Hide current password' : 'Show current password'}
-                  className="absolute inset-y-0 right-0 px-3 flex items-center text-gunmetal-muted hover:text-slate-200 cursor-pointer"
+                  className="absolute inset-y-0 right-0 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-3 flex items-center justify-center text-gunmetal-muted hover:text-slate-200 cursor-pointer"
                 >
                   {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -183,7 +183,7 @@ export default function CredentialsCard({ status, onSaved, onError }: Props) {
                 type="button"
                 onClick={() => setShowNew((prev) => !prev)}
                 aria-label={showNew ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 px-3 flex items-center text-gunmetal-muted hover:text-slate-200 cursor-pointer"
+                className="absolute inset-y-0 right-0 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-3 flex items-center justify-center text-gunmetal-muted hover:text-slate-200 cursor-pointer"
               >
                 {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>

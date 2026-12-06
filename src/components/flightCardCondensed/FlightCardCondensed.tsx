@@ -35,8 +35,8 @@ export default function FlightCardCondensed({
 
   return (
     <>
-      {/* Responsive Card Grid Fallback (< 1287px) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 min-[1287px]:hidden">
+      {/* Responsive Card Grid Fallback (< 1280px) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 xl:hidden">
         {flights.map(flight => (
           <FlightCard
             key={flight.id}
@@ -54,8 +54,8 @@ export default function FlightCardCondensed({
         ))}
       </div>
 
-      {/* Desktop Condensed Table (>= 1287px / hidden min-[1287px]:block) */}
-      <div className="hidden min-[1287px]:block bg-gunmetal-card rounded-lg border border-gunmetal-border shadow-sm overflow-hidden">
+      {/* Desktop Condensed Table (>= 1280px / hidden xl:block) */}
+      <div className="hidden xl:block bg-gunmetal-card rounded-lg border border-gunmetal-border shadow-sm overflow-hidden">
         <table className="w-full text-left border-collapse">
           <CondensedTableHeader />
           <tbody className="divide-y divide-gunmetal-border text-sm">

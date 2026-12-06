@@ -370,7 +370,7 @@ export default function ConnectingLegsSection({
                         }}
                         title="Look up scheduled leg route"
                         aria-label={`Look up Leg ${idx + 1} route`}
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 sm:h-7 sm:w-7 flex items-center justify-center rounded bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-slate-300 hover:text-sky-300 transition-colors disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+                        className="absolute right-0 sm:right-1.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 flex items-center justify-center rounded bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-slate-300 hover:text-sky-300 transition-colors disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
                       >
                         {lookingUpIndex === idx ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400" />

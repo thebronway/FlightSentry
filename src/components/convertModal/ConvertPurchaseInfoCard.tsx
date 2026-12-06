@@ -1,6 +1,7 @@
 'use client';
 
 import { getCurrencySymbol } from '@/utils/format';
+import SettingsSelect from '../settings/shared/SettingsSelect';
 
 interface ConvertPurchaseInfoCardProps {
   isPoints: boolean;
@@ -47,11 +48,12 @@ export default function ConvertPurchaseInfoCard({
           <label htmlFor="convertCurrencySelect" className="text-[11px] font-semibold text-gunmetal-muted uppercase tracking-wider">
             Currency:
           </label>
-          <select
+          <SettingsSelect
             id="convertCurrencySelect"
+            compactDesktop
             value={currency}
             onChange={e => onCurrencyChange(e.target.value)}
-            className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border px-2.5 py-1.5 focus:border-slate-500 focus:outline-none cursor-pointer"
+            className="text-xs font-semibold"
           >
             <option value={fiatCurrency}>
               {fiatCurrency} ({getCurrencySymbol(fiatCurrency)})
@@ -61,7 +63,7 @@ export default function ConvertPurchaseInfoCard({
                 {p} (Points)
               </option>
             ))}
-          </select>
+          </SettingsSelect>
         </div>
       </div>
 

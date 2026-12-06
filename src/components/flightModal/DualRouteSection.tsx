@@ -40,7 +40,7 @@ export default function DualRouteSection({
         <div className="space-y-0.5">
           <span className="text-sm font-semibold text-slate-200 flex items-center gap-2">
             <span>Also Monitor Route Alternatives</span>
-            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-sky-950/60 text-sky-400 border border-sky-800/40 uppercase">
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-950/60 text-sky-400 border border-sky-800/40 uppercase">
               Dual Tracking
             </span>
           </span>

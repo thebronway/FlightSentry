@@ -194,7 +194,7 @@ export default function ChartScrubberTooltip({
                       </span>
                     )}
                     {s.flightCount > 1 && (
-                      <span className="text-[9px] text-sky-400 bg-sky-950/60 px-1.5 py-0.2 rounded border border-sky-800/50 font-mono font-semibold">
+                      <span className="text-[9px] text-sky-400 bg-sky-950/60 px-1.5 py-0.5 rounded border border-sky-800/50 font-mono font-semibold">
                         {s.flightCount} dep
                       </span>
                     )}
@@ -204,7 +204,7 @@ export default function ChartScrubberTooltip({
                       {formatCurrency(s.price, currency)}
                     </span>
                     {isFloor && (
-                      <span className="text-[9px] uppercase px-1 py-0.2 rounded bg-emerald-900/70 text-emerald-300 font-bold">
+                      <span className="text-[9px] uppercase px-1 py-0.5 rounded bg-emerald-900/70 text-emerald-300 font-bold">
                         Low
                       </span>
                     )}

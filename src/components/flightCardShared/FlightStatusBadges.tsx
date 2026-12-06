@@ -22,7 +22,7 @@ export default function FlightStatusBadges({
   const isManualMode = flight.isManual === 1 || isPointsCurrency(flight.currency);
 
   const badgePadding = size === 'xs' ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-xs';
-  const subBadgePadding = size === 'xs' ? 'px-1.5 py-0.2 text-[10px]' : 'px-1.5 py-0.2 text-[10px]';
+  const subBadgePadding = 'px-1.5 py-0.5 text-[10px]';
   const iconSize = size === 'xs' ? 'w-2.5 h-2.5' : 'w-3 h-3';
   const alignClass = align === 'end' ? 'items-end' : 'items-start';
   const containerClass = layout === 'row'

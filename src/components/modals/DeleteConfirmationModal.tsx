@@ -84,7 +84,7 @@ export default function DeleteConfirmationModal({
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto [overflow-anchor:none] p-5 space-y-4 min-h-0">
           {error && (
             <div className="bg-rose-950/45 border border-rose-700/70 p-3 rounded-md text-xs text-rose-200 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
@@ -115,35 +115,36 @@ export default function DeleteConfirmationModal({
           <p className="text-xs text-gunmetal-muted leading-relaxed">
             Are you sure you want to stop tracking this flight? All recorded price history, competitor checks, and market corridor benchmarks for this flight will be permanently deleted.
           </p>
+        </div>
 
-          <div className="pt-2 border-t border-gunmetal-border flex items-center justify-end gap-2.5">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={onClose}
-              className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-slate-300 hover:text-white font-semibold transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={handleDelete}
-              className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 bg-rose-950/60 hover:bg-rose-900/80 border border-rose-700/80 text-rose-200 hover:text-white font-semibold shadow-sm transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Deleting...</span>
-                </>
-              ) : (
-                <>
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete Flight</span>
-                </>
-              )}
-            </button>
-          </div>
+        {/* Sticky Footer */}
+        <div className="px-5 py-3.5 border-t border-gunmetal-border bg-gunmetal-card flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 flex-shrink-0">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={onClose}
+            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-slate-300 hover:text-white font-semibold transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={handleDelete}
+            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 bg-rose-950/60 hover:bg-rose-900/80 border border-rose-700/80 text-rose-200 hover:text-white font-semibold shadow-sm transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Deleting...</span>
+              </>
+            ) : (
+              <>
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Flight</span>
+              </>
+            )}
+          </button>
         </div>
     </ModalShell>
   );

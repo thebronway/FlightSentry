@@ -185,7 +185,7 @@ export default function RebookFlightModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-5 min-h-0">
+        <form id="rebook-flight-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-5 min-h-0">
           {error && (
             <div className="bg-rose-950/45 border border-rose-700/70 p-3.5 rounded-md text-xs text-rose-200 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
@@ -356,26 +356,28 @@ export default function RebookFlightModal({
             />
           </div>
 
-          {/* Action Buttons */}
-          <div className="pt-3 border-t border-gunmetal-border flex items-center justify-end gap-3">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={onClose}
-              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs sm:text-sm font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border rounded-lg transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] px-5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-45 disabled:pointer-events-none bg-emerald-950/60 hover:bg-emerald-900/75 text-emerald-200 hover:text-white border border-emerald-700/80 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{loading ? 'Recording...' : 'Record Rebook'}</span>
-            </button>
-          </div>
-        </form>
+          </form>
+
+        {/* Sticky Footer */}
+        <div className="px-4 sm:px-6 py-3.5 border-t border-gunmetal-border bg-gunmetal-card flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 flex-shrink-0">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={onClose}
+            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs sm:text-sm font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border rounded-lg transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            form="rebook-flight-form"
+            type="submit"
+            disabled={loading}
+            className="min-h-[44px] sm:min-h-[38px] px-5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-45 disabled:pointer-events-none bg-emerald-950/60 hover:bg-emerald-900/75 text-emerald-200 hover:text-white border border-emerald-700/80 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>{loading ? 'Recording...' : 'Record Rebook'}</span>
+          </button>
+        </div>
     </ModalShell>
   );
 }

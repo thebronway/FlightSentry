@@ -1,20 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-06*  
-*Current Version: v1.0.26*
+*Current Version: v1.0.27*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.27: Design System (`DESIGN_GUIDE.md`) Polish & Pre-Launch Field Testing
-- **Upgrade Remaining Sub-`44px` Mobile Controls & Refactor `MaskedSecretInput`**
-  - *Problem:* Twelve interactive mobile controls (`FloatingToast`, `HelpCenterView` clear button, `MaskedSecretInput` clear button, `PointsCurrenciesCard` remove pills, `SelfHostedScraperCard` refresh button, `RawPayloadViewer` copy button, `ParityComparisonPanel` Google Flights link, `EmlSourceInput` remove button, `FlightIdentitySection` & `ConnectingLegsSection` lookup buttons, `AirlineTagInput` remove buttons, and password visibility toggles in `LoginForm`, `CredentialsCard`, and `DisableAuthModal`) render below `44px` on `< sm`, and `MaskedSecretInput.tsx` uses a `setTimeout(..., 0)` read-only input swap causing focus/mask confusion.
-  - *Proposed Solution:* Standardize all 12 controls to `min-h-[44px] min-w-[44px]` below `sm` (`640px`), add `Max-Age` and HTTPS `Secure` flags to client preference cookies, and refactor `MaskedSecretInput.tsx` to manage focus cleanly without `setTimeout` DOM swapping.
-- **Fix Invalid `py-0.2` Utilities, Raw `<select>` Wrappers, Sticky Modal Footers & Stale Copy**
-  - *Problem:* Eleven components use invalid `py-0.2` Tailwind classes; several modals and API docs hand-roll `<select>` tags instead of `SettingsSelect`; `DeleteConfirmationModal`, `ManualPriceEntryModal`, `RebookFlightModal`, and `EmailQueueEditModal` keep action buttons inside the scrolling body; `PriceChart.tsx` hardcodes `fontFamily="sans-serif"`; `SettingsForm.tsx` has a stale developer error string; `RawPayloadViewer.tsx` uses `document.execCommand('copy')`; and Condensed View uses an arbitrary `min-[1287px]` breakpoint.
-  - *Proposed Solution:* Replace `py-0.2` with `py-0.5`, adopt `SettingsSelect` across modals/API docs, move modal action bars into sticky `ModalShell` footers, switch `PriceChart` SVG labels to monospace, clean up stale copy and clipboard helpers, align Condensed View to `xl:` (`1280px`), and complete live homelab field-testing ahead of `v1.1.0`.
 
 ### Release v1.0.28: Pre-Launch Field Testing & Final Remediations
 - **End-to-End Field Test Remediations**
@@ -53,7 +45,6 @@ This document tracks planned security hardening, stability fixes, component dedu
 ### Notes and Future Plans
 
 ### Notes
-- when entering an API key, I put it in, the help text reappears, but then if I click out it shows the… That's confusing.
 - when switching from guide to help page, guide stays highlighted, thats bad ui/ux. redesign flow.
 - AI acknowlegment update
 

@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-06*  
-*Current Version: v1.0.26*
+*Current Version: v1.0.27*
 
 ## Changelog
+
+### Release v1.0.27
+- Standardized remaining sub-`44px` mobile controls (`< sm`) to `44px` touch targets across `FloatingToast`, `HelpCenterView`, `MaskedSecretInput`, `PointsCurrenciesCard`, `SelfHostedScraperCard`, `RawPayloadViewer`, `ParityComparisonPanel`, `EmlSourceInput`, `FlightIdentitySection`, `ConnectingLegsSection`, `AirlineTagInput`, `LoginForm`, `CredentialsCard`, and `DisableAuthModal`, and added `Max-Age` and HTTPS `Secure` flags to client preference cookies via `src/utils/clientCookies.ts`.
+- Replaced invalid `py-0.2` Tailwind utilities with `py-0.5` across 11 components, adopted `SettingsSelect` across modals and `/api-docs`, and moved action bars into sticky `ModalShell` footers in `DeleteConfirmationModal`, `ManualPriceEntryModal`, `RebookFlightModal`, and `EmailQueueEditModal`.
+- Switched `PriceChart.tsx` SVG labels to monospace, replaced stale error copy in `SettingsForm.tsx`, removed deprecated `document.execCommand('copy')` from `RawPayloadViewer.tsx`, and aligned Condensed View to the `xl:` (`1280px`) breakpoint.
+- Redesigned Guide and Help navigation with a unified `Guide & Help` navbar item and a shared `DocsSectionTabs` switcher (`Workflow Guide` | `Help & FAQ`) on `/guide` and `/help`.
 
 ### Release v1.0.26
 - Removed the two-pass `mounted` state from `ModalShell.tsx`, added `transform-gpu` to modal backdrops and panels, added `scrollbar-gutter: stable` in `src/app/globals.css` with `padding-right` scrollbar compensation in `modalState.ts`, added `[overflow-anchor:none]` to `HistoryModal.tsx`, and removed no-op `tailwindcss-animate` classes across modal components.

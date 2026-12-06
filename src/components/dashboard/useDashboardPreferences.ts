@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { setPreferenceCookie } from '@/utils/clientCookies';
 import type { FilterOption, SortOption, ViewMode } from './DashboardToolbar';
 
 interface UseDashboardPreferencesParams {
@@ -24,7 +25,7 @@ export function useDashboardPreferences({
         const savedFilter = sessionStorage.getItem('flightsentry_dashboard_filter') as FilterOption | null;
         if (savedFilter && ['all', 'watching', 'booked'].includes(savedFilter)) {
           setFilterBy(savedFilter);
-          document.cookie = `flightsentry_dashboard_filter=${savedFilter}; Path=/; SameSite=Lax`;
+          setPreferenceCookie('flightsentry_dashboard_filter', savedFilter);
         }
       }
       if (initialSortBy === undefined) {
@@ -34,14 +35,14 @@ export function useDashboardPreferences({
           ['departure-soonest', 'departure-latest', 'price-low', 'price-high', 'route-az'].includes(savedSort)
         ) {
           setSortBy(savedSort);
-          document.cookie = `flightsentry_dashboard_sort=${savedSort}; Path=/; SameSite=Lax`;
+          setPreferenceCookie('flightsentry_dashboard_sort', savedSort);
         }
       }
       if (initialViewMode === undefined) {
         const savedView = sessionStorage.getItem('flightsentry_dashboard_view') as ViewMode | null;
         if (savedView && ['cards', 'condensed'].includes(savedView)) {
           setViewMode(savedView);
-          document.cookie = `flightsentry_dashboard_view=${savedView}; Path=/; SameSite=Lax`;
+          setPreferenceCookie('flightsentry_dashboard_view', savedView);
         }
       }
     } catch {}
@@ -51,7 +52,7 @@ export function useDashboardPreferences({
     setFilterBy(filter);
     try {
       sessionStorage.setItem('flightsentry_dashboard_filter', filter);
-      document.cookie = `flightsentry_dashboard_filter=${filter}; Path=/; SameSite=Lax`;
+      setPreferenceCookie('flightsentry_dashboard_filter', filter);
     } catch {}
   }, []);
 
@@ -59,7 +60,7 @@ export function useDashboardPreferences({
     setSortBy(sort);
     try {
       sessionStorage.setItem('flightsentry_dashboard_sort', sort);
-      document.cookie = `flightsentry_dashboard_sort=${sort}; Path=/; SameSite=Lax`;
+      setPreferenceCookie('flightsentry_dashboard_sort', sort);
     } catch {}
   }, []);
 
@@ -67,7 +68,7 @@ export function useDashboardPreferences({
     setViewMode(mode);
     try {
       sessionStorage.setItem('flightsentry_dashboard_view', mode);
-      document.cookie = `flightsentry_dashboard_view=${mode}; Path=/; SameSite=Lax`;
+      setPreferenceCookie('flightsentry_dashboard_view', mode);
     } catch {}
   }, []);
 

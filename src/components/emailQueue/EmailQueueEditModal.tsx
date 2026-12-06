@@ -104,7 +104,7 @@ export default function EmailQueueEditModal({
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-4 min-h-0">
+          <form id="email-queue-edit-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-4 min-h-0">
             {error && (
               <div className="p-3 rounded-lg bg-rose-950/45 border border-rose-700/70 flex items-start gap-2 text-xs text-rose-200">
                 <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
@@ -355,40 +355,42 @@ export default function EmailQueueEditModal({
               </div>
             )}
 
-            <div className="pt-3 border-t border-gunmetal-border flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={onClose}
-                className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className={`min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 border shadow-sm transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${
-                  eventType === 'cancellation'
-                    ? 'bg-rose-950/60 hover:bg-rose-900/80 border-rose-700/80 text-rose-200 hover:text-white'
-                    : 'bg-emerald-950/60 hover:bg-emerald-900/75 border-emerald-700/80 text-emerald-200 hover:text-white'
-                }`}
-              >
-                {eventType === 'cancellation' ? (
-                  <Trash2 className="w-4 h-4" />
-                ) : (
-                  <Check className="w-4 h-4" />
-                )}
-                <span>
-                  {submitting
-                    ? eventType === 'cancellation'
-                      ? 'Deleting...'
-                      : 'Applying...'
-                    : eventType === 'cancellation'
-                    ? 'Delete Flight'
-                    : 'Save & Apply'}
-                </span>
-              </button>
-            </div>
-          </form>
+            </form>
+
+          <div className="px-4 sm:px-6 py-3.5 border-t border-gunmetal-border bg-gunmetal-card flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 flex-shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              form="email-queue-edit-form"
+              type="submit"
+              disabled={submitting}
+              className={`min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 border shadow-sm transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${
+                eventType === 'cancellation'
+                  ? 'bg-rose-950/60 hover:bg-rose-900/80 border-rose-700/80 text-rose-200 hover:text-white'
+                  : 'bg-emerald-950/60 hover:bg-emerald-900/75 border-emerald-700/80 text-emerald-200 hover:text-white'
+              }`}
+            >
+              {eventType === 'cancellation' ? (
+                <Trash2 className="w-4 h-4" />
+              ) : (
+                <Check className="w-4 h-4" />
+              )}
+              <span>
+                {submitting
+                  ? eventType === 'cancellation'
+                    ? 'Deleting...'
+                    : 'Applying...'
+                  : eventType === 'cancellation'
+                  ? 'Delete Flight'
+                  : 'Save & Apply'}
+              </span>
+            </button>
+          </div>
         </ModalShell>
   );
 }

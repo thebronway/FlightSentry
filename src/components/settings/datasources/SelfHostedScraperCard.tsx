@@ -398,7 +398,7 @@ export default function SelfHostedScraperCard({
                   onClick={() => void fetchHealthStatus(scraperUrl, scraperApiKey, 'refresh')}
                   disabled={refreshingTelemetry}
                   title="Refresh live scraper telemetry"
-                  className="min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-300 hover:text-white transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                  className="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-300 hover:text-white transition-colors disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                 >
                   <RefreshCw className={`w-3 h-3 text-sky-400 ${refreshingTelemetry ? 'animate-spin' : ''}`} />
                   <span>Refresh</span>

@@ -210,7 +210,7 @@ export default function QuotaSourceCard({
                 )}
               </span>
               <span
-                className={`px-1.5 py-0.2 rounded border text-[10px] font-mono font-semibold ${getRemainingBadgeClass(
+                className={`px-1.5 py-0.5 rounded border text-[10px] font-mono font-semibold ${getRemainingBadgeClass(
                   hourlyExhausted,
                   hourlyThreshold
                 )}`}
@@ -242,8 +242,8 @@ export default function QuotaSourceCard({
                   <span>— / —</span>
                 )}
               </span>
-              <span
-                className={`px-1.5 py-0.2 rounded border text-[10px] font-mono font-semibold ${getRemainingBadgeClass(
+             <span
+                className={`px-1.5 py-0.5 rounded border text-[10px] font-mono font-semibold ${getRemainingBadgeClass(
                   dailyExhausted,
                   dailyThreshold
                 )}`}

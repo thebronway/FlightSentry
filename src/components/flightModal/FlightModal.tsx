@@ -13,8 +13,9 @@ import CadenceOverridesSection from './CadenceOverridesSection';
 import UnsavedChangesPrompt from './UnsavedChangesPrompt';
 import { Flight, Settings, FareTier, CabinClass } from '@/types';
 import { getTodayDateString } from '@/utils/date';
-import { AlertTriangle, ChevronDown } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import ModalShell from '../common/ModalShell';
+import SettingsSelect from '../settings/shared/SettingsSelect';
 
 interface Props {
   isOpen: boolean;
@@ -278,35 +279,29 @@ export default function FlightModal({
                 <label className="block text-xs font-medium text-slate-300 mb-1.5">
                   Fare Restrictions
                 </label>
-                <div className="relative">
-                  <select
-                    value={formData.fareTier}
-                    onChange={e => handleFieldChange({ fareTier: e.target.value as FareTier })}
-                    className="w-full min-h-[44px] sm:min-h-[38px] appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
-                  >
-                    <option value="Standard">Standard (No Basic)</option>
-                    <option value="Basic Economy">Basic / Unbundled</option>
-                  </select>
-                  <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gunmetal-muted pointer-events-none" />
-                </div>
+                <SettingsSelect
+                  compactDesktop
+                  value={formData.fareTier}
+                  onChange={e => handleFieldChange({ fareTier: e.target.value as FareTier })}
+                >
+                  <option value="Standard">Standard (No Basic)</option>
+                  <option value="Basic Economy">Basic / Unbundled</option>
+                </SettingsSelect>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1.5">
                   Cabin Class
                 </label>
-                <div className="relative">
-                  <select
-                    value={formData.cabinClass}
-                    onChange={e => handleFieldChange({ cabinClass: e.target.value as CabinClass })}
-                    className="w-full min-h-[44px] sm:min-h-[38px] appearance-none border border-gunmetal-border px-3 py-2 pr-10 rounded-md bg-gunmetal-canvas text-slate-200 focus:outline-none focus:border-slate-500 text-sm cursor-pointer"
-                  >
-                    <option value="economy">Economy</option>
-                    <option value="premium_economy">Premium Economy</option>
-                    <option value="business">Business</option>
-                    <option value="first">First Class</option>
-                  </select>
-                  <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gunmetal-muted pointer-events-none" />
-                </div>
+                <SettingsSelect
+                  compactDesktop
+                  value={formData.cabinClass}
+                  onChange={e => handleFieldChange({ cabinClass: e.target.value as CabinClass })}
+                >
+                  <option value="economy">Economy</option>
+                  <option value="premium_economy">Premium Economy</option>
+                  <option value="business">Business</option>
+                  <option value="first">First Class</option>
+                </SettingsSelect>
               </div>
             </div>
           </div>

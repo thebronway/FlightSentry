@@ -188,7 +188,7 @@ export default function SettingsForm({
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
         showToast(
-          `Error updating usage: API endpoint returned HTTP ${res.status} (ensure src/app/api/settings/datasource-usage/route.ts exists and rebuild container)`,
+          `Error updating usage: unexpected server response (HTTP ${res.status})`,
           'error'
         );
         return;

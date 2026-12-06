@@ -248,7 +248,7 @@ export default function ManualPriceEntryModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-5 min-h-0">
+        <form id="manual-price-entry-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-5 min-h-0">
           {error && (
             <div className="bg-rose-950/45 border border-rose-700/70 p-3.5 rounded-md text-xs text-rose-200 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
@@ -437,26 +437,28 @@ export default function ManualPriceEntryModal({
             />
           </div>
 
-          {/* Action Buttons */}
-          <div className="pt-3 border-t border-gunmetal-border flex items-center justify-end gap-3">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={onClose}
-              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs sm:text-sm font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border rounded-lg transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] px-5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-45 disabled:pointer-events-none bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-slate-100 hover:text-white cursor-pointer"
-            >
-              <DollarSign className="w-3.5 h-3.5" />
-              <span>{loading ? 'Saving...' : 'Log Price Point'}</span>
-            </button>
-          </div>
-        </form>
+          </form>
+
+        {/* Sticky Footer */}
+        <div className="px-4 sm:px-6 py-3.5 border-t border-gunmetal-border bg-gunmetal-card flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 flex-shrink-0">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={onClose}
+            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs sm:text-sm font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border rounded-lg transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            form="manual-price-entry-form"
+            type="submit"
+            disabled={loading}
+            className="min-h-[44px] sm:min-h-[38px] px-5 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-45 disabled:pointer-events-none bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-slate-100 hover:text-white cursor-pointer"
+          >
+            <DollarSign className="w-3.5 h-3.5" />
+            <span>{loading ? 'Saving...' : 'Log Price Point'}</span>
+          </button>
+        </div>
     </ModalShell>
   );
 }

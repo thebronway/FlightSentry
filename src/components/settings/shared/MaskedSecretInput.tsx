@@ -103,7 +103,7 @@ export default function MaskedSecretInput({
           onClick={handleClear}
           title={clearLabel}
           aria-label={clearLabel}
-          className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] sm:min-h-[30px] sm:min-w-[30px] inline-flex items-center justify-center rounded-md text-gunmetal-muted hover:text-rose-300 hover:bg-rose-950/40 transition-colors cursor-pointer"
+          className="absolute right-0 sm:right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:min-w-[30px] inline-flex items-center justify-center rounded-md text-gunmetal-muted hover:text-rose-300 hover:bg-rose-950/40 transition-colors cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>

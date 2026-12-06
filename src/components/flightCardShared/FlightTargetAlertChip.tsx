@@ -59,7 +59,7 @@ export default function FlightTargetAlertChip({
   );
 
   const dir = isPurchased ? 'drop' : (flight.priceTrackingDirection || 'drop');
-  const chipPadding = size === 'xs' ? 'px-1.5 py-0.2 text-[10px]' : 'px-2 py-0.5 text-[10px]';
+  const chipPadding = size === 'xs' ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[10px]';
 
   if (flight.disableNotifications === 1) {
     return (

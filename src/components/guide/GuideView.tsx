@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { BookOpen, Compass, ExternalLink, HelpCircle, Terminal } from 'lucide-react';
 import { DOCS_LINKS } from '@/utils/docsLinks';
+import DocsSectionTabs from '@/components/common/DocsSectionTabs';
 import { WORKFLOW_SECTIONS } from './guideData';
 import WorkflowStepCard from './WorkflowStepCard';
 
@@ -21,14 +22,8 @@ export default function GuideView() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
-          <Link
-            href="/help"
-            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs sm:text-sm font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1.5 transition-colors"
-          >
-            <HelpCircle className="w-4 h-4 text-sky-400" />
-            <span>Help &amp; FAQ</span>
-          </Link>
+        <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
+          <DocsSectionTabs activeTab="guide" />
           <a
             href={DOCS_LINKS.home}
             target="_blank"

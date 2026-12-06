@@ -262,7 +262,7 @@ export default function ScheduledTasksModal({
                                 : formatCustomCadenceLabel(task.cadenceHours)}
                             </span>
                             {task.hasOverride && (
-                              <span className="px-1.5 py-0.2 rounded bg-gunmetal-card border border-gunmetal-border text-[10px] text-slate-300 font-semibold">
+                              <span className="px-1.5 py-0.5 rounded bg-gunmetal-card border border-gunmetal-border text-[10px] text-slate-300 font-semibold">
                                 Custom Cadence
                               </span>
                             )}

@@ -5,6 +5,7 @@ import { Settings as SettingsType } from '@/types';
 import { QuotaPauseKey, QuotaSourceItem } from './types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import { isAnyModalOpen } from '@/components/common/modalState';
+import { setPreferenceCookie } from '@/utils/clientCookies';
 import QuotaRibbonHeader from './QuotaRibbonHeader';
 import QuotaSourceCard from './QuotaSourceCard';
 
@@ -50,7 +51,7 @@ export default function QuotaRibbon({
         if (stored !== null) {
           const next = stored === 'true';
           setIsCollapsed(next);
-          document.cookie = `flightsentry_quota_collapsed=${String(next)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+          setPreferenceCookie('flightsentry_quota_collapsed', String(next));
         }
       } catch {}
     }
@@ -74,7 +75,7 @@ export default function QuotaRibbon({
       const next = !prev;
       try {
         localStorage.setItem(STORAGE_KEY, String(next));
-        document.cookie = `flightsentry_quota_collapsed=${String(next)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+        setPreferenceCookie('flightsentry_quota_collapsed', String(next));
       } catch {}
       return next;
     });

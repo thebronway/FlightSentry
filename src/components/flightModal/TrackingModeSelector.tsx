@@ -3,6 +3,7 @@
 import { PlaneTakeoff, Compass, ShoppingBag, Coins, DollarSign, Wrench, Lock } from 'lucide-react';
 import { TrackingOption, PaymentType } from './useFlightModalState';
 import { getCurrencySymbol, isPointsCurrency } from '@/utils/format';
+import SettingsSelect from '../settings/shared/SettingsSelect';
 
 interface Props {
   trackingType: TrackingOption;
@@ -161,11 +162,12 @@ export default function TrackingModeSelector({
 
           {/* Currency dropdown */}
           <div className="flex items-center gap-1.5">
-            <select
+            <SettingsSelect
+              compactDesktop
               value={currency}
               onChange={e => onCurrencyChange(e.target.value)}
               aria-label="Currency"
-              className="min-h-[44px] sm:min-h-[36px] text-xs font-semibold rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border px-2.5 py-1.5 focus:border-slate-500 focus:outline-none cursor-pointer"
+              className="text-xs font-semibold"
             >
               <option value={fiatCurrency}>
                 {fiatCurrency} ({getCurrencySymbol(fiatCurrency)})
@@ -184,7 +186,7 @@ export default function TrackingModeSelector({
                   {p} (Points)
                 </option>
               ))}
-            </select>
+            </SettingsSelect>
           </div>
         </div>
 

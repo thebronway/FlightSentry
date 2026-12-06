@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Play, Copy, Check, Loader2, Terminal } from 'lucide-react';
+import SettingsSelect from '@/components/settings/shared/SettingsSelect';
 import { ApiEndpointDoc } from './types';
 
 interface Props {
@@ -182,7 +183,8 @@ export default function EndpointTryConsole({
                 {param.required && <span className="text-rose-400 ml-0.5">*</span>}
               </label>
               {param.enumValues ? (
-                <select
+                <SettingsSelect
+                  compactDesktop
                   value={paramValues[param.name] ?? ''}
                   onChange={(e) =>
                     setParamValues((prev) => ({
@@ -190,7 +192,7 @@ export default function EndpointTryConsole({
                       [param.name]: e.target.value,
                     }))
                   }
-                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-md bg-gunmetal-canvas border border-gunmetal-border text-sm sm:text-xs text-slate-100 focus:outline-none focus:border-slate-500"
+                  className="sm:text-xs text-slate-100"
                 >
                   <option value="">(any)</option>
                   {param.enumValues.map((val) => (
@@ -198,7 +200,7 @@ export default function EndpointTryConsole({
                       {val}
                     </option>
                   ))}
-                </select>
+                </SettingsSelect>
               ) : (
                 <input
                   type="text"
