@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-06*  
-*Current Version: v1.0.27*
+*Last updated: 2026-12-08*  
+*Current Version: v1.0.28*
 
 ## Changelog
+
+### Release v1.0.28
+- Added an optional **Step 2 (`Restore from Backup`)** to the Onboarding Wizard (`RestoreStep.tsx`, 10-step `OnboardingStepperHeader`) reusing `JsonImportCard` with live state sync and a **Jump to Summary** shortcut.
+- Added impact-based overwrite detection (`GET /api/settings/backup/impact`, `inspectInstanceCustomization()`, and `evaluateBackupOverwriteImpact()`) and a Tier 1 `RestoreOverwriteWarningModal` (`z-[60]`) to `JsonImportCard` that only prompts when non-default settings, credentials, IMAP accounts, or tracked flights will be overwritten.
+- Detached the `ModalShell.tsx` `backdrop-blur-sm` scrim into a non-interactive sibling element and replaced `transform-gpu` with `isolate` on modal panels to prevent Chromium background flash while scrolling tall modals.
+- Fixed false cancellation classification on airline booking confirmation emails containing change/cancel fee policies by extracting `eventClassifier.ts` with policy/footer boilerplate stripping, explicit cancellation phrase matching, and subject-line intent precedence, and added a dev-only `EmailDiagnosticTracePanel` on `/email-test`.
 
 ### Release v1.0.27
 - Standardized remaining sub-`44px` mobile controls (`< sm`) to `44px` touch targets across `FloatingToast`, `HelpCenterView`, `MaskedSecretInput`, `PointsCurrenciesCard`, `SelfHostedScraperCard`, `RawPayloadViewer`, `ParityComparisonPanel`, `EmlSourceInput`, `FlightIdentitySection`, `ConnectingLegsSection`, `AirlineTagInput`, `LoginForm`, `CredentialsCard`, and `DisableAuthModal`, and added `Max-Age` and HTTPS `Secure` flags to client preference cookies via `src/utils/clientCookies.ts`.

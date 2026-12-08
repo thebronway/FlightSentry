@@ -3,8 +3,10 @@
 import { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { AuthStatusResponse, ImapAccountPublic, Settings } from '@/types';
+import type { BackupImportSummary } from '@/services/backup/types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
+import { normalizeStrategyOrder } from '@/utils/settingsHelpers';
 import { SettingsTabId } from '@/components/settings/settingsTabs';
 import { useToast } from '@/hooks/useToast';
 import FloatingToast from '@/components/common/FloatingToast';
@@ -13,6 +15,7 @@ import { ONBOARDING_STEPS, OnboardingStepId } from './types';
 import OnboardingStepperHeader from './OnboardingStepperHeader';
 import { useOnboardingAutoSave } from './useOnboardingAutoSave';
 import WelcomeStep from './steps/WelcomeStep';
+import RestoreStep from './steps/RestoreStep';
 import GeneralStep from './steps/GeneralStep';
 import DataSourcesStep from './steps/DataSourcesStep';
 import SchedulingStep from './steps/SchedulingStep';
@@ -32,6 +35,7 @@ interface Props {
   initialAuthStatus?: AuthStatusResponse | null;
   initialPastSummary?: PastFlightsSummarySnapshot;
   onSettingsUpdated: (updated: Settings) => void;
+  onBackupRestored?: () => void;
   onStepChange?: (stepId: OnboardingStepId) => void;
   onDismiss?: (updatedSettings?: Settings) => Promise<void> | void;
   onNavigateToSettingsTab?: (tab: SettingsTabId) => void;
@@ -48,6 +52,7 @@ export default function OnboardingModal({
   initialAuthStatus = null,
   initialPastSummary,
   onSettingsUpdated,
+  onBackupRestored,
   onStepChange,
   onDismiss,
   onNavigateToSettingsTab,
@@ -208,6 +213,29 @@ export default function OnboardingModal({
     }
   };
 
+  const handleBackupImported = (updatedSettings: Settings, summary: BackupImportSummary) => {
+    const normalized: Settings = {
+      ...updatedSettings,
+      dataSourceStrategy: normalizeStrategyOrder(updatedSettings.dataSourceStrategy),
+    };
+    syncFromSettings(normalized);
+    onSettingsUpdated(normalized);
+    setCachedScraperHealth(null);
+
+    if (summary.imapAccountsImported > 0) {
+      fetch('/api/email-scanner/accounts', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && Array.isArray(data.accounts)) {
+            setCachedImapAccounts(data.accounts);
+          }
+        })
+        .catch(() => {});
+    }
+
+    onBackupRestored?.();
+  };
+
   const renderStepContent = (stepId: OnboardingStepId) => {
     const sharedProps = {
       settings: draftSettings,
@@ -217,6 +245,14 @@ export default function OnboardingModal({
     switch (stepId) {
       case 'welcome':
         return <WelcomeStep />;
+      case 'restore':
+        return (
+          <RestoreStep
+            onImported={handleBackupImported}
+            onJumpToSummary={() => void handleSelectStep(ONBOARDING_STEPS.length - 1)}
+            onNotify={showFeedback}
+          />
+        );
       case 'general':
         return <GeneralStep {...sharedProps} />;
       case 'data-sources':

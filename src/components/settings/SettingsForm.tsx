@@ -368,6 +368,9 @@ export default function SettingsForm({
           setSettings(updated);
           lastSavedRef.current = updated;
         }}
+        onBackupRestored={() => {
+          setCachedScraperHealth(null);
+        }}
         onDismiss={(updated) => {
           if (updated) {
             setSettings(updated);

@@ -99,6 +99,63 @@ export interface EmailScanLog {
   scannedAt: string;
 }
 
+export type EmailClassificationRule =
+  | 'subject_cancellation'
+  | 'subject_schedule_change'
+  | 'subject_booking_confirmation'
+  | 'body_cancellation'
+  | 'body_schedule_change'
+  | 'body_booking_confirmation'
+  | 'schema_org_status_cancelled'
+  | 'schema_org_status_rescheduled'
+  | 'ics_method_or_status_cancel'
+  | 'excluded_non_actionable'
+  | 'no_event_signal';
+
+export interface EmailClassificationTrace {
+  eventType: EmailQueueEventType | null;
+  decidingRule: EmailClassificationRule;
+  explanation: string;
+  subjectSignals: string[];
+  bodySignals: string[];
+  suppressedBoilerplateSignals: string[];
+  boilerplateCutHeading: string | null;
+}
+
+export interface EmailCandidateLegDiagnostic {
+  legIndex: number;
+  parserSource: EmailParserSource;
+  rawEventType: EmailQueueEventType;
+  finalEventType: EmailQueueEventType | 'dropped_non_material_schedule_change';
+  origin: string | null;
+  destination: string | null;
+  departureDate: string | null;
+  airline: string | null;
+  flightNumber: string | null;
+  pnr: string | null;
+  price: number | null;
+  currency: string | null;
+  passedCompletenessGate: boolean;
+  missingRequiredFields: string[];
+  matchedFlightId: number | null;
+  correlationNote: string;
+}
+
+export interface EmailDevDiagnosticTrace {
+  knownTravelSender: boolean;
+  selfEmailBlocked: boolean;
+  tiersEvaluated: {
+    schemaOrgCount: number;
+    icsAttachmentCount: number;
+    icsEventsCount: number;
+    heuristicEventsCount: number;
+  };
+  classification: EmailClassificationTrace;
+  candidateLegs: EmailCandidateLegDiagnostic[];
+  itineraryWindowPreview: string | null;
+  paymentWindowPreview: string | null;
+}
+
 export interface EmailParseDiagnosticResult {
   messageId: string | null;
   subject: string | null;
@@ -119,4 +176,5 @@ export interface EmailParseDiagnosticResult {
     }
   >;
   skipReason: string | null;
+  devTrace?: EmailDevDiagnosticTrace;
 }

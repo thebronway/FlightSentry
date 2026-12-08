@@ -3,7 +3,8 @@ import { EmailQueueEventType, ParsedFlightEmailEvent } from '../../types';
 import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from '../../utils/airline';
 import { extractIsoDatePrefix } from '../../utils/date';
 import { isValidIataAirport } from './parser/aviationValidator';
-import { detectCarrierFromText, extractPnr, hasCancellationSignal } from './parser/identityExtractor';
+import { classifyStructuredTierWithTrace } from './parser/eventClassifier';
+import { detectCarrierFromText, extractPnr } from './parser/identityExtractor';
 
 function formatDateUtcOrIso(dateVal: unknown): { date: string | null; time: string | null } {
   if (!dateVal) return { date: null, time: null };
@@ -126,12 +127,14 @@ export function extractIcsFlightEvents(
         .filter(Boolean)
         .join('\n');
 
-      const isCancelled =
-        methodCancel ||
-        statusStr === 'CANCELLED' ||
-        hasCancellationSignal(combinedEventText);
-
-      const eventType: EmailQueueEventType = isCancelled ? 'cancellation' : 'new_booking';
+      const structuredCancel = methodCancel || statusStr === 'CANCELLED';
+      const eventType: EmailQueueEventType = classifyStructuredTierWithTrace({
+        tier: 'ics',
+        structuredStatusSignal: methodCancel ? 'METHOD:CANCEL' : statusStr || null,
+        isStructuredCancel: structuredCancel,
+        subject: subject || summary,
+        bodyText: [summary, location, description, bodyText].filter(Boolean).join('\n'),
+      }).eventType;
 
       const { origin, destination } = extractIataPair(
         [summary, location, description].filter(Boolean).join(' ')

@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { EmailParseDiagnosticResult, EmailParserSource, EmailQueueItem, ImapAccount, ParsedFlightEmailEvent } from '../../types';
+import { EmailCandidateLegDiagnostic, EmailClassificationTrace, EmailParseDiagnosticResult, EmailParserSource, EmailQueueItem, ImapAccount, ParsedFlightEmailEvent } from '../../types';
 import { imapAccountsDb } from '../../db/imapAccounts';
 import { emailQueueDb } from '../../db/emailQueue';
 import { emailScanLogsDb } from '../../db/emailScanLogs';
@@ -15,9 +15,10 @@ import { extractHeuristicFlightEvents } from './heuristicParser';
 import { parseConfiguredPointsCurrencies } from './pointsMatcher';
 import { buildEventDedupeKey, isDuplicateEmailEvent } from './deduplicator';
 import { extractIsoDatePrefix } from '../../utils/date';
-import { detectCarrierFromDomain, detectCarrierFromText, isKnownTravelSender, resolveSenderDomain } from './parser/identityExtractor';
+import { classifyEmailEventWithTrace, detectCarrierFromDomain, detectCarrierFromText, isKnownTravelSender, resolveSenderDomain } from './parser/identityExtractor';
+import { classifyStructuredTierWithTrace } from './parser/eventClassifier';
 import { validateRequiredFlightFields } from './parser/aviationValidator';
-import { preprocessEmailContent } from './parser/textPreprocessor';
+import { extractItineraryWindow, extractPaymentWindow, preprocessEmailContent } from './parser/textPreprocessor';
 import { isFlightSentrySelfEmail, unwrapEmailEnvelope } from './envelopeUnwrapper';
 import { correlateEventWithTrackedFlights, findMatchingFlightId, reconcilePendingQueueForEvent } from './eventCorrelator';
 
@@ -173,68 +174,263 @@ export async function inspectEmailBuffer(rawSource: Buffer): Promise<EmailParseD
   const preprocessed = preprocessEmailContent({
     fromAddress: envelope.fromAddress,
     subject: envelope.subject,
+    emailDate: envelope.emailDate,
     textBody: envelope.textBody,
     htmlBody: envelope.htmlBody,
   });
 
+  const settings = settingsDb.get();
+  const configuredPointsCurrencies = parseConfiguredPointsCurrencies(settings?.pointsCurrencies);
+  const selfEmailBlocked = isFlightSentrySelfEmail(
+    envelope.fromAddress,
+    envelope.subject,
+    settings?.smtpFrom
+  );
+
   const senderDomain = resolveSenderDomain(preprocessed.effectiveFromAddress);
+  const knownTravelSender = isKnownTravelSender(senderDomain);
   const resolvedCarrier =
     detectCarrierFromDomain(senderDomain) ||
     detectCarrierFromText(preprocessed.combinedText);
 
-  const parsed = await parseEmailBuffer(rawSource, { recordRouteLookupLogs: false });
-  const existingFlights = flightDb.getAll();
-  const fallbackId = parsed.messageId || `preview:${Date.now()}`;
+  const schemaEvents = selfEmailBlocked
+    ? []
+    : extractSchemaOrgFlightEvents(
+        envelope.htmlBody,
+        envelope.subject || '',
+        envelope.textBody,
+        configuredPointsCurrencies,
+        envelope.emailDate
+      );
 
-  const parserTierHit: EmailParserSource | 'none' =
-    parsed.events.length > 0 ? parsed.events[0].parserSource : 'none';
+  const icsEvents =
+    selfEmailBlocked || envelope.icsPayloads.length === 0
+      ? []
+      : extractIcsFlightEvents(
+          envelope.icsPayloads,
+          envelope.subject || '',
+          envelope.textBody,
+          envelope.emailDate
+        );
 
-  const enrichedEvents = parsed.events
-    .map((rawEv) => {
-      const correlated = correlateEventWithTrackedFlights(rawEv, existingFlights);
-      if (!correlated) return null;
-      const { event: ev, matchedFlightId } = correlated;
-      const dedupeKey = buildEventDedupeKey(ev, fallbackId);
-      const alreadyInQueue = isDuplicateEmailEvent(parsed.messageId, dedupeKey);
-      return {
-        ...ev,
-        matchedFlightId,
-        dedupeKey,
-        alreadyInQueue,
-      };
-    })
-    .filter((item): item is NonNullable<typeof item> => item !== null);
+  const heuristicEvents = selfEmailBlocked
+    ? []
+    : extractHeuristicFlightEvents({
+        fromAddress: envelope.fromAddress,
+        subject: envelope.subject,
+        emailDate: envelope.emailDate,
+        textBody: envelope.textBody,
+        htmlBody: envelope.htmlBody,
+        configuredPointsCurrencies,
+      });
 
-  let skipReason: string | null = null;
-  if (enrichedEvents.length === 0) {
-    const settings = settingsDb.get();
-    if (isFlightSentrySelfEmail(envelope.fromAddress, envelope.subject, settings?.smtpFrom)) {
-      skipReason = 'Ignored: FlightSentry outbound notification email (self-loop protection).';
-    } else if (!isKnownTravelSender(senderDomain) && envelope.icsPayloads.length === 0) {
-      skipReason = `Rejected: Sender domain "${senderDomain || 'unknown'}" is not a recognized airline or OTA, and no Schema.org FlightReservation or .ics calendar was found.`;
-    } else {
-      skipReason =
-        'Dropped: Email did not contain all 6 required flight fields (Origin, Destination, Departure Date, Airline, Flight #, and PNR).';
+  const rawTierEvents: ParsedFlightEmailEvent[] =
+    schemaEvents.length > 0
+      ? schemaEvents.map((e) => ({ ...e }))
+      : icsEvents.length > 0
+      ? icsEvents.map((e) => ({ ...e }))
+      : heuristicEvents.map((e) => ({ ...e }));
+
+  const fallbackTxDate = extractIsoDatePrefix(envelope.emailDate);
+  for (const ev of rawTierEvents) {
+    if (!ev.transactionDate && fallbackTxDate) {
+      ev.transactionDate = fallbackTxDate;
+    }
+    if ((!ev.origin || !ev.destination) && ev.airline && ev.flightNumber) {
+      try {
+        const lookup = await lookupFlightRoute(ev.airline, ev.flightNumber, ev.departureDate);
+        const candidates = lookup.routes || [];
+        if (lookup.success && candidates.length === 1) {
+          ev.origin = candidates[0].origin;
+          ev.destination = candidates[0].destination;
+        }
+      } catch {
+        // Ignore transient lookup errors during diagnostic preview
+      }
     }
   }
 
+  let classification: EmailClassificationTrace = classifyEmailEventWithTrace(
+    preprocessed.cleanSubject,
+    preprocessed.htmlText || preprocessed.plainText
+  );
+
+  if (schemaEvents.length > 0) {
+    const firstType = schemaEvents[0].eventType;
+    classification = classifyStructuredTierWithTrace({
+      tier: schemaEvents[0].parserSource === 'schema_org_microdata' ? 'schema_org_microdata' : 'schema_org',
+      isStructuredCancel: firstType === 'cancellation' && classification.eventType !== 'cancellation',
+      isStructuredReschedule:
+        firstType === 'schedule_change' && classification.eventType !== 'schedule_change',
+      subject: preprocessed.cleanSubject,
+      bodyText: preprocessed.htmlText || preprocessed.plainText,
+    }).trace;
+  } else if (icsEvents.length > 0) {
+    const firstType = icsEvents[0].eventType;
+    classification = classifyStructuredTierWithTrace({
+      tier: 'ics',
+      isStructuredCancel: firstType === 'cancellation' && classification.eventType !== 'cancellation',
+      subject: preprocessed.cleanSubject,
+      bodyText: preprocessed.htmlText || preprocessed.plainText,
+    }).trace;
+  }
+
+  const existingFlights = flightDb.getAll();
+  const fallbackId = envelope.messageId || `preview:${Date.now()}`;
+  const candidateLegs: EmailCandidateLegDiagnostic[] = [];
+  const enrichedEvents: EmailParseDiagnosticResult['events'] = [];
+
+  rawTierEvents.forEach((rawEv, idx) => {
+    const completeness = validateRequiredFlightFields(rawEv);
+    if (!completeness.valid) {
+      candidateLegs.push({
+        legIndex: idx + 1,
+        parserSource: rawEv.parserSource,
+        rawEventType: rawEv.eventType,
+        finalEventType: rawEv.eventType,
+        origin: rawEv.origin ?? null,
+        destination: rawEv.destination ?? null,
+        departureDate: rawEv.departureDate ?? null,
+        airline: rawEv.airline ?? null,
+        flightNumber: rawEv.flightNumber ?? null,
+        pnr: rawEv.pnr ?? null,
+        price: rawEv.price ?? null,
+        currency: rawEv.currency ?? null,
+        passedCompletenessGate: false,
+        missingRequiredFields: completeness.missingFields,
+        matchedFlightId: null,
+        correlationNote: `Dropped by 6-field completeness gate (missing: ${completeness.missingFields.join(', ')}).`,
+      });
+      return;
+    }
+
+    const correlated = correlateEventWithTrackedFlights(rawEv, existingFlights);
+    if (!correlated) {
+      candidateLegs.push({
+        legIndex: idx + 1,
+        parserSource: rawEv.parserSource,
+        rawEventType: rawEv.eventType,
+        finalEventType: 'dropped_non_material_schedule_change',
+        origin: rawEv.origin ?? null,
+        destination: rawEv.destination ?? null,
+        departureDate: rawEv.departureDate ?? null,
+        airline: rawEv.airline ?? null,
+        flightNumber: rawEv.flightNumber ?? null,
+        pnr: rawEv.pnr ?? null,
+        price: rawEv.price ?? null,
+        currency: rawEv.currency ?? null,
+        passedCompletenessGate: true,
+        missingRequiredFields: [],
+        matchedFlightId: null,
+        correlationNote:
+          'Dropped by eventCorrelator: schedule_change did not match an active tracked flight or contained no material route/flight/date/time change.',
+      });
+      return;
+    }
+
+    const { event: ev, matchedFlightId } = correlated;
+    const dedupeKey = buildEventDedupeKey(ev, fallbackId);
+    const alreadyInQueue = isDuplicateEmailEvent(envelope.messageId, dedupeKey);
+
+    let correlationNote = 'No existing tracked flight matched; will stage as a standalone event.';
+    if (rawEv.eventType === 'new_booking' && ev.eventType === 'rebook' && matchedFlightId) {
+      correlationNote = `Upgraded new_booking → rebook (matched existing Booked Flight #${matchedFlightId} on same carrier, flight #, route, and date).`;
+    } else if (ev.eventType === 'new_booking' && matchedFlightId) {
+      correlationNote = `Matched existing Watching Flight #${matchedFlightId}; applying will convert it to Booked in place.`;
+    } else if (matchedFlightId) {
+      correlationNote = `Matched existing Tracked Flight #${matchedFlightId}.`;
+    }
+
+    candidateLegs.push({
+      legIndex: idx + 1,
+      parserSource: ev.parserSource,
+      rawEventType: rawEv.eventType,
+      finalEventType: ev.eventType,
+      origin: ev.origin ?? null,
+      destination: ev.destination ?? null,
+      departureDate: ev.departureDate ?? null,
+      airline: ev.airline ?? null,
+      flightNumber: ev.flightNumber ?? null,
+      pnr: ev.pnr ?? null,
+      price: ev.price ?? null,
+      currency: ev.currency ?? null,
+      passedCompletenessGate: true,
+      missingRequiredFields: [],
+      matchedFlightId,
+      correlationNote,
+    });
+
+    enrichedEvents.push({
+      ...ev,
+      matchedFlightId,
+      dedupeKey,
+      alreadyInQueue,
+    });
+  });
+
+  const completeEvents = rawTierEvents.filter((ev) => validateRequiredFlightFields(ev).valid);
+  const parserTierHit: EmailParserSource | 'none' =
+    completeEvents.length > 0 ? completeEvents[0].parserSource : 'none';
+
+  let skipReason: string | null = null;
+  if (enrichedEvents.length === 0) {
+    if (selfEmailBlocked) {
+      skipReason = 'Ignored: FlightSentry outbound notification email (self-loop protection).';
+    } else if (!knownTravelSender && schemaEvents.length === 0 && envelope.icsPayloads.length === 0) {
+      skipReason = `Rejected: Sender domain "${senderDomain || 'unknown'}" is not a recognized airline or OTA, and no Schema.org FlightReservation or .ics calendar was found.`;
+    } else if (classification.eventType === null && rawTierEvents.length === 0) {
+      skipReason = `Skipped: ${classification.explanation}`;
+    } else if (completeEvents.length > 0 && enrichedEvents.length === 0) {
+      skipReason =
+        'Dropped: Schedule change event did not match any active tracked flight or introduced no material schedule change.';
+    } else {
+      const missingSummary =
+        candidateLegs.length > 0 && candidateLegs[0].missingRequiredFields.length > 0
+          ? ` Missing on candidate leg: ${candidateLegs[0].missingRequiredFields.join(', ')}.`
+          : '';
+      skipReason = `Dropped: Email did not contain all 6 required flight fields (Origin, Destination, Departure Date, Airline, Flight #, and PNR).${missingSummary}`;
+    }
+  }
+
+  const rawItineraryWin = extractItineraryWindow(preprocessed.combinedText);
+  const rawPaymentWin = extractPaymentWindow(preprocessed.combinedText);
+
   const effectiveTransactionDate =
-    enrichedEvents[0]?.transactionDate || extractIsoDatePrefix(parsed.emailDate);
+    enrichedEvents[0]?.transactionDate ||
+    preprocessed.transactionDate ||
+    extractIsoDatePrefix(envelope.emailDate);
 
   return {
-    messageId: parsed.messageId,
-    subject: parsed.subject,
-    fromAddress: parsed.fromAddress,
+    messageId: envelope.messageId,
+    subject: envelope.subject,
+    fromAddress: envelope.fromAddress,
     effectiveFromAddress: preprocessed.effectiveFromAddress,
     senderDomain,
     resolvedCarrier: enrichedEvents[0]?.airline || resolvedCarrier,
-    emailDate: parsed.emailDate,
+    emailDate: envelope.emailDate,
     effectiveTransactionDate,
-    unwrappedRfc822: parsed.unwrappedRfc822,
-    icsAttachmentsCount: parsed.icsAttachmentsCount,
+    unwrappedRfc822: envelope.unwrappedRfc822,
+    icsAttachmentsCount: envelope.icsPayloads.length,
     parserTierHit,
     events: enrichedEvents,
     skipReason,
+    devTrace: {
+      knownTravelSender,
+      selfEmailBlocked,
+      tiersEvaluated: {
+        schemaOrgCount: schemaEvents.length,
+        icsAttachmentCount: envelope.icsPayloads.length,
+        icsEventsCount: icsEvents.length,
+        heuristicEventsCount: heuristicEvents.length,
+      },
+      classification,
+      candidateLegs,
+      itineraryWindowPreview: rawItineraryWin ? rawItineraryWin.slice(0, 1800) : null,
+      paymentWindowPreview:
+        rawPaymentWin && rawPaymentWin !== preprocessed.combinedText
+          ? rawPaymentWin.slice(0, 1200)
+          : null,
+    },
   };
 }
 

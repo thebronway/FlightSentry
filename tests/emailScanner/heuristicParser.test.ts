@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { extractHeuristicFlightEvents } from '@/services/emailScanner/heuristicParser';
-import { extractPnr } from '@/services/emailScanner/parser/identityExtractor';
+import { classifyEmailEventWithTrace, extractPnr } from '@/services/emailScanner/parser/identityExtractor';
 import { validateRequiredFlightFields } from '@/services/emailScanner/parser/aviationValidator';
 
 describe('heuristicParser, PNR extraction & 6-field completeness gate', () => {
@@ -92,5 +92,70 @@ describe('heuristicParser, PNR extraction & 6-field completeness gate', () => {
 
     expect(check.valid).toBe(true);
     expect(check.missingFields).toHaveLength(0);
+  });
+
+  it('classifies JetBlue booking confirmation with Change/Cancel Policy & cancellation fee footer as new_booking (not cancellation)', () => {
+    const subject = 'JetBlue booking confirmation for BRIAN K  CONWAY - QBPEVF';
+    const textBody = [
+      'Check out the details for your trip on December 9',
+      "You're all set to jet.",
+      'Your Flight Itinerary',
+      'Your JetBlue confirmation code is QBPEVF',
+      'BOS DCA JetBlue Flight 2055',
+      'Wed, Dec 9 4:10pm Terminal: C - Wed, Dec 9 6:00pm',
+      'Your Traveler Details',
+      'BRIAN K CONWAY',
+      'Boston BOS Washington DCA',
+      'Ticket number: 2792124260539',
+      'Flight #: 2055',
+      'Fare / Cabin: Main / Main',
+      'Change made easy.',
+      'Stay safe from fraud–use only jetblue.com or the JetBlue app to change or cancel your flights.',
+      'JetBlue Change/Cancel Policy: If your booking was made 7 days in advance, you have 24 hours from the time the booking was made to cancel your flight and receive a full refund to your original form of payment, without a cancellation fee.',
+      'Main Base, EvenMore Base, BlueFirst Base and Mint Base fares are subject to a $150 fee for changes and cancellations. No change or cancel fees for all other fares.',
+      'TERMS AND CONDITIONS OF TRANSPORTATION: These documents contain important terms and conditions, including conditions governing refunds, delays, cancellations, and denied boarding.',
+    ].join('\n');
+
+    const events = extractHeuristicFlightEvents({
+      fromAddress: '"JetBlue" <jetblueairways@needtoknow.jetblue.com>',
+      subject,
+      emailDate: '2026-12-08T12:21:02Z',
+      textBody,
+    });
+
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      eventType: 'new_booking',
+      pnr: 'QBPEVF',
+      airline: 'B6',
+      flightNumber: '2055',
+      origin: 'BOS',
+      destination: 'DCA',
+      departureDate: '2026-12-09',
+      departureTime: '16:10',
+      arrivalTime: '18:00',
+    });
+
+    const trace = classifyEmailEventWithTrace(subject, textBody);
+    expect(trace.eventType).toBe('new_booking');
+    expect(trace.decidingRule).toBe('subject_booking_confirmation');
+    expect(trace.boilerplateCutHeading).toMatch(/Change\/Cancel Policy/i);
+    expect(trace.suppressedBoilerplateSignals.length).toBeGreaterThan(0);
+  });
+
+  it('still classifies genuine subject and body cancellation notices as cancellation', () => {
+    const explicitCancelSubject = classifyEmailEventWithTrace(
+      'JetBlue flight cancellation confirmation - QBPEVF',
+      'Your reservation QBPEVF for BOS -> DCA on Dec 9 has been cancelled.'
+    );
+    expect(explicitCancelSubject.eventType).toBe('cancellation');
+    expect(explicitCancelSubject.decidingRule).toBe('subject_cancellation');
+
+    const genericSubjectHeroCancel = classifyEmailEventWithTrace(
+      'Important update regarding your JetBlue itinerary - QBPEVF',
+      'Your flight 2055 from BOS to DCA on Dec 9 has been cancelled due to weather. Confirmation code: QBPEVF.'
+    );
+    expect(genericSubjectHeroCancel.eventType).toBe('cancellation');
+    expect(genericSubjectHeroCancel.decidingRule).toBe('body_cancellation');
   });
 });

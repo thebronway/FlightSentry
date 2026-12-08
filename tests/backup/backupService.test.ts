@@ -22,7 +22,7 @@ import { imapAccountsDb } from '@/db/imapAccounts';
 import { flightDb } from '@/db/flights';
 import { historyDb } from '@/db/history';
 import { decryptSecret, encryptSecret, isEncryptedPayload } from '@/services/crypto';
-import { createSqliteSnapshotFile, exportBackupJson, importBackupJson } from '@/services/backup';
+import { createSqliteSnapshotFile, evaluateBackupOverwriteImpact, exportBackupJson, importBackupJson, inspectInstanceCustomization } from '@/services/backup';
 
 describe('backup service: exportBackupJson, importBackupJson & createSqliteSnapshotFile', () => {
   beforeAll(() => {
@@ -234,5 +234,69 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
     }
 
     expect(fs.existsSync(filePath)).toBe(false);
+  });
+
+  it('keeps fresh factory-default instances 1-click and only flags overwrite confirmation for overlapping non-default scopes', () => {
+    // Fresh seeded DB (even with custom container TZ and onboardingCompleted toggled) is still at factory defaults
+    settingsDb.update({ timezone: 'America/New_York', onboardingCompleted: 1 });
+    const freshState = inspectInstanceCustomization();
+    expect(freshState).toEqual({
+      hasCustomSettings: false,
+      customSettingsCount: 0,
+      configuredSecretsCount: 0,
+      imapAccountsCount: 0,
+      flightsCount: 0,
+      priceHistoryCount: 0,
+    });
+
+    const fullBackupPayload = {
+      format: 'flightsentry-backup',
+      settings: { currency: 'EUR', serpApiKey: 'new-key' },
+      imapAccounts: [{ label: 'Mail', host: 'imap.fastmail.com', username: 'u@e.com', password: 'pw' }],
+      flights: [{ id: 1, origin: 'BOS', destination: 'DCA' }],
+    };
+    expect(evaluateBackupOverwriteImpact(freshState, fullBackupPayload).requiresConfirmation).toBe(false);
+
+    // Customize currency + save a secret + add a flight
+    settingsDb.update({ currency: 'GBP', serpApiKey: 'existing-serp-secret' });
+    flightDb.create({
+      searchMode: 'Route',
+      origin: 'BOS',
+      destination: 'DCA',
+      departureDate: '2026-12-20',
+      airline: 'ALL',
+      fareTier: 'Standard',
+      cabinClass: 'economy',
+      baselinePrice: 200,
+      currentPrice: 200,
+      disableNotifications: 0,
+      nextCheckAt: '2026-12-10T12:00:00.000Z',
+      status: 'Watching',
+      isPaused: 0,
+      noRedeye: 0,
+      priceTrackingDirection: 'drop',
+      monitorRouteAlternatives: 0,
+      isManual: 0,
+    });
+
+    const customizedState = inspectInstanceCustomization();
+    expect(customizedState.hasCustomSettings).toBe(true);
+    expect(customizedState.configuredSecretsCount).toBe(1);
+    expect(customizedState.flightsCount).toBe(1);
+
+    // Backup containing ONLY IMAP accounts does NOT overwrite custom settings, existing secrets, or flights
+    const imapOnlyPayload = {
+      format: 'flightsentry-backup',
+      imapAccounts: [{ label: 'Work', host: 'imap.gmail.com', username: 'w@e.com' }],
+    };
+    expect(evaluateBackupOverwriteImpact(customizedState, imapOnlyPayload).requiresConfirmation).toBe(false);
+
+    // Full backup collides with settings, secrets, and flights -> prompts with exact scoped flags
+    const fullImpact = evaluateBackupOverwriteImpact(customizedState, fullBackupPayload);
+    expect(fullImpact.requiresConfirmation).toBe(true);
+    expect(fullImpact.willOverwriteSettings).toBe(true);
+    expect(fullImpact.willOverwriteSecrets).toBe(true);
+    expect(fullImpact.willOverwriteImapAccounts).toBe(false);
+    expect(fullImpact.willReplaceFlights).toBe(true);
   });
 });

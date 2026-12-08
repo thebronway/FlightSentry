@@ -5,6 +5,7 @@ import { FlaskConical, AlertCircle } from 'lucide-react';
 import EmlSourceInput from '@/components/emailImport/EmlSourceInput';
 import ParsedEmailPreview from '@/components/emailImport/ParsedEmailPreview';
 import { EmlPreviewResponse } from '@/components/emailImport/types';
+import EmailDiagnosticTracePanel from './EmailDiagnosticTracePanel';
 
 export default function EmailTestWorkspace() {
   const [isParsing, setIsParsing] = useState(false);
@@ -72,10 +73,13 @@ export default function EmailTestWorkspace() {
       )}
 
       {result && (
-        <ParsedEmailPreview
-          fileName={result.fileName}
-          diagnostic={result.diagnostic}
-        />
+        <div className="space-y-5">
+          <ParsedEmailPreview
+            fileName={result.fileName}
+            diagnostic={result.diagnostic}
+          />
+          <EmailDiagnosticTracePanel diagnostic={result.diagnostic} />
+        </div>
       )}
     </div>
   );

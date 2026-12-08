@@ -134,6 +134,7 @@ export default function DashboardModals({
         initialAuthStatus={initialAuthStatus}
         initialPastSummary={initialPastSummary}
         onSettingsUpdated={onSettingsUpdated}
+        onBackupRestored={onRefreshAll}
         onStepChange={onOnboardingStepChange}
         onComplete={onOnboardingComplete}
       />

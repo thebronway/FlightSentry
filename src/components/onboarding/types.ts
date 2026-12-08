@@ -4,6 +4,7 @@ import { parsePointsCurrencies } from '@/utils/flightHelpers';
 
 export type OnboardingStepId =
   | 'welcome'
+  | 'restore'
   | 'general'
   | 'data-sources'
   | 'scheduling'
@@ -38,8 +39,18 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
       'Your self-hosted flight price tracker for watching fares before you book and catching rebooking savings after you buy.',
   },
   {
-    id: 'general',
+    id: 'restore',
     stepNumber: 2,
+    title: 'Restore from Backup (Optional)',
+    shortTitle: 'Restore',
+    subtitle:
+      'Migrating from another host or container? Restore your FlightSentry .json backup now to import settings, credentials, IMAP accounts, and tracked flights—or click Continue to set up a fresh instance.',
+    settingsTab: 'data',
+    settingsTabLabel: 'Settings → Backup & Data',
+  },
+  {
+    id: 'general',
+    stepNumber: 3,
     title: 'General Preferences & Environment',
     shortTitle: 'General',
     subtitle:
@@ -49,7 +60,7 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   },
   {
     id: 'data-sources',
-    stepNumber: 3,
+    stepNumber: 4,
     title: 'Data Sources & Query Routing',
     shortTitle: 'Data Sources',
     subtitle:
@@ -59,7 +70,7 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   },
   {
     id: 'scheduling',
-    stepNumber: 4,
+    stepNumber: 5,
     title: 'Smart Check Scheduling & Retention',
     shortTitle: 'Scheduling',
     subtitle:
@@ -69,7 +80,7 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   },
   {
     id: 'search-preferences',
-    stepNumber: 5,
+    stepNumber: 6,
     title: 'Default Search Preferences',
     shortTitle: 'Search Prefs',
     subtitle:
@@ -79,7 +90,7 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   },
   {
     id: 'notifications',
-    stepNumber: 6,
+    stepNumber: 7,
     title: 'Alerts & Notification Channels',
     shortTitle: 'Notifications',
     subtitle:
@@ -89,7 +100,7 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   },
   {
     id: 'email-scanner',
-    stepNumber: 7,
+    stepNumber: 8,
     title: 'IMAP Email Scanner & Queue',
     shortTitle: 'Email Scanner',
     subtitle:
@@ -99,7 +110,7 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   },
   {
     id: 'security',
-    stepNumber: 8,
+    stepNumber: 9,
     title: 'Security, Passkeys & API Access',
     shortTitle: 'Security',
     subtitle:
@@ -109,7 +120,7 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   },
   {
     id: 'summary',
-    stepNumber: 9,
+    stepNumber: 10,
     title: 'Setup Summary & Ready to Track',
     shortTitle: 'Summary',
     subtitle:

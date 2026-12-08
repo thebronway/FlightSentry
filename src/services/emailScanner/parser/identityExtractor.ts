@@ -2,6 +2,9 @@ import { EmailQueueEventType } from '../../../types';
 import { detectAirlineInText, isValidAirlineCode, normalizeAirlineCode, resolveAirlineFromDomain } from '../../../utils/airline';
 import { INTERNATIONAL_AIRLINE_DOMAINS, OTA_DOMAINS } from './constants';
 import { isValidIataAirline, isValidPnrCode } from './aviationValidator';
+import { classifyEmailEventWithTrace, hasCancellationSignal, hasScheduleChangeSignal } from './eventClassifier';
+
+export { classifyEmailEventWithTrace, hasCancellationSignal, hasScheduleChangeSignal };
 
 export function resolveSenderDomain(fromAddress?: string | null): string {
   if (!fromAddress) return '';
@@ -39,58 +42,11 @@ export function isKnownTravelSender(domain: string): boolean {
   return false;
 }
 
-export function hasCancellationSignal(text: string): boolean {
-  if (!text) return false;
-  return /\b(?:(?:flight|reservation|booking|trip|itinerary|ticket)\s+(?:(?:has|have)\s+been\s+|was\s+|were\s+|is\s+)?cancel(?:ed|led)|cancel(?:l)?ation\b|voided\s+ticket)\b/i.test(
-    text
-  );
-}
-
-export function hasScheduleChangeSignal(text: string): boolean {
-  if (!text) return false;
-  return /\b(?:(?:schedule|flight(?:\s+time)?|itinerary|time)\s+change|updated\s+itinerary|new\s+(?:departure|arrival)\s+time|flight\s+(?:schedule\s+|number\s+)?(?:has\s+)?changed|time\s+has\s+changed|rebooked|reaccommodat(?:ed|ion))\b/i.test(
-    text
-  );
-}
-
 export function classifyEventType(
   subject: string,
   text: string
 ): EmailQueueEventType | null {
-  const combined = `${subject}\n${text}`;
-
-  const hasStrongItinerarySignal =
-    /\b(?:confirmation\s*(?:code|number|#)?\s*(?:is|:)?\s*[A-Z0-9]{5,7}|record\s*locator\s*:?\s*[A-Z0-9]{5,7}|booking\s*ref(?:erence)?\s*:?\s*[A-Z0-9]{5,7}|your\s+flight\s+itinerary|ticket\s+number\s*:?\s*\d{10,14})\b/i.test(
-      combined
-    );
-
-  // Exclude non-actionable promos, statements, check-in reminders, or post-flight surveys
-  if (
-    !hasStrongItinerarySignal &&
-    /\b(?:mileage\s+statement|monthly\s+statement|account\s+summary|check-?in\s+is\s+now\s+open|time\s+to\s+check\s+in|rate\s+your\s+flight|how\s+was\s+your\s+flight|password\s+reset|verify\s+your\s+email)\b/i.test(
-      combined
-    )
-  ) {
-    return null;
-  }
-
-  if (hasCancellationSignal(combined)) {
-    return 'cancellation';
-  }
-
-  if (hasScheduleChangeSignal(combined)) {
-    return 'schedule_change';
-  }
-
-  if (
-    /\b(?:confirmation|confirmed|booked|booking|reservation|itinerary|receipt|e-?ticket|ticketed|purchase\s+summary)\b/i.test(
-      combined
-    )
-  ) {
-    return 'new_booking';
-  }
-
-  return null;
+  return classifyEmailEventWithTrace(subject, text).eventType;
 }
 
 export function extractPnr(text: string, subject?: string): string | null {

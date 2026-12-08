@@ -25,3 +25,27 @@ export interface BackupImportSummary {
   strippedUnknownFields: number;
   warnings: string[];
 }
+
+export interface BackupInstanceState {
+  hasCustomSettings: boolean;
+  customSettingsCount: number;
+  configuredSecretsCount: number;
+  imapAccountsCount: number;
+  flightsCount: number;
+  priceHistoryCount: number;
+}
+
+export interface BackupOverwriteImpact {
+  requiresConfirmation: boolean;
+  willOverwriteSettings: boolean;
+  customSettingsCount: number;
+  willOverwriteSecrets: boolean;
+  configuredSecretsCount: number;
+  willOverwriteImapAccounts: boolean;
+  existingImapAccountsCount: number;
+  incomingImapAccountsCount: number;
+  willReplaceFlights: boolean;
+  existingFlightsCount: number;
+  existingPriceHistoryCount: number;
+  incomingFlightsCount: number;
+}

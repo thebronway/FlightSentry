@@ -5,7 +5,7 @@ import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from '../
 import { isPointsCurrency } from '../../utils/format';
 import { resolvePointsCurrencyLabel } from './pointsMatcher';
 import { isValidIataAirport, isValidPnrCode } from './parser/aviationValidator';
-import { hasCancellationSignal, hasScheduleChangeSignal } from './parser/identityExtractor';
+import { classifyStructuredTierWithTrace } from './parser/eventClassifier';
 import { extractPaymentDetails } from './parser/paymentExtractor';
 import { extractPaymentWindow, extractTransactionDateFromText, stripHtml } from './parser/textPreprocessor';
 
@@ -152,18 +152,17 @@ function classifyEventType(
   subject: string,
   bodyText: string
 ): EmailQueueEventType {
-  const statusStr = typeof reservationStatus === 'string' ? reservationStatus.toLowerCase() : '';
-  const combined = `${subject}\n${bodyText}`;
+  const rawStatus = typeof reservationStatus === 'string' ? reservationStatus.trim() : '';
+  const statusLower = rawStatus.toLowerCase();
 
-  if (statusStr.includes('cancel') || hasCancellationSignal(combined)) {
-    return 'cancellation';
-  }
-
-  if (statusStr.includes('rescheduled') || hasScheduleChangeSignal(combined)) {
-    return 'schedule_change';
-  }
-
-  return 'new_booking';
+  return classifyStructuredTierWithTrace({
+    tier: 'schema_org',
+    structuredStatusSignal: rawStatus || null,
+    isStructuredCancel: statusLower.includes('cancel'),
+    isStructuredReschedule: statusLower.includes('rescheduled'),
+    subject,
+    bodyText,
+  }).eventType;
 }
 
 function extractAirportCode(airportObj: any): string | null {
