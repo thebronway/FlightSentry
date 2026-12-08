@@ -1,0 +1,42 @@
+name: Sync DESIGN_GUIDE.md to OpenFareScraper
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'DESIGN_GUIDE.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync-design-guide:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout FlightSentry
+        uses: actions/checkout@v6
+        with:
+          path: flightsentry
+
+      - name: Checkout OpenFareScraper
+        uses: actions/checkout@v6
+        with:
+          repository: thebronway/OpenFareScraper
+          token: ${{ secrets.CROSS_REPO_SYNC_TOKEN }}
+          path: openfarescraper
+
+      - name: Copy updated DESIGN_GUIDE.md
+        run: cp flightsentry/DESIGN_GUIDE.md openfarescraper/DESIGN_GUIDE.md
+
+      - name: Open PR in OpenFareScraper if changed
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.CROSS_REPO_SYNC_TOKEN }}
+          path: openfarescraper
+          commit-message: "docs: sync DESIGN_GUIDE.md from FlightSentry"
+          title: "docs: sync DESIGN_GUIDE.md from FlightSentry"
+          body: "Automated sync of `DESIGN_GUIDE.md` from `thebronway/FlightSentry` commit `${{ github.sha }}`."
+          branch: "sync/design-guide"
+          delete-branch: true
