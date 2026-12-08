@@ -31,12 +31,28 @@ jobs:
         run: cp flightsentry/DESIGN_GUIDE.md openfarescraper/DESIGN_GUIDE.md
 
       - name: Open PR in OpenFareScraper if changed
-        uses: peter-evans/create-pull-request@v7
-        with:
-          token: ${{ secrets.CROSS_REPO_SYNC_TOKEN }}
-          path: openfarescraper
-          commit-message: "docs: sync DESIGN_GUIDE.md from FlightSentry"
-          title: "docs: sync DESIGN_GUIDE.md from FlightSentry"
-          body: "Automated sync of `DESIGN_GUIDE.md` from `thebronway/FlightSentry` commit `${{ github.sha }}`."
-          branch: "sync/design-guide"
-          delete-branch: true
+        working-directory: openfarescraper
+        env:
+          GH_TOKEN: ${{ secrets.CROSS_REPO_SYNC_TOKEN }}
+        run: |
+          if git diff --quiet DESIGN_GUIDE.md; then
+            echo "OpenFareScraper DESIGN_GUIDE.md is already up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B sync/design-guide
+          git add DESIGN_GUIDE.md
+          git commit -m "docs: sync DESIGN_GUIDE.md from FlightSentry"
+          git push --force origin sync/design-guide
+
+          EXISTING_PR=$(gh pr list --head sync/design-guide --state open --json number --jq 'length')
+          if [ "$EXISTING_PR" -eq 0 ]; then
+            gh pr create \
+              --title "docs: sync DESIGN_GUIDE.md from FlightSentry" \
+              --body "Automated sync of \`DESIGN_GUIDE.md\` from \`thebronway/FlightSentry\` commit \`${GITHUB_SHA::7}\`." \
+              --head sync/design-guide
+          else
+            echo "Updated existing open PR on branch sync/design-guide."
+          fi
