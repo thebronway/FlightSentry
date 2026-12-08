@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useCallback } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Flight, Settings } from '@/types';
-import { isValidOnboardingStep, OnboardingStepId } from '@/components/onboarding/types';
+import { useWizardUrlState } from '@/hooks/useWizardUrlState';
 
 interface UseDashboardRouteModalParams {
   flights: Flight[];
@@ -21,9 +21,13 @@ export function useDashboardRouteModal({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-
-  const isOnboardingRoute =
-    pathname === '/dashboard/onboarding' || pathname.startsWith('/dashboard/onboarding/');
+  const {
+    isOpen: isWizardOpen,
+    stepId: wizardStepId,
+    openWizard,
+    setWizardStep,
+    closeWizard,
+  } = useWizardUrlState();
 
   // Support legacy ?emailQueue=1 query param by redirecting cleanly to /dashboard/email-queue
   useEffect(() => {
@@ -38,34 +42,27 @@ export function useDashboardRouteModal({
     }
   }, [pathname, searchParams, router]);
 
-  // Redirect first-run instances or ?onboarding=1 to the routable /dashboard/onboarding wizard
+  // Normalize legacy ?onboarding=1 or open first-run wizard via ?wizard=welcome
   useEffect(() => {
     if (!settings || pathname !== '/dashboard') return;
     if (searchParams.get('onboarding') === '1') {
-      router.replace('/dashboard/onboarding');
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        params.delete('onboarding');
+        params.set('wizard', 'welcome');
+        const nextUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+        window.history.replaceState(null, '', nextUrl);
+      }
+      openWizard('welcome', { replace: true });
       return;
     }
-    if (settingsSynced && settings.onboardingCompleted === 0) {
-      router.replace('/dashboard/onboarding');
+    if (settingsSynced && settings.onboardingCompleted === 0 && !isWizardOpen) {
+      openWizard('welcome', { replace: true });
     }
-  }, [settings, settingsSynced, pathname, searchParams, router]);
+  }, [settings, settingsSynced, pathname, searchParams, isWizardOpen, openWizard]);
 
   // Resolve active routable modal from URL pathname
   const routeModal = useMemo(() => {
-    if (pathname === '/dashboard/onboarding') {
-      return { type: 'onboarding' as const, stepId: 'welcome' as OnboardingStepId };
-    }
-    const onboardingMatch = pathname.match(/^\/dashboard\/onboarding\/([^/]+)$/);
-    if (onboardingMatch) {
-      const candidate = onboardingMatch[1];
-      if (!isValidOnboardingStep(candidate)) {
-        return { type: 'invalid-onboarding' as const };
-      }
-      return { type: 'onboarding' as const, stepId: candidate };
-    }
-    if (pathname.startsWith('/dashboard/onboarding/')) {
-      return { type: 'invalid-onboarding' as const };
-    }
     if (pathname === '/dashboard/flights/new') {
       return { type: 'new' as const };
     }
@@ -93,10 +90,6 @@ export function useDashboardRouteModal({
 
   // Redirect to /dashboard if a flight route ID is invalid or no longer exists
   useEffect(() => {
-    if (routeModal.type === 'invalid-onboarding') {
-      router.replace('/dashboard/onboarding');
-      return;
-    }
     if (routeModal.type === 'invalid') {
       router.replace('/dashboard');
       return;
@@ -126,15 +119,6 @@ export function useDashboardRouteModal({
     router.push('/dashboard');
   }, [router]);
 
-  const handleOnboardingStepChange = useCallback(
-    (stepId: OnboardingStepId) => {
-      router.push(
-        stepId === 'welcome' ? '/dashboard/onboarding' : `/dashboard/onboarding/${stepId}`
-      );
-    },
-    [router]
-  );
-
   const handleShowHistory = useCallback(
     (flight: Flight) => {
       router.push(`/dashboard/flights/${flight.id}`);
@@ -155,12 +139,14 @@ export function useDashboardRouteModal({
 
   return {
     routeModal,
-    isOnboardingRoute,
+    isWizardOpen,
+    wizardStepId,
+    closeWizard,
     activeHistoryFlight,
     activeEditingFlight,
     isFlightModalOpen,
     handleCloseRouteModal,
-    handleOnboardingStepChange,
+    handleOnboardingStepChange: setWizardStep,
     handleShowHistory,
     handleEdit,
     handleAddNew,

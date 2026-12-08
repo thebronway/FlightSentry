@@ -126,7 +126,6 @@ export default function DashboardModals({
 
       <OnboardingModal
         isOpen={isOnboardingOpen}
-        launchContext="dashboard"
         activeStepId={onboardingStepId}
         settings={settings}
         initialScraperHealth={initialScraperHealth}

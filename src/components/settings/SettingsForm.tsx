@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Settings as SettingsType } from '@/types';
 import { diffSettingsPatch, normalizeStrategyOrder } from '@/utils/settingsHelpers';
 import { useToast } from '@/hooks/useToast';
+import { useWizardUrlState } from '@/hooks/useWizardUrlState';
 import FloatingToast from '@/components/common/FloatingToast';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import type { SettingsPreloadData } from '@/services/settings/serverPreload';
@@ -34,7 +35,13 @@ export default function SettingsForm({
 
   const [settings, setSettings] = useState<SettingsType | null>(initialData?.settings ?? null);
   const [activeTab, setActiveTab] = useState<SettingsTabId>(resolvedTab);
-  const [showOnboarding, setShowOnboarding] = useState(false);
+  const {
+    isOpen: showOnboarding,
+    stepId: wizardStepId,
+    openWizard,
+    setWizardStep,
+    closeWizard,
+  } = useWizardUrlState();
   const [cachedScraperHealth, setCachedScraperHealth] = useState<ScraperHealthResponse | null>(
     initialData?.scraperHealth ?? null
   );
@@ -279,7 +286,7 @@ export default function SettingsForm({
           initialUpdateStatus={initialData?.updateStatus}
           onChange={setSettings}
           onAutoSave={handleAutoSave}
-          onLaunchOnboarding={() => setShowOnboarding(true)}
+          onLaunchOnboarding={() => openWizard('welcome')}
         />
       )}
 
@@ -358,7 +365,7 @@ export default function SettingsForm({
 
       <OnboardingModal
         isOpen={showOnboarding}
-        launchContext="settings"
+        activeStepId={wizardStepId}
         settings={settings}
         initialScraperHealth={cachedScraperHealth}
         initialImapAccounts={initialData?.imapAccounts}
@@ -371,15 +378,16 @@ export default function SettingsForm({
         onBackupRestored={() => {
           setCachedScraperHealth(null);
         }}
+        onStepChange={setWizardStep}
         onDismiss={(updated) => {
           if (updated) {
             setSettings(updated);
             lastSavedRef.current = updated;
           }
-          setShowOnboarding(false);
+          closeWizard();
         }}
         onNavigateToSettingsTab={(tab) => {
-          setShowOnboarding(false);
+          closeWizard({ replace: true });
           handleTabChange(tab);
         }}
         onComplete={(updated) => {
@@ -387,7 +395,7 @@ export default function SettingsForm({
             setSettings(updated);
             lastSavedRef.current = updated;
           }
-          setShowOnboarding(false);
+          closeWizard({ replace: true });
           router.push('/dashboard');
         }}
       />

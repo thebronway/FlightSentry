@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+
 export default function OnboardingRoutePage() {
-  return null;
+  redirect('/dashboard?wizard=welcome');
 }

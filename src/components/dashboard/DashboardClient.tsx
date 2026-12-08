@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { AuthStatusResponse, Flight, ImapAccountPublic, Settings } from '@/types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
@@ -47,8 +46,6 @@ export default function DashboardClient({
   initialSortBy,
   initialQuotaCollapsed,
 }: DashboardClientProps) {
-  const router = useRouter();
-
   const [flights, setFlights] = useState<Flight[]>(initialFlights ?? []);
   const [flightsLoaded, setFlightsLoaded] = useState<boolean>(initialFlights !== undefined);
   const [settings, setSettings] = useState<Settings | null>(initialSettings);
@@ -167,7 +164,9 @@ export default function DashboardClient({
 
   const {
     routeModal,
-    isOnboardingRoute,
+    isWizardOpen,
+    wizardStepId,
+    closeWizard,
     activeHistoryFlight,
     activeEditingFlight,
     isFlightModalOpen,
@@ -185,7 +184,7 @@ export default function DashboardClient({
 
   // Background & focus sync paused while any modal is open to avoid visual flicker
   useEffect(() => {
-    if (isOnboardingRoute) return;
+    if (isWizardOpen) return;
 
     const handleSync = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
@@ -215,7 +214,7 @@ export default function DashboardClient({
       document.removeEventListener('visibilitychange', handleSync);
       clearInterval(pollInterval);
     };
-  }, [isOnboardingRoute, routeModal.type, fetchFlights, fetchSettings]);
+  }, [isWizardOpen, routeModal.type, fetchFlights, fetchSettings]);
 
   const handleOnboardingComplete = useCallback(
     async (updatedSettings?: Settings) => {
@@ -224,10 +223,10 @@ export default function DashboardClient({
       } else {
         await fetchSettings();
       }
-      router.push('/dashboard');
-      router.refresh();
+      closeWizard({ replace: true });
+      setQuotaRefreshTrigger(prev => prev + 1);
     },
-    [fetchSettings, router]
+    [fetchSettings, closeWizard]
   );
 
   const dsStatus = useMemo(() => getDataSourceStatus(settings), [settings]);
@@ -327,7 +326,7 @@ export default function DashboardClient({
         initialSettings={settings}
         initialScraperHealth={initialScraperHealth}
         initialCollapsed={initialQuotaCollapsed}
-        isModalOpen={routeModal.type !== 'none'}
+        isModalOpen={routeModal.type !== 'none' || isWizardOpen}
         onSettingsChange={setSettings} 
       />
 
@@ -455,8 +454,8 @@ export default function DashboardClient({
         isEmailQueueOpen={routeModal.type === 'email-queue'}
         highlightedQueueItemId={routeModal.type === 'email-queue' ? routeModal.highlightedItemId : null}
         queueRefreshKey={queueRefreshKey}
-        isOnboardingOpen={routeModal.type === 'onboarding'}
-        onboardingStepId={routeModal.type === 'onboarding' ? routeModal.stepId : 'welcome'}
+        isOnboardingOpen={isWizardOpen}
+        onboardingStepId={wizardStepId}
         initialScraperHealth={initialScraperHealth}
         initialImapAccounts={initialImapAccounts}
         initialAuthStatus={initialAuthStatus}

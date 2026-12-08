@@ -199,7 +199,7 @@ export default function GeneralTab({
           </button>
         ) : (
           <Link
-            href="/dashboard/onboarding"
+            href="/dashboard?wizard=welcome"
             className="self-start sm:self-center flex-shrink-0 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-slate-300 hover:text-white font-semibold transition-colors"
           >
             <Compass className="w-4 h-4 text-sky-400" />

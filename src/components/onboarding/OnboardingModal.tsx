@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { AuthStatusResponse, ImapAccountPublic, Settings } from '@/types';
+import { deriveWizardLaunchContext } from '@/hooks/useWizardUrlState';
 import type { BackupImportSummary } from '@/services/backup/types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
@@ -44,7 +46,7 @@ interface Props {
 
 export default function OnboardingModal({
   isOpen,
-  launchContext = 'dashboard',
+  launchContext,
   activeStepId,
   settings,
   initialScraperHealth = null,
@@ -58,6 +60,9 @@ export default function OnboardingModal({
   onNavigateToSettingsTab,
   onComplete,
 }: Props) {
+  const pathname = usePathname();
+  const resolvedLaunchContext = launchContext ?? deriveWizardLaunchContext(pathname);
+
   const [cachedScraperHealth, setCachedScraperHealth] = useState<ScraperHealthResponse | null>(
     initialScraperHealth
   );
@@ -140,7 +145,7 @@ export default function OnboardingModal({
 
   const handleDismiss = useCallback(async () => {
     if (!draftSettings || isNavigating) return;
-    if (launchContext === 'settings') {
+    if (resolvedLaunchContext === 'settings') {
       await flushPendingChanges();
       const latest = lastPersistedSettingsRef.current ?? draftSettings;
       if (onDismiss) {
@@ -156,7 +161,7 @@ export default function OnboardingModal({
     } else {
       await onComplete(finalized);
     }
-  }, [draftSettings, isNavigating, launchContext, flushPendingChanges, markOnboardingCompleted, onDismiss, onComplete]);
+  }, [draftSettings, isNavigating, resolvedLaunchContext, flushPendingChanges, markOnboardingCompleted, onDismiss, onComplete]);
 
   const handleJumpToSettingsTab = useCallback(
     async (tab: SettingsTabId) => {
@@ -308,9 +313,9 @@ export default function OnboardingModal({
   };
 
   const dismissLabelDesktop =
-    launchContext === 'settings' ? 'Back to Settings' : 'Set up in Settings later';
+    resolvedLaunchContext === 'settings' ? 'Back to Settings' : 'Set up in Settings later';
   const dismissLabelMobile =
-    launchContext === 'settings' ? 'Back' : 'Set up later';
+    resolvedLaunchContext === 'settings' ? 'Back' : 'Set up later';
 
   return (
     <>
@@ -327,7 +332,7 @@ export default function OnboardingModal({
             currentStep={currentStep}
             isLastStep={isLastStep}
             isNavigating={isNavigating}
-            launchContext={launchContext}
+            launchContext={resolvedLaunchContext}
             dismissLabelDesktop={dismissLabelDesktop}
             onDismiss={() => void handleDismiss()}
             onSelectStep={(idx) => void handleSelectStep(idx)}

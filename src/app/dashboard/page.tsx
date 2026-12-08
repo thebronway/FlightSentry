@@ -4,18 +4,26 @@ import { settingsDb } from '@/db/settings';
 
 export const dynamic = 'force-dynamic';
 
-export default function DashboardPage() {
-  let shouldOnboard = false;
-  try {
-    initDb();
-    const settings = settingsDb.get();
-    shouldOnboard = Boolean(settings && settings.onboardingCompleted === 0);
-  } catch {
-    shouldOnboard = false;
-  }
+interface DashboardPageProps {
+  searchParams?: Record<string, string | string[] | undefined>;
+}
 
-  if (shouldOnboard) {
-    redirect('/dashboard/onboarding');
+export default function DashboardPage({ searchParams }: DashboardPageProps) {
+  const hasWizardParam = searchParams !== undefined && 'wizard' in searchParams;
+
+  if (!hasWizardParam) {
+    let shouldOnboard = false;
+    try {
+      initDb();
+      const settings = settingsDb.get();
+      shouldOnboard = Boolean(settings && settings.onboardingCompleted === 0);
+    } catch {
+      shouldOnboard = false;
+    }
+
+    if (shouldOnboard) {
+      redirect('/dashboard?wizard=welcome');
+    }
   }
 
   return null;

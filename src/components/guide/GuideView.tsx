@@ -90,7 +90,7 @@ export default function GuideView() {
         </Link>
 
         <Link
-          href="/dashboard/onboarding"
+          href="/dashboard?wizard=welcome"
           className="p-4 rounded-xl bg-gunmetal-card border border-gunmetal-border hover:border-slate-500 transition-colors space-y-1.5"
         >
           <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
