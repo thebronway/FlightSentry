@@ -1,20 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-08*  
-*Current Version: v1.0.28*
+*Current Version: v1.0.29*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.29: Unified Query-Driven Setup Wizard URL State (`?wizard=<step>`)
-- **Consistent Client-Instant Wizard Routing Across Dashboard & Settings**
-  - *Problem:* Launching the Guided Onboarding Wizard on first boot uses Next.js child path routes (`/dashboard/onboarding/[step]`) that trigger App Router navigations on every step change, whereas launching the same wizard from **Settings → General** holds step progress only in ephemeral React state with no URL bar reflection, refresh persistence, or browser Back/Forward support.
-  - *Proposed Solution:*
-    1. Standardize wizard URL state across both `/dashboard` and `/settings/[tab]` onto `?wizard=<step>` (defaulting bare `?wizard=1` or `?wizard=welcome` to `welcome`, validated via `isValidOnboardingStep()`).
-    2. Extract a shared `useWizardUrlState` hook using `window.history.pushState` / `replaceState` and a `popstate` listener so step changes, browser Back/Forward navigation, and deep-linked refreshes work identically on both pages with zero Next.js RSC round-trips.
-    3. Update first-run server redirect in `src/app/dashboard/page.tsx` (`onboardingCompleted === 0`) and legacy `/dashboard/onboarding` / `/dashboard/onboarding/[step]` routes to redirect cleanly to `/dashboard?wizard=<step>`, deriving `launchContext` (`'dashboard'` vs. `'settings'`) directly from the active pathname and stripping `?wizard` on close or completion.
 
 ### Release v1.0.30: Deterministic Dependency Installation (`npm ci`)
 - **Lockfile-Enforced Reproducible Builds Across Docker & CI**

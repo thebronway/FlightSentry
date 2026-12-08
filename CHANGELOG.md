@@ -1,7 +1,7 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-08*  
-*Current Version: v1.0.28*
+*Current Version: v1.0.29*
 
 ## Changelog
 
