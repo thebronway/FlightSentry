@@ -1,9 +1,18 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-08*  
-*Current Version: v1.0.29*
+*Current Version: v1.0.30*
 
 ## Changelog
+
+### Release v1.0.30
+- Switched `Dockerfile` and GitHub Actions workflows (`docker-publish.yml`, `export-openapi.yml`) from `npm install` to lockfile-enforced `npm ci` with npm caching.
+- Added `scripts/sync-lockfile.sh` for explicit Docker-based `package-lock.json` synchronization, updated `scripts/test.sh` to verify lockfile parity (`npm ci --dry-run`), and updated `scripts/build.sh` to run `./scripts/test.sh` without mutating the lockfile.
+- Added `MAINTENANCE.md` documenting Docker-only dependency updates, testing, and release procedures.
+
+### Release v1.0.29
+- Standardized Guided Setup Wizard URL state across `/dashboard` and `/settings/[tab]` onto `?wizard=<step>` with a shared `useWizardUrlState` hook (`window.history.pushState` / `replaceState` + `popstate`) for client-instant step transitions, refresh persistence, and browser Back/Forward support.
+- Updated first-run server redirect in `src/app/dashboard/page.tsx` and legacy `/dashboard/onboarding` and `/dashboard/onboarding/[step]` routes to redirect to `/dashboard?wizard=<step>`, deriving `launchContext` from the active pathname and stripping `?wizard` on close or completion.
 
 ### Release v1.0.28
 - Added an optional **Step 2 (`Restore from Backup`)** to the Onboarding Wizard (`RestoreStep.tsx`, 10-step `OnboardingStepperHeader`) reusing `JsonImportCard` with live state sync and a **Jump to Summary** shortcut.

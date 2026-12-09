@@ -1,19 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-08*  
-*Current Version: v1.0.29*
+*Current Version: v1.0.30*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.30: Deterministic Dependency Installation (`npm ci`)
-- **Lockfile-Enforced Reproducible Builds Across Docker & CI**
-  - *Problem:* Installing dependencies via `npm install` in Docker builds and GitHub Actions workflows can resolve newer transitive minor/patch package versions than what was tested, risking unexpected build drift or subtle runtime discrepancies across multi-architecture images.
-  - *Proposed Solution:*
-    1. Require a committed, synchronized `package-lock.json` in version control and switch the `Dockerfile` build stage and GitHub Actions workflows from `npm install` to `npm ci`.
-    2. Update local Docker helper scripts so dependency updates explicitly synchronize `package-lock.json` via the configured container runtime while standard test and build runs verify strict lockfile parity.
 
 ### Release v1.0.31: Pre-Launch Field Testing & Final Remediations
 - **End-to-End Field Test Remediations**
@@ -76,6 +69,12 @@ This document tracks planned security hardening, stability fixes, component dedu
        - `AI Primary Extraction` *(Uses configured LLM as primary extractor for recognized travel emails, with deterministic rules as fallback)*
     3. Build a Tier 4 structured JSON extractor (`src/services/emailScanner/llmParser.ts`) that sends stripped, sanitized plain text (redacting unrelated headers/scripts and bounding token length) with strict JSON schema output, passes every returned field through `aviationValidator.ts` (`isValidIataAirport`, `isValidAirlineCode`, `isValidPnrCode`) and `eventCorrelator.ts`, tags items with `parserSource: 'llm'`, surfaces the LLM prompt/decision trace on `/email-test`, and stages all results in the human-in-the-loop **Email Review Queue**.
     4. Lay modular groundwork (`src/services/llm/`) so the same global LLM client can power future opt-in features such as natural-language flight quick-entry in **+ Add Flight** and concise route-floor deal summaries in price alerts.
+
+### Release v1.1.X: Automated Dependency Update Checks (Dependabot)
+- **Scheduled Dependency, Docker & GitHub Actions Update PRs**
+  - *Problem:* Manually running `npm outdated` and tracking base-image or GitHub Actions version updates is easy to defer during active feature development.
+  - *Proposed Solution:*
+    1. Add `.github/dependabot.yml` configured on a monthly schedule for `npm`, `docker`, and `github-actions` ecosystems with grouped minor/patch updates to minimize PR noise.
 
 ### Notes and Future Plans
 
