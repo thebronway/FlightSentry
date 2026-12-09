@@ -1,17 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-08*  
-*Current Version: v1.0.30*
+*Current Version: v1.0.31*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.0.31: Pre-Launch Field Testing & Final Remediations
-- **End-to-End Field Test Remediations**
-  - *Problem:* Multi-day live homelab testing of the single-container Docker image across real airline emails, OpenFareScraper + metered API failovers, mobile viewports, and reverse-proxy/Passkey authentication typically surfaces minor edge cases before public release.
-  - *Proposed Solution:* Reserved buffer release to resolve any issues discovered during live dogfooding of `v1.0.20`–`v1.0.22`.
 
 ### Release v1.0.32
 - Look for hacks
@@ -75,6 +70,14 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* Manually running `npm outdated` and tracking base-image or GitHub Actions version updates is easy to defer during active feature development.
   - *Proposed Solution:*
     1. Add `.github/dependabot.yml` configured on a monthly schedule for `npm`, `docker`, and `github-actions` ecosystems with grouped minor/patch updates to minimize PR noise.
+
+### Release v1.1.X: Major Framework & Dependency Upgrades (Next.js 16, React 19, Zod 4)
+- **Resolve Remaining Major-Version Advisories & Modernize Core Dependencies**
+  - *Problem:* The remaining 3 `npm audit` advisories (`next`, bundled `postcss`, and `zod`) require breaking major-version migrations, alongside other major upgrades (`react` 19, `tailwindcss` 4, `better-sqlite3` 12, `imapflow` 2, `lucide-react` 1, and `typescript` 7).
+  - *Proposed Solution:*
+    1. Upgrade `zod` (`3.x` → `4.x`) and update schemas in `src/utils/validation/*` and `src/utils/authValidation.ts`.
+    2. Upgrade `next` (`14.x` → `16.x`, clearing `next` and bundled `postcss` advisories) alongside `react` / `react-dom` (`18.x` → `19.x`) and migrate App Router `cookies()`, `headers()`, `params`, and `searchParams` calls to async.
+    3. Evaluate and upgrade remaining major dependencies (`tailwindcss` 4, `better-sqlite3` 12, `imapflow` 2, `lucide-react` 1, `typescript` 7) in isolated, tested steps.
 
 ### Notes and Future Plans
 

@@ -1,9 +1,13 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-08*  
-*Current Version: v1.0.30*
+*Current Version: v1.0.31*
 
 ## Changelog
+
+### Release v1.0.31
+- Updated `next` (`14.2.5` → `14.2.35`), `sharp` (`^0.35.6`), `esbuild` (`^0.28.2`), and `vitest` (`^4.1.12`) to resolve security advisories across Next.js 14, `sharp`, `esbuild`, and `vitest`/`tinypool`.
+- Updated `@simplewebauthn/browser` (`^14.2.0`), `@simplewebauthn/server` (`^14.0.3`), `node-ical` (`^0.26.1`), `nodemailer` (`^10.6.5`), `@types/nodemailer` (`^8.0.2`), and `node-cron` (`^4.6.0`), reducing `npm audit` findings from 16 to 3 (remaining items require major Next.js 16 / Zod 4 migrations).
 
 ### Release v1.0.30
 - Switched `Dockerfile` and GitHub Actions workflows (`docker-publish.yml`, `export-openapi.yml`) from `npm install` to lockfile-enforced `npm ci` with npm caching.
