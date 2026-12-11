@@ -235,6 +235,7 @@ export default function FlightModal({
             trackingType={formData.trackingType}
             showRouteDetails={formData.showRouteDetails}
             hasConnectingLegs={formData.legs.length >= 2}
+            monitorRouteAlternatives={formData.monitorRouteAlternatives && !isAutomatedDisabled}
             origin={formData.origin}
             destination={formData.destination}
             departureDate={formData.departureDate}

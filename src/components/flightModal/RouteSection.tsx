@@ -13,6 +13,7 @@ interface Props {
   trackingType: TrackingOption;
   showRouteDetails: boolean;
   hasConnectingLegs?: boolean;
+  monitorRouteAlternatives?: boolean;
   origin: string;
   destination: string;
   departureDate: string;
@@ -32,6 +33,7 @@ export default function RouteSection({
   trackingType,
   showRouteDetails,
   hasConnectingLegs = false,
+  monitorRouteAlternatives = false,
   origin,
   destination,
   departureDate,
@@ -47,6 +49,7 @@ export default function RouteSection({
   onExcludedAirlinesChange,
 }: Props) {
   const isRouteWatch = trackingType === 'route_watch';
+  const allowMultiAirport = isRouteWatch || monitorRouteAlternatives;
 
   if ((!isRouteWatch && !showRouteDetails) || hasConnectingLegs) {
     return null;
@@ -92,7 +95,7 @@ export default function RouteSection({
   })();
 
   const handleAirportInput = (raw: string, setter: (val: string) => void) => {
-    if (isRouteWatch) {
+    if (allowMultiAirport) {
       setter(raw.toUpperCase());
     } else {
       setter(raw.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase());
@@ -106,7 +109,7 @@ export default function RouteSection({
           Route & Airports
         </label>
         <span className="text-[11px] text-gunmetal-muted">
-          {isRouteWatch
+          {allowMultiAirport
             ? 'Origin and destination airport or co-location codes'
             : 'Single 3-letter IATA airport codes (use Route Alternatives below for co-location clusters)'}
         </span>
@@ -137,9 +140,9 @@ export default function RouteSection({
           </label>
           <input
             required
-            maxLength={isRouteWatch ? 30 : 3}
-            pattern={isRouteWatch ? undefined : "[A-Za-z]{3}"}
-            placeholder={isRouteWatch ? "e.g. DCA, WAS, or DFW, DAL" : "e.g. DCA"}
+            maxLength={allowMultiAirport ? 30 : 3}
+            pattern={allowMultiAirport ? undefined : "[A-Za-z]{3}"}
+            placeholder={allowMultiAirport ? "e.g. DCA, WAS, or DFW, DAL" : "e.g. DCA"}
             value={origin}
             onChange={e => handleAirportInput(e.target.value, onOriginChange)}
             className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
@@ -167,9 +170,9 @@ export default function RouteSection({
           </label>
           <input
             required
-            maxLength={isRouteWatch ? 30 : 3}
-            pattern={isRouteWatch ? undefined : "[A-Za-z]{3}"}
-            placeholder={isRouteWatch ? "e.g. LAX, NYC, or MIA, FLL" : "e.g. LAX"}
+            maxLength={allowMultiAirport ? 30 : 3}
+            pattern={allowMultiAirport ? undefined : "[A-Za-z]{3}"}
+            placeholder={allowMultiAirport ? "e.g. LAX, NYC, or MIA, FLL" : "e.g. LAX"}
             value={destination}
             onChange={e => handleAirportInput(e.target.value, onDestinationChange)}
             className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"

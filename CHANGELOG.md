@@ -1,9 +1,13 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-08*  
-*Current Version: v1.0.31*
+*Last updated: 2026-12-11*  
+*Current Version: v1.0.32*
 
 ## Changelog
+
+### Release v1.0.32
+- Fixed `RouteSection.tsx` rejecting comma-separated regional airport clusters (e.g. `SFO, OAK, SJC`) when creating or editing specific flights with **Also Monitor Route Alternatives** enabled.
+- Added regression tests in `tests/utils/validation.test.ts` covering comma-separated regional clusters in `FlightNumber` mode with and without `monitorRouteAlternatives`.
 
 ### Release v1.0.31
 - Updated `next` (`14.2.5` → `14.2.35`), `sharp` (`^0.35.6`), `esbuild` (`^0.28.2`), and `vitest` (`^4.1.12`) to resolve security advisories across Next.js 14, `sharp`, `esbuild`, and `vitest`/`tinypool`.

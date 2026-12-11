@@ -49,6 +49,30 @@ describe('Zod validation schemas', () => {
       expect(allowed.success).toBe(true);
     });
 
+    it('blocks comma-separated regional clusters in FlightNumber mode unless monitorRouteAlternatives is 1', () => {
+      const blocked = flightSchema.safeParse({
+        searchMode: 'FlightNumber',
+        origin: 'WAS',
+        destination: 'SFO, OAK, SJC',
+        departureDate: '2026-12-20',
+        airline: 'UA',
+        flightNumber: '2862',
+        monitorRouteAlternatives: 0,
+      });
+      expect(blocked.success).toBe(false);
+
+      const allowed = flightSchema.safeParse({
+        searchMode: 'FlightNumber',
+        origin: 'WAS',
+        destination: 'SFO, OAK, SJC',
+        departureDate: '2026-12-20',
+        airline: 'UA',
+        flightNumber: '2862',
+        monitorRouteAlternatives: 1,
+      });
+      expect(allowed.success).toBe(true);
+    });
+
     it('enforces starting baseline > 0 for watched Points/Manual flights', () => {
       const missingBaseline = flightSchema.safeParse({
         searchMode: 'FlightNumber',

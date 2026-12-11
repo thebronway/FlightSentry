@@ -1,14 +1,14 @@
 # FlightSentry Roadmap
 
-*Last updated: 2026-12-08*  
-*Current Version: v1.0.31*
+*Last updated: 2026-12-11*  
+*Current Version: v1.0.32*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
 
-### Release v1.0.32
+### Release v1.0.X
 - Look for hacks
 - Look for non stable components
 - Look for monolthic files / lack of folder organization
@@ -21,10 +21,10 @@ This document tracks planned security hardening, stability fixes, component dedu
 - Every above item should be its own phase, and then when developing a plan, reference previous findings
 - Make a plan for another ai for fixes over next several releases, no fixes today. Be clear and concise.
 
-### Release v1.0.33
+### Release v1.0.X
 - Remediations
 
-### Release v1.0.34: Field Test Remediations
+### Release v1.0.X: Field Test Remediations
 - Remediations
 
 ### Release v1.1.0: Public Release & Documentation Site Launch
