@@ -70,7 +70,10 @@ export const publicFlightHistoryEntrySchema = z.object({
 
 export const publicFlightConvertSchema = z
   .object({
-    purchasePrice: z.number().positive('Purchase price must be greater than zero'),
+    targetMode: z.enum(['booked', 'flight_watch', 'route_watch']).optional().default('booked'),
+    purchasePrice: z.number().positive('Purchase price must be greater than zero').optional().nullable(),
+    observedPrice: z.number().positive('Observed price must be greater than zero').optional().nullable(),
+    keepOriginalBaseline: z.boolean().optional().default(false),
     airline: z.string().trim().toUpperCase().optional().nullable(),
     flightNumber: z
       .string()
@@ -95,14 +98,14 @@ export const publicFlightConvertSchema = z
       .string()
       .trim()
       .toUpperCase()
-      .regex(IATA_CODE_OR_LIST_REGEX, 'Origin must be a 3-letter IATA code')
+      .regex(IATA_CODE_OR_LIST_REGEX, 'Origin must be a 3-letter IATA code or comma-separated IATA codes')
       .optional()
       .nullable(),
     destination: z
       .string()
       .trim()
       .toUpperCase()
-      .regex(IATA_CODE_OR_LIST_REGEX, 'Destination must be a 3-letter IATA code')
+      .regex(IATA_CODE_OR_LIST_REGEX, 'Destination must be a 3-letter IATA code or comma-separated IATA codes')
       .optional()
       .nullable(),
     includedAirlines: commaSeparatedAirlinesOrAlliancesSchema,
@@ -126,22 +129,34 @@ export const publicFlightConvertSchema = z
     maxTotalDurationMinutes: z.number().int().positive().optional().nullable(),
   })
   .superRefine((data, ctx) => {
-    const hasLegs = Array.isArray(data.legs) && data.legs.length >= 2;
-    if (!hasLegs) {
-      const cleanAirline = (data.airline || '').trim().toUpperCase();
-      if (!isValidAirlineCode(cleanAirline)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['airline'],
-          message: INVALID_AIRLINE_MESSAGE,
-        });
-      }
-      if (!data.flightNumber || !data.flightNumber.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['flightNumber'],
-          message: 'Flight number is required',
-        });
+    const mode = data.targetMode || 'booked';
+
+    if (mode === 'booked' && (!data.purchasePrice || data.purchasePrice <= 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['purchasePrice'],
+        message: 'Purchase price must be greater than zero',
+      });
+    }
+
+    if (mode === 'booked' || mode === 'flight_watch') {
+      const hasLegs = Array.isArray(data.legs) && data.legs.length >= 2;
+      if (!hasLegs) {
+        const cleanAirline = (data.airline || '').trim().toUpperCase();
+        if (!isValidAirlineCode(cleanAirline)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['airline'],
+            message: INVALID_AIRLINE_MESSAGE,
+          });
+        }
+        if (!data.flightNumber || !data.flightNumber.trim()) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['flightNumber'],
+            message: 'Flight number is required',
+          });
+        }
       }
     }
   });

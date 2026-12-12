@@ -7,7 +7,8 @@ import { DayGroup } from './types';
 
 export function buildDayGroups(
   recordsList: PriceHistory[],
-  timezone?: string | null
+  timezone?: string | null,
+  activeRecordsById?: Record<number, PriceHistory>
 ): DayGroup[] {
   const groups: Record<string, PriceHistory[]> = {};
 
@@ -24,12 +25,18 @@ export function buildDayGroups(
       const records = groups[dateKey].sort(
         (a, b) => new Date(b.checkedAt).getTime() - new Date(a.checkedAt).getTime()
       );
-      const prices = records.map(r => r.price).filter(p => typeof p === 'number' && p > 0);
+      const metricRecords = activeRecordsById
+        ? records
+            .map(r => activeRecordsById[r.id])
+            .filter((r): r is PriceHistory => Boolean(r))
+        : records;
+
+      const prices = metricRecords.map(r => r.price).filter(p => typeof p === 'number' && p > 0);
 
       const dayHigh = prices.length > 0 ? Math.max(...prices) : 0;
       const dayLow = prices.length > 0 ? Math.min(...prices) : 0;
 
-      const chrono = [...records].sort(
+      const chrono = [...metricRecords].sort(
         (a, b) => new Date(a.checkedAt).getTime() - new Date(b.checkedAt).getTime()
       );
       const firstPrice = chrono[0]?.price || 0;
@@ -53,7 +60,7 @@ export function buildDayGroups(
         firstPrice,
         lastPrice,
         intradayDelta,
-        hasMultipleChecks: records.length > 1,
+        hasMultipleChecks: metricRecords.length > 1,
       };
     });
 }

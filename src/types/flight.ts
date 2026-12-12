@@ -13,6 +13,14 @@ export interface TrackedFlightLeg {
   destination: string;
 }
 
+export interface IgnoredItineraryRule {
+  airline: string;
+  flightNumber: string;
+  origin?: string | null;
+  destination?: string | null;
+  label?: string | null;
+}
+
 export interface Flight {
   id: number;
   searchMode: SearchMode;
@@ -26,6 +34,7 @@ export interface Flight {
   bookingAirline?: string | null;
   flightNumber?: string | null;
   legs?: string | null; // JSON-encoded TrackedFlightLeg[] for multi-leg connecting itineraries
+  ignoredItineraries?: string | null; // JSON-encoded IgnoredItineraryRule[] excluded from prices, alerts & charts
   includedAirlines?: string | null; // Comma-separated IATA carrier codes or alliance keys
   excludedAirlines?: string | null; // Comma-separated IATA carrier codes or alliance keys
   pnr?: string | null;

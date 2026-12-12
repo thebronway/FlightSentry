@@ -1,4 +1,5 @@
-import { PriceHistory, RouteItinerary } from '@/types';
+import { IgnoredItineraryRule, PriceHistory, RouteItinerary } from '@/types';
+import { projectHistoryExcludingIgnored } from '@/utils/ignoredItineraries';
 import { parseHistoryItineraries } from './itineraryParser';
 
 export type StopViewMode = 'nonstop-only' | 'all-stops';
@@ -25,11 +26,14 @@ export function filterItinerariesByStopView(
 export function filterHistoryForStopView(
   history: PriceHistory[],
   viewMode: StopViewMode,
-  flightMaxStops?: number | null
+  flightMaxStops?: number | null,
+  ignoredRulesInput?: string | IgnoredItineraryRule[] | null,
+  flightContext?: { origin?: string | null; destination?: string | null }
 ): PriceHistory[] {
+  const activeHistory = projectHistoryExcludingIgnored(history, ignoredRulesInput, flightContext);
   const result: PriceHistory[] = [];
 
-  for (const record of history) {
+  for (const record of activeHistory) {
     if (record.status !== 'Success') {
       result.push(record);
       continue;

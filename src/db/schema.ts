@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS flights (
     bookingAirline TEXT,
     flightNumber TEXT,
     legs TEXT CHECK (legs IS NULL OR json_valid(legs)),
+    ignoredItineraries TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(ignoredItineraries)),
     includedAirlines TEXT,
     excludedAirlines TEXT,
     pnr TEXT,

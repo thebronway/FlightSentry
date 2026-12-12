@@ -1,14 +1,19 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { Flight, PriceHistory, Settings } from '@/types';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Flight, IgnoredItineraryRule, PriceHistory, Settings } from '@/types';
+import { useFlightActions } from '@/hooks/useFlightActions';
 import RouteCorridorSummary from './RouteCorridorSummary';
 import CarrierBreakdownTable from '../carrierBreakdown/CarrierBreakdownTable';
+import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 import { computeRouteCorridor, computeStopComparisonMetrics, filterHistoryForStopView, StopViewMode } from '@/utils/routeIntelligence';
 import { isBookedFlight } from '@/utils/flightHelpers';
+import { isPointsCurrency } from '@/utils/format';
+import { parseIgnoredItineraries } from '@/utils/ignoredItineraries';
 import { buildDayGroups, useFlightHistory } from './useFlightHistory';
 import HistoryModalHeader from './HistoryModalHeader';
 import HistoryStopFilterBar from './HistoryStopFilterBar';
+import HistoryIgnoredFlightsBar from './HistoryIgnoredFlightsBar';
 import FlightStatBadges from './FlightStatBadges';
 import HistoryChartSection from './HistoryChartSection';
 import HistoryIntradayLog from './HistoryIntradayLog';
@@ -19,16 +24,141 @@ import ModalShell from '../common/ModalShell';
 interface Props {
   flight: Flight | null;
   settings?: Settings | null;
+  isSubModalOpen?: boolean;
   onClose: () => void;
+  onEditFlight?: (flight: Flight) => void;
+  onOpenConvert?: (
+    flight: Flight,
+    mode?: 'booked' | 'flight_watch',
+    candidate?: ConvertPreselectedCandidate | null
+  ) => void;
   onUpdateFlight?: (updatedFlight?: Flight) => void;
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
 }
 
-export default function HistoryModal({ flight, settings, onClose, onUpdateFlight }: Props) {
+export default function HistoryModal({
+  flight,
+  settings,
+  isSubModalOpen = false,
+  onClose,
+  onEditFlight,
+  onOpenConvert,
+  onUpdateFlight,
+  onNotify,
+}: Props) {
   const { history, loading, loadHistory } = useFlightHistory(flight, settings?.timezone);
   const [overlayRouteFloor, setOverlayRouteFloor] = useState(false);
   const [previewOppositeStops, setPreviewOppositeStops] = useState(false);
   const [isManualEntryOpen, setIsManualEntryOpen] = useState(false);
   const [isRebookOpen, setIsRebookOpen] = useState(false);
+  const [isRevertingRoute, setIsRevertingRoute] = useState(false);
+  const [isMutatingIgnore, setIsMutatingIgnore] = useState(false);
+
+  const ignoredRules = useMemo(
+    () => parseIgnoredItineraries(flight?.ignoredItineraries),
+    [flight?.ignoredItineraries]
+  );
+
+  const mutateIgnoredItineraries = useCallback(
+    async (
+      payload:
+        | { action: 'add'; rule: Partial<IgnoredItineraryRule> }
+        | { action: 'remove'; rule: Partial<IgnoredItineraryRule> }
+        | { action: 'clear' },
+      successMsg: string
+    ) => {
+      if (!flight || isMutatingIgnore) return;
+      setIsMutatingIgnore(true);
+      try {
+        const res = await fetch(`/api/flights/${flight.id}/ignore`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          onNotify?.(data.error || 'Failed to update ignored flights.', 'error');
+          return;
+        }
+        onUpdateFlight?.(data.flight as Flight);
+        onNotify?.(successMsg, 'success');
+      } catch {
+        onNotify?.('Network error updating ignored flights.', 'error');
+      } finally {
+        setIsMutatingIgnore(false);
+      }
+    },
+    [flight, isMutatingIgnore, onUpdateFlight, onNotify]
+  );
+
+  const handleIgnoreFlight = useCallback(
+    (rule: Partial<IgnoredItineraryRule>) => {
+      const label = `${rule.airline || ''} ${rule.flightNumber || ''}`.trim();
+      void mutateIgnoredItineraries(
+        { action: 'add', rule },
+        `Ignored ${label} — excluded from prices, alerts & charts`
+      );
+    },
+    [mutateIgnoredItineraries]
+  );
+
+  const handleUnignoreFlight = useCallback(
+    (rule: Partial<IgnoredItineraryRule>) => {
+      const label = `${rule.airline || ''} ${rule.flightNumber || ''}`.trim();
+      void mutateIgnoredItineraries(
+        { action: 'remove', rule },
+        `Restored ${label} to active tracking`
+      );
+    },
+    [mutateIgnoredItineraries]
+  );
+
+  const handleClearIgnoredFlights = useCallback(() => {
+    void mutateIgnoredItineraries({ action: 'clear' }, 'Restored all ignored flights');
+  }, [mutateIgnoredItineraries]);
+
+  const handleActionRefresh = useCallback(() => {
+    if (flight?.id) {
+      loadHistory(flight.id, true);
+    }
+    onUpdateFlight?.();
+  }, [flight?.id, loadHistory, onUpdateFlight]);
+
+  const handleActionError = useCallback(
+    (msg: string) => {
+      onNotify?.(msg, 'error');
+    },
+    [onNotify]
+  );
+
+  const { toggleStatus, checkNow, loadingFlightId } = useFlightActions(
+    handleActionRefresh,
+    handleActionError
+  );
+
+  const handleRevertToRouteWatch = useCallback(async () => {
+    if (!flight || isRevertingRoute) return;
+    setIsRevertingRoute(true);
+    try {
+      const res = await fetch(`/api/flights/${flight.id}/convert`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetMode: 'route_watch' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        onNotify?.(data.error || 'Failed to revert flight to Route Watch.', 'error');
+        return;
+      }
+      loadHistory(flight.id, true);
+      onUpdateFlight?.(data as Flight);
+      onNotify?.('Reverted to Route Watch', 'success');
+    } catch {
+      onNotify?.('Network error reverting to Route Watch.', 'error');
+    } finally {
+      setIsRevertingRoute(false);
+    }
+  }, [flight, isRevertingRoute, loadHistory, onUpdateFlight, onNotify]);
 
   // Reset ephemeral modal-only toggles whenever a different flight is opened
   useEffect(() => {
@@ -51,12 +181,31 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
 
   const filteredHistory = useMemo(() => {
     if (!flight) return [];
+    return filterHistoryForStopView(
+      history,
+      activeStopViewMode,
+      flight.maxStops,
+      flight.ignoredItineraries,
+      { origin: flight.origin, destination: flight.destination }
+    );
+  }, [history, activeStopViewMode, flight]);
+
+  const projectedHistoryById = useMemo(() => {
+    const map: Record<number, PriceHistory> = {};
+    filteredHistory.forEach(item => {
+      map[item.id] = item;
+    });
+    return map;
+  }, [filteredHistory]);
+
+  const rawStopFilteredHistory = useMemo(() => {
+    if (!flight) return [];
     return filterHistoryForStopView(history, activeStopViewMode, flight.maxStops);
   }, [history, activeStopViewMode, flight]);
 
-  const filteredDayGroups = useMemo(
-    () => buildDayGroups(filteredHistory, settings?.timezone),
-    [filteredHistory, settings?.timezone]
+  const logDayGroups = useMemo(
+    () => buildDayGroups(rawStopFilteredHistory, settings?.timezone, projectedHistoryById),
+    [rawStopFilteredHistory, settings?.timezone, projectedHistoryById]
   );
 
   const stopComparison = useMemo(() => {
@@ -70,6 +219,16 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
   const isRouteMode = !isFlightNumMode;
   const isPast = flight.status === 'Past';
   const isPurchased = isBookedFlight(flight);
+  const canWatchSpecificFlight =
+    !isPast &&
+    !isPurchased &&
+    flight.isManual !== 1 &&
+    !isPointsCurrency(flight.currency) &&
+    Boolean(onOpenConvert);
+
+  const handleWatchCandidate = (candidate: ConvertPreselectedCandidate) => {
+    onOpenConvert?.(flight, 'flight_watch', candidate);
+  };
 
   const canToggleStops =
     isRouteMode || flight.monitorRouteAlternatives === 1 || history.some(h => Boolean(h.metadata));
@@ -88,7 +247,7 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
         isOpen={Boolean(flight)}
         onClose={onClose}
         tier="tier3"
-        disableEscape={isManualEntryOpen || isRebookOpen}
+        disableEscape={isManualEntryOpen || isRebookOpen || isSubModalOpen}
         panelClassName={
           isPast
             ? 'border-slate-800/80'
@@ -101,7 +260,19 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
           flight={flight}
           settings={settings}
           isFlightNumMode={isFlightNumMode}
+          isActionBusy={loadingFlightId === flight.id}
+          isRevertingRoute={isRevertingRoute}
           onClose={onClose}
+          onCheckNow={() => void checkNow(flight)}
+          onTogglePause={() => void toggleStatus(flight)}
+          onEdit={onEditFlight ? () => onEditFlight(flight) : undefined}
+          onConvertToBooked={
+            onOpenConvert ? () => onOpenConvert(flight, 'booked', null) : undefined
+          }
+          onWatchSpecificFlight={
+            onOpenConvert ? () => onOpenConvert(flight, 'flight_watch', null) : undefined
+          }
+          onRevertToRouteWatch={() => void handleRevertToRouteWatch()}
           onOpenManualEntry={() => setIsManualEntryOpen(true)}
           onOpenRebook={() => setIsRebookOpen(true)}
         />
@@ -157,17 +328,41 @@ export default function HistoryModal({ flight, settings, onClose, onUpdateFlight
           />
 
           {(isRouteMode || overlayRouteFloor) && (
-            <CarrierBreakdownTable history={filteredHistory} flight={flight} />
+            <CarrierBreakdownTable
+              history={filteredHistory}
+              flight={flight}
+              timeFormat={settings?.timeFormat || '12h'}
+              canWatchFlight={canWatchSpecificFlight}
+              onIgnoreFlight={handleIgnoreFlight}
+              onWatchFlight={canWatchSpecificFlight ? handleWatchCandidate : undefined}
+            />
           )}
 
-          <HistoryIntradayLog
-            dayGroups={filteredDayGroups}
-            rawHistoryById={rawHistoryById}
+          <HistoryIgnoredFlightsBar
+            rules={ignoredRules}
+            rawHistory={history}
             flight={flight}
+            timeFormat={settings?.timeFormat || '12h'}
+            busy={isMutatingIgnore}
+            onUnignore={handleUnignoreFlight}
+            onClearAll={handleClearIgnoredFlights}
+          />
+
+          <HistoryIntradayLog
+            dayGroups={logDayGroups}
+            rawHistoryById={rawHistoryById}
+            projectedHistoryById={projectedHistoryById}
+            flight={flight}
+            ignoredRules={ignoredRules}
             settings={settings}
             loading={loading}
-            totalChecks={filteredHistory.length}
+            totalChecks={rawStopFilteredHistory.length}
             showStopComparison={previewOppositeStops}
+            canWatchFlight={canWatchSpecificFlight}
+            ignoreBusy={isMutatingIgnore}
+            onIgnoreFlight={handleIgnoreFlight}
+            onUnignoreFlight={handleUnignoreFlight}
+            onWatchFlight={canWatchSpecificFlight ? handleWatchCandidate : undefined}
           />
         </div>
       </ModalShell>

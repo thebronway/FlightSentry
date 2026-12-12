@@ -1,10 +1,12 @@
 'use client';
 
 import { Fragment } from 'react';
+import { IgnoredItineraryRule } from '@/types';
 import { CarrierMatrixRow } from '@/utils/routeIntelligence';
 import { formatCurrency } from '@/utils/format';
-import { Minus, Award, ChevronDown, ChevronsUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Minus, Award, ChevronDown, ChevronsUpDown, ArrowUp, ArrowDown, Compass, EyeOff } from 'lucide-react';
 import RoutePairPills from '../common/RoutePairPills';
+import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 import type { CarrierSortField, CarrierSortOrder } from './CarrierBreakdownMobileCards';
 
 interface Props {
@@ -13,8 +15,11 @@ interface Props {
   expandedAirlines: Record<string, boolean>;
   sortField: CarrierSortField;
   sortOrder: CarrierSortOrder;
+  canWatchFlight?: boolean;
   onSort: (field: CarrierSortField) => void;
   onToggleExpand: (carrierCode: string) => void;
+  onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
+  onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
 }
 
 export default function CarrierBreakdownDesktopTable({
@@ -23,9 +28,13 @@ export default function CarrierBreakdownDesktopTable({
   expandedAirlines,
   sortField,
   sortOrder,
+  canWatchFlight = false,
   onSort,
   onToggleExpand,
+  onIgnoreFlight,
+  onWatchFlight,
 }: Props) {
+  const showActionsCol = Boolean(onWatchFlight || onIgnoreFlight);
   return (
     <div className="hidden md:block border border-gunmetal-border rounded-lg bg-gunmetal-card/80 overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
@@ -61,6 +70,9 @@ export default function CarrierBreakdownDesktopTable({
               </th>
               <th className="py-2.5 px-3.5">Historical Range</th>
               <th className="py-2.5 px-3.5 text-right">Recent Trend</th>
+              {showActionsCol && (
+                <th className="py-2.5 px-3.5 text-right">Actions</th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-gunmetal-border/70">
@@ -152,6 +164,54 @@ export default function CarrierBreakdownDesktopTable({
                       </span>
                     )}
                   </td>
+
+                  {showActionsCol && (
+                    <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                      {row.flightNumber ? (
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {canWatchFlight && onWatchFlight && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onWatchFlight({
+                                  airline: row.airline,
+                                  flightNumber: row.flightNumber!,
+                                  price: row.currentLowestPrice,
+                                  origin: row.origin,
+                                  destination: row.destination,
+                                })
+                              }
+                              title={`Pin ${row.airline} ${row.flightNumber} upfront while keeping route monitoring`}
+                              className="min-h-[32px] px-2.5 py-1 rounded bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-[11px] font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            >
+                              <Compass className="w-3 h-3 text-sky-400" />
+                              <span>Watch</span>
+                            </button>
+                          )}
+                          {onIgnoreFlight && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onIgnoreFlight({
+                                  airline: row.airline,
+                                  flightNumber: row.flightNumber!,
+                                  origin: row.origin || null,
+                                  destination: row.destination || null,
+                                })
+                              }
+                              title={`Ignore ${row.airline} ${row.flightNumber}${row.origin ? ` from ${row.origin}` : ''} across alerts, cards & charts`}
+                              className="min-h-[32px] px-2.5 py-1 rounded bg-gunmetal-canvas hover:bg-amber-950/40 border border-gunmetal-border hover:border-amber-800/60 text-[11px] font-semibold text-gunmetal-muted hover:text-amber-200 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            >
+                              <EyeOff className="w-3 h-3 text-amber-400" />
+                              <span>Ignore</span>
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-gunmetal-muted text-[11px]">—</span>
+                      )}
+                    </td>
+                  )}
                 </tr>
 
                 {expandedAirlines[row.airline] && row.departures && row.departures.length > 1 && (
@@ -186,6 +246,53 @@ export default function CarrierBreakdownDesktopTable({
                       </td>
                       <td className="py-2 px-3.5 text-gunmetal-muted font-mono text-[10px]">—</td>
                       <td className="py-2 px-3.5 text-right text-gunmetal-muted font-mono text-[10px]">—</td>
+                      {showActionsCol && (
+                        <td className="py-2 px-3.5 text-right whitespace-nowrap">
+                          {dep.flightNumber ? (
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {canWatchFlight && onWatchFlight && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onWatchFlight({
+                                      airline: row.airline,
+                                      flightNumber: dep.flightNumber!,
+                                      price: dep.price,
+                                      origin: dep.origin,
+                                      destination: dep.destination,
+                                    })
+                                  }
+                                  title={`Pin ${row.airline} ${dep.flightNumber} upfront`}
+                                  className="min-h-[28px] px-2 py-0.5 rounded bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-[10px] font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                >
+                                  <Compass className="w-3 h-3 text-sky-400" />
+                                  <span>Watch</span>
+                                </button>
+                              )}
+                              {onIgnoreFlight && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onIgnoreFlight({
+                                      airline: row.airline,
+                                      flightNumber: dep.flightNumber!,
+                                      origin: dep.origin || null,
+                                      destination: dep.destination || null,
+                                    })
+                                  }
+                                  title={`Ignore ${row.airline} ${dep.flightNumber}${dep.origin ? ` from ${dep.origin}` : ''}`}
+                                  className="min-h-[28px] px-2 py-0.5 rounded bg-gunmetal-card hover:bg-amber-950/40 border border-gunmetal-border hover:border-amber-800/60 text-[10px] font-semibold text-gunmetal-muted hover:text-amber-200 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                >
+                                  <EyeOff className="w-3 h-3 text-amber-400" />
+                                  <span>Ignore</span>
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-gunmetal-muted text-[10px]">—</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}

@@ -1,6 +1,7 @@
 import { RouteItinerary } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
+import { filterOutIgnoredItineraries } from '@/utils/ignoredItineraries';
 import { cleanDisplayTime } from '@/utils/scheduleTime';
 
 export interface CompetitorSummary {
@@ -29,7 +30,8 @@ export function escapeHtml(raw: string): string {
 
 export function extractCompetitorSummaries(
   itinerariesInput?: RouteItinerary[],
-  metadata?: string | null
+  metadata?: string | null,
+  ignoredItineraries?: string | null
 ): CompetitorSummary[] {
   let itineraries: RouteItinerary[] = itinerariesInput || [];
   if (itineraries.length === 0 && metadata) {
@@ -40,6 +42,8 @@ export function extractCompetitorSummaries(
       // Ignored
     }
   }
+
+  itineraries = filterOutIgnoredItineraries(itineraries, ignoredItineraries);
 
   const competitorMap: Record<string, CompetitorSummary> = {};
   itineraries.forEach((it) => {

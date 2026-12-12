@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { isMetroCode } from '../coLocations';
 import { isValidAirlineCode } from '../airline';
 import { isPointsCurrency } from '../format';
-import { airlineCodeSchema, commaSeparatedAirlinesOrAlliancesSchema, flightLegsInputSchema, HHMM_TIME_REGEX, IATA_CODE_OR_LIST_REGEX, INVALID_AIRLINE_MESSAGE } from './common';
+import { airlineCodeSchema, commaSeparatedAirlinesOrAlliancesSchema, flightLegsInputSchema, HHMM_TIME_REGEX, IATA_CODE_OR_LIST_REGEX, ignoredItinerariesInputSchema, ignoredItineraryRuleSchema, INVALID_AIRLINE_MESSAGE } from './common';
 
 export const flightBaseObjectSchema = z.object({
   searchMode: z.enum(['Route', 'FlightNumber']),
@@ -32,6 +32,7 @@ export const flightBaseObjectSchema = z.object({
     .nullable(),
   flightNumber: z.string().regex(/^\d+$/, 'Flight number must be numbers only').optional().nullable(),
   legs: flightLegsInputSchema,
+  ignoredItineraries: ignoredItinerariesInputSchema,
   includedAirlines: commaSeparatedAirlinesOrAlliancesSchema,
   excludedAirlines: commaSeparatedAirlinesOrAlliancesSchema,
   pnr: z.string().max(10).optional().nullable(),
@@ -137,6 +138,20 @@ export const flightStatusSchema = z
   .refine((data) => data.status !== undefined || data.isPaused !== undefined, {
     message: 'Either status or isPaused must be provided',
   });
+
+export const flightIgnoreActionSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('add'),
+    rule: ignoredItineraryRuleSchema,
+  }),
+  z.object({
+    action: z.literal('remove'),
+    rule: ignoredItineraryRuleSchema,
+  }),
+  z.object({
+    action: z.literal('clear'),
+  }),
+]);
 
 export const cleanupPastFlightsSchema = z.discriminatedUnion('scope', [
   z.object({

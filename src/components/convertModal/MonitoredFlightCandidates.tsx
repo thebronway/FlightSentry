@@ -6,6 +6,7 @@ import { RouteItinerary, RouteSegment, TrackedFlightLeg } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { cleanDisplayTime } from '@/utils/scheduleTime';
 import { normalizeSingleTrackedLeg, getLayoverAirports } from '@/utils/flightLegs';
+import { isItineraryIgnored } from '@/utils/ignoredItineraries';
 import AirlineBadge from '../common/AirlineBadge';
 
 export interface ConvertCandidateFlight {
@@ -20,7 +21,10 @@ export interface ConvertCandidateFlight {
   legs?: TrackedFlightLeg[];
 }
 
-export function parseMonitoredCandidates(latestMetadata?: string | null): ConvertCandidateFlight[] {
+export function parseMonitoredCandidates(
+  latestMetadata?: string | null,
+  ignoredItineraries?: string | null
+): ConvertCandidateFlight[] {
   if (!latestMetadata) return [];
   try {
     const parsed = JSON.parse(latestMetadata);
@@ -29,6 +33,7 @@ export function parseMonitoredCandidates(latestMetadata?: string | null): Conver
     const byKey = new Map<string, ConvertCandidateFlight>();
 
     for (const rawIt of parsed as RouteItinerary[]) {
+      if (isItineraryIgnored(rawIt, ignoredItineraries)) continue;
       const code = (rawIt.airline || '').trim().toUpperCase();
       const fNum = (rawIt.flightNumber || '').trim();
       const price = typeof rawIt.price === 'number' ? rawIt.price : 0;
@@ -110,6 +115,7 @@ interface Props {
   candidates: ConvertCandidateFlight[];
   selectedCandidateKey: string | null;
   currency: string;
+  targetMode?: 'booked' | 'flight_watch';
   onSelectCandidate: (candidate: ConvertCandidateFlight) => void;
   onSelectCustom: () => void;
 }
@@ -118,16 +124,20 @@ export default function MonitoredFlightCandidates({
   candidates,
   selectedCandidateKey,
   currency,
+  targetMode = 'booked',
   onSelectCandidate,
   onSelectCustom,
 }: Props) {
   if (candidates.length === 0) return null;
+  const isFlightWatch = targetMode === 'flight_watch';
 
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
-          Select Booked Flight (from Monitored Options)
+          {isFlightWatch
+            ? 'Select Flight to Watch (from Monitored Options)'
+            : 'Select Booked Flight (from Monitored Options)'}
         </label>
         <span className="text-[11px] text-gunmetal-muted">
           Click an option to pre-fill flight segments and price

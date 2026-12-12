@@ -1,7 +1,7 @@
 # FlightSentry Roadmap
 
-*Last updated: 2026-12-11*  
-*Current Version: v1.0.33*
+*Last updated: 2026-12-12*  
+*Current Version: v1.0.34*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
@@ -9,7 +9,10 @@ This document tracks planned security hardening, stability fixes, component dedu
 ## Release Roadmap
 
 ### Release v1.0.X
-- Add Search and Edit buttons in history modal and convert to book and paused
+- Last row on condensed tooltip hidden
+- Exepcted Reponse on API documentation?
+- Edit Modal Save and Search and Save Only
+- Export contain version number
 
 ### Release v1.0.X
 - Look for hacks
@@ -39,6 +42,13 @@ This document tracks planned security hardening, stability fixes, component dedu
   - Sections and layout for both **FlightSentry** and **OpenFareScraper** (including API documentation)
   - Follow `DESIGN_GUIDE.md` (additional marketing/documentation elements permitted)
   - Capture updated product screenshots (no public demo or hosted version at launch)
+
+### Release v1.1.X:
+- Grab flight times for manual flights option
+- Points path via chromium?
+- Select Prefered Route on Watch Route - Convert?
+- Mark a route as a no - undeseriable for whatever reason (time, etc), for example, if I do a co-location search, but like one of those locations is really hard to get to by 7 AM, but the other two are fine, I want to mark off that flight as I don't wanna it to be considered and it should look at the other flights sort of thing. Does that make sense?
+- +1 -1 day
 
 ### Release v1.1.X: Passenger Count & Fare Bucket Tracking (`Adults > 1`)
 - **Multi-Passenger Seat Bucket Pricing for Groups & Families**
@@ -73,10 +83,6 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* Manually running `npm outdated` and tracking base-image or GitHub Actions version updates is easy to defer during active feature development.
   - *Proposed Solution:*
     1. Add `.github/dependabot.yml` configured on a monthly schedule for `npm`, `docker`, and `github-actions` ecosystems with grouped minor/patch updates to minimize PR noise.
-
-### Release v1.1.X:
-- Grab flight times for manual flights option
-- Points path via chromium?
 
 ### Release v1.2.X: Major Framework & Dependency Upgrades (Next.js 16, React 19, Zod 4)
 - **Resolve Remaining Major-Version Advisories & Modernize Core Dependencies**

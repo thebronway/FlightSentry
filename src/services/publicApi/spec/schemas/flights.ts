@@ -25,6 +25,11 @@ export const flightSchemas: Record<string, unknown> = {
         items: { type: 'string', example: 'ATL' },
         description: 'Intermediate connecting airport IATA codes.',
       },
+      ignoredItineraries: {
+        type: 'array',
+        items: { $ref: '#/components/schemas/IgnoredItineraryRule' },
+        description: 'Flights excluded from winning price checks, alerts, cards, and trend charts.',
+      },
       pnr: { type: ['string', 'null'] },
       fareTier: { type: 'string', enum: ['Basic Economy', 'Standard'] },
       cabinClass: {
@@ -101,6 +106,25 @@ export const flightSchemas: Record<string, unknown> = {
       flightNumber: { type: 'string', example: '523' },
       origin: { type: 'string', example: 'DCA' },
       destination: { type: 'string', example: 'ATL' },
+    },
+  },
+  IgnoredItineraryRule: {
+    type: 'object',
+    required: ['airline', 'flightNumber'],
+    properties: {
+      airline: { type: 'string', example: 'WN', description: '2-character IATA carrier code.' },
+      flightNumber: { type: 'string', example: '402', description: 'Numeric flight number.' },
+      origin: { type: ['string', 'null'], example: 'BWI', description: 'Optional 3-letter physical departure airport.' },
+      destination: { type: ['string', 'null'], example: 'LAX', description: 'Optional 3-letter physical arrival airport.' },
+      label: { type: ['string', 'null'], example: '7:00 AM BWI departure', description: 'Optional note or schedule label.' },
+    },
+  },
+  IgnoreItineraryRequest: {
+    type: 'object',
+    required: ['action'],
+    properties: {
+      action: { type: 'string', enum: ['add', 'remove', 'clear'], description: 'Add, remove, or clear ignored flight rules.' },
+      rule: { $ref: '#/components/schemas/IgnoredItineraryRule' },
     },
   },
   CreateFlightRequest: {
@@ -190,11 +214,25 @@ export const flightSchemas: Record<string, unknown> = {
   },
   ConvertFlightRequest: {
     type: 'object',
-    required: ['purchasePrice', 'airline', 'flightNumber'],
     properties: {
-      purchasePrice: { type: 'number', example: 315, description: 'Confirmed ticket price or points paid.' },
-      airline: { type: 'string', example: 'B6', description: '2-character IATA carrier code.' },
-      flightNumber: { type: 'string', example: '123', description: 'Numeric flight number.' },
+      targetMode: {
+        type: 'string',
+        enum: ['booked', 'flight_watch', 'route_watch'],
+        default: 'booked',
+        description: 'Target mode: "booked" (purchased ticket), "flight_watch" (pin specific flight upfront while keeping route history), or "route_watch" (revert unbooked flight watch back to route watch).',
+      },
+      purchasePrice: { type: ['number', 'null'], example: 315, description: 'Confirmed ticket price or points paid (required when targetMode is "booked").' },
+      observedPrice: { type: ['number', 'null'], example: 295, description: 'Optional current observed fare when converting a route watch to "flight_watch".' },
+      keepOriginalBaseline: { type: 'boolean', default: false, description: 'Preserve existing baselinePrice when converting between route_watch and flight_watch.' },
+      airline: { type: 'string', example: 'B6', description: '2-character IATA carrier code (required for "booked" and "flight_watch" unless legs is supplied).' },
+      flightNumber: { type: 'string', example: '123', description: 'Numeric flight number (required for "booked" and "flight_watch" unless legs is supplied).' },
+      legs: {
+        type: ['array', 'null'],
+        minItems: 2,
+        maxItems: 4,
+        items: { $ref: '#/components/schemas/TrackedFlightLeg' },
+        description: 'Optional connecting flight legs (2–4 segments).',
+      },
       pnr: { type: 'string', example: 'ABC123', description: 'Booking confirmation / PNR code.' },
       currency: { type: 'string', description: 'Fiat currency code or configured points currency name.' },
       taxesAmount: { type: ['number', 'null'], description: 'Cash taxes and fees paid on a points booking.' },

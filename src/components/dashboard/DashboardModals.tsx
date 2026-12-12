@@ -6,7 +6,7 @@ import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPrelo
 import type { OnboardingStepId } from '@/components/onboarding/types';
 import HistoryModal from '@/components/history/HistoryModal';
 import FlightModal from '@/components/flightModal/FlightModal';
-import ConvertFlightModal from '@/components/convertModal/ConvertFlightModal';
+import ConvertFlightModal, { ConvertPreselectedCandidate } from '@/components/convertModal/ConvertFlightModal';
 import DeleteConfirmationModal from '@/components/modals/DeleteConfirmationModal';
 import ManualPriceEntryModal from '@/components/history/ManualPriceEntryModal';
 import RebookFlightModal from '@/components/history/RebookFlightModal';
@@ -21,6 +21,8 @@ interface DashboardModalsProps {
   manualEntryFlight: Flight | null;
   rebookingFlight: Flight | null;
   convertingFlight: Flight | null;
+  convertTargetMode?: 'booked' | 'flight_watch';
+  convertCandidate?: ConvertPreselectedCandidate | null;
   deletingFlight: Flight | null;
   isEmailQueueOpen: boolean;
   highlightedQueueItemId: number | null;
@@ -33,6 +35,13 @@ interface DashboardModalsProps {
   initialPastSummary?: PastFlightsSummarySnapshot;
   onCloseRouteModal: () => void;
   onRefreshAll: () => void;
+  onEditFlight: (flight: Flight) => void;
+  onOpenConvert: (
+    flight: Flight,
+    mode?: 'booked' | 'flight_watch',
+    candidate?: ConvertPreselectedCandidate | null
+  ) => void;
+  onNotify?: (message: string, type?: 'success' | 'error') => void;
   onCloseManualEntry: () => void;
   onCloseRebook: () => void;
   onCloseConvert: () => void;
@@ -50,6 +59,8 @@ export default function DashboardModals({
   manualEntryFlight,
   rebookingFlight,
   convertingFlight,
+  convertTargetMode = 'booked',
+  convertCandidate = null,
   deletingFlight,
   isEmailQueueOpen,
   highlightedQueueItemId,
@@ -62,6 +73,9 @@ export default function DashboardModals({
   initialPastSummary,
   onCloseRouteModal,
   onRefreshAll,
+  onEditFlight,
+  onOpenConvert,
+  onNotify,
   onCloseManualEntry,
   onCloseRebook,
   onCloseConvert,
@@ -75,8 +89,12 @@ export default function DashboardModals({
       <HistoryModal
         flight={activeHistoryFlight}
         settings={settings}
+        isSubModalOpen={Boolean(convertingFlight)}
         onClose={onCloseRouteModal}
+        onEditFlight={onEditFlight}
+        onOpenConvert={onOpenConvert}
         onUpdateFlight={onRefreshAll}
+        onNotify={onNotify}
       />
 
       <ManualPriceEntryModal
@@ -105,6 +123,9 @@ export default function DashboardModals({
         isOpen={Boolean(convertingFlight)}
         flight={convertingFlight}
         settings={settings}
+        zIndexClass={activeHistoryFlight ? 'z-[60]' : 'z-50'}
+        initialTargetMode={convertTargetMode}
+        initialCandidate={convertCandidate}
         onClose={onCloseConvert}
         onSuccess={onRefreshAll}
       />

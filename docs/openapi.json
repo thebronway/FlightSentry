@@ -2,7 +2,11 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
+<<<<<<< Updated upstream
     "version": "1.0.33",
+=======
+    "version": "1.0.34",
+>>>>>>> Stashed changes
     "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, managing the email review queue, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
@@ -585,8 +589,8 @@
         "tags": [
           "Flight Actions"
         ],
-        "summary": "Convert a Watching flight to Booked",
-        "description": "Transitions a `Watching` flight to `Booked` in place with `purchasePrice`, `airline`, `flightNumber`, and optional `pnr`, preserving existing historical price checks.",
+        "summary": "Convert a Watching route or flight (Booked, Flight Watch, or Route Watch)",
+        "description": "Transitions a `Watching` flight in place to `Booked` (`targetMode: \"booked\"`), narrows a `Watching` route to a specific flight while keeping route alternatives active (`targetMode: \"flight_watch\"`), or reverts an unbooked `Watching` flight back to a route watch (`targetMode: \"route_watch\"`), preserving all historical price checks.",
         "x-required-scope": "write",
         "parameters": [
           {
@@ -608,6 +612,7 @@
                 "$ref": "#/components/schemas/ConvertFlightRequest"
               },
               "example": {
+                "targetMode": "booked",
                 "purchasePrice": 315,
                 "airline": "B6",
                 "flightNumber": "123",
@@ -618,7 +623,65 @@
         },
         "responses": {
           "200": {
-            "description": "Flight converted to Booked."
+            "description": "Flight converted."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/flights/{id}/ignore": {
+      "post": {
+        "tags": [
+          "Flight Actions"
+        ],
+        "summary": "Ignore, unignore, or clear excluded flights on a route",
+        "description": "Adds, removes, or clears ignored flight rules (`airline`, `flightNumber`, optional physical `origin`/`destination`) and immediately recalculates `currentPrice` and historical metrics without deleting `price_history` audit logs.",
+        "x-required-scope": "write",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "example": 1
+            },
+            "description": "Numeric flight ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IgnoreItineraryRequest"
+              },
+              "example": {
+                "action": "add",
+                "rule": {
+                  "airline": "WN",
+                  "flightNumber": "402",
+                  "origin": "BWI",
+                  "destination": "LAX"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ignored flight rules updated and metrics recalculated."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -1121,6 +1184,13 @@
             },
             "description": "Intermediate connecting airport IATA codes."
           },
+          "ignoredItineraries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IgnoredItineraryRule"
+            },
+            "description": "Flights excluded from winning price checks, alerts, cards, and trend charts."
+          },
           "pnr": {
             "type": [
               "string",
@@ -1379,6 +1449,69 @@
           "destination": {
             "type": "string",
             "example": "ATL"
+          }
+        }
+      },
+      "IgnoredItineraryRule": {
+        "type": "object",
+        "required": [
+          "airline",
+          "flightNumber"
+        ],
+        "properties": {
+          "airline": {
+            "type": "string",
+            "example": "WN",
+            "description": "2-character IATA carrier code."
+          },
+          "flightNumber": {
+            "type": "string",
+            "example": "402",
+            "description": "Numeric flight number."
+          },
+          "origin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "BWI",
+            "description": "Optional 3-letter physical departure airport."
+          },
+          "destination": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "LAX",
+            "description": "Optional 3-letter physical arrival airport."
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "7:00 AM BWI departure",
+            "description": "Optional note or schedule label."
+          }
+        }
+      },
+      "IgnoreItineraryRequest": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "add",
+              "remove",
+              "clear"
+            ],
+            "description": "Add, remove, or clear ignored flight rules."
+          },
+          "rule": {
+            "$ref": "#/components/schemas/IgnoredItineraryRule"
           }
         }
       },
@@ -1750,26 +1883,59 @@
       },
       "ConvertFlightRequest": {
         "type": "object",
-        "required": [
-          "purchasePrice",
-          "airline",
-          "flightNumber"
-        ],
         "properties": {
+          "targetMode": {
+            "type": "string",
+            "enum": [
+              "booked",
+              "flight_watch",
+              "route_watch"
+            ],
+            "default": "booked",
+            "description": "Target mode: \"booked\" (purchased ticket), \"flight_watch\" (pin specific flight upfront while keeping route history), or \"route_watch\" (revert unbooked flight watch back to route watch)."
+          },
           "purchasePrice": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "example": 315,
-            "description": "Confirmed ticket price or points paid."
+            "description": "Confirmed ticket price or points paid (required when targetMode is \"booked\")."
+          },
+          "observedPrice": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "example": 295,
+            "description": "Optional current observed fare when converting a route watch to \"flight_watch\"."
+          },
+          "keepOriginalBaseline": {
+            "type": "boolean",
+            "default": false,
+            "description": "Preserve existing baselinePrice when converting between route_watch and flight_watch."
           },
           "airline": {
             "type": "string",
             "example": "B6",
-            "description": "2-character IATA carrier code."
+            "description": "2-character IATA carrier code (required for \"booked\" and \"flight_watch\" unless legs is supplied)."
           },
           "flightNumber": {
             "type": "string",
             "example": "123",
-            "description": "Numeric flight number."
+            "description": "Numeric flight number (required for \"booked\" and \"flight_watch\" unless legs is supplied)."
+          },
+          "legs": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/TrackedFlightLeg"
+            },
+            "description": "Optional connecting flight legs (2–4 segments)."
           },
           "pnr": {
             "type": "string",

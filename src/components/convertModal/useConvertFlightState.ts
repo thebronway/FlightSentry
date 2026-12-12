@@ -10,11 +10,14 @@ import { getTodayDateString } from '@/utils/date';
 import { parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
 import { normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { parseMonitoredCandidates, ConvertCandidateFlight } from './MonitoredFlightCandidates';
+import type { ConvertPreselectedCandidate } from './ConvertFlightModal';
 
 interface UseConvertFlightStateParams {
   isOpen: boolean;
   flight: Flight | null;
   settings?: Settings | null;
+  initialTargetMode?: 'booked' | 'flight_watch';
+  initialCandidate?: ConvertPreselectedCandidate | null;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -23,9 +26,13 @@ export function useConvertFlightState({
   isOpen,
   flight,
   settings,
+  initialTargetMode = 'booked',
+  initialCandidate = null,
   onClose,
   onSuccess,
 }: UseConvertFlightStateParams) {
+  const [targetMode, setTargetMode] = useState<'booked' | 'flight_watch'>(initialTargetMode);
+  const [keepOriginalBaseline, setKeepOriginalBaseline] = useState(false);
   const [itineraryType, setItineraryType] = useState<'nonstop' | 'layover'>('nonstop');
   const [purchasePrice, setPurchasePrice] = useState('');
   const [bookingDate, setBookingDate] = useState('');
@@ -62,8 +69,8 @@ export function useConvertFlightState({
   const prevFlightIdRef = useRef<number | undefined>(undefined);
 
   const candidateFlights = useMemo(
-    () => parseMonitoredCandidates(flight?.latestMetadata),
-    [flight?.latestMetadata]
+    () => parseMonitoredCandidates(flight?.latestMetadata, flight?.ignoredItineraries),
+    [flight?.latestMetadata, flight?.ignoredItineraries]
   );
 
   const handleSelectCandidate = (c: ConvertCandidateFlight) => {
@@ -163,32 +170,60 @@ export function useConvertFlightState({
     if (isOpening || isFlightChanged) {
       if (flight) {
         const todayStr = getTodayDateString(timezone);
+        const isManualOrPts = flight.isManual === 1 || isPointsCurrency(flight.currency);
+        const resolvedMode = isManualOrPts ? 'booked' : initialTargetMode;
+        setTargetMode(resolvedMode);
+        setKeepOriginalBaseline(false);
+
         const existingLegs = parseFlightLegs(flight.legs);
         const isWatchedSpecificFlight =
           flight.searchMode === 'FlightNumber' &&
           (existingLegs.length >= 2 || Boolean(flight.airline && flight.flightNumber));
 
-        if (existingLegs.length >= 2) {
+        if (initialCandidate && initialCandidate.airline && initialCandidate.flightNumber) {
+          const cleanCandCarrier = initialCandidate.airline.trim().toUpperCase();
+          const cleanCandNum = initialCandidate.flightNumber.trim().replace(/\D/g, '');
+          setItineraryType('nonstop');
+          setLegs([]);
+          setAirline(cleanCandCarrier);
+          setFlightNumber(cleanCandNum);
+          setPurchasePrice(
+            initialCandidate.price && initialCandidate.price > 0
+              ? String(initialCandidate.price)
+              : ''
+          );
+          const matchedCand = candidateFlights.find(
+            (c) => !c.legs && c.airline === cleanCandCarrier && c.flightNumber === cleanCandNum
+          );
+          setSelectedCandidateKey(matchedCand ? matchedCand.key : 'custom');
+        } else if (existingLegs.length >= 2) {
           setItineraryType('layover');
           setLegs(normalizeLegsChain(existingLegs));
           setAirline(existingLegs[0].airline);
           setFlightNumber(existingLegs[0].flightNumber);
+          setPurchasePrice(
+            isWatchedSpecificFlight && flight.currentPrice > 0 ? String(flight.currentPrice) : ''
+          );
+          setSelectedCandidateKey(null);
         } else if (isWatchedSpecificFlight) {
           setItineraryType('nonstop');
           setLegs([]);
           setAirline((flight.airline || '').trim().toUpperCase());
           setFlightNumber((flight.flightNumber || '').trim());
+          setPurchasePrice(
+            isWatchedSpecificFlight && flight.currentPrice > 0 ? String(flight.currentPrice) : ''
+          );
+          setSelectedCandidateKey(null);
         } else {
           setItineraryType('nonstop');
           setLegs([]);
           setAirline('');
           setFlightNumber('');
+          setPurchasePrice('');
+          setSelectedCandidateKey(null);
         }
 
         setDraftAirline('');
-        setPurchasePrice(
-          isWatchedSpecificFlight && flight.currentPrice > 0 ? String(flight.currentPrice) : ''
-        );
         setBookingDate(flight.bookingDate || todayStr);
         setPnr(flight.pnr || '');
         setCurrency(flight.currency || fiatCurrency || 'USD');
@@ -197,7 +232,6 @@ export function useConvertFlightState({
             ? String(flight.taxesAmount)
             : ''
         );
-        setSelectedCandidateKey(null);
 
         setMonitorRouteAlternatives(true);
         setOrigin(flight.origin || '');
@@ -225,7 +259,7 @@ export function useConvertFlightState({
 
     prevIsOpenRef.current = isOpen;
     prevFlightIdRef.current = flight?.id;
-  }, [isOpen, flight, timezone, fiatCurrency]);
+  }, [isOpen, flight, timezone, fiatCurrency, initialTargetMode, initialCandidate, candidateFlights]);
 
   useEffect(() => {
     if (settings) {
@@ -263,20 +297,28 @@ export function useConvertFlightState({
     setLoading(true);
     setError(null);
 
-    const priceNum = parseFloat(purchasePrice);
-    if (isNaN(priceNum) || priceNum <= 0) {
+    const isBookedMode = targetMode === 'booked';
+    const rawPriceNum = purchasePrice.trim() !== '' ? parseFloat(purchasePrice) : NaN;
+
+    if (isBookedMode && (isNaN(rawPriceNum) || rawPriceNum <= 0)) {
       setError('Please enter a valid purchase price.');
       setLoading(false);
       return;
     }
 
-    if (bookingDate && bookingDate > todayStr) {
+    if (!isBookedMode && purchasePrice.trim() !== '' && (isNaN(rawPriceNum) || rawPriceNum <= 0)) {
+      setError('Observed fare must be greater than zero (or left blank to use the latest check).');
+      setLoading(false);
+      return;
+    }
+
+    if (isBookedMode && bookingDate && bookingDate > todayStr) {
       setError('Booking date cannot be in the future.');
       setLoading(false);
       return;
     }
 
-    const rawTaxes = isPoints && taxesAmount.trim() !== '' ? parseFloat(taxesAmount) : null;
+    const rawTaxes = isBookedMode && isPoints && taxesAmount.trim() !== '' ? parseFloat(taxesAmount) : null;
     if (rawTaxes !== null && (isNaN(rawTaxes) || rawTaxes < 0)) {
       setError('Taxes & fees must be zero or a positive amount.');
       setLoading(false);
@@ -358,15 +400,23 @@ export function useConvertFlightState({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          purchasePrice: priceNum,
-          bookingDate: bookingDate || todayStr,
+          targetMode,
+          ...(isBookedMode
+            ? {
+                purchasePrice: rawPriceNum,
+                bookingDate: bookingDate || todayStr,
+                pnr: pnr.trim().toUpperCase() || null,
+                taxesAmount: normalizedTaxesAmount,
+                taxesCurrency: normalizedTaxesCurrency,
+              }
+            : {
+                observedPrice: !isNaN(rawPriceNum) && rawPriceNum > 0 ? rawPriceNum : null,
+                keepOriginalBaseline,
+              }),
           airline: payloadAirline,
           flightNumber: payloadFlightNumber,
           legs: serializedLegs,
-          pnr: pnr.trim().toUpperCase() || null,
-          currency: currency || fiatCurrency,
-          taxesAmount: normalizedTaxesAmount,
-          taxesCurrency: normalizedTaxesCurrency,
+          currency: isBookedMode ? currency || fiatCurrency : flight.currency || fiatCurrency,
           monitorRouteAlternatives: isPoints ? 0 : (monitorRouteAlternatives ? 1 : 0),
           origin: payloadOrigin,
           destination: payloadDestination,
@@ -405,6 +455,10 @@ export function useConvertFlightState({
   };
 
   return {
+    targetMode,
+    setTargetMode,
+    keepOriginalBaseline,
+    setKeepOriginalBaseline,
     itineraryType,
     purchasePrice,
     setPurchasePrice,

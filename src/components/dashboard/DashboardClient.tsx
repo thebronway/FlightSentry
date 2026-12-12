@@ -14,6 +14,7 @@ import { isBookedFlight } from '@/utils/flightHelpers';
 import { useToast } from '@/hooks/useToast';
 import FloatingToast from '@/components/common/FloatingToast';
 import { isAnyModalOpen } from '@/components/common/modalState';
+import type { ConvertPreselectedCandidate } from '@/components/convertModal/ConvertFlightModal';
 import DashboardToolbar, { FilterOption, SortOption, ViewMode } from './DashboardToolbar';
 import DashboardModals from './DashboardModals';
 import { useDashboardPreferences } from './useDashboardPreferences';
@@ -51,7 +52,28 @@ export default function DashboardClient({
   const [settings, setSettings] = useState<Settings | null>(initialSettings);
   const [settingsSynced, setSettingsSynced] = useState<boolean>(Boolean(initialSettings));
   const [convertingFlight, setConvertingFlight] = useState<Flight | null>(null);
+  const [convertTargetMode, setConvertTargetMode] = useState<'booked' | 'flight_watch'>('booked');
+  const [convertCandidate, setConvertCandidate] = useState<ConvertPreselectedCandidate | null>(null);
   const [deletingFlight, setDeletingFlight] = useState<Flight | null>(null);
+
+  const handleOpenConvertModal = useCallback(
+    (
+      targetFlight: Flight,
+      mode: 'booked' | 'flight_watch' = 'booked',
+      candidate: ConvertPreselectedCandidate | null = null
+    ) => {
+      setConvertTargetMode(mode);
+      setConvertCandidate(candidate);
+      setConvertingFlight(targetFlight);
+    },
+    []
+  );
+
+  const handleCloseConvertModal = useCallback(() => {
+    setConvertingFlight(null);
+    setConvertCandidate(null);
+    setConvertTargetMode('booked');
+  }, []);
   const [manualEntryFlight, setManualEntryFlight] = useState<Flight | null>(null);
   const [rebookingFlight, setRebookingFlight] = useState<Flight | null>(null);
   const {
@@ -99,7 +121,9 @@ export default function DashboardClient({
               a.updatedAt !== b.updatedAt ||
               a.currentPrice !== b.currentPrice ||
               a.status !== b.status ||
-              a.isPaused !== b.isPaused
+              a.isPaused !== b.isPaused ||
+              a.searchMode !== b.searchMode ||
+              a.ignoredItineraries !== b.ignoredItineraries
             ) {
               return nextFlights;
             }
@@ -369,7 +393,7 @@ export default function DashboardClient({
                     onActionError={showActionError}
                     onShowHistory={() => handleShowHistory(f)}
                     onEdit={handleEdit} 
-                    onConvertToBooked={setConvertingFlight}
+                    onConvertToBooked={(fl) => handleOpenConvertModal(fl, 'booked', null)}
                     onOpenManualCheck={setManualEntryFlight}
                     onRebook={setRebookingFlight}
                     onDelete={setDeletingFlight}
@@ -384,7 +408,7 @@ export default function DashboardClient({
                 onActionError={showActionError}
                 onShowHistory={handleShowHistory}
                 onEdit={handleEdit} 
-                onConvertToBooked={setConvertingFlight}
+                onConvertToBooked={(fl) => handleOpenConvertModal(fl, 'booked', null)}
                 onOpenManualCheck={setManualEntryFlight}
                 onRebook={setRebookingFlight}
                 onDelete={setDeletingFlight}
@@ -450,6 +474,8 @@ export default function DashboardClient({
         manualEntryFlight={manualEntryFlight}
         rebookingFlight={rebookingFlight}
         convertingFlight={convertingFlight}
+        convertTargetMode={convertTargetMode}
+        convertCandidate={convertCandidate}
         deletingFlight={deletingFlight}
         isEmailQueueOpen={routeModal.type === 'email-queue'}
         highlightedQueueItemId={routeModal.type === 'email-queue' ? routeModal.highlightedItemId : null}
@@ -462,9 +488,12 @@ export default function DashboardClient({
         initialPastSummary={initialPastSummary}
         onCloseRouteModal={handleCloseRouteModal}
         onRefreshAll={handleRefreshAll}
+        onEditFlight={handleEdit}
+        onOpenConvert={handleOpenConvertModal}
+        onNotify={showActionToast}
         onCloseManualEntry={() => setManualEntryFlight(null)}
         onCloseRebook={() => setRebookingFlight(null)}
-        onCloseConvert={() => setConvertingFlight(null)}
+        onCloseConvert={handleCloseConvertModal}
         onCloseDelete={() => setDeletingFlight(null)}
         onSettingsUpdated={setSettings}
         onOnboardingStepChange={handleOnboardingStepChange}

@@ -1,6 +1,38 @@
 import db from './index';
 import { Flight } from '../types';
 import { historyDb } from './history';
+import { parseIgnoredItineraries, projectHistoryExcludingIgnored } from '../utils/ignoredItineraries';
+
+function applyIgnoredStatsAdjustment(flight: Flight): Flight {
+  if (!flight.ignoredItineraries || flight.ignoredItineraries === '[]') {
+    return flight;
+  }
+  const rules = parseIgnoredItineraries(flight.ignoredItineraries);
+  if (rules.length === 0) return flight;
+
+  const rawHistory = historyDb.getByFlightId(flight.id);
+  const projected = projectHistoryExcludingIgnored(rawHistory, rules, {
+    origin: flight.origin,
+    destination: flight.destination,
+  });
+  const prices = projected
+    .filter((h) => (h.status === 'Success' || h.status === 'Booked') && typeof h.price === 'number' && h.price > 0)
+    .map((h) => h.price);
+
+  if (prices.length === 0) {
+    return {
+      ...flight,
+      allTimeLow: flight.currentPrice > 0 ? flight.currentPrice : null,
+      allTimeHigh: flight.currentPrice > 0 ? flight.currentPrice : null,
+    };
+  }
+
+  return {
+    ...flight,
+    allTimeLow: Math.min(...prices),
+    allTimeHigh: Math.max(...prices),
+  };
+}
 
 const FLIGHT_WITH_STATS_CTE = `
   WITH history_stats AS (
@@ -45,6 +77,7 @@ const WRITABLE_FLIGHT_COLUMNS = new Set<string>([
   'bookingAirline',
   'flightNumber',
   'legs',
+  'ignoredItineraries',
   'includedAirlines',
   'excludedAirlines',
   'pnr',
@@ -106,7 +139,7 @@ export const flightDb = {
 
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
-    return db.prepare(`
+    const rows = db.prepare(`
       ${FLIGHT_WITH_STATS_CTE}
       SELECT
         f.*,
@@ -119,10 +152,11 @@ export const flightDb = {
       ${whereSql}
       ORDER BY f.departureDate ASC
     `).all(params) as Flight[];
+    return rows.map(applyIgnoredStatsAdjustment);
   },
 
   getById: (id: number): Flight | undefined => {
-    return db.prepare(`
+    const row = db.prepare(`
       SELECT
         f.*,
         hs.allTimeLow,
@@ -144,6 +178,7 @@ export const flightDb = {
       ) lm ON lm.flightId = f.id
       WHERE f.id = @id
     `).get({ id }) as Flight | undefined;
+    return row ? applyIgnoredStatsAdjustment(row) : undefined;
   },
   acquireCheckLease: (
     flightId: number,
@@ -224,7 +259,7 @@ export const flightDb = {
     const stmt = db.prepare(`
       INSERT INTO flights (
         searchMode, origin, destination, departureDate, departureTime, arrivalTime, arrivalDayOffset, airline, bookingAirline, flightNumber, legs,
-        includedAirlines, excludedAirlines, pnr, fareTier, cabinClass, baselinePrice,
+        ignoredItineraries, includedAirlines, excludedAirlines, pnr, fareTier, cabinClass, baselinePrice,
         purchasePrice, originalPurchasePrice, targetPrice, currentPrice, minDropDollar, minDropPercent,
         notes, scheduleOverride, disableNotifications, nextCheckAt, status, wasBooked, isPaused,
         earliestDeparture, latestDeparture, noRedeye, priceTrackingDirection,
@@ -235,7 +270,7 @@ export const flightDb = {
         createdAt, updatedAt
       ) VALUES (
         @searchMode, @origin, @destination, @departureDate, @departureTime, @arrivalTime, @arrivalDayOffset, @airline, @bookingAirline, @flightNumber, @legs,
-        @includedAirlines, @excludedAirlines, @pnr, @fareTier, @cabinClass, @baselinePrice,
+        @ignoredItineraries, @includedAirlines, @excludedAirlines, @pnr, @fareTier, @cabinClass, @baselinePrice,
         @purchasePrice, @originalPurchasePrice, @targetPrice, @currentPrice, @minDropDollar, @minDropPercent,
         @notes, @scheduleOverride, @disableNotifications, @nextCheckAt, @status, @wasBooked, @isPaused,
         @earliestDeparture, @latestDeparture, @noRedeye, @priceTrackingDirection,
@@ -300,6 +335,7 @@ export const flightDb = {
       bookingAirline,
       flightNumber: flight.flightNumber ?? null,
       legs: flight.legs ?? null,
+      ignoredItineraries: flight.ignoredItineraries ?? '[]',
       includedAirlines: flight.includedAirlines ?? null,
       excludedAirlines: flight.excludedAirlines ?? null,
       pnr: flight.pnr ?? null,

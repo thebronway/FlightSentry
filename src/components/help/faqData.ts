@@ -94,6 +94,19 @@ export const FAQ_ITEMS: FaqItem[] = [
     link: { label: 'Default Search Preferences', href: '/settings/search-preferences' },
   },
   {
+    id: 'ignored-flights-and-watch-specific-flight',
+    category: 'tracking-pricing',
+    question: 'How does Ignoring a flight work, and how can I pin a specific flight from a watched route?',
+    answer:
+      'Clicking Ignore on a flight in Carrier Breakdown or Recorded Price Checks excludes that carrier and flight number (scoped to its departure airport on co-location searches) from current prices, drop/surge notifications, trend charts, and corridor metrics while preserving the check in Recorded Price Checks.',
+    details: [
+      'Expand the Ignored Flights section above Recorded Price Checks (or expand a check\'s flight list) anytime to view takeoff/landing times and restore ignored flights.',
+      'To focus a watched route onto one flight without losing route monitoring, click "Watch" on any flight in Price History (or "Watch Flight" in the header) to switch the card to that flight while keeping "Also Monitor Route Alternatives" active.',
+      'Unbooked Flight Watches can be switched back to a full Route Watch anytime via "Revert to Route" in the Price History header.',
+    ],
+    keywords: ['ignore', 'ignored', 'hide', 'restore', 'unignore', 'watch flight', 'pin', 'revert to route', 'co-location'],
+  },
+  {
     id: 'currency-switch-no-fx',
     category: 'tracking-pricing',
     question: 'Why does switching Display Currency not convert historical prices?',

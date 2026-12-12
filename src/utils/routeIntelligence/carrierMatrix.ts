@@ -1,12 +1,37 @@
-import { PriceHistory, RouteItinerary } from '@/types';
+import { IgnoredItineraryRule, PriceHistory, RouteItinerary, TimeFormat } from '@/types';
 import { CarrierMatrixRow, CarrierDepartureDetail } from './types';
 import { parseHistoryItineraries } from './itineraryParser';
+import { projectHistoryExcludingIgnored } from '@/utils/ignoredItineraries';
 import { getAirlineColor, getAirlineName } from '@/utils/airline';
-import { cleanDisplayTime } from '@/utils/scheduleTime';
+import { computeArrivalDayOffset, formatScheduleTime } from '@/utils/scheduleTime';
 
-export function computeCarrierMatrix(history: PriceHistory[], defaultRoute?: string): CarrierMatrixRow[] {
+function formatFlightTimeSpan(
+  depRaw?: string | null,
+  arrRaw?: string | null,
+  timeFormat: TimeFormat = '12h',
+  fallbackDepDate?: string | null
+): string | null {
+  const dep = formatScheduleTime(depRaw, timeFormat);
+  const arr = formatScheduleTime(arrRaw, timeFormat);
+  if (!dep && !arr) return null;
+  if (dep && arr) {
+    const offset = computeArrivalDayOffset(depRaw, arrRaw, fallbackDepDate);
+    const offsetSuffix = offset && offset > 0 ? ` (+${offset})` : '';
+    return `${dep} → ${arr}${offsetSuffix}`;
+  }
+  return dep || arr;
+}
+
+export function computeCarrierMatrix(
+  history: PriceHistory[],
+  defaultRoute?: string,
+  ignoredRulesInput?: string | IgnoredItineraryRule[] | null,
+  timeFormat: TimeFormat = '12h',
+  fallbackDepartureDate?: string | null
+): CarrierMatrixRow[] {
+  const projected = projectHistoryExcludingIgnored(history, ignoredRulesInput);
   // Sort chronologically (oldest to newest)
-  const sorted = [...history]
+  const sorted = [...projected]
     .filter(h => typeof h.price === 'number' && h.price > 0 && (h.status === 'Success' || h.status === 'Booked'))
     .sort((a, b) => new Date(a.checkedAt).getTime() - new Date(b.checkedAt).getTime());
 
@@ -19,6 +44,7 @@ export function computeCarrierMatrix(history: PriceHistory[], defaultRoute?: str
     origin?: string;
     destination?: string;
     departureTime?: string;
+    arrivalTime?: string;
     isNonstop?: boolean;
     stops?: number;
     layoverAirports?: string[];
@@ -47,6 +73,7 @@ export function computeCarrierMatrix(history: PriceHistory[], defaultRoute?: str
           origin: bestIt.origin,
           destination: bestIt.destination,
           departureTime: bestIt.departureTime,
+          arrivalTime: bestIt.arrivalTime,
           isNonstop: bestIt.isNonstop,
           stops: bestIt.stops,
           layoverAirports: bestIt.layoverAirports,
@@ -116,9 +143,14 @@ export function computeCarrierMatrix(history: PriceHistory[], defaultRoute?: str
         schedParts.push(`${stopCount} Stop${stopCount > 1 ? 's' : ''}${layoverStr}`);
       }
     }
-    const formattedTime = cleanDisplayTime(latest.departureTime);
-    if (formattedTime) {
-      schedParts.push(formattedTime);
+    const formattedTimeSpan = formatFlightTimeSpan(
+      latest.departureTime,
+      latest.arrivalTime,
+      timeFormat,
+      fallbackDepartureDate
+    );
+    if (formattedTimeSpan) {
+      schedParts.push(formattedTimeSpan);
     }
     const scheduleDetail = schedParts.join(' · ');
 
@@ -141,12 +173,20 @@ export function computeCarrierMatrix(history: PriceHistory[], defaultRoute?: str
           depSchedParts.push(`${stopCount} Stop${stopCount > 1 ? 's' : ''}${layoverStr}`);
         }
       }
-      const depTime = cleanDisplayTime(it.departureTime);
-      if (depTime) {
-        depSchedParts.push(depTime);
+      const depTimeSpan = formatFlightTimeSpan(
+        it.departureTime,
+        it.arrivalTime,
+        timeFormat,
+        fallbackDepartureDate
+      );
+      if (depTimeSpan) {
+        depSchedParts.push(depTimeSpan);
       }
       return {
         flightIdentifier: depIdentifier,
+        flightNumber: it.flightNumber,
+        origin: it.origin,
+        destination: it.destination,
         route: depRoute,
         scheduleDetail: depSchedParts.join(' · '),
         price: it.price,
@@ -165,6 +205,9 @@ export function computeCarrierMatrix(history: PriceHistory[], defaultRoute?: str
       color: getAirlineColor(code),
       bestFlightDetail: detailParts.join(' · '),
       flightIdentifier,
+      flightNumber: latest.flightNumber,
+      origin: latest.origin,
+      destination: latest.destination,
       route: legRoute,
       scheduleDetail,
       currentLowestPrice: latest.price,

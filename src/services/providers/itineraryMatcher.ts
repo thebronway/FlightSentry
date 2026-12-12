@@ -4,6 +4,7 @@ import { normalizeAirlineCode, cleanFlightNumber, expandAlliancesToAirlines } fr
 import { normalizeScheduleTime, computeArrivalDayOffset } from '../../utils/scheduleTime';
 import { filterItinerariesBySearchPreferences } from '../../utils/routeIntelligence';
 import { parseFlightLegs, matchesTrackedFlightLegs } from '../../utils/flightLegs';
+import { filterOutIgnoredItineraries } from '../../utils/ignoredItineraries';
 
 export interface MatchItinerariesOptions {
   providerLabel: string;
@@ -116,7 +117,10 @@ export function matchAndFilterItineraries(
   }
 
   const carrierFiltered = candidates;
-  candidates = filterItinerariesBySearchPreferences(carrierFiltered, flight);
+  candidates = filterOutIgnoredItineraries(
+    filterItinerariesBySearchPreferences(carrierFiltered, flight),
+    flight.ignoredItineraries
+  );
   const metadataPreferences = flight.maxStops === 0 ? { ...flight, maxStops: null } : flight;
   const eligibleItineraries = filterItinerariesBySearchPreferences(
     carrierFiltered,

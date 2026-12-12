@@ -84,9 +84,9 @@ export const flightActionPaths: Record<string, Record<string, unknown>> = {
   '/api/v1/flights/{id}/convert': {
     post: {
       tags: ['Flight Actions'],
-      summary: 'Convert a Watching flight to Booked',
+      summary: 'Convert a Watching route or flight (Booked, Flight Watch, or Route Watch)',
       description:
-        'Transitions a `Watching` flight to `Booked` in place with `purchasePrice`, `airline`, `flightNumber`, and optional `pnr`, preserving existing historical price checks.',
+        'Transitions a `Watching` flight in place to `Booked` (`targetMode: "booked"`), narrows a `Watching` route to a specific flight while keeping route alternatives active (`targetMode: "flight_watch"`), or reverts an unbooked `Watching` flight back to a route watch (`targetMode: "route_watch"`), preserving all historical price checks.',
       'x-required-scope': 'write',
       parameters: [
         {
@@ -103,6 +103,7 @@ export const flightActionPaths: Record<string, Record<string, unknown>> = {
           'application/json': {
             schema: { $ref: '#/components/schemas/ConvertFlightRequest' },
             example: {
+              targetMode: 'booked',
               purchasePrice: 315,
               airline: 'B6',
               flightNumber: '123',
@@ -112,7 +113,49 @@ export const flightActionPaths: Record<string, Record<string, unknown>> = {
         },
       },
       responses: {
-        '200': { description: 'Flight converted to Booked.' },
+        '200': { description: 'Flight converted.' },
+        '400': { $ref: '#/components/responses/BadRequest' },
+        '401': { $ref: '#/components/responses/Unauthorized' },
+        '403': { $ref: '#/components/responses/Forbidden' },
+        '404': { $ref: '#/components/responses/NotFound' },
+      },
+    },
+  },
+  '/api/v1/flights/{id}/ignore': {
+    post: {
+      tags: ['Flight Actions'],
+      summary: 'Ignore, unignore, or clear excluded flights on a route',
+      description:
+        'Adds, removes, or clears ignored flight rules (`airline`, `flightNumber`, optional physical `origin`/`destination`) and immediately recalculates `currentPrice` and historical metrics without deleting `price_history` audit logs.',
+      'x-required-scope': 'write',
+      parameters: [
+        {
+          name: 'id',
+          in: 'path',
+          required: true,
+          schema: { type: 'integer', example: 1 },
+          description: 'Numeric flight ID.',
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/IgnoreItineraryRequest' },
+            example: {
+              action: 'add',
+              rule: {
+                airline: 'WN',
+                flightNumber: '402',
+                origin: 'BWI',
+                destination: 'LAX',
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        '200': { description: 'Ignored flight rules updated and metrics recalculated.' },
         '400': { $ref: '#/components/responses/BadRequest' },
         '401': { $ref: '#/components/responses/Unauthorized' },
         '403': { $ref: '#/components/responses/Forbidden' },

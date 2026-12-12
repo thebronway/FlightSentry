@@ -24,6 +24,7 @@ export interface CreateFlightInput {
   bookingAirline?: string | null;
   flightNumber?: string | null;
   legs?: TrackedFlightLeg[] | null;
+  ignoredItineraries?: string | null;
   includedAirlines?: string | null;
   excludedAirlines?: string | null;
   pnr?: string | null;

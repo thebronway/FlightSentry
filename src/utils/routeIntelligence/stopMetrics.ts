@@ -1,4 +1,5 @@
-import { Flight, PriceHistory } from '@/types';
+import { Flight, IgnoredItineraryRule, PriceHistory } from '@/types';
+import { filterOutIgnoredItineraries, projectHistoryExcludingIgnored } from '@/utils/ignoredItineraries';
 import { parseHistoryItineraries } from './itineraryParser';
 import { isNonstopItinerary, isConnectingItinerary } from './stopFilter';
 
@@ -19,10 +20,14 @@ export interface StopComparisonMetrics {
 
 export function computeCheckStopPrices(
   record: PriceHistory,
-  flightMaxStops?: number | null
+  flightMaxStops?: number | null,
+  ignoredRulesInput?: string | IgnoredItineraryRule[] | null
 ): StopPriceBreakdown {
-  const itineraries = parseHistoryItineraries(record).filter(
-    it => typeof it.price === 'number' && it.price > 0
+  const itineraries = filterOutIgnoredItineraries(
+    parseHistoryItineraries(record).filter(
+      it => typeof it.price === 'number' && it.price > 0
+    ),
+    ignoredRulesInput
   );
 
   if (itineraries.length > 0) {
@@ -46,13 +51,22 @@ export function computeCheckStopPrices(
 
 export function computeStopComparisonMetrics(
   history: PriceHistory[],
-  flight: Pick<Flight, 'currentPrice' | 'baselinePrice' | 'purchasePrice' | 'maxStops'>
+  flight: Pick<Flight, 'currentPrice' | 'baselinePrice' | 'purchasePrice' | 'maxStops'> & {
+    ignoredItineraries?: string | null;
+    origin?: string | null;
+    destination?: string | null;
+  }
 ): StopComparisonMetrics {
   const isNonstopFlight = flight.maxStops === 0;
   const isBooked = Boolean(flight.purchasePrice && flight.purchasePrice > 0);
   const savedBenchmark = isBooked ? flight.purchasePrice! : flight.baselinePrice;
 
-  const validChecks = [...history]
+  const activeHistory = projectHistoryExcludingIgnored(history, flight.ignoredItineraries, {
+    origin: flight.origin,
+    destination: flight.destination,
+  });
+
+  const validChecks = [...activeHistory]
     .filter(h => (h.status === 'Success' || h.status === 'Booked') && typeof h.price === 'number' && h.price > 0)
     .sort((a, b) => new Date(a.checkedAt).getTime() - new Date(b.checkedAt).getTime());
 
@@ -69,7 +83,7 @@ export function computeStopComparisonMetrics(
   let latestBreakdown: StopPriceBreakdown | null = null;
 
   for (const check of validChecks) {
-    const breakdown = computeCheckStopPrices(check, flight.maxStops);
+    const breakdown = computeCheckStopPrices(check, flight.maxStops, flight.ignoredItineraries);
     if (breakdown.nonstop !== null) nonstopValues.push(breakdown.nonstop);
     if (breakdown.withStops !== null) withStopsValues.push(breakdown.withStops);
     if (breakdown.overall !== null) overallValues.push(breakdown.overall);

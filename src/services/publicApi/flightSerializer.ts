@@ -1,6 +1,7 @@
-import { CabinClass, FareTier, Flight, FlightStatus, PriceHistory, PriceTrackingDirection, RouteItinerary, SearchMode, Settings, TrackedFlightLeg } from '@/types';
+import { CabinClass, FareTier, Flight, FlightStatus, IgnoredItineraryRule, PriceHistory, PriceTrackingDirection, SearchMode, Settings, TrackedFlightLeg } from '@/types';
 import { getLayoverAirports, parseFlightLegs } from '@/utils/flightLegs';
 import { isBookedFlight, parseItineraryMetadata } from '@/utils/flightHelpers';
+import { filterOutIgnoredItineraries, parseIgnoredItineraries } from '@/utils/ignoredItineraries';
 import { CoLocationInfo, getActiveCoLocationBadge, getCoLocationInfo } from '@/utils/coLocations';
 import { resolveAllianceKey } from '@/utils/airlineThemes';
 import { CarrierMatrixRow, StopComparisonMetrics, computeCarrierMatrix, computeStopComparisonMetrics, isConnectingItinerary, isNonstopItinerary } from '@/utils/routeIntelligence';
@@ -26,6 +27,7 @@ export interface PublicFlightSummary {
   flightNumber: string | null;
   legs: TrackedFlightLeg[];
   layoverAirports: string[];
+  ignoredItineraries: IgnoredItineraryRule[];
   pnr: string | null;
   fareTier: FareTier;
   cabinClass: CabinClass;
@@ -125,8 +127,11 @@ function extractCarrierOnlyList(airlinesOrAlliances?: string | null): string[] {
 }
 
 function extractLatestStopBreakdown(flight: Flight): PublicFlightStopBreakdown {
-  const valid = parseItineraryMetadata(flight.latestMetadata).filter(
-    (it) => typeof it.price === 'number' && it.price > 0
+  const valid = filterOutIgnoredItineraries(
+    parseItineraryMetadata(flight.latestMetadata).filter(
+      (it) => typeof it.price === 'number' && it.price > 0
+    ),
+    flight.ignoredItineraries
   );
   if (valid.length > 0) {
     const nonstopPrices = valid.filter(isNonstopItinerary).map((it) => it.price);
@@ -183,6 +188,7 @@ export function serializePublicFlightSummary(
     flightNumber: flight.flightNumber ?? null,
     legs: parseFlightLegs(flight.legs),
     layoverAirports: getLayoverAirports(parseFlightLegs(flight.legs)),
+    ignoredItineraries: parseIgnoredItineraries(flight.ignoredItineraries),
     pnr: flight.pnr ?? null,
     fareTier: flight.fareTier,
     cabinClass: flight.cabinClass,
@@ -305,6 +311,6 @@ export function serializePublicFlightDetail(
       monitorRouteAlternatives: flight.monitorRouteAlternatives === 1,
     },
     stopMetrics: computeStopComparisonMetrics(history, flight),
-    competitorBreakdown: computeCarrierMatrix(history, routeLabel),
+    competitorBreakdown: computeCarrierMatrix(history, routeLabel, flight.ignoredItineraries),
   };
 }

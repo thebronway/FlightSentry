@@ -10,3 +10,4 @@ export * from './rebookFlight';
 export * from './logHistory';
 export * from './cleanupPast';
 export * from './lookupRoute';
+export * from './ignoreItinerary';

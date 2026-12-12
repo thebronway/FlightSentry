@@ -32,14 +32,14 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
     accent: 'sky',
     highlights: [
       {
-        title: 'Watching a Route (City Pair)',
+        title: 'Watching a Route & Ignoring Outlier Flights',
         detail:
-          'Monitors all eligible carriers between an origin and destination—including IATA Metro Area Codes (WAS, NYC, CHI) and Regional Clusters (LAX+, DFW+)—and plots multi-airline price trends and a Carrier Breakdown Matrix.',
+          'Monitors all eligible carriers across city pairs, Metro Area Codes (WAS, NYC, CHI), and Regional Clusters (LAX+, DFW+). Ignore individual flights in Price History to exclude them from alerts, charts, and metrics while keeping them in Recorded Price Checks.',
       },
       {
-        title: 'Watching a Specific Flight or Connecting Itinerary',
+        title: 'Watching a Specific Flight or Pinning from a Route',
         detail:
-          'Tracks a single carrier and flight number (with zero-quota route auto-detection) or up to 4 chained connecting legs on one card. Optionally enable "Also Monitor Route Alternatives" to overlay competing corridor fares.',
+          'Track a single flight or up to 4 connecting legs on one card, or use "Watch Specific Flight" on any watched route to show one flight\'s price upfront while continuing to monitor route alternatives (and revert to Route Watch anytime).',
       },
       {
         title: 'Cash, Manual & Points/Miles Modes',

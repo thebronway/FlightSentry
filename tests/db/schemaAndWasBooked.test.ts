@@ -30,9 +30,22 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
       .run(now, now, now);
 
     const row = conn
-      .prepare('SELECT status, wasBooked, nextCheckAt FROM flights WHERE id = ?')
-      .get(info.lastInsertRowid) as { status: string; wasBooked: number; nextCheckAt: string | null };
+      .prepare('SELECT status, wasBooked, nextCheckAt, ignoredItineraries FROM flights WHERE id = ?')
+      .get(info.lastInsertRowid) as {
+      status: string;
+      wasBooked: number;
+      nextCheckAt: string | null;
+      ignoredItineraries: string;
+    };
     expect(row.wasBooked).toBe(1);
+    expect(row.ignoredItineraries).toBe('[]');
+
+    // Rejects invalid JSON in ignoredItineraries
+    expect(() =>
+      conn
+        .prepare('UPDATE flights SET ignoredItineraries = ? WHERE id = ?')
+        .run('not-valid-json', info.lastInsertRowid)
+    ).toThrow(/CHECK constraint failed|malformed JSON/i);
 
     // Rejects manual flight that is not paused
     expect(() =>

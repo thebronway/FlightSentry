@@ -102,7 +102,12 @@ export const executeSearchStrategy = async (
     if (result.status === 'Success' && result.itineraries && result.itineraries.length > 0) {
       const maxStored = settings.maxStoredItineraries ?? 12;
       const diversityActive = settings.carrierDiversityEnabled !== 0;
-      result.itineraries = ensureStopCategoryRepresentation(result.itineraries, maxStored, diversityActive);
+      result.itineraries = ensureStopCategoryRepresentation(
+        result.itineraries,
+        maxStored,
+        diversityActive,
+        flight.ignoredItineraries
+      );
     }
 
     if (result.status === 'Success') {

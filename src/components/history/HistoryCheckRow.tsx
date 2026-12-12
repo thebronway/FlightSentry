@@ -1,57 +1,106 @@
 'use client';
 
-import { Flight, PriceHistory, TimeFormat } from '@/types';
+import { useState } from 'react';
+import { ChevronDown, Eye, EyeOff } from 'lucide-react';
+import { Flight, IgnoredItineraryRule, PriceHistory, TimeFormat } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { parseItineraryMetadata } from '@/utils/flightHelpers';
 import { formatTimeInTimezone } from '@/utils/date';
+import { isHistoryRecordDirectlyIgnored, isItineraryIgnored } from '@/utils/ignoredItineraries';
 import AirlineBadge from '../common/AirlineBadge';
 import RoutePairPills from '../common/RoutePairPills';
 import GoogleIcon from '../common/GoogleIcon';
 import { getGoogleFlightsUrl } from '@/utils/airline';
 import { computeCheckStopPrices } from '@/utils/routeIntelligence';
+import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 import HistoryCheckBadges from './HistoryCheckBadges';
+import HistoryCheckItinerariesList from './HistoryCheckItinerariesList';
 
 interface Props {
   record: PriceHistory;
   rawRecord?: PriceHistory;
+  projectedRecord?: PriceHistory;
   flight: Flight;
+  ignoredRules?: IgnoredItineraryRule[];
   timezone?: string | null;
   timeFormat?: TimeFormat;
   showStopComparison?: boolean;
+  canWatchFlight?: boolean;
+  ignoreBusy?: boolean;
+  onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
+  onUnignoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
+  onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
 }
 
 export default function HistoryCheckRow({
   record,
   rawRecord,
+  projectedRecord,
   flight,
+  ignoredRules = [],
   timezone,
   timeFormat = '12h',
   showStopComparison = false,
+  canWatchFlight = false,
+  ignoreBusy = false,
+  onIgnoreFlight,
+  onUnignoreFlight,
+  onWatchFlight,
 }: Props) {
-  const checkTime = formatTimeInTimezone(record.checkedAt, timezone, timeFormat);
+  const [expanded, setExpanded] = useState(false);
+  const sourceRecord = rawRecord || record;
+  const rawItineraries = parseItineraryMetadata(sourceRecord.metadata);
+  const ignoredCountInCheck =
+    ignoredRules.length > 0
+      ? rawItineraries.filter((it) => isItineraryIgnored(it, ignoredRules)).length
+      : 0;
+
+  const isFullyIgnoredCheck =
+    sourceRecord.status === 'Success' &&
+    ignoredRules.length > 0 &&
+    !projectedRecord &&
+    (ignoredCountInCheck > 0 ||
+      isHistoryRecordDirectlyIgnored(
+        sourceRecord,
+        ignoredRules,
+        flight.origin,
+        flight.destination
+      ));
+
+  const displayRecord = projectedRecord || sourceRecord;
+  const originalWinnerIgnored =
+    sourceRecord.status === 'Success' &&
+    Boolean(projectedRecord) &&
+    (projectedRecord!.price !== sourceRecord.price ||
+      projectedRecord!.airline !== sourceRecord.airline ||
+      projectedRecord!.flightNumber !== sourceRecord.flightNumber);
+
+  const checkTime = formatTimeInTimezone(sourceRecord.checkedAt, timezone, timeFormat);
 
   const activeBenchmark =
     flight.purchasePrice && flight.purchasePrice > 0
       ? flight.purchasePrice
       : flight.baselinePrice;
-  const dropFromBenchmark = activeBenchmark - record.price;
+  const dropFromBenchmark = isFullyIgnoredCheck ? 0 : activeBenchmark - displayRecord.price;
   const stopBreakdown =
-    showStopComparison && record.status === 'Success'
-      ? computeCheckStopPrices(rawRecord || record, flight.maxStops)
+    showStopComparison && sourceRecord.status === 'Success' && !isFullyIgnoredCheck
+      ? computeCheckStopPrices(sourceRecord, flight.maxStops, ignoredRules)
       : null;
 
-  // Resolve route for this check record
+  // Resolve route for the displayed winning check record
   let checkOrigin = flight.origin || '';
   let checkDestination = flight.destination || '';
-  const meta = parseItineraryMetadata(record.metadata);
-  if (meta.length > 0) {
+  const displayMeta = parseItineraryMetadata(displayRecord.metadata);
+  const metaToInspect = displayMeta.length > 0 ? displayMeta : rawItineraries;
+  if (metaToInspect.length > 0) {
     const matchingIt =
-      meta.find(
+      metaToInspect.find(
         (it) =>
           it.origin &&
           it.destination &&
-          (it.price === record.price || (record.airline && it.airline === record.airline))
-      ) || meta[0];
+          (it.price === displayRecord.price ||
+            (displayRecord.airline && it.airline === displayRecord.airline))
+      ) || metaToInspect[0];
     if (matchingIt?.origin && matchingIt?.destination) {
       checkOrigin = matchingIt.origin;
       checkDestination = matchingIt.destination;
@@ -69,70 +118,170 @@ export default function HistoryCheckRow({
     currency: flight.currency,
   });
 
+  const canIgnoreSingleRow =
+    flight.searchMode === 'Route' &&
+    sourceRecord.status === 'Success' &&
+    rawItineraries.length === 0 &&
+    Boolean(displayRecord.airline && displayRecord.flightNumber);
+
   return (
-    <div className="px-3.5 sm:px-4 py-3 sm:py-2.5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2.5 hover:bg-gunmetal-canvas/70 transition-colors text-xs">
-      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-        <span className="text-gunmetal-muted font-mono sm:w-20 flex-shrink-0">
-          {checkTime}
-        </span>
-        {record.airline && (
-          <AirlineBadge
-            code={record.airline}
-            flightNumber={record.flightNumber}
-            size="xs"
-          />
-        )}
-        {hasCheckRoute && (
-          <RoutePairPills
-            origin={checkOrigin}
-            destination={checkDestination}
-            size="xs"
-            showTooltip={false}
-          />
-        )}
-        <span className="font-bold text-sm text-slate-100 font-mono">
-          {formatCurrency(record.price, flight.currency)}
-        </span>
-        {dropFromBenchmark > 0 && (
-          <span className="text-emerald-400 font-semibold text-[11px] font-mono">
-            ▼ {formatCurrency(dropFromBenchmark, flight.currency)}
+    <div className={isFullyIgnoredCheck ? 'bg-gunmetal-card/50 opacity-70' : ''}>
+      <div className="px-3.5 sm:px-4 py-3 sm:py-2.5 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2.5 hover:bg-gunmetal-canvas/70 transition-colors text-xs">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <span className="text-gunmetal-muted font-mono sm:w-20 flex-shrink-0">
+            {checkTime}
           </span>
-        )}
-        {dropFromBenchmark < 0 && (
-          <span className="text-rose-400 font-semibold text-[11px] font-mono">
-            ▲ {formatCurrency(Math.abs(dropFromBenchmark), flight.currency)}
+          {displayRecord.airline && (
+            <AirlineBadge
+              code={displayRecord.airline}
+              flightNumber={displayRecord.flightNumber}
+              size="xs"
+            />
+          )}
+          {hasCheckRoute && (
+            <RoutePairPills
+              origin={checkOrigin}
+              destination={checkDestination}
+              size="xs"
+              showTooltip={false}
+            />
+          )}
+          <span
+            className={`font-bold text-sm font-mono ${
+              isFullyIgnoredCheck ? 'line-through text-gunmetal-muted' : 'text-slate-100'
+            }`}
+          >
+            {formatCurrency(displayRecord.price, flight.currency)}
           </span>
-        )}
-        {stopBreakdown && (stopBreakdown.nonstop !== null || stopBreakdown.withStops !== null) && (
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-mono bg-gunmetal-canvas/90 border border-gunmetal-border rounded px-1.5 py-0.5 text-slate-300">
-            <span className="text-sky-300">
-              Non-stop: {stopBreakdown.nonstop !== null ? formatCurrency(stopBreakdown.nonstop, flight.currency) : '—'}
+
+          {isFullyIgnoredCheck && (
+            <span className="px-2 py-0.5 rounded border text-[10px] font-semibold bg-amber-950/60 text-amber-300 border-amber-800/60">
+              Ignored
             </span>
-            <span className="text-gunmetal-muted">·</span>
-            <span className="text-amber-300">
-              With stops: {stopBreakdown.withStops !== null ? formatCurrency(stopBreakdown.withStops, flight.currency) : '—'}
+          )}
+
+          {originalWinnerIgnored && sourceRecord.airline && (
+            <span
+              title={`Original lowest fare ${sourceRecord.airline} ${sourceRecord.flightNumber || ''} (${formatCurrency(sourceRecord.price, flight.currency)}) is ignored`}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-mono font-semibold bg-amber-950/40 text-amber-300/90 border-amber-800/50"
+            >
+              <EyeOff className="w-2.5 h-2.5 text-amber-400" />
+              <span>
+                {sourceRecord.airline}
+                {sourceRecord.flightNumber ? ` ${sourceRecord.flightNumber}` : ''} (
+                {formatCurrency(sourceRecord.price, flight.currency)}) ignored
+              </span>
             </span>
-          </span>
-        )}
+          )}
+
+          {dropFromBenchmark > 0 && (
+            <span className="text-emerald-400 font-semibold text-[11px] font-mono">
+              ▼ {formatCurrency(dropFromBenchmark, flight.currency)}
+            </span>
+          )}
+          {dropFromBenchmark < 0 && (
+            <span className="text-rose-400 font-semibold text-[11px] font-mono">
+              ▲ {formatCurrency(Math.abs(dropFromBenchmark), flight.currency)}
+            </span>
+          )}
+          {stopBreakdown && (stopBreakdown.nonstop !== null || stopBreakdown.withStops !== null) && (
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono bg-gunmetal-canvas/90 border border-gunmetal-border rounded px-1.5 py-0.5 text-slate-300">
+              <span className="text-sky-300">
+                Non-stop: {stopBreakdown.nonstop !== null ? formatCurrency(stopBreakdown.nonstop, flight.currency) : '—'}
+              </span>
+              <span className="text-gunmetal-muted">·</span>
+              <span className="text-amber-300">
+                With stops: {stopBreakdown.withStops !== null ? formatCurrency(stopBreakdown.withStops, flight.currency) : '—'}
+              </span>
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <HistoryCheckBadges record={sourceRecord} currency={flight.currency} />
+
+            {rawItineraries.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setExpanded((prev) => !prev)}
+                className="min-h-[44px] sm:min-h-[26px] px-2.5 sm:px-2 py-1 sm:py-0.5 rounded border text-xs sm:text-[10px] font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border border-gunmetal-border text-sky-300 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <span>
+                  {rawItineraries.length} {rawItineraries.length === 1 ? 'flight' : 'flights'}
+                  {ignoredCountInCheck > 0 && !originalWinnerIgnored && !isFullyIgnoredCheck
+                    ? ` (${ignoredCountInCheck} ignored)`
+                    : ''}
+                </span>
+                <ChevronDown
+                  className={`w-3 h-3 transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
+                />
+              </button>
+            )}
+
+            {canIgnoreSingleRow && isFullyIgnoredCheck && onUnignoreFlight && (
+              <button
+                type="button"
+                disabled={ignoreBusy}
+                onClick={() =>
+                  onUnignoreFlight({
+                    airline: sourceRecord.airline!,
+                    flightNumber: sourceRecord.flightNumber!,
+                  })
+                }
+                className="min-h-[44px] sm:min-h-[26px] px-2.5 sm:px-2 py-1 sm:py-0.5 rounded border text-xs sm:text-[10px] font-semibold bg-amber-950/50 hover:bg-amber-900/70 border-amber-700/70 text-amber-200 hover:text-white inline-flex items-center gap-1 transition-colors disabled:opacity-45 cursor-pointer"
+              >
+                <Eye className="w-3 h-3" />
+                <span>Unignore</span>
+              </button>
+            )}
+
+            {canIgnoreSingleRow && !isFullyIgnoredCheck && onIgnoreFlight && (
+              <button
+                type="button"
+                disabled={ignoreBusy}
+                onClick={() =>
+                  onIgnoreFlight({
+                    airline: displayRecord.airline!,
+                    flightNumber: displayRecord.flightNumber!,
+                  })
+                }
+                className="min-h-[44px] sm:min-h-[26px] px-2.5 sm:px-2 py-1 sm:py-0.5 rounded border text-xs sm:text-[10px] font-semibold bg-gunmetal-canvas hover:bg-amber-950/40 border-gunmetal-border hover:border-amber-800/60 text-gunmetal-muted hover:text-amber-200 inline-flex items-center gap-1 transition-colors disabled:opacity-45 cursor-pointer"
+              >
+                <EyeOff className="w-3 h-3 text-amber-400" />
+                <span>Ignore</span>
+              </button>
+            )}
+          </div>
+
+          {(sourceRecord.status === 'Success' || sourceRecord.status === 'Booked') && (
+            <a
+              href={googleFlightsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Search this check on Google Flights"
+              className="min-h-[44px] sm:min-h-[36px] flex items-center justify-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-semibold bg-gunmetal-canvas hover:bg-[#4285F4]/15 border border-gunmetal-border text-slate-200 hover:text-[#4285F4] rounded-lg sm:rounded-md shadow-sm transition-colors ml-auto sm:ml-0"
+            >
+              <GoogleIcon className="w-3.5 h-3.5" />
+              <span>Google Flights</span>
+            </a>
+          )}
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <HistoryCheckBadges record={record} currency={flight.currency} />
-        </div>
-        {(record.status === 'Success' || record.status === 'Booked') && (
-          <a
-            href={googleFlightsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Search this check on Google Flights"
-            className="min-h-[44px] sm:min-h-[36px] flex items-center justify-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-semibold bg-gunmetal-canvas hover:bg-[#4285F4]/15 border border-gunmetal-border text-slate-200 hover:text-[#4285F4] rounded-lg sm:rounded-md shadow-sm transition-colors ml-auto sm:ml-0"
-          >
-            <GoogleIcon className="w-3.5 h-3.5" />
-            <span>Google Flights</span>
-          </a>
-        )}
-      </div>
+      {expanded && rawItineraries.length > 0 && (
+        <HistoryCheckItinerariesList
+          itineraries={rawItineraries}
+          flight={flight}
+          ignoredRules={ignoredRules}
+          timeFormat={timeFormat}
+          canWatchFlight={canWatchFlight}
+          busy={ignoreBusy}
+          onIgnoreFlight={onIgnoreFlight}
+          onUnignoreFlight={onUnignoreFlight}
+          onWatchFlight={onWatchFlight}
+        />
+      )}
     </div>
   );
 }

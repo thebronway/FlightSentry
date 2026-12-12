@@ -2,6 +2,7 @@ export * from './airlineThemes';
 import { AIRLINE_THEMES, AIRLINE_ALIASES } from './airlineThemes';
 import { buildGoogleFlightsUrl } from './googleFlightsUrl';
 import { parseItineraryMetadata } from './flightHelpers';
+import { filterOutIgnoredItineraries } from './ignoredItineraries';
 
 export const INVALID_AIRLINE_CODES = new Set(['XX', 'UN']);
 export const IATA_CARRIER_REGEX = /^(?=[A-Z0-9]*[A-Z])[A-Z0-9]{2}$/;
@@ -268,6 +269,7 @@ export function getOperatingAirlines(flight: {
   searchMode?: string | null;
   flightNumber?: string | null;
   latestMetadata?: string | null;
+  ignoredItineraries?: string | null;
   includedAirlines?: string | null;
   airline?: string | null;
 }): string[] {
@@ -275,7 +277,10 @@ export function getOperatingAirlines(flight: {
     return [];
   }
   const set = new Set<string>();
-  const parsedItineraries = parseItineraryMetadata(flight.latestMetadata);
+  const parsedItineraries = filterOutIgnoredItineraries(
+    parseItineraryMetadata(flight.latestMetadata),
+    flight.ignoredItineraries
+  );
   for (const it of parsedItineraries) {
     if (typeof it.airline === 'string' && it.airline.trim()) {
       set.add(it.airline.toUpperCase());
@@ -300,6 +305,7 @@ export function getCurrentPriceAirline(flight: {
   searchMode?: string | null;
   flightNumber?: string | null;
   latestMetadata?: string | null;
+  ignoredItineraries?: string | null;
   currentPrice: number;
   airline?: string | null;
 }): { code: string; flightNumber: string | null } | null {
@@ -307,7 +313,10 @@ export function getCurrentPriceAirline(flight: {
   if (isFlightNumMode) {
     return { code: flight.airline || '', flightNumber: flight.flightNumber || null };
   }
-  const parsed = parseItineraryMetadata(flight.latestMetadata);
+  const parsed = filterOutIgnoredItineraries(
+    parseItineraryMetadata(flight.latestMetadata),
+    flight.ignoredItineraries
+  );
   if (parsed.length > 0) {
     const exactMatch = parsed.find((it) => it.price === flight.currentPrice && typeof it.airline === 'string' && it.airline);
     if (exactMatch) {

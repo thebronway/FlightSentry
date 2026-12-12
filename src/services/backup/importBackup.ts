@@ -1,6 +1,7 @@
 import db from '@/db';
 import { encryptIfPlaintext, encryptSecret } from '@/services/crypto';
 import { SETTINGS_SECRET_FIELDS } from '@/services/settings/secretMasking';
+import { serializeIgnoredItineraries } from '@/utils/ignoredItineraries';
 import { isBlockedSsrfHost, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl, isSafeOutboundHttpUrl, isValidNetworkHost } from '@/utils/ssrfValidation';
 import { BackupImportSummary } from './types';
 
@@ -315,6 +316,11 @@ export function importBackupJson(rawPayload: unknown): BackupImportSummary {
         if (params.status === 'Booked' && !cols.includes('wasBooked')) {
           cols.push('wasBooked');
           params.wasBooked = 1;
+        }
+        if (cols.includes('ignoredItineraries')) {
+          params.ignoredItineraries = serializeIgnoredItineraries(
+            params.ignoredItineraries as string | null
+          );
         }
 
         const uniqueCols = Array.from(new Set(cols));

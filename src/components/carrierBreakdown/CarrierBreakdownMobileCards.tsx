@@ -1,9 +1,11 @@
 'use client';
 
+import { IgnoredItineraryRule } from '@/types';
 import { CarrierMatrixRow } from '@/utils/routeIntelligence';
 import { formatCurrency } from '@/utils/format';
-import { Award, ChevronDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Award, ChevronDown, ArrowUp, ArrowDown, Compass, EyeOff } from 'lucide-react';
 import RoutePairPills from '../common/RoutePairPills';
+import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 
 export type CarrierSortField = 'price' | 'airline';
 export type CarrierSortOrder = 'asc' | 'desc';
@@ -14,8 +16,11 @@ interface Props {
   expandedAirlines: Record<string, boolean>;
   sortField: CarrierSortField;
   sortOrder: CarrierSortOrder;
+  canWatchFlight?: boolean;
   onSort: (field: CarrierSortField) => void;
   onToggleExpand: (carrierCode: string) => void;
+  onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
+  onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
 }
 
 export default function CarrierBreakdownMobileCards({
@@ -24,8 +29,11 @@ export default function CarrierBreakdownMobileCards({
   expandedAirlines,
   sortField,
   sortOrder,
+  canWatchFlight = false,
   onSort,
   onToggleExpand,
+  onIgnoreFlight,
+  onWatchFlight,
 }: Props) {
   return (
     <>
@@ -134,6 +142,46 @@ export default function CarrierBreakdownMobileCards({
                 </div>
               )}
 
+              {row.flightNumber && (onWatchFlight || onIgnoreFlight) && (
+                <div className="flex items-center gap-2 pt-1">
+                  {canWatchFlight && onWatchFlight && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onWatchFlight({
+                          airline: row.airline,
+                          flightNumber: row.flightNumber!,
+                          price: row.currentLowestPrice,
+                          origin: row.origin || origRaw || undefined,
+                          destination: row.destination || destRaw || undefined,
+                        })
+                      }
+                      className="flex-1 min-h-[44px] px-3 py-1.5 rounded-md bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Compass className="w-3.5 h-3.5 text-sky-400" />
+                      <span>Watch {row.airline} {row.flightNumber}</span>
+                    </button>
+                  )}
+                  {onIgnoreFlight && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onIgnoreFlight({
+                          airline: row.airline,
+                          flightNumber: row.flightNumber!,
+                          origin: row.origin || origRaw || null,
+                          destination: row.destination || destRaw || null,
+                        })
+                      }
+                      className="min-h-[44px] px-3 py-1.5 rounded-md bg-gunmetal-canvas hover:bg-amber-950/40 border border-gunmetal-border hover:border-amber-800/60 text-xs font-semibold text-gunmetal-muted hover:text-amber-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <EyeOff className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Ignore</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
               {row.departures && row.departures.length > 1 && (
                 <div className="pt-1">
                   <button
@@ -154,20 +202,62 @@ export default function CarrierBreakdownMobileCards({
                       {row.departures.slice(1).map((dep, dIdx) => (
                         <div
                           key={`${row.airline}-mobile-dep-${dIdx}`}
-                          className="p-2.5 rounded bg-gunmetal-canvas/70 border border-gunmetal-border/60 text-xs flex items-center justify-between gap-2"
+                          className="p-2.5 rounded bg-gunmetal-canvas/70 border border-gunmetal-border/60 text-xs space-y-2"
                         >
-                          <div className="min-w-0">
-                            <span className="font-mono font-semibold text-slate-200 block">{dep.flightIdentifier}</span>
-                            {dep.scheduleDetail && (
-                              <span className="text-[10px] text-gunmetal-muted block mt-0.5">{dep.scheduleDetail}</span>
-                            )}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="font-mono font-semibold text-slate-200 block">{dep.flightIdentifier}</span>
+                              {dep.scheduleDetail && (
+                                <span className="text-[10px] text-gunmetal-muted block mt-0.5">{dep.scheduleDetail}</span>
+                              )}
+                            </div>
+                            <div className="text-right font-mono flex-shrink-0">
+                              <span className="font-bold text-slate-200 block">{formatCurrency(dep.price, currency)}</span>
+                              <span className="text-[10px] text-gunmetal-muted">
+                                +{formatCurrency(dep.price - row.currentLowestPrice, currency)}
+                              </span>
+                            </div>
                           </div>
-                          <div className="text-right font-mono flex-shrink-0">
-                            <span className="font-bold text-slate-200 block">{formatCurrency(dep.price, currency)}</span>
-                            <span className="text-[10px] text-gunmetal-muted">
-                              +{formatCurrency(dep.price - row.currentLowestPrice, currency)}
-                            </span>
-                          </div>
+
+                          {dep.flightNumber && (onWatchFlight || onIgnoreFlight) && (
+                            <div className="flex items-center gap-2 pt-1 border-t border-gunmetal-border/50">
+                              {canWatchFlight && onWatchFlight && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onWatchFlight({
+                                      airline: row.airline,
+                                      flightNumber: dep.flightNumber!,
+                                      price: dep.price,
+                                      origin: dep.origin,
+                                      destination: dep.destination,
+                                    })
+                                  }
+                                  className="flex-1 min-h-[44px] px-2.5 py-1 rounded bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                >
+                                  <Compass className="w-3.5 h-3.5 text-sky-400" />
+                                  <span>Watch</span>
+                                </button>
+                              )}
+                              {onIgnoreFlight && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onIgnoreFlight({
+                                      airline: row.airline,
+                                      flightNumber: dep.flightNumber!,
+                                      origin: dep.origin || null,
+                                      destination: dep.destination || null,
+                                    })
+                                  }
+                                  className="min-h-[44px] px-2.5 py-1 rounded bg-gunmetal-card hover:bg-amber-950/40 border border-gunmetal-border hover:border-amber-800/60 text-xs font-semibold text-gunmetal-muted hover:text-amber-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                >
+                                  <EyeOff className="w-3.5 h-3.5 text-amber-400" />
+                                  <span>Ignore</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>

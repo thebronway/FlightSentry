@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { publicFlightConvertSchema } from '@/utils/validation';
 import { requireApiAuth } from '@/services/auth/apiGuard';
-import { convertFlightToBooked, FlightServiceError } from '@/services/flights';
+import { convertFlight, FlightServiceError } from '@/services/flights';
+import { parsePositiveIntParam } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,11 +11,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (authCheck.response) return authCheck.response;
 
   try {
-    const id = parseInt(params.id, 10);
+    const id = parsePositiveIntParam(params.id);
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid flight ID' }, { status: 400 });
+    }
     const body = await req.json();
     const parsed = publicFlightConvertSchema.parse(body);
 
-    const updated = convertFlightToBooked(id, parsed);
+    const updated = convertFlight(id, parsed);
     return NextResponse.json(updated);
   } catch (error: any) {
     if (error instanceof FlightServiceError) {

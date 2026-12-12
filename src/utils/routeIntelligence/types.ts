@@ -1,5 +1,8 @@
 export interface CarrierDepartureDetail {
   flightIdentifier: string;
+  flightNumber?: string;
+  origin?: string;
+  destination?: string;
   route?: string;
   scheduleDetail?: string;
   price: number;
@@ -17,6 +20,9 @@ export interface CarrierMatrixRow {
   color: string;
   bestFlightDetail: string; // e.g. "B6 523 · Nonstop · 8:30 AM"
   flightIdentifier?: string; // e.g. "WN 43"
+  flightNumber?: string;
+  origin?: string;
+  destination?: string;
   route?: string; // e.g. "DCA → DAL"
   scheduleDetail?: string; // e.g. "Nonstop · 1:55 PM"
   currentLowestPrice: number;

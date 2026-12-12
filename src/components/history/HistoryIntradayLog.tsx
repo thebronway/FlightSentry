@@ -1,28 +1,43 @@
 'use client';
 
-import { Flight, PriceHistory, Settings } from '@/types';
+import { Flight, IgnoredItineraryRule, PriceHistory, Settings } from '@/types';
 import { DayGroup } from './types';
 import { formatCurrency } from '@/utils/format';
+import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 import HistoryCheckRow from './HistoryCheckRow';
 
 interface Props {
   dayGroups: DayGroup[];
   rawHistoryById?: Record<number, PriceHistory>;
+  projectedHistoryById?: Record<number, PriceHistory>;
   flight: Flight;
+  ignoredRules?: IgnoredItineraryRule[];
   settings?: Settings | null;
   loading: boolean;
   totalChecks: number;
   showStopComparison?: boolean;
+  canWatchFlight?: boolean;
+  ignoreBusy?: boolean;
+  onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
+  onUnignoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
+  onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
 }
 
 export default function HistoryIntradayLog({
   dayGroups,
   rawHistoryById,
+  projectedHistoryById,
   flight,
+  ignoredRules = [],
   settings,
   loading,
   totalChecks,
   showStopComparison = false,
+  canWatchFlight = false,
+  ignoreBusy = false,
+  onIgnoreFlight,
+  onUnignoreFlight,
+  onWatchFlight,
 }: Props) {
   return (
     <div>
@@ -80,10 +95,17 @@ export default function HistoryIntradayLog({
                     key={record.id}
                     record={record}
                     rawRecord={rawHistoryById?.[record.id]}
+                    projectedRecord={projectedHistoryById?.[record.id]}
                     flight={flight}
+                    ignoredRules={ignoredRules}
                     timezone={settings?.timezone}
                     timeFormat={settings?.timeFormat || '12h'}
                     showStopComparison={showStopComparison}
+                    canWatchFlight={canWatchFlight}
+                    ignoreBusy={ignoreBusy}
+                    onIgnoreFlight={onIgnoreFlight}
+                    onUnignoreFlight={onUnignoreFlight}
+                    onWatchFlight={onWatchFlight}
                   />
                 ))}
               </div>

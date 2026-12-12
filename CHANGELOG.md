@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-11*  
-*Current Version: v1.0.33*
+*Last updated: 2026-12-12*  
+*Current Version: v1.0.34*
 
 ## Changelog
+
+### Release v1.0.34
+- Added `Check Now`, `Pause` / `Resume`, `Edit`, `Watch Flight`, `Revert to Route`, and `Convert to Booked` controls to `HistoryModalHeader.tsx` with `z-[60]` sub-modal stacking and pinned top-right modal close button.
+- Added per-flight `ignoredItineraries` (`POST /api/flights/[id]/ignore` and `POST /api/v1/flights/[id]/ignore`) to exclude ignored flights from winning prices, alerts, cards, charts, and corridor metrics while retaining them as `Ignored` in Recorded Price Checks with a collapsible `Ignored Flights` restore tray and expandable per-check flight lists.
+- Extended `POST /api/flights/[id]/convert` (`POST /api/v1/flights/[id]/convert`) and `ConvertFlightModal.tsx` with `Watch Specific Flight` (`flight_watch`) and `Revert to Route Watch` (`route_watch`) modes preserving historical checks and route alternatives.
+- Added arrival times and overnight `+1` indicators to `CarrierBreakdownTable` and expanded `HistoryIgnoredFlightsBar` rows.
+- Bumped `OpenFareScraper` minimum required version to `v0.5.5` and recommended version to `v0.6.0` in `src/utils/openFareScraperVersion.ts`.
 
 ### Release v1.0.33
 - Updated `ensureStopCategoryRepresentation()` in `stopDiversity.ts` to apply `maxStoredItineraries` independently to nonstop and connecting pools so cheaper connecting flights do not crowd out nonstop carriers on Nonstop Only route searches.

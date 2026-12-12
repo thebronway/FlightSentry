@@ -7,6 +7,7 @@ const mockUpdate = vi.fn();
 const mockUpdateNextCheckAt = vi.fn();
 const mockRebook = vi.fn();
 const mockInsertHistory = vi.fn();
+const mockGetHistoryByFlightId = vi.fn();
 const mockGetSettings = vi.fn();
 
 vi.mock('@/db', () => ({
@@ -28,6 +29,7 @@ vi.mock('@/db/flights', () => ({
 vi.mock('@/db/history', () => ({
   historyDb: {
     insert: (...args: unknown[]) => mockInsertHistory(...args),
+    getByFlightId: (...args: unknown[]) => mockGetHistoryByFlightId(...args),
   },
 }));
 
@@ -46,7 +48,7 @@ vi.mock('@/utils/date', async (importOriginal) => {
   };
 });
 
-import { createFlight, convertFlightToBooked, rebookFlight, FlightServiceError } from '@/services/flights';
+import { createFlight, convertFlight, convertFlightToBooked, rebookFlight, FlightServiceError } from '@/services/flights';
 
 const baseSettings = {
   id: 1,
@@ -179,6 +181,116 @@ describe('flights service: createFlight, convertFlightToBooked & rebookFlight', 
     expect(() =>
       convertFlightToBooked(15, { purchasePrice: 290, airline: 'DL', flightNumber: '452' })
     ).toThrow(/Past flights cannot be converted/i);
+  });
+
+  it('converts a Watching Route to a Watching Flight (preserving co-location & route alternatives) and reverts back to Route Watch', () => {
+    const watchingRoute = {
+      id: 31,
+      searchMode: 'Route',
+      origin: 'WAS',
+      destination: 'LAX',
+      departureDate: '2026-12-20',
+      airline: 'ALL',
+      flightNumber: null,
+      status: 'Watching',
+      isPaused: 0,
+      isManual: 0,
+      baselinePrice: 210,
+      currentPrice: 210,
+      currency: 'USD',
+      disableNotifications: 0,
+      noRedeye: 0,
+      monitorRouteAlternatives: 0,
+      latestMetadata: JSON.stringify([
+        { airline: 'NK', flightNumber: '101', origin: 'BWI', destination: 'LAX', price: 210, departureTime: '2026-12-20 06:30', arrivalTime: '2026-12-20 09:30' },
+        { airline: 'DL', flightNumber: '452', origin: 'DCA', destination: 'LAX', price: 295, departureTime: '2026-12-20 08:15', arrivalTime: '2026-12-20 11:05' },
+      ]),
+    } as Flight;
+
+    const pinnedFlight = {
+      ...watchingRoute,
+      searchMode: 'FlightNumber' as const,
+      airline: 'DL',
+      flightNumber: '452',
+      currentPrice: 295,
+      baselinePrice: 295,
+      monitorRouteAlternatives: 1 as const,
+      departureTime: '08:15',
+      arrivalTime: '11:05',
+    };
+
+    mockGetById
+      .mockReturnValueOnce(watchingRoute)
+      .mockReturnValueOnce(pinnedFlight)
+      .mockReturnValueOnce(pinnedFlight);
+
+    const narrowed = convertFlight(31, {
+      targetMode: 'flight_watch',
+      airline: 'DL',
+      flightNumber: '452',
+      monitorRouteAlternatives: 1,
+    });
+
+    expect(narrowed.status).toBe('Watching');
+    expect(narrowed.searchMode).toBe('FlightNumber');
+    expect(mockUpdate).toHaveBeenCalledWith(
+      31,
+      expect.objectContaining({
+        searchMode: 'FlightNumber',
+        status: 'Watching',
+        wasBooked: 0,
+        airline: 'DL',
+        flightNumber: '452',
+        origin: 'WAS',
+        destination: 'LAX',
+        currentPrice: 295,
+        baselinePrice: 295,
+        departureTime: '08:15',
+        arrivalTime: '11:05',
+        monitorRouteAlternatives: 1,
+      })
+    );
+    // Does not insert a fake 'Booked' milestone row when narrowing to flight_watch
+    expect(mockInsertHistory).not.toHaveBeenCalled();
+
+    // Revert back to Route Watch -> restores route floor 210 from history
+    mockGetHistoryByFlightId.mockReturnValueOnce([
+      {
+        id: 1,
+        flightId: 31,
+        price: 210,
+        status: 'Success',
+        checkedAt: '2026-12-05T10:00:00.000Z',
+        metadata: watchingRoute.latestMetadata,
+      },
+    ]);
+    const revertedRoute = { ...watchingRoute, airline: '', baselinePrice: 210, currentPrice: 210 };
+    mockGetById
+      .mockReturnValueOnce(pinnedFlight)
+      .mockReturnValueOnce(revertedRoute)
+      .mockReturnValueOnce(revertedRoute);
+
+    const reverted = convertFlight(31, { targetMode: 'route_watch' });
+    expect(reverted.searchMode).toBe('Route');
+    expect(mockUpdate).toHaveBeenLastCalledWith(
+      31,
+      expect.objectContaining({
+        searchMode: 'Route',
+        status: 'Watching',
+        airline: '',
+        flightNumber: null,
+        legs: null,
+        monitorRouteAlternatives: 0,
+        currentPrice: 210,
+        baselinePrice: 210,
+      })
+    );
+
+    // Rejects downgrading a Booked flight via flight_watch or route_watch
+    mockGetById.mockReturnValueOnce({ ...pinnedFlight, status: 'Booked', wasBooked: 1 });
+    expect(() =>
+      convertFlight(31, { targetMode: 'route_watch' })
+    ).toThrow(/Booked flights cannot be reverted/i);
   });
 
   it('calculates creditClaimed in rebookFlight and rejects non-booked flights when required', () => {

@@ -42,7 +42,11 @@ export function formatPriceDropAlert(
 
   const title = `${alertType}: ${flight.origin} → ${flight.destination} via ${leadingAirlineCode}${leadingFlightNum ? ` #${leadingFlightNum}` : ''} (${formatCurrency(newPrice, currency)})`;
 
-  const sortedCompetitors = extractCompetitorSummaries(details?.itineraries, details?.metadata);
+  const sortedCompetitors = extractCompetitorSummaries(
+    details?.itineraries,
+    details?.metadata,
+    flight.ignoredItineraries
+  );
 
   const isFlightNumMode = flight.searchMode === 'FlightNumber' && Boolean(flight.flightNumber);
   const includeAlternatives = isFlightNumMode

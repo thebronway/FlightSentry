@@ -1,19 +1,41 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { PriceHistory, Flight } from '@/types';
+import { PriceHistory, Flight, IgnoredItineraryRule, TimeFormat } from '@/types';
 import { computeCarrierMatrix } from '@/utils/routeIntelligence';
+import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 import CarrierBreakdownMobileCards, { CarrierSortField, CarrierSortOrder } from './CarrierBreakdownMobileCards';
 import CarrierBreakdownDesktopTable from './CarrierBreakdownDesktopTable';
 
 interface Props {
   history: PriceHistory[];
   flight?: Flight | null;
+  timeFormat?: TimeFormat;
+  canWatchFlight?: boolean;
+  onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
+  onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
 }
 
-export default function CarrierBreakdownTable({ history, flight }: Props) {
+export default function CarrierBreakdownTable({
+  history,
+  flight,
+  timeFormat = '12h',
+  canWatchFlight = false,
+  onIgnoreFlight,
+  onWatchFlight,
+}: Props) {
   const defaultRoute = flight?.origin && flight?.destination ? `${flight.origin} → ${flight.destination}` : undefined;
-  const rows = useMemo(() => computeCarrierMatrix(history, defaultRoute), [history, defaultRoute]);
+  const rows = useMemo(
+    () =>
+      computeCarrierMatrix(
+        history,
+        defaultRoute,
+        flight?.ignoredItineraries,
+        timeFormat,
+        flight?.departureDate
+      ),
+    [history, defaultRoute, flight?.ignoredItineraries, timeFormat, flight?.departureDate]
+  );
   const [expandedAirlines, setExpandedAirlines] = useState<Record<string, boolean>>({});
   const [allExpanded, setAllExpanded] = useState(false);
   const [sortField, setSortField] = useState<CarrierSortField>('price');
@@ -99,8 +121,11 @@ export default function CarrierBreakdownTable({ history, flight }: Props) {
         expandedAirlines={expandedAirlines}
         sortField={sortField}
         sortOrder={sortOrder}
+        canWatchFlight={canWatchFlight}
         onSort={handleSort}
         onToggleExpand={toggleExpand}
+        onIgnoreFlight={onIgnoreFlight}
+        onWatchFlight={onWatchFlight}
       />
 
       <CarrierBreakdownDesktopTable
@@ -109,8 +134,11 @@ export default function CarrierBreakdownTable({ history, flight }: Props) {
         expandedAirlines={expandedAirlines}
         sortField={sortField}
         sortOrder={sortOrder}
+        canWatchFlight={canWatchFlight}
         onSort={handleSort}
         onToggleExpand={toggleExpand}
+        onIgnoreFlight={onIgnoreFlight}
+        onWatchFlight={onWatchFlight}
       />
     </div>
   );

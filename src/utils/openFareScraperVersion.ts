@@ -10,8 +10,8 @@ import { compareSemver, normalizeSemver } from './semver';
  * - OPENFARESCRAPER_MIN_VERSION <= version < RECOMMENDED -> 'outdated' (yellow warning; scrapes still run)
  * - version < OPENFARESCRAPER_MIN_VERSION           -> 'unsupported' (red error; scrapes blocked & fail over)
  */
-export const OPENFARESCRAPER_MIN_VERSION = '0.4.0';
-export const OPENFARESCRAPER_RECOMMENDED_VERSION = '0.4.0';
+export const OPENFARESCRAPER_MIN_VERSION = '0.5.5';
+export const OPENFARESCRAPER_RECOMMENDED_VERSION = '0.6.0';
 
 export type OpenFareScraperVersionStatus = 'supported' | 'outdated' | 'unsupported';
 

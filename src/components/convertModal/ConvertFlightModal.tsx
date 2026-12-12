@@ -1,7 +1,8 @@
 'use client';
 
 import { Flight, Settings } from '@/types';
-import { X, ShoppingBag, Loader2, AlertCircle } from 'lucide-react';
+import { X, ShoppingBag, Compass, Loader2, AlertCircle } from 'lucide-react';
+import { formatCurrency, getCurrencySymbol, isPointsCurrency } from '@/utils/format';
 import ModalShell from '../common/ModalShell';
 import AirlineTagInput from '../common/AirlineTagInput';
 import ItineraryStructureToggle from '../flightModal/ItineraryStructureToggle';
@@ -12,10 +13,21 @@ import MonitoredFlightCandidates from './MonitoredFlightCandidates';
 import ConvertPurchaseInfoCard from './ConvertPurchaseInfoCard';
 import { useConvertFlightState } from './useConvertFlightState';
 
+export interface ConvertPreselectedCandidate {
+  airline: string;
+  flightNumber: string;
+  price?: number;
+  origin?: string;
+  destination?: string;
+}
+
 interface Props {
   isOpen: boolean;
   flight: Flight | null;
   settings?: Settings | null;
+  zIndexClass?: string;
+  initialTargetMode?: 'booked' | 'flight_watch';
+  initialCandidate?: ConvertPreselectedCandidate | null;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -24,10 +36,17 @@ export default function ConvertFlightModal({
   isOpen,
   flight,
   settings,
+  zIndexClass = 'z-50',
+  initialTargetMode = 'booked',
+  initialCandidate = null,
   onClose,
   onSuccess,
 }: Props) {
   const {
+    targetMode,
+    setTargetMode,
+    keepOriginalBaseline,
+    setKeepOriginalBaseline,
     itineraryType,
     purchasePrice,
     setPurchasePrice,
@@ -85,26 +104,49 @@ export default function ConvertFlightModal({
     handleAddLeg,
     handleRemoveLeg,
     handleSubmit,
-  } = useConvertFlightState({ isOpen, flight, settings, onClose, onSuccess });
+  } = useConvertFlightState({
+    isOpen,
+    flight,
+    settings,
+    initialTargetMode,
+    initialCandidate,
+    onClose,
+    onSuccess,
+  });
 
   if (!isOpen || !flight) return null;
+
+  const isFlightWatchMode = targetMode === 'flight_watch';
+  const canSwitchToFlightWatch =
+    flight.isManual !== 1 && !isPointsCurrency(flight.currency);
 
   return (
     <ModalShell
       isOpen={isOpen}
       onClose={onClose}
       tier="tier3"
+      zIndexClass={zIndexClass}
       disableEscape={loading}
     >
         {/* Sticky Header */}
         <div className="px-4 sm:px-6 py-4 border-b border-gunmetal-border bg-gunmetal-card flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-2 rounded-lg bg-emerald-950/60 border border-emerald-800/60 text-emerald-400 flex-shrink-0">
-              <ShoppingBag className="w-5 h-5" />
+            <div
+              className={`p-2 rounded-lg border flex-shrink-0 ${
+                isFlightWatchMode
+                  ? 'bg-sky-950/60 border-sky-800/60 text-sky-400'
+                  : 'bg-emerald-950/60 border-emerald-800/60 text-emerald-400'
+              }`}
+            >
+              {isFlightWatchMode ? (
+                <Compass className="w-5 h-5" />
+              ) : (
+                <ShoppingBag className="w-5 h-5" />
+              )}
             </div>
             <div className="min-w-0">
               <h2 className="font-bold text-base sm:text-lg text-slate-100 truncate">
-                Convert to Booked
+                {isFlightWatchMode ? 'Watch Specific Flight' : 'Convert to Booked'}
               </h2>
               <p className="text-xs text-gunmetal-muted truncate">
                 {flight.origin} → {flight.destination} · {flight.departureDate}
@@ -135,13 +177,70 @@ export default function ConvertFlightModal({
             </div>
           )}
 
+          {canSwitchToFlightWatch && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setTargetMode('flight_watch')}
+                className={`min-h-[48px] p-3 rounded-lg border text-left transition-all flex items-start gap-3 cursor-pointer ${
+                  isFlightWatchMode
+                    ? 'bg-sky-950/40 border-sky-500 text-slate-100 ring-1 ring-sky-500/40 shadow-sm'
+                    : 'bg-gunmetal-canvas/50 border-gunmetal-border text-gunmetal-muted hover:text-slate-200 hover:border-slate-600'
+                }`}
+              >
+                <Compass className="w-5 h-5 flex-shrink-0 text-sky-400 mt-0.5" />
+                <div>
+                  <span className="font-bold text-xs sm:text-sm text-slate-200 block">
+                    Watch Specific Flight
+                  </span>
+                  <span className="text-[11px] text-gunmetal-muted block mt-0.5 leading-snug">
+                    See this flight&apos;s price upfront while keeping route monitoring active
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTargetMode('booked')}
+                className={`min-h-[48px] p-3 rounded-lg border text-left transition-all flex items-start gap-3 cursor-pointer ${
+                  !isFlightWatchMode
+                    ? 'bg-emerald-950/40 border-emerald-500 text-slate-100 ring-1 ring-emerald-500/40 shadow-sm'
+                    : 'bg-gunmetal-canvas/50 border-gunmetal-border text-gunmetal-muted hover:text-slate-200 hover:border-slate-600'
+                }`}
+              >
+                <ShoppingBag className="w-5 h-5 flex-shrink-0 text-emerald-400 mt-0.5" />
+                <div>
+                  <span className="font-bold text-xs sm:text-sm text-slate-200 block">
+                    Convert to Booked
+                  </span>
+                  <span className="text-[11px] text-gunmetal-muted block mt-0.5 leading-snug">
+                    I bought this ticket — log price paid &amp; track rebooking credits
+                  </span>
+                </div>
+              </button>
+            </div>
+          )}
+
           <div className="bg-gunmetal-canvas/60 border border-gunmetal-border rounded-lg p-3.5 text-xs text-slate-300 space-y-1">
-            <span className="font-semibold text-emerald-300 block">
-              Transition from Watching to Booked
-            </span>
-            <p className="text-gunmetal-muted leading-relaxed">
-              Converting records what you paid and switches tracking strictly to price drop alerts. If fares drop below your purchase price, FlightSentry alerts you to rebook and secure airline credits while preserving all historical price data.
-            </p>
+            {isFlightWatchMode ? (
+              <>
+                <span className="font-semibold text-sky-300 block">
+                  Pin a Specific Flight Upfront (Keep Route History &amp; Alternatives)
+                </span>
+                <p className="text-gunmetal-muted leading-relaxed">
+                  Switches this card to show your chosen flight&apos;s exact fare and alerts upfront while continuing to monitor the broader route in the background on every check. You can revert back to a Route Watch anytime before booking.
+                </p>
+              </>
+            ) : (
+              <>
+                <span className="font-semibold text-emerald-300 block">
+                  Transition from Watching to Booked
+                </span>
+                <p className="text-gunmetal-muted leading-relaxed">
+                  Converting records what you paid and switches tracking strictly to price drop alerts. If fares drop below your purchase price, FlightSentry alerts you to rebook and secure airline credits while preserving all historical price data.
+                </p>
+              </>
+            )}
           </div>
 
           {/* Quick Select from Monitored Route Options */}
@@ -149,15 +248,16 @@ export default function ConvertFlightModal({
             candidates={candidateFlights}
             selectedCandidateKey={selectedCandidateKey}
             currency={currency || fiatCurrency}
+            targetMode={targetMode}
             onSelectCandidate={handleSelectCandidate}
             onSelectCustom={handleSelectCustom}
           />
 
-          {/* Booked Flight Structure & Segments */}
+          {/* Flight Structure & Segments */}
           <div className="bg-gunmetal-canvas/60 border border-gunmetal-border rounded-xl p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                Booked Flight Details
+                {isFlightWatchMode ? 'Watched Flight Details' : 'Booked Flight Details'}
               </label>
             </div>
 
@@ -179,7 +279,7 @@ export default function ConvertFlightModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-                    Booked Carrier *
+                    {isFlightWatchMode ? 'Carrier *' : 'Booked Carrier *'}
                   </label>
                   <AirlineTagInput
                     value={airline}
@@ -212,26 +312,79 @@ export default function ConvertFlightModal({
             )}
           </div>
 
-          <ConvertPurchaseInfoCard
-            isPoints={isPoints}
-            currency={currency}
-            fiatCurrency={fiatCurrency}
-            pointsCurrencies={pointsCurrencies}
-            purchasePrice={purchasePrice}
-            currentPrice={flight.currentPrice}
-            bookingDate={bookingDate}
-            todayStr={todayStr}
-            pnr={pnr}
-            taxesAmount={taxesAmount}
-            onCurrencyChange={setCurrency}
-            onPurchasePriceChange={(val) => {
-              setPurchasePrice(val);
-              setSelectedCandidateKey('custom');
-            }}
-            onBookingDateChange={setBookingDate}
-            onPnrChange={setPnr}
-            onTaxesAmountChange={setTaxesAmount}
-          />
+          {isFlightWatchMode ? (
+            <div className="bg-gunmetal-canvas/60 border border-gunmetal-border rounded-xl p-4 sm:p-5 space-y-4">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Current Observed Fare &amp; Alert Baseline
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                    Observed Flight Fare (Optional)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <span className="text-gunmetal-muted font-mono text-sm">
+                      {getCurrencySymbol(flight.currency || fiatCurrency)}
+                    </span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="1"
+                      placeholder={flight.currentPrice ? String(flight.currentPrice) : '295'}
+                      value={purchasePrice}
+                      onChange={(e) => {
+                        setPurchasePrice(e.target.value);
+                        setSelectedCandidateKey('custom');
+                      }}
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
+                    />
+                  </div>
+                  <p className="text-[11px] text-gunmetal-muted mt-1">
+                    Auto-detected from latest check if left blank.
+                  </p>
+                </div>
+
+                <label className="min-h-[44px] p-3 rounded-lg bg-gunmetal-canvas border border-gunmetal-border flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={!keepOriginalBaseline}
+                    onChange={(e) => setKeepOriginalBaseline(!e.target.checked)}
+                    className="w-4 h-4 mt-0.5 accent-slate-500 rounded cursor-pointer"
+                  />
+                  <div>
+                    <span className="text-xs font-semibold text-slate-200 block">
+                      Benchmark alerts to this flight&apos;s fare
+                    </span>
+                    <span className="text-[11px] text-gunmetal-muted block mt-0.5">
+                      Uncheck to keep the original route baseline ({formatCurrency(flight.baselinePrice, flight.currency || fiatCurrency)}).
+                    </span>
+                  </div>
+                </label>
+              </div>
+            </div>
+          ) : (
+            <ConvertPurchaseInfoCard
+              isPoints={isPoints}
+              currency={currency}
+              fiatCurrency={fiatCurrency}
+              pointsCurrencies={pointsCurrencies}
+              purchasePrice={purchasePrice}
+              currentPrice={flight.currentPrice}
+              bookingDate={bookingDate}
+              todayStr={todayStr}
+              pnr={pnr}
+              taxesAmount={taxesAmount}
+              onCurrencyChange={setCurrency}
+              onPurchasePriceChange={(val) => {
+                setPurchasePrice(val);
+                setSelectedCandidateKey('custom');
+              }}
+              onBookingDateChange={setBookingDate}
+              onPnrChange={setPnr}
+              onTaxesAmountChange={setTaxesAmount}
+            />
+          )}
 
           {/* Also Monitor Route Alternatives Toggle (Hidden when converting to Points) */}
           {!isPoints && (
@@ -336,12 +489,21 @@ export default function ConvertFlightModal({
             form="convert-flight-form"
             type="submit"
             disabled={loading}
-            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 bg-emerald-950/60 hover:bg-emerald-900/75 border border-emerald-700/80 text-emerald-200 font-semibold transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+            className={`min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 font-semibold transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${
+              isFlightWatchMode
+                ? 'bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-slate-100 hover:text-white shadow-sm'
+                : 'bg-emerald-950/60 hover:bg-emerald-900/75 border border-emerald-700/80 text-emerald-200 hover:text-white'
+            }`}
           >
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Converting...</span>
+                <span>{isFlightWatchMode ? 'Saving...' : 'Converting...'}</span>
+              </>
+            ) : isFlightWatchMode ? (
+              <>
+                <Compass className="w-4 h-4 text-sky-400" />
+                <span>Watch Specific Flight</span>
               </>
             ) : (
               <>

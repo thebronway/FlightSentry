@@ -89,6 +89,64 @@ export const flightLegsInputSchema = z.preprocess((val) => {
   return val;
 }, normalizedLegsArraySchema.nullable()).optional();
 
+export const ignoredItineraryRuleSchema = z
+  .object({
+    airline: airlineCodeSchema,
+    flightNumber: z
+      .string()
+      .trim()
+      .regex(/^\d{1,5}$/, 'Ignored flight number must be 1–5 digits'),
+    origin: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{3}$/, 'Ignored flight origin must be a 3-letter IATA airport code')
+      .refine((val) => !isMetroCode(val), 'Ignored flight origin must be a physical airport code, not a metro cluster')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val ? val : null)),
+    destination: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{3}$/, 'Ignored flight destination must be a 3-letter IATA airport code')
+      .refine((val) => !isMetroCode(val), 'Ignored flight destination must be a physical airport code, not a metro cluster')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val ? val : null)),
+    label: z
+      .string()
+      .trim()
+      .max(80, 'Label must be 80 characters or fewer')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val ? val : null)),
+  })
+  .refine((rule) => !rule.origin || !rule.destination || rule.origin !== rule.destination, {
+    message: 'Ignored flight origin and destination must be different',
+    path: ['destination'],
+  });
+
+export const ignoredItinerariesInputSchema = z
+  .preprocess((val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return [];
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (!trimmed) return [];
+      try {
+        return JSON.parse(trimmed);
+      } catch {
+        return val;
+      }
+    }
+    return val;
+  }, z.array(ignoredItineraryRuleSchema).max(100, 'At most 100 ignored flights can be stored per flight').transform((rules) => JSON.stringify(rules)))
+  .optional();
+
 export const commaSeparatedAirlinesOrAlliancesSchema = z
   .string()
   .optional()
