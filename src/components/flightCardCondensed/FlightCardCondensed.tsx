@@ -44,7 +44,7 @@ export default function FlightCardCondensed({
             settings={settings}
             onRefresh={onRefresh}
             onActionError={onActionError}
-            onShowHistory={() => onShowHistory(flight)}
+            onShowHistory={onShowHistory}
             onEdit={onEdit}
             onConvertToBooked={onConvertToBooked}
             onOpenManualCheck={onOpenManualCheck}
@@ -55,7 +55,7 @@ export default function FlightCardCondensed({
       </div>
 
       {/* Desktop Condensed Table (>= 1280px / hidden xl:block) */}
-      <div className="hidden xl:block bg-gunmetal-card rounded-lg border border-gunmetal-border shadow-sm overflow-hidden">
+      <div className="hidden xl:block bg-gunmetal-card rounded-lg border border-gunmetal-border shadow-sm">
         <table className="w-full text-left border-collapse">
           <CondensedTableHeader />
           <tbody className="divide-y divide-gunmetal-border text-sm">

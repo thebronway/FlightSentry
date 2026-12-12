@@ -35,6 +35,7 @@ interface DashboardModalsProps {
   initialPastSummary?: PastFlightsSummarySnapshot;
   onCloseRouteModal: () => void;
   onRefreshAll: () => void;
+  onEmailQueueMutated?: () => void;
   onEditFlight: (flight: Flight) => void;
   onOpenConvert: (
     flight: Flight,
@@ -73,6 +74,7 @@ export default function DashboardModals({
   initialPastSummary,
   onCloseRouteModal,
   onRefreshAll,
+  onEmailQueueMutated,
   onEditFlight,
   onOpenConvert,
   onNotify,
@@ -142,7 +144,7 @@ export default function DashboardModals({
         highlightedItemId={highlightedQueueItemId}
         refreshTrigger={queueRefreshKey}
         onClose={onCloseRouteModal}
-        onQueueMutated={onRefreshAll}
+        onQueueMutated={onEmailQueueMutated ?? onRefreshAll}
       />
 
       <OnboardingModal

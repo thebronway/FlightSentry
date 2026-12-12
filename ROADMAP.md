@@ -1,18 +1,32 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-12*  
-*Current Version: v1.0.34*
+*Current Version: v1.0.35*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
 
+### Release v1.0.36: Automated Zero-Downtime SQLite Schema Migration & Rollback Snapshots
+- **Shadow-Database Rebuild & Atomic Swap Engine (Preserving Greenfield `schema.ts`)**
+  - *Problem:* FlightSentry intentionally maintains a single greenfield `src/db/schema.ts` (`CREATE TABLE IF NOT EXISTS`) rather than accumulating fragile startup `ALTER TABLE` scripts or numbered SQL migration chains. However, when a future release adds or removes columns, tightens `CHECK` constraints, or updates foreign keys/indexes, existing users pulling the updated Docker image over a mounted `/app/data/flightsentry.db` volume do not receive structural changes on existing tables—requiring manual JSON backup exports, database deletion, and re-imports (which also do not carry over `auth_config`, `auth_passkeys`, `auth_sessions`, `api_keys`, or `email_queue` state). Additionally, standard SQLite `ALTER TABLE` cannot modify `CHECK` constraints or column nullability in place, and concurrent startup between the Next.js `web` server and `dist/worker.cjs` background process risks race conditions if both attempt to mutate the schema simultaneously.
+  - *Proposed Solution:*
+    1. **Deterministic Structural Drift Detection:** On database initialization, build an ephemeral `:memory:` reference database from `src/db/schema.ts` and compare normalized table, column (`PRAGMA table_info`), index, and `CREATE TABLE` definitions (`sqlite_master`) against the on-disk `flightsentry.db` so any added/removed columns or updated `CHECK` constraints are detected automatically without relying solely on manual version counters.
+    2. **Cross-Process Exclusive Migration Lock (`web` vs. `worker`):** Coordinate startup between `server.js` and `dist/worker.cjs` using an exclusive OS file/lock guard (`/app/data/.db_migration.lock`) so only one process executes the migration while the sibling process waits cleanly before opening `flightsentry.db` or starting background polling loops.
+    3. **Pre-Migration Safety Snapshot & Bounded Retention:** Whenever a schema diff is detected, automatically generate a consistent binary backup of the existing database via `VACUUM INTO` at `/app/data/backups/flightsentry-pre-v<appVersion>-<timestamp>.db` (`0600` permissions), pruning older auto-snapshots beyond a bounded retention cap (e.g., most recent 5 snapshots) and surfacing saved auto-snapshots for 1-click download under **Settings → Backup & Data**.
+    4. **Shadow-DB Column-Intersection Copy (Zero Secret Decryption, 100% Table Fidelity):** Initialize a fresh `/app/data/flightsentry.migrating.db` using `schema.ts`, `ATTACH` the existing database read-only, and copy rows across all domain and security tables (`settings`, `flights`, `price_history`, `imap_accounts`, `email_queue`, `email_seen_messages`, `email_scan_logs`, `release_sync_state`, `auth_config`, `auth_sessions`, `auth_passkeys`, `api_keys`, `api_request_logs`, `datasource_logs`) in dependency order inside a single transaction—preserving primary/foreign keys, active login sessions, passkeys, API key hashes, and raw `v1:...` AES-256-GCM ciphertexts untouched while applying `schema.ts` `DEFAULT` values to new columns, dropping retired columns, and running declarative row normalizers for new `CHECK` invariants.
+    5. **Integrity Verification, Atomic Swap & Fail-Safe Recovery:** Execute `PRAGMA foreign_key_check` and `PRAGMA integrity_check` on `flightsentry.migrating.db`, checkpoint and close the old WAL/SHM handles (`PRAGMA wal_checkpoint(TRUNCATE)`), and atomically `fs.renameSync` the verified database into place. If verification fails for any reason, discard `.migrating.db`, leave the user's original `flightsentry.db` untouched, pause background worker jobs, and surface a clear recovery notice in `SystemBanners` (authenticated when login is enabled).
+
+### Release v1.0.X
+- After adding a flight, should the history modal open? Make it a setting?
+
 ### Release v1.0.X
 - Last row on condensed tooltip hidden
 - Exepcted Reponse on API documentation?
 - Edit Modal Save and Search and Save Only
 - Export contain version number
+- React flashes on slow connections (plane wifi)
 
 ### Release v1.0.X
 - Look for hacks
@@ -46,8 +60,6 @@ This document tracks planned security hardening, stability fixes, component dedu
 ### Release v1.1.X:
 - Grab flight times for manual flights option
 - Points path via chromium?
-- Select Prefered Route on Watch Route - Convert?
-- Mark a route as a no - undeseriable for whatever reason (time, etc), for example, if I do a co-location search, but like one of those locations is really hard to get to by 7 AM, but the other two are fine, I want to mark off that flight as I don't wanna it to be considered and it should look at the other flights sort of thing. Does that make sense?
 - +1 -1 day
 
 ### Release v1.1.X: Passenger Count & Fare Bucket Tracking (`Adults > 1`)

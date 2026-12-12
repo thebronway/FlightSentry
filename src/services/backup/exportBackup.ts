@@ -8,7 +8,10 @@ import { settingsDb } from '@/db/settings';
 import { imapAccountsDb } from '@/db/imapAccounts';
 import { decryptIfEncrypted } from '@/services/crypto';
 import { SETTINGS_SECRET_FIELDS } from '@/services/settings/secretMasking';
+import { buildBackupDownloadFilename } from '@/utils/backupFilename';
 import { BackupPayload, BackupScopes } from './types';
+
+export { buildBackupDownloadFilename };
 
 const SECRET_FIELD_SET = new Set<string>(SETTINGS_SECRET_FIELDS);
 

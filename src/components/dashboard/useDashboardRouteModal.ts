@@ -1,9 +1,69 @@
 'use client';
 
-import { useEffect, useMemo, useCallback } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { Flight, Settings } from '@/types';
 import { useWizardUrlState } from '@/hooks/useWizardUrlState';
+
+export const DASHBOARD_URL_CHANGE_EVENT = 'flightsentry:dashboard-url-change';
+
+export type DashboardRouteModalState =
+  | { type: 'none' }
+  | { type: 'new' }
+  | { type: 'email-queue'; highlightedItemId: number | null }
+  | { type: 'edit'; flightId: number }
+  | { type: 'history'; flightId: number }
+  | { type: 'invalid' };
+
+export function parseDashboardRouteModal(
+  pathname: string,
+  search?: string | URLSearchParams | null
+): DashboardRouteModalState {
+  if (pathname === '/dashboard/flights/new') {
+    return { type: 'new' };
+  }
+  if (pathname === '/dashboard/email-queue') {
+    const params =
+      search instanceof URLSearchParams
+        ? search
+        : new URLSearchParams(search && search.startsWith('?') ? search.slice(1) : search || '');
+    const rawItemId = params.get('itemId') || params.get('queueItemId');
+    const parsedItemId = rawItemId && /^\d+$/.test(rawItemId) ? parseInt(rawItemId, 10) : NaN;
+    return {
+      type: 'email-queue',
+      highlightedItemId: !Number.isNaN(parsedItemId) && parsedItemId > 0 ? parsedItemId : null,
+    };
+  }
+  const editMatch = pathname.match(/^\/dashboard\/flights\/(\d+)\/edit$/);
+  if (editMatch) {
+    const id = Number(editMatch[1]);
+    return Number.isSafeInteger(id) && id > 0 ? { type: 'edit', flightId: id } : { type: 'invalid' };
+  }
+  const historyMatch = pathname.match(/^\/dashboard\/flights\/(\d+)$/);
+  if (historyMatch) {
+    const id = Number(historyMatch[1]);
+    return Number.isSafeInteger(id) && id > 0 ? { type: 'history', flightId: id } : { type: 'invalid' };
+  }
+  if (pathname.startsWith('/dashboard/flights/')) {
+    return { type: 'invalid' };
+  }
+  return { type: 'none' };
+}
+
+export function navigateDashboardModalUrl(
+  targetUrl: string,
+  options?: { replace?: boolean }
+): void {
+  if (typeof window === 'undefined') return;
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (currentUrl === targetUrl) return;
+  if (options?.replace) {
+    window.history.replaceState(null, '', targetUrl);
+  } else {
+    window.history.pushState(null, '', targetUrl);
+  }
+  window.dispatchEvent(new Event(DASHBOARD_URL_CHANGE_EVENT));
+}
 
 interface UseDashboardRouteModalParams {
   flights: Flight[];
@@ -18,9 +78,15 @@ export function useDashboardRouteModal({
   settings,
   settingsSynced,
 }: UseDashboardRouteModalParams) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const nextPathname = usePathname();
+  const nextSearchParams = useSearchParams();
+  const nextSearchKey = nextSearchParams.toString();
+
+  const [urlSnapshot, setUrlSnapshot] = useState<{ pathname: string; search: string }>(() => ({
+    pathname: nextPathname || '/dashboard',
+    search: nextSearchKey ? `?${nextSearchKey}` : '',
+  }));
+
   const {
     isOpen: isWizardOpen,
     stepId: wizardStepId,
@@ -29,28 +95,66 @@ export function useDashboardRouteModal({
     closeWizard,
   } = useWizardUrlState();
 
+  // Sync from Next.js navigation (e.g. clicking Dashboard link in Navbar from /settings or /guide)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const currentPathname = window.location.pathname;
+    const currentSearch = window.location.search;
+    setUrlSnapshot((prev) =>
+      prev.pathname === currentPathname && prev.search === currentSearch
+        ? prev
+        : { pathname: currentPathname, search: currentSearch }
+    );
+  }, [nextPathname, nextSearchKey]);
+
+  // Sync from client-instant pushState / replaceState and browser Back/Forward popstate
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromLocation = () => {
+      const currentPathname = window.location.pathname;
+      const currentSearch = window.location.search;
+      setUrlSnapshot((prev) =>
+        prev.pathname === currentPathname && prev.search === currentSearch
+          ? prev
+          : { pathname: currentPathname, search: currentSearch }
+      );
+    };
+
+    window.addEventListener('popstate', syncFromLocation);
+    window.addEventListener(DASHBOARD_URL_CHANGE_EVENT, syncFromLocation);
+    return () => {
+      window.removeEventListener('popstate', syncFromLocation);
+      window.removeEventListener(DASHBOARD_URL_CHANGE_EVENT, syncFromLocation);
+    };
+  }, []);
+
+  const { pathname, search } = urlSnapshot;
+
   // Support legacy ?emailQueue=1 query param by redirecting cleanly to /dashboard/email-queue
   useEffect(() => {
-    if (pathname === '/dashboard' && searchParams.get('emailQueue') === '1') {
-      const rawItemId = searchParams.get('queueItemId') || searchParams.get('itemId');
+    const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+    if (pathname === '/dashboard' && params.get('emailQueue') === '1') {
+      const rawItemId = params.get('queueItemId') || params.get('itemId');
       const parsedItemId = rawItemId ? parseInt(rawItemId, 10) : NaN;
-      router.replace(
+      navigateDashboardModalUrl(
         !Number.isNaN(parsedItemId) && parsedItemId > 0
           ? `/dashboard/email-queue?itemId=${parsedItemId}`
-          : '/dashboard/email-queue'
+          : '/dashboard/email-queue',
+        { replace: true }
       );
     }
-  }, [pathname, searchParams, router]);
+  }, [pathname, search]);
 
   // Normalize legacy ?onboarding=1 or open first-run wizard via ?wizard=welcome
   useEffect(() => {
     if (!settings || pathname !== '/dashboard') return;
-    if (searchParams.get('onboarding') === '1') {
+    const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+    if (params.get('onboarding') === '1') {
       if (typeof window !== 'undefined') {
-        const params = new URLSearchParams(window.location.search);
-        params.delete('onboarding');
-        params.set('wizard', 'welcome');
-        const nextUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+        const nextParams = new URLSearchParams(window.location.search);
+        nextParams.delete('onboarding');
+        nextParams.set('wizard', 'welcome');
+        const nextUrl = `${window.location.pathname}?${nextParams.toString()}${window.location.hash}`;
         window.history.replaceState(null, '', nextUrl);
       }
       openWizard('welcome', { replace: true });
@@ -59,48 +163,27 @@ export function useDashboardRouteModal({
     if (settingsSynced && settings.onboardingCompleted === 0 && !isWizardOpen) {
       openWizard('welcome', { replace: true });
     }
-  }, [settings, settingsSynced, pathname, searchParams, isWizardOpen, openWizard]);
+  }, [settings, settingsSynced, pathname, search, isWizardOpen, openWizard]);
 
   // Resolve active routable modal from URL pathname
-  const routeModal = useMemo(() => {
-    if (pathname === '/dashboard/flights/new') {
-      return { type: 'new' as const };
-    }
-    if (pathname === '/dashboard/email-queue') {
-      const rawItemId = searchParams.get('itemId') || searchParams.get('queueItemId');
-      const parsedItemId = rawItemId ? parseInt(rawItemId, 10) : NaN;
-      return {
-        type: 'email-queue' as const,
-        highlightedItemId: !Number.isNaN(parsedItemId) && parsedItemId > 0 ? parsedItemId : null,
-      };
-    }
-    const editMatch = pathname.match(/^\/dashboard\/flights\/(\d+)\/edit$/);
-    if (editMatch) {
-      return { type: 'edit' as const, flightId: Number(editMatch[1]) };
-    }
-    const historyMatch = pathname.match(/^\/dashboard\/flights\/(\d+)$/);
-    if (historyMatch) {
-      return { type: 'history' as const, flightId: Number(historyMatch[1]) };
-    }
-    if (pathname.startsWith('/dashboard/flights/')) {
-      return { type: 'invalid' as const };
-    }
-    return { type: 'none' as const };
-  }, [pathname, searchParams]);
+  const routeModal = useMemo(
+    () => parseDashboardRouteModal(pathname, search),
+    [pathname, search]
+  );
 
-  // Redirect to /dashboard if a flight route ID is invalid or no longer exists
+  // Redirect to /dashboard client-side if a flight route ID is invalid or no longer exists
   useEffect(() => {
     if (routeModal.type === 'invalid') {
-      router.replace('/dashboard');
+      navigateDashboardModalUrl('/dashboard', { replace: true });
       return;
     }
     if ((routeModal.type === 'history' || routeModal.type === 'edit') && flightsLoaded) {
       const exists = flights.some(f => f.id === routeModal.flightId);
       if (!exists) {
-        router.replace('/dashboard');
+        navigateDashboardModalUrl('/dashboard', { replace: true });
       }
     }
-  }, [routeModal, flights, flightsLoaded, router]);
+  }, [routeModal, flights, flightsLoaded]);
 
   const activeHistoryFlight = useMemo(() => {
     if (routeModal.type !== 'history') return null;
@@ -116,26 +199,20 @@ export function useDashboardRouteModal({
     routeModal.type === 'new' || (routeModal.type === 'edit' && Boolean(activeEditingFlight));
 
   const handleCloseRouteModal = useCallback(() => {
-    router.push('/dashboard');
-  }, [router]);
+    navigateDashboardModalUrl('/dashboard');
+  }, []);
 
-  const handleShowHistory = useCallback(
-    (flight: Flight) => {
-      router.push(`/dashboard/flights/${flight.id}`);
-    },
-    [router]
-  );
+  const handleShowHistory = useCallback((flight: Flight) => {
+    navigateDashboardModalUrl(`/dashboard/flights/${flight.id}`);
+  }, []);
 
-  const handleEdit = useCallback(
-    (flight: Flight) => {
-      router.push(`/dashboard/flights/${flight.id}/edit`);
-    },
-    [router]
-  );
+  const handleEdit = useCallback((flight: Flight) => {
+    navigateDashboardModalUrl(`/dashboard/flights/${flight.id}/edit`);
+  }, []);
 
   const handleAddNew = useCallback(() => {
-    router.push('/dashboard/flights/new');
-  }, [router]);
+    navigateDashboardModalUrl('/dashboard/flights/new');
+  }, []);
 
   return {
     routeModal,

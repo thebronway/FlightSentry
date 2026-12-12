@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Settings as SettingsType } from '@/types';
 import { QuotaPauseKey, QuotaSourceItem } from './types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
-import { isAnyModalOpen } from '@/components/common/modalState';
+import { isAnyModalOpen, subscribeModalState } from '@/components/common/modalState';
 import { setPreferenceCookie } from '@/utils/clientCookies';
 import QuotaRibbonHeader from './QuotaRibbonHeader';
 import QuotaSourceCard from './QuotaSourceCard';
@@ -43,6 +43,7 @@ export default function QuotaRibbon({
       Boolean(initialSettings.hasOpenfareScraperApiKey || (initialSettings.openfareScraperApiKey || '').trim())
     );
   });
+  const pendingModalRefreshRef = useRef(false);
 
   useEffect(() => {
     if (initialCollapsed === undefined) {
@@ -183,16 +184,43 @@ export default function QuotaRibbon({
   useEffect(() => {
     if (refreshTrigger === 0) {
       if (initialSettings) {
-        if (!initialScraperHealth && !isModalOpen && !isAnyModalOpen()) {
-          void fetchRemoteScraperHealth(initialSettings);
+        if (!initialScraperHealth) {
+          if (isModalOpen || isAnyModalOpen()) {
+            pendingModalRefreshRef.current = true;
+          } else {
+            void fetchRemoteScraperHealth(initialSettings);
+          }
         }
         return;
       }
-      if (isModalOpen || isAnyModalOpen()) return;
+      if (isModalOpen || isAnyModalOpen()) {
+        pendingModalRefreshRef.current = true;
+        return;
+      }
     }
+    if (isModalOpen || isAnyModalOpen()) {
+      pendingModalRefreshRef.current = true;
+      return;
+    }
+    pendingModalRefreshRef.current = false;
     void fetchSettings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshTrigger]);
+
+  useEffect(() => {
+    const flushIfClosed = (anyOpen: boolean) => {
+      if (!anyOpen && !isModalOpen && pendingModalRefreshRef.current) {
+        pendingModalRefreshRef.current = false;
+        void fetchSettings();
+      }
+    };
+    if (!isModalOpen && !isAnyModalOpen() && pendingModalRefreshRef.current) {
+      pendingModalRefreshRef.current = false;
+      void fetchSettings();
+    }
+    return subscribeModalState(flushIfClosed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isModalOpen]);
 
   if (!settings) return null;
 

@@ -66,6 +66,10 @@ export default function ModalShell({
   if (!isOpen || typeof document === 'undefined') return null;
 
   const tierStyle = TIER_CLASSES[tier];
+  const isNestedModal = zIndexClass !== 'z-50';
+  const scrimClass = isNestedModal
+    ? 'fixed inset-0 bg-black/70 pointer-events-none transform-gpu'
+    : 'fixed inset-0 bg-black/75 backdrop-blur-sm pointer-events-none transform-gpu';
 
   return createPortal(
     <div
@@ -76,7 +80,7 @@ export default function ModalShell({
     >
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-black/75 backdrop-blur-sm pointer-events-none"
+        className={scrimClass}
       />
       <div
         className={`relative bg-gunmetal-card shadow-2xl flex flex-col overflow-hidden isolate ${tierStyle.panel} ${panelClassName}`.trim()}

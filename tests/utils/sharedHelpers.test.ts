@@ -139,8 +139,8 @@ describe('shared v1.0.21 utilities', () => {
 
   it('parses quoted, unquoted, and RFC 5987 Content-Disposition filenames safely', () => {
     expect(
-      parseContentDispositionFilename('attachment; filename="flightsentry-backup-2026-12-05.json"')
-    ).toBe('flightsentry-backup-2026-12-05.json');
+      parseContentDispositionFilename('attachment; filename="flightsentry-backup-v1.0.35-2026-12-12.json"')
+    ).toBe('flightsentry-backup-v1.0.35-2026-12-12.json');
     expect(
       parseContentDispositionFilename('attachment; filename=snapshot.db')
     ).toBe('snapshot.db');

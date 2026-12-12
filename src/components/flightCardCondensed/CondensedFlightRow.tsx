@@ -69,7 +69,7 @@ export default function CondensedFlightRow({
     >
       {/* 1. Route / Flight Cell */}
       <td
-        className={`py-3 px-3 border-l-4 transition-colors ${
+        className={`py-3 px-3 border-l-4 group-last/row:rounded-bl-lg transition-colors ${
           isPast
             ? 'border-l-slate-700/60'
             : isBooked
@@ -176,7 +176,7 @@ export default function CondensedFlightRow({
         onClick={e => e.stopPropagation()}
         onMouseEnter={() => onHoverHistory(null)}
         onMouseLeave={() => onHoverHistory(flight.id)}
-        className="py-3 px-3 whitespace-nowrap cursor-default"
+        className="py-3 px-3 whitespace-nowrap cursor-default group-last/row:rounded-br-lg"
       >
         <FlightActionBar
           flight={flight}

@@ -1,4 +1,4 @@
-import { Flight, SearchMode, Settings } from '@/types';
+import { Flight, SearchMode, Settings, TrackedFlightLeg } from '@/types';
 import { isValidAirlineCode } from '@/utils/airline';
 import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
@@ -6,6 +6,83 @@ import { serializeFlightLegs } from '@/utils/flightLegs';
 import type { DataSourceStatusResult } from '@/utils/dataSourceStatus';
 import type { DetectedRouteCandidate } from '@/hooks/useRouteLookup';
 import { FlightFormState, resolveCarrierInput } from './formDefaults';
+
+function normalizeTokenList(raw?: string | null): string {
+  if (!raw) return '';
+  return raw
+    .split(',')
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean)
+    .join(',');
+}
+
+function normalizeAirportSpec(raw?: string | null): string {
+  if (!raw) return '';
+  return raw
+    .split(',')
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean)
+    .join(',');
+}
+
+function normalizeLegsForComparison(legs: TrackedFlightLeg[]): string {
+  return JSON.stringify(
+    legs.map((leg) => ({
+      airline: (leg.airline || '').trim().toUpperCase(),
+      flightNumber: (leg.flightNumber || '').trim(),
+      origin: (leg.origin || '').trim().toUpperCase(),
+      destination: (leg.destination || '').trim().toUpperCase(),
+    }))
+  );
+}
+
+/**
+ * Returns true only when changes affect flight search queries or fare matching
+ * (not PNR, notes, booking metadata, alert thresholds, or schedule cadences).
+ */
+export function hasPriceRelevantFlightChanges(
+  initialState: FlightFormState,
+  currentState: FlightFormState
+): boolean {
+  if (
+    normalizeAirportSpec(initialState.origin) !== normalizeAirportSpec(currentState.origin) ||
+    normalizeAirportSpec(initialState.destination) !== normalizeAirportSpec(currentState.destination) ||
+    (initialState.departureDate || '').trim() !== (currentState.departureDate || '').trim() ||
+    (initialState.airline || '').trim().toUpperCase() !== (currentState.airline || '').trim().toUpperCase() ||
+    (initialState.flightNumber || '').trim() !== (currentState.flightNumber || '').trim() ||
+    normalizeLegsForComparison(initialState.legs) !== normalizeLegsForComparison(currentState.legs) ||
+    initialState.cabinClass !== currentState.cabinClass ||
+    initialState.fareTier !== currentState.fareTier ||
+    (initialState.currency || '').trim().toUpperCase() !== (currentState.currency || '').trim().toUpperCase()
+  ) {
+    return true;
+  }
+
+  const tracksRoutePool =
+    currentState.trackingType === 'route_watch' || currentState.monitorRouteAlternatives;
+  const initiallyTrackedRoutePool =
+    initialState.trackingType === 'route_watch' || initialState.monitorRouteAlternatives;
+
+  if (tracksRoutePool || initiallyTrackedRoutePool) {
+    if (
+      initialState.monitorRouteAlternatives !== currentState.monitorRouteAlternatives ||
+      normalizeTokenList(initialState.includedAirlines) !== normalizeTokenList(currentState.includedAirlines) ||
+      normalizeTokenList(initialState.excludedAirlines) !== normalizeTokenList(currentState.excludedAirlines) ||
+      (initialState.maxStops ?? null) !== (currentState.maxStops ?? null) ||
+      initialState.noRedeye !== currentState.noRedeye ||
+      (initialState.earliestDeparture || '').trim() !== (currentState.earliestDeparture || '').trim() ||
+      (initialState.latestDeparture || '').trim() !== (currentState.latestDeparture || '').trim() ||
+      (initialState.maxLayoverMinutes ?? null) !== (currentState.maxLayoverMinutes ?? null) ||
+      normalizeTokenList(initialState.excludedConnectingAirports) !==
+        normalizeTokenList(currentState.excludedConnectingAirports) ||
+      (initialState.maxTotalDurationMinutes ?? null) !== (currentState.maxTotalDurationMinutes ?? null)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
 
 export function validateFlightForm(params: {
   formData: FlightFormState;

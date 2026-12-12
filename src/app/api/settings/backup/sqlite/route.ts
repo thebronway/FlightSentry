@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireApiAuth } from '@/services/auth/apiGuard';
-import { createSqliteSnapshotFile } from '@/services/backup';
+import { buildBackupDownloadFilename, createSqliteSnapshotFile } from '@/services/backup';
 import { NO_STORE_HEADERS } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
@@ -16,8 +16,7 @@ export async function GET(req: NextRequest) {
     cleanup = snapshot.cleanup;
 
     const fileBuffer = fs.readFileSync(snapshot.filePath);
-    const dateStamp = new Date().toISOString().slice(0, 10);
-    const fileName = `flightsentry-snapshot-${dateStamp}.db`;
+    const fileName = buildBackupDownloadFilename('snapshot');
 
     return new NextResponse(fileBuffer, {
       status: 200,

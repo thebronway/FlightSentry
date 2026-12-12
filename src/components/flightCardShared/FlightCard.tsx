@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { isBookedFlight } from '@/utils/flightHelpers';
@@ -18,7 +18,7 @@ interface Props {
   settings?: Settings | null;
   onRefresh: () => void;
   onActionError?: (message: string) => void;
-  onShowHistory: () => void;
+  onShowHistory: (flight: Flight) => void;
   onEdit: (flight: Flight) => void;
   onConvertToBooked?: (flight: Flight) => void;
   onOpenManualCheck?: (flight: Flight) => void;
@@ -26,7 +26,7 @@ interface Props {
   onDelete: (flight: Flight) => void;
 }
 
-export default function FlightCard({
+function FlightCard({
   flight,
   settings,
   onRefresh,
@@ -54,6 +54,9 @@ export default function FlightCard({
   const isManualMode = flight.isManual === 1 || isPointsCurrency(flight.currency);
   const operatingAirlines = useMemo(() => getOperatingAirlines(flight), [flight]);
   const currentPriceAirline = useMemo(() => getCurrentPriceAirline(flight), [flight]);
+  const handleOpenHistory = useCallback(() => {
+    onShowHistory(flight);
+  }, [onShowHistory, flight]);
 
   return (
     <div className={`bg-gunmetal-card rounded-lg shadow-sm border ${
@@ -62,10 +65,10 @@ export default function FlightCard({
         : isBooked
         ? 'border-gunmetal-border border-l-4 border-l-emerald-500 bg-gunmetal-card hover:border-emerald-600'
         : 'border-gunmetal-border border-l-4 border-l-sky-500/70 bg-gunmetal-card hover:border-sky-600'
-    } p-4 sm:p-5 flex flex-col justify-between transition-all group/card`}>
+    } p-4 sm:p-5 flex flex-col justify-between transition-colors group/card`}>
       {/* Top 2/3 Clickable Region -> Directly Opens History Modal */}
       <div
-        onClick={onShowHistory}
+        onClick={handleOpenHistory}
         onMouseEnter={() => setIsTopHovered(true)}
         onMouseLeave={() => setIsTopHovered(false)}
         className="cursor-pointer select-none flex-1 flex flex-col justify-between"
@@ -159,7 +162,7 @@ export default function FlightCard({
         settings={settings}
         onRefresh={onRefresh}
         onActionError={onActionError}
-        onShowHistory={onShowHistory}
+        onShowHistory={handleOpenHistory}
         onEdit={onEdit}
         onConvertToBooked={onConvertToBooked}
         onOpenManualCheck={onOpenManualCheck}
@@ -171,3 +174,5 @@ export default function FlightCard({
     </div>
   );
 }
+
+export default memo(FlightCard);

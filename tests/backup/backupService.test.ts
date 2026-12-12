@@ -21,8 +21,9 @@ import { settingsDb } from '@/db/settings';
 import { imapAccountsDb } from '@/db/imapAccounts';
 import { flightDb } from '@/db/flights';
 import { historyDb } from '@/db/history';
+import packageInfo from '../../package.json';
 import { decryptSecret, encryptSecret, isEncryptedPayload } from '@/services/crypto';
-import { createSqliteSnapshotFile, evaluateBackupOverwriteImpact, exportBackupJson, importBackupJson, inspectInstanceCustomization } from '@/services/backup';
+import { buildBackupDownloadFilename, createSqliteSnapshotFile, evaluateBackupOverwriteImpact, exportBackupJson, importBackupJson, inspectInstanceCustomization } from '@/services/backup';
 
 describe('backup service: exportBackupJson, importBackupJson & createSqliteSnapshotFile', () => {
   beforeAll(() => {
@@ -298,5 +299,15 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
     expect(fullImpact.willOverwriteSecrets).toBe(true);
     expect(fullImpact.willOverwriteImapAccounts).toBe(false);
     expect(fullImpact.willReplaceFlights).toBe(true);
+  });
+
+  it('includes app version and ISO date in backup and SQLite snapshot filenames', () => {
+    const fixedDate = new Date('2026-12-12T15:30:00.000Z');
+    expect(buildBackupDownloadFilename('backup', { date: fixedDate })).toBe(
+      `flightsentry-backup-v${packageInfo.version}-2026-12-12.json`
+    );
+    expect(buildBackupDownloadFilename('snapshot', { date: fixedDate, version: '1.0.35' })).toBe(
+      'flightsentry-snapshot-v1.0.35-2026-12-12.db'
+    );
   });
 });

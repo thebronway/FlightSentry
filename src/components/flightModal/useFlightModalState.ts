@@ -9,7 +9,7 @@ import { parsePointsCurrencies } from '@/utils/flightHelpers';
 import { sanitizeSingleAirportCode, normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import { buildInitialFormState, DEFAULT_FORM_STATE, FlightFormState, ItineraryType, PaymentType, resolveCarrierInput, TrackingOption } from './formDefaults';
-import { buildFlightPayload, validateFlightForm } from './flightFormValidation';
+import { buildFlightPayload, hasPriceRelevantFlightChanges, validateFlightForm } from './flightFormValidation';
 
 export type { TrackingOption, PaymentType, ItineraryType, FlightFormState };
 
@@ -40,6 +40,7 @@ export function useFlightModalState({
   const prevIsOpenRef = useRef(false);
   const prevInitialFlightIdRef = useRef<number | undefined>(undefined);
   const initialSnapshotRef = useRef<string>('');
+  const initialFormStateRef = useRef<FlightFormState>(DEFAULT_FORM_STATE);
 
   const dsStatus = useMemo(() => getDataSourceStatus(defaultSettings), [defaultSettings]);
 
@@ -107,6 +108,7 @@ export function useFlightModalState({
     if (isOpening || isFlightChanged) {
       const nextState = buildInitialFormState(initialFlight, defaultSettings, pointsList);
       setFormData(nextState);
+      initialFormStateRef.current = nextState;
       initialSnapshotRef.current = JSON.stringify(nextState);
       setDraftAirline('');
       setDraftBookingAirline('');
@@ -123,6 +125,11 @@ export function useFlightModalState({
     if (!isOpen) return false;
     return JSON.stringify(formData) !== initialSnapshotRef.current;
   }, [formData, isOpen]);
+
+  const hasPriceRelevantChanges = useMemo(() => {
+    if (!isOpen || !initialFlight) return false;
+    return hasPriceRelevantFlightChanges(initialFormStateRef.current, formData);
+  }, [isOpen, initialFlight, formData]);
 
   useEffect(() => {
     if (!isOpen || !isDirty) return;
@@ -391,8 +398,7 @@ export function useFlightModalState({
     [defaultSettings, detectedRoute]
   );
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeSave = async (refreshAfterEdit: boolean) => {
     setError(null);
     setLookupFailed(false);
 
@@ -422,15 +428,19 @@ export function useFlightModalState({
         detectedRoute,
       });
 
-    const triggersInitialFareSearch = !initialFlight && !isAutomatedDisabled;
+    const shouldRunFareSearch =
+      !isAutomatedDisabled &&
+      ((!initialFlight) || (Boolean(initialFlight) && refreshAfterEdit && initialFlight?.status !== 'Past'));
+
     const modalContext = buildFlightContextLabel({
       origin: effectiveOrigin,
       destination: effectiveDest,
       airline: cleanAirline,
       flightNumber: cleanFlightNum,
     });
-    const searchToken = triggersInitialFareSearch
+    const searchToken = shouldRunFareSearch
       ? notifySearchStarted({
+          flightId: initialFlight?.id ?? null,
           searchKind: 'fare_search',
           context: modalContext.context,
           route: modalContext.route,
@@ -448,7 +458,7 @@ export function useFlightModalState({
         method,
         headers: {
           'Content-Type': 'application/json',
-          ...(searchToken ? { 'X-Search-Token': searchToken } : {}),
+          ...(!initialFlight && searchToken ? { 'X-Search-Token': searchToken } : {}),
         },
         body: JSON.stringify(payload),
       });
@@ -459,6 +469,27 @@ export function useFlightModalState({
         searchErr = errMessage;
         setLookupFailed(true);
         throw new Error(errMessage);
+      }
+
+      if (initialFlight && refreshAfterEdit && !isAutomatedDisabled && initialFlight.status !== 'Past') {
+        const checkRes = await fetch(`/api/flights/${initialFlight.id}/check`, {
+          method: 'POST',
+          headers: {
+            ...(searchToken ? { 'X-Search-Token': searchToken } : {}),
+          },
+        });
+        const checkData = await checkRes.json().catch(() => ({}));
+        if (!checkRes.ok) {
+          const refreshErr =
+            typeof checkData.error === 'string' && checkData.error.trim()
+              ? checkData.error
+              : 'Flight saved, but refreshing live fare results failed.';
+          searchErr = refreshErr;
+          setFormData(DEFAULT_FORM_STATE);
+          onSuccess();
+          onClose();
+          return;
+        }
       }
 
       searchOk = true;
@@ -476,6 +507,16 @@ export function useFlightModalState({
       setLoading(false);
     }
   };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeSave(false);
+  };
+
+  const handleSaveAndRefresh = useCallback(async () => {
+    if (loading) return;
+    await executeSave(true);
+  }, [loading, formData, draftAirline, draftBookingAirline, initialFlight, defaultSettings, isPointsFlight, dsStatus, detectedRoute, onSuccess, onClose]);
 
   return {
     formData,
@@ -510,9 +551,11 @@ export function useFlightModalState({
     handlePaymentTypeChange,
     handleCurrencyChange,
     handleToggleRouteAlternatives,
+    hasPriceRelevantChanges,
     handleCloseRequest,
     confirmDiscard,
     cancelDiscard,
     handleSubmit,
+    handleSaveAndRefresh,
   };
 }

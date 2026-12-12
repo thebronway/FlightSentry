@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AuthStatusResponse, Flight, ImapAccountPublic, Settings } from '@/types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
@@ -67,6 +67,13 @@ export default function DashboardClient({
       setConvertingFlight(targetFlight);
     },
     []
+  );
+
+  const handleCardConvertToBooked = useCallback(
+    (targetFlight: Flight) => {
+      handleOpenConvertModal(targetFlight, 'booked', null);
+    },
+    [handleOpenConvertModal]
   );
 
   const handleCloseConvertModal = useCallback(() => {
@@ -159,14 +166,18 @@ export default function DashboardClient({
     }
   }, []);
 
-  const handleRefreshAll = () => {
-    fetchFlights();
-    fetchSettings();
+  const handleRefreshAll = useCallback(() => {
+    void fetchFlights();
+    void fetchSettings();
     setQuotaRefreshTrigger(prev => prev + 1);
+  }, [fetchFlights, fetchSettings]);
+
+  const handleEmailQueueMutated = useCallback(() => {
+    handleRefreshAll();
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('flightsentry:email-queue-updated'));
     }
-  };
+  }, [handleRefreshAll]);
 
   useEffect(() => {
     if (initialFlights === undefined) {
@@ -206,13 +217,21 @@ export default function DashboardClient({
     settingsSynced,
   });
 
+  const isDashboardOverlayOpen =
+    routeModal.type !== 'none' ||
+    isWizardOpen ||
+    Boolean(convertingFlight) ||
+    Boolean(deletingFlight) ||
+    Boolean(manualEntryFlight) ||
+    Boolean(rebookingFlight);
+  const isOverlayOpenRef = useRef(isDashboardOverlayOpen);
+  isOverlayOpenRef.current = isDashboardOverlayOpen;
+
   // Background & focus sync paused while any modal is open to avoid visual flicker
   useEffect(() => {
-    if (isWizardOpen) return;
-
     const handleSync = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (routeModal.type !== 'none' || isAnyModalOpen()) return;
+      if (isOverlayOpenRef.current || isAnyModalOpen()) return;
       void fetchFlights();
       void fetchSettings();
       setQuotaRefreshTrigger(prev => prev + 1);
@@ -225,7 +244,7 @@ export default function DashboardClient({
       if (
         typeof document !== 'undefined' &&
         document.visibilityState === 'visible' &&
-        routeModal.type === 'none' &&
+        !isOverlayOpenRef.current &&
         !isAnyModalOpen()
       ) {
         void fetchFlights();
@@ -238,7 +257,7 @@ export default function DashboardClient({
       document.removeEventListener('visibilitychange', handleSync);
       clearInterval(pollInterval);
     };
-  }, [isWizardOpen, routeModal.type, fetchFlights, fetchSettings]);
+  }, [fetchFlights, fetchSettings]);
 
   const handleOnboardingComplete = useCallback(
     async (updatedSettings?: Settings) => {
@@ -350,7 +369,7 @@ export default function DashboardClient({
         initialSettings={settings}
         initialScraperHealth={initialScraperHealth}
         initialCollapsed={initialQuotaCollapsed}
-        isModalOpen={routeModal.type !== 'none' || isWizardOpen}
+        isModalOpen={isDashboardOverlayOpen}
         onSettingsChange={setSettings} 
       />
 
@@ -391,9 +410,9 @@ export default function DashboardClient({
                     settings={settings}
                     onRefresh={handleRefreshAll} 
                     onActionError={showActionError}
-                    onShowHistory={() => handleShowHistory(f)}
+                    onShowHistory={handleShowHistory}
                     onEdit={handleEdit} 
-                    onConvertToBooked={(fl) => handleOpenConvertModal(fl, 'booked', null)}
+                    onConvertToBooked={handleCardConvertToBooked}
                     onOpenManualCheck={setManualEntryFlight}
                     onRebook={setRebookingFlight}
                     onDelete={setDeletingFlight}
@@ -408,7 +427,7 @@ export default function DashboardClient({
                 onActionError={showActionError}
                 onShowHistory={handleShowHistory}
                 onEdit={handleEdit} 
-                onConvertToBooked={(fl) => handleOpenConvertModal(fl, 'booked', null)}
+                onConvertToBooked={handleCardConvertToBooked}
                 onOpenManualCheck={setManualEntryFlight}
                 onRebook={setRebookingFlight}
                 onDelete={setDeletingFlight}
@@ -440,7 +459,7 @@ export default function DashboardClient({
                           settings={settings}
                           onRefresh={handleRefreshAll} 
                           onActionError={showActionError}
-                          onShowHistory={() => handleShowHistory(f)} 
+                          onShowHistory={handleShowHistory} 
                           onEdit={handleEdit} 
                           onDelete={setDeletingFlight}
                         />
@@ -488,6 +507,7 @@ export default function DashboardClient({
         initialPastSummary={initialPastSummary}
         onCloseRouteModal={handleCloseRouteModal}
         onRefreshAll={handleRefreshAll}
+        onEmailQueueMutated={handleEmailQueueMutated}
         onEditFlight={handleEdit}
         onOpenConvert={handleOpenConvertModal}
         onNotify={showActionToast}

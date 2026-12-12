@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-12*  
-*Current Version: v1.0.34*
+*Current Version: v1.0.35*
 
 ## Changelog
+
+### Release v1.0.35
+- Switched dashboard modal URL routing (`useDashboardRouteModal.ts` and `Navbar.tsx`) from `router.push` to `window.history.pushState` / `replaceState` + `popstate`, removed stacked `backdrop-blur-sm` from nested `z-[60]` sub-modals in `ModalShell.tsx`, memoized `FlightCard.tsx`, and deferred `QuotaRibbon.tsx` background refreshes while modals are open to prevent background flashes.
+- Added `hasPriceRelevantFlightChanges()` and dual `Save Only` / `Save & Refresh Results` actions to `FlightModal.tsx` when editing price-affecting flight or route parameters.
+- Removed `overflow-hidden` from the desktop condensed table wrapper in `FlightCardCondensed.tsx` and scoped vertical tooltip flipping in `Tooltip.tsx` to actual scroll/overflow ancestors and the viewport so bottom-row tooltips are not clipped.
+- Included the active app version (`vX.Y.Z`) in downloaded JSON backup and SQLite `.db` snapshot filenames via `buildBackupDownloadFilename()`.
+- Updated `DESIGN_GUIDE.md` to v1.8 with overlay URL routing, single-layer backdrop blur, and tooltip overflow rules.
 
 ### Release v1.0.34
 - Added `Check Now`, `Pause` / `Resume`, `Edit`, `Watch Flight`, `Revert to Route`, and `Convert to Booked` controls to `HistoryModalHeader.tsx` with `z-[60]` sub-modal stacking and pinned top-right modal close button.

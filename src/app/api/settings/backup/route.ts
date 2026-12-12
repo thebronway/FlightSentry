@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { settingsDb } from '@/db/settings';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 import { sanitizeSettingsForClient } from '@/services/settings/secretMasking';
-import { exportBackupJson, importBackupJson } from '@/services/backup';
+import { buildBackupDownloadFilename, exportBackupJson, importBackupJson } from '@/services/backup';
 import { NO_STORE_HEADERS } from '@/utils/httpHeaders';
 
 export const dynamic = 'force-dynamic';
@@ -37,8 +37,7 @@ export async function GET(req: NextRequest) {
     }
 
     const payload = exportBackupJson(scopes);
-    const dateStamp = new Date().toISOString().slice(0, 10);
-    const fileName = `flightsentry-backup-${dateStamp}.json`;
+    const fileName = buildBackupDownloadFilename('backup', { version: payload.appVersion });
     const jsonBody = `${JSON.stringify(payload, null, 2)}\n`;
 
     return new NextResponse(jsonBody, {

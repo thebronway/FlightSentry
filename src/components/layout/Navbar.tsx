@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { Settings, LayoutDashboard, Mail, LogOut, HelpCircle } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { isAnyModalOpen } from '@/components/common/modalState';
+import { navigateDashboardModalUrl } from '@/components/dashboard/useDashboardRouteModal';
 
 interface NavbarProps {
   initialAuthEnabled?: boolean;
@@ -79,8 +80,10 @@ export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
   }, [isLoginPage, fetchAuthStatus, fetchQueueCount]);
 
   const handleOpenEmailQueue = () => {
-    if (pathname === '/dashboard/email-queue') {
+    if (typeof window !== 'undefined' && window.location.pathname === '/dashboard/email-queue') {
       window.dispatchEvent(new CustomEvent('flightsentry:open-email-queue'));
+    } else if (pathname.startsWith('/dashboard')) {
+      navigateDashboardModalUrl('/dashboard/email-queue');
     } else {
       router.push('/dashboard/email-queue');
     }

@@ -1,7 +1,7 @@
 # FlightSentry Design System & Brand Guide
 
-*Last updated: 2026-12-08*  
-*Version: 1.7*
+*Last updated: 2026-12-12*  
+*Version: 1.8*
 
 ## 1. Purpose & Brand Philosophy
 
@@ -162,7 +162,7 @@ Every page inherits this exact outer frame (except standalone auth screens like 
 2. **Collapsible Telemetry Ribbon (`mb-6`):** `bg-gunmetal-card p-3.5 sm:p-5 rounded-lg border border-gunmetal-border` showing system health, active providers, and quota progress bars.
 3. **Entity Grid / Condensed Table:**
    - **Card Grid:** `grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6`. Cards use `bg-gunmetal-card rounded-lg border border-gunmetal-border p-4 sm:p-5` with a `4px` left semantic border (`border-l-4 border-l-sky-500/70` for active/watching, `border-l-4 border-l-emerald-500` for booked/completed).
-   - **Condensed Table:** Wrapped in `bg-gunmetal-card border border-gunmetal-border rounded-lg overflow-x-auto` with `bg-gunmetal-canvas/60` `thead` cells.
+   - **Condensed Table:** Wrapped in `bg-gunmetal-card border border-gunmetal-border rounded-lg` (avoid `overflow-hidden` on desktop table wrappers containing hover tooltips; round outer header and bottom-row cells instead) with `bg-gunmetal-canvas/60` `thead` cells.
 4. **Collapsible Archive Section (`mt-10 pt-6 border-t border-gunmetal-border/80`):** Expandable disclosure button revealing past/archived items.
 
 ### 4.3 Settings Page Blueprint (`/settings/[tab]`)
@@ -208,7 +208,7 @@ Every button across the application must use one of **five standardized variants
 
 ### 5.2 Modal System (3 Desktop Width Tiers + Mobile Standard)
 
-All modals render via the shared `ModalShell` (`src/components/common/ModalShell.tsx`) with `document.body` portaling, `role="dialog"`, `aria-modal="true"`, `Escape` key dismissal, a detached sibling backdrop scrim (`fixed inset-0 bg-black/75 backdrop-blur-sm pointer-events-none`), and `isolate` on the modal panel to prevent Chromium scroll-flashing.
+All modals render via the shared `ModalShell` (`src/components/common/ModalShell.tsx`) with `document.body` portaling, `role="dialog"`, `aria-modal="true"`, `Escape` key dismissal, a GPU-isolated detached sibling backdrop scrim (`fixed inset-0 bg-black/75 backdrop-blur-sm pointer-events-none transform-gpu`), and `isolate` on the modal panel to prevent Chromium scroll-flashing. Apply `backdrop-blur-sm` strictly on the primary (`z-50`) modal scrim—nested (`z-[60]`) sub-modals use a solid translucent scrim (`bg-black/70` without a second blur layer) to prevent double-composited backdrop flicker.
 
 #### Desktop Width Tiers (Content-Driven)
 
@@ -252,7 +252,7 @@ All modals render via the shared `ModalShell` (`src/components/common/ModalShell
   - Card surface: `bg-gunmetal-card/95 backdrop-blur-md border rounded-xl shadow-2xl shadow-black/80 px-4 py-3 text-sm font-semibold text-slate-100` with `w-5 h-5` semantic status icons (`emerald-400`, `amber-400`, `rose-400`, `sky-400`) and a manual `X` dismiss button.
   - Timing: Auto-dismiss after `5,000ms` for success confirmations and `8,000ms` for error alerts, pausing the timer on pointer hover or focus.
 - **Tooltips & Quota Progress Bars:**
-  - Tooltips (`Tooltip.tsx`): `bg-gunmetal-card/95 text-slate-100 text-[11px] font-sans font-semibold px-2.5 py-1 rounded shadow-2xl border border-slate-600 backdrop-blur-sm z-50`.
+  - Tooltips (`Tooltip.tsx`): `bg-gunmetal-card/95 text-slate-100 text-[11px] font-sans font-semibold px-2.5 py-1 rounded shadow-2xl border border-slate-600 backdrop-blur-sm z-50`. Clamp horizontal position against the enclosing card/table/form and viewport, but evaluate vertical auto-flipping strictly against actual vertical scroll/clip ancestors (`overflow-y: auto | scroll | hidden | clip`) and the browser viewport—never against non-clipping table rows (`<tr>`) or cards.
   - Quota bars: `w-full bg-gunmetal-card border border-gunmetal-border rounded-full h-1.5` (or `h-2`) with `bg-sky-500` (normal), `bg-amber-400` (warning), `bg-amber-600` (paused), and `bg-rose-500` (critical).
 - **Empty States:**
   - `py-12 px-4 text-center border-2 border-dashed border-gunmetal-border rounded-xl bg-gunmetal-canvas/30 space-y-2` with a centered muted icon (`w-7 h-7 text-gunmetal-muted mx-auto`), `text-sm font-semibold text-slate-300` title, and `text-xs text-gunmetal-muted` guidance.
@@ -370,7 +370,7 @@ Both **FlightSentry** and **OpenFareScraper** share identical folder organizatio
 ### 8.3 Spec-Driven OpenAPI 3.1 & Zero-Flicker Client State
 
 - **Single-Source OpenAPI:** Build OpenAPI 3.1 specs modularly under `src/services/publicApi/spec/` and derive `/api-docs` (`ApiReferenceViewer.tsx`) directly from `buildOpenApiSpec()` via `specToEndpoints.ts`. Export `docs/openapi.json` via `tsx scripts/export-openapi.ts` on `prebuild`, `pretest`, and `version`.
-- **SSR Preloading & URL State:** Preload initial state in `layout.tsx` files (`initial*` props), route Settings tabs via `/settings/[tab]` with `window.history.pushState`, route the Guided Setup Wizard via `?wizard=<step>` (`useWizardUrlState.ts`) across `/dashboard` and `/settings/[tab]`, and pause background polling while `isAnyModalOpen()` is true.
+- **SSR Preloading & Zero-Flicker Overlay State:** Preload initial state in `layout.tsx` files (`initial*` props). Any URL-routed modal, drawer, wizard, or tab rendered over an existing workspace (such as `/settings/[tab]`, `?wizard=<step>`, or routable entity/queue modals) must transition client-side via `window.history.pushState` / `replaceState` + `popstate` rather than Next.js `router.push()` so opening, switching, or closing overlays never triggers `force-dynamic` server layout re-fetches behind the overlay. While `isAnyModalOpen()` is true, pause background polling and defer non-essential background component refreshes until the final modal closes, and memoize list/grid item cards with stable callbacks.
 
 ---
 

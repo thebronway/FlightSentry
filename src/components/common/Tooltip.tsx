@@ -11,6 +11,26 @@ export interface TooltipProps {
   disabled?: boolean;
 }
 
+function findVerticalClipBoundary(startEl: HTMLElement): HTMLElement | null {
+  if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+    return null;
+  }
+  let current = startEl.parentElement;
+  while (current && current !== document.body && current !== document.documentElement) {
+    const overflowY = window.getComputedStyle(current).overflowY;
+    if (
+      overflowY === 'auto' ||
+      overflowY === 'scroll' ||
+      overflowY === 'hidden' ||
+      overflowY === 'clip'
+    ) {
+      return current;
+    }
+    current = current.parentElement;
+  }
+  return null;
+}
+
 export default function Tooltip({
   content,
   children,
@@ -35,9 +55,10 @@ export default function Tooltip({
     const tooltipHeight = tooltipRef.current.offsetHeight;
     if (tooltipWidth === 0) return;
 
-    // Detect enclosing boundaries: Scrollable form, Card container, Table row, Table, or Document
-    const boundaryEl = containerRef.current.closest('form, .group\\/card, tr, table, .bg-gunmetal-card') || document.body;
-    const boundaryRect = boundaryEl.getBoundingClientRect();
+    // Horizontal boundary: keep tooltip neatly aligned within its enclosing card, table, form, or viewport
+    const horizontalBoundaryEl =
+      containerRef.current.closest('form, .group\\/card, table, .bg-gunmetal-card') || document.body;
+    const horizontalRect = horizontalBoundaryEl.getBoundingClientRect();
 
     const padding = 8;
     const triggerCenter = triggerRect.left + triggerRect.width / 2;
@@ -51,8 +72,8 @@ export default function Tooltip({
     const idealLeft = triggerCenter + baseOffset - tooltipWidth / 2;
     const idealRight = idealLeft + tooltipWidth;
 
-    const minLeft = Math.max(boundaryRect.left + padding, padding);
-    const maxRight = Math.min(boundaryRect.right - padding, window.innerWidth - padding);
+    const minLeft = Math.max(horizontalRect.left + padding, padding);
+    const maxRight = Math.min(horizontalRect.right - padding, window.innerWidth - padding);
 
     let clampShift = 0;
     if (idealLeft < minLeft) {
@@ -63,9 +84,15 @@ export default function Tooltip({
 
     const totalShift = baseOffset + clampShift;
 
+    // Vertical boundary: only flip when an actual scroll/overflow container or the viewport would clip it
+    const verticalClipEl = findVerticalClipBoundary(containerRef.current);
+    const verticalClipRect = verticalClipEl ? verticalClipEl.getBoundingClientRect() : null;
+    const minTop = verticalClipRect ? Math.max(verticalClipRect.top + padding, padding) : padding;
+    const maxBottom = verticalClipRect
+      ? Math.min(verticalClipRect.bottom - padding, window.innerHeight - padding)
+      : window.innerHeight - padding;
+
     let resolvedPosition = position;
-    const minTop = Math.max(boundaryRect.top + padding, padding);
-    const maxBottom = Math.min(boundaryRect.bottom - padding, window.innerHeight - padding);
     if (position === 'top' && triggerRect.top - tooltipHeight - 6 < minTop) {
       resolvedPosition = 'bottom';
     } else if (position === 'bottom' && triggerRect.bottom + tooltipHeight + 6 > maxBottom) {

@@ -13,7 +13,7 @@ import CadenceOverridesSection from './CadenceOverridesSection';
 import UnsavedChangesPrompt from './UnsavedChangesPrompt';
 import { Flight, Settings, FareTier, CabinClass } from '@/types';
 import { getTodayDateString } from '@/utils/date';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import ModalShell from '../common/ModalShell';
 import SettingsSelect from '../settings/shared/SettingsSelect';
 
@@ -62,10 +62,12 @@ export default function FlightModal({
     handlePaymentTypeChange,
     handleCurrencyChange,
     handleToggleRouteAlternatives,
+    hasPriceRelevantChanges,
     handleCloseRequest,
     confirmDiscard,
     cancelDiscard,
     handleSubmit,
+    handleSaveAndRefresh,
   } = useFlightModalState({
     isOpen,
     onClose,
@@ -82,6 +84,13 @@ export default function FlightModal({
   const isFlightMode = formData.trackingType === 'flight_watch' || isBooked;
   const isAutomatedDisabled = isPointsFlight || formData.isManual || formData.pauseTracking;
   const isAutomatedSubmissionBlocked = !initialFlight && !dsStatus.available && !isPointsFlight && !formData.isManual;
+  const canRefreshOnSave = Boolean(
+    initialFlight &&
+      !isAutomatedDisabled &&
+      initialFlight.status !== 'Past' &&
+      dsStatus.available &&
+      hasPriceRelevantChanges
+  );
   const isPurchasePriceLocked = Boolean(
     initialFlight &&
     (initialFlight.status === 'Booked' ||
@@ -402,21 +411,43 @@ export default function FlightModal({
             >
               Cancel
             </button>
-            <button
-              form="flight-modal-form"
-              type="submit"
-              disabled={loading || lookupFailed || isAutomatedSubmissionBlocked}
-              title={isAutomatedSubmissionBlocked ? 'Enable Manual Tracking Mode, select Points / Miles, or activate a data source in Settings to add a flight.' : undefined}
-              className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] px-5 py-2 text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-colors inline-flex items-center justify-center gap-2 bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-slate-100 hover:text-white disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
-            >
-              {loading
-                ? 'Saving Flight...'
-                : lookupFailed
-                ? 'Lookup Failed (Adjust Inputs)'
-                : initialFlight
-                ? 'Update Flight'
-                : 'Track Flight'}
-            </button>
+            {canRefreshOnSave ? (
+              <>
+                <button
+                  form="flight-modal-form"
+                  type="submit"
+                  disabled={loading || lookupFailed}
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-slate-300 hover:text-white disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+                >
+                  <span>{loading ? 'Saving...' : 'Save Only'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={loading || lookupFailed}
+                  onClick={() => void handleSaveAndRefresh()}
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] px-5 py-2 text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-colors inline-flex items-center justify-center gap-2 bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-slate-100 hover:text-white disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${loading ? 'animate-spin' : ''}`} />
+                  <span>{loading ? 'Saving & Refreshing...' : 'Save & Refresh Results'}</span>
+                </button>
+              </>
+            ) : (
+              <button
+                form="flight-modal-form"
+                type="submit"
+                disabled={loading || lookupFailed || isAutomatedSubmissionBlocked}
+                title={isAutomatedSubmissionBlocked ? 'Enable Manual Tracking Mode, select Points / Miles, or activate a data source in Settings to add a flight.' : undefined}
+                className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[38px] px-5 py-2 text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-colors inline-flex items-center justify-center gap-2 bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-slate-100 hover:text-white disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+              >
+                {loading
+                  ? 'Saving Flight...'
+                  : lookupFailed
+                  ? 'Lookup Failed (Adjust Inputs)'
+                  : initialFlight
+                  ? 'Update Flight'
+                  : 'Track Flight'}
+              </button>
+            )}
           </div>
         </div>
       </ModalShell>
