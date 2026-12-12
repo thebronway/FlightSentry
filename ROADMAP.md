@@ -1,12 +1,15 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-11*  
-*Current Version: v1.0.32*
+*Current Version: v1.0.33*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
+
+### Release v1.0.X
+- Add Search and Edit buttons in history modal and convert to book and paused
 
 ### Release v1.0.X
 - Look for hacks
@@ -71,7 +74,11 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Proposed Solution:*
     1. Add `.github/dependabot.yml` configured on a monthly schedule for `npm`, `docker`, and `github-actions` ecosystems with grouped minor/patch updates to minimize PR noise.
 
-### Release v1.1.X: Major Framework & Dependency Upgrades (Next.js 16, React 19, Zod 4)
+### Release v1.1.X:
+- Grab flight times for manual flights option
+- Points path via chromium?
+
+### Release v1.2.X: Major Framework & Dependency Upgrades (Next.js 16, React 19, Zod 4)
 - **Resolve Remaining Major-Version Advisories & Modernize Core Dependencies**
   - *Problem:* The remaining 3 `npm audit` advisories (`next`, bundled `postcss`, and `zod`) require breaking major-version migrations, alongside other major upgrades (`react` 19, `tailwindcss` 4, `better-sqlite3` 12, `imapflow` 2, `lucide-react` 1, and `typescript` 7).
   - *Proposed Solution:*

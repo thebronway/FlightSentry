@@ -21,18 +21,26 @@ describe('routeIntelligence: carrierDiversity, stopDiversity & stopMetrics', () 
     expect(strictPrice.map((i) => i.airline)).toEqual(['NK', 'NK', 'NK']);
   });
 
-  it('preserves both nonstop and connecting representation within maxLimit', () => {
+  it('applies maxLimit independently per stop category so cheaper connecting flights do not crowd out nonstop carriers', () => {
     const itineraries: RouteItinerary[] = [
-      { airline: 'DL', flightNumber: '1', price: 200, stops: 0, isNonstop: true },
-      { airline: 'AA', flightNumber: '2', price: 210, stops: 0, isNonstop: true },
-      { airline: 'UA', flightNumber: '3', price: 220, stops: 0, isNonstop: true },
-      { airline: 'B6', flightNumber: '4', price: 350, stops: 1, isNonstop: false },
+      { airline: 'AA', flightNumber: '101', price: 274, stops: 1, isNonstop: false },
+      { airline: 'AA', flightNumber: '102', price: 274, stops: 1, isNonstop: false },
+      { airline: 'AA', flightNumber: '103', price: 294, stops: 1, isNonstop: false },
+      { airline: 'B6', flightNumber: '179', price: 315, stops: 1, isNonstop: false },
+      { airline: 'UA', flightNumber: '2859', price: 322, stops: 0, isNonstop: true },
+      { airline: 'AS', flightNumber: '6', price: 349, stops: 0, isNonstop: true },
+      { airline: 'AA', flightNumber: '77', price: 384, stops: 0, isNonstop: true },
     ];
 
-    const selected = ensureStopCategoryRepresentation(itineraries, 3, false);
-    expect(selected).toHaveLength(3);
-    expect(selected.some((i) => i.stops === 0)).toBe(true);
-    expect(selected.some((i) => i.stops === 1)).toBe(true);
+    const selected = ensureStopCategoryRepresentation(itineraries, 3, true);
+    const nonstop = selected.filter((i) => i.stops === 0);
+    const connecting = selected.filter((i) => i.stops === 1);
+
+    expect(nonstop).toHaveLength(3);
+    expect(nonstop.map((i) => i.airline)).toEqual(['UA', 'AS', 'AA']);
+    expect(connecting).toHaveLength(3);
+    expect(connecting.map((i) => i.airline)).toContain('AA');
+    expect(connecting.map((i) => i.airline)).toContain('B6');
   });
 
   it('computes per-check and historical nonstop vs with-stops breakdowns', () => {

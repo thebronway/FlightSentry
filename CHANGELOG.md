@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-11*  
-*Current Version: v1.0.32*
+*Current Version: v1.0.33*
 
 ## Changelog
+
+### Release v1.0.33
+- Updated `ensureStopCategoryRepresentation()` in `stopDiversity.ts` to apply `maxStoredItineraries` independently to nonstop and connecting pools so cheaper connecting flights do not crowd out nonstop carriers on Nonstop Only route searches.
+- Applied Route-mode carrier filters (`airline`, `includedAirlines`, `excludedAirlines`) to stored `eligibleItineraries` in `itineraryMatcher.ts` so excluded carriers cannot leak into `price_history.metadata`.
+- Shortened the `Navbar.tsx` brand label to `FS` below `sm` (`640px`) with tighter mobile icon spacing so the Email Queue badge no longer overlaps the title on narrow viewports.
+- Added regression tests in `tests/utils/routeIntelligence.test.ts` and `tests/providers/itineraryMatcher.test.ts`.
 
 ### Release v1.0.32
 - Fixed `RouteSection.tsx` rejecting comma-separated regional airport clusters (e.g. `SFO, OAK, SJC`) when creating or editing specific flights with **Also Monitor Route Alternatives** enabled.

@@ -111,6 +111,40 @@ describe('matchAndFilterItineraries', () => {
     expect(result.leadingFlightNumber).toBe('452');
     // When maxStops === 0, eligible metadata retains connecting flights for stop-comparison view
     expect(result.itineraries?.some((it) => it.airline === 'UA')).toBe(true);
+    // Excluded carriers must never leak into stored metadata
+    expect(result.itineraries?.some((it) => it.airline === 'NK')).toBe(false);
+  });
+
+  it('excludes excludedAirlines from stored metadata even for daytime itineraries', () => {
+    const daytimeExcluded: RouteItinerary[] = [
+      ...sampleItineraries,
+      {
+        airline: 'F9',
+        flightNumber: '500',
+        origin: 'DCA',
+        destination: 'LAX',
+        price: 150,
+        departureTime: '2026-12-20 10:00',
+        arrivalTime: '2026-12-20 13:00',
+        durationMinutes: 360,
+        stops: 0,
+        isNonstop: true,
+      },
+    ];
+
+    const flight: Flight = {
+      ...baseRouteFlight,
+      excludedAirlines: 'F9',
+      maxStops: 0,
+    };
+
+    const result = matchAndFilterItineraries(flight, daytimeExcluded, {
+      providerLabel: 'TestProvider',
+    });
+
+    expect(result.status).toBe('Success');
+    expect(result.price).toBe(295);
+    expect(result.itineraries?.some((it) => it.airline === 'F9')).toBe(false);
   });
 
   it('expands alliance keys in includedAirlines', () => {

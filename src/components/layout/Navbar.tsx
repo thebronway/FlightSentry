@@ -105,11 +105,12 @@ export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
   return (
     <nav className="bg-gunmetal-nav shadow-sm border-b border-gunmetal-border transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <Link href="/dashboard" className="flex items-center space-x-3 text-white">
+        <Link href="/dashboard" className="flex items-center space-x-2 sm:space-x-3 text-white flex-shrink-0">
           <Image src="/FlightSentry-icon-sm.png" alt="FlightSentry Logo" width={160} height={40} className="h-[42px] w-auto object-contain rounded" />
-          <span className="font-bold text-xl tracking-tight">FlightSentry</span>
+          <span className="font-bold text-xl tracking-tight sm:hidden">FS</span>
+          <span className="hidden sm:inline font-bold text-xl tracking-tight">FlightSentry</span>
         </Link>
-        <div className="flex items-center space-x-2 sm:space-x-4">
+        <div className="flex items-center gap-1.5 sm:gap-4">
           {pendingQueueCount > 0 && (
             <button
               type="button"

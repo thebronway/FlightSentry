@@ -25,28 +25,11 @@ export function ensureStopCategoryRepresentation(
   }
   uniqueSorted.sort((a, b) => a.price - b.price);
 
-  const baseSelected = selectDiverseItineraries(uniqueSorted, limit, diversityEnabled);
-  if (uniqueSorted.length <= limit || limit < 2) {
-    return baseSelected;
-  }
-
   const nonstopPool = uniqueSorted.filter(isNonstopItinerary);
   const connectingPool = uniqueSorted.filter(isConnectingItinerary);
-  if (nonstopPool.length === 0 || connectingPool.length === 0) {
-    return baseSelected;
-  }
 
-  const selected = [...baseSelected];
-  const hasNonstop = selected.some(isNonstopItinerary);
-  const hasConnecting = selected.some(isConnectingItinerary);
+  const nonstopSelected = selectDiverseItineraries(nonstopPool, limit, diversityEnabled);
+  const connectingSelected = selectDiverseItineraries(connectingPool, limit, diversityEnabled);
 
-  if (!hasNonstop) {
-    selected.sort((a, b) => a.price - b.price);
-    selected[selected.length - 1] = nonstopPool[0];
-  } else if (!hasConnecting) {
-    selected.sort((a, b) => a.price - b.price);
-    selected[selected.length - 1] = connectingPool[0];
-  }
-
-  return selected.sort((a, b) => a.price - b.price);
+  return [...nonstopSelected, ...connectingSelected].sort((a, b) => a.price - b.price);
 }

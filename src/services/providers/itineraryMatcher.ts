@@ -115,10 +115,11 @@ export function matchAndFilterItineraries(
     candidates = candidates.filter((it) => !excluded.includes(it.airline));
   }
 
-  candidates = filterItinerariesBySearchPreferences(candidates, flight);
+  const carrierFiltered = candidates;
+  candidates = filterItinerariesBySearchPreferences(carrierFiltered, flight);
   const metadataPreferences = flight.maxStops === 0 ? { ...flight, maxStops: null } : flight;
   const eligibleItineraries = filterItinerariesBySearchPreferences(
-    parsedItineraries,
+    carrierFiltered,
     metadataPreferences
   );
 
