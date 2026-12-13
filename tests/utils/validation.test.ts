@@ -152,5 +152,20 @@ describe('Zod validation schemas', () => {
         expect(result.data.openfareScraperUrl).toBe('http://openfarescraper:4001');
       }
     });
+
+    it('validates autoOpenHistoryOnAddAutomated and autoOpenHistoryOnAddManual boolean bounds', () => {
+      expect(
+        settingsPatchSchema.safeParse({
+          autoOpenHistoryOnAddAutomated: 1,
+          autoOpenHistoryOnAddManual: 0,
+        }).success
+      ).toBe(true);
+      expect(
+        settingsPatchSchema.safeParse({ autoOpenHistoryOnAddAutomated: 2 }).success
+      ).toBe(false);
+      expect(
+        settingsPatchSchema.safeParse({ autoOpenHistoryOnAddManual: -1 }).success
+      ).toBe(false);
+    });
   });
 });

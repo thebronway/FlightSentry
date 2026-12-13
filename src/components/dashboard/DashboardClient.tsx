@@ -18,7 +18,7 @@ import type { ConvertPreselectedCandidate } from '@/components/convertModal/Conv
 import DashboardToolbar, { FilterOption, SortOption, ViewMode } from './DashboardToolbar';
 import DashboardModals from './DashboardModals';
 import { useDashboardPreferences } from './useDashboardPreferences';
-import { useDashboardRouteModal } from './useDashboardRouteModal';
+import { navigateDashboardModalUrl, shouldAutoOpenHistoryForNewFlight, useDashboardRouteModal } from './useDashboardRouteModal';
 
 interface DashboardClientProps {
   children?: React.ReactNode;
@@ -171,6 +171,25 @@ export default function DashboardClient({
     void fetchSettings();
     setQuotaRefreshTrigger(prev => prev + 1);
   }, [fetchFlights, fetchSettings]);
+
+  const handleFlightModalSuccess = useCallback(
+    (savedFlight?: Flight, isNew?: boolean): boolean => {
+      if (isNew && savedFlight && typeof savedFlight.id === 'number' && savedFlight.id > 0) {
+        setFlights(prev =>
+          prev.some(f => f.id === savedFlight.id) ? prev : [...prev, savedFlight]
+        );
+        handleRefreshAll();
+        if (shouldAutoOpenHistoryForNewFlight(savedFlight, settings)) {
+          navigateDashboardModalUrl(`/dashboard/flights/${savedFlight.id}`, { replace: true });
+          return true;
+        }
+        return false;
+      }
+      handleRefreshAll();
+      return false;
+    },
+    [handleRefreshAll, settings]
+  );
 
   const handleEmailQueueMutated = useCallback(() => {
     handleRefreshAll();
@@ -507,6 +526,7 @@ export default function DashboardClient({
         initialPastSummary={initialPastSummary}
         onCloseRouteModal={handleCloseRouteModal}
         onRefreshAll={handleRefreshAll}
+        onFlightModalSuccess={handleFlightModalSuccess}
         onEmailQueueMutated={handleEmailQueueMutated}
         onEditFlight={handleEdit}
         onOpenConvert={handleOpenConvertModal}

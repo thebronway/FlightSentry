@@ -40,7 +40,8 @@ export const settingsDb = {
       'defaultExcludedConnectingAirports', 'defaultMaxTotalDurationMinutes',
       'githubSyncEnabled', 'pastFlightRetentionDays', 'emailScannerEnabled',
       'emailScannerPollIntervalMinutes', 'emailScannerNotifyEnabled', 'appBaseUrl',
-      'onboardingCompleted', 'timeFormat',
+      'onboardingCompleted', 'timeFormat', 'autoOpenHistoryOnAddAutomated',
+      'autoOpenHistoryOnAddManual',
     ]);
 
     const secretFieldSet = new Set<string>(SETTINGS_SECRET_FIELDS);

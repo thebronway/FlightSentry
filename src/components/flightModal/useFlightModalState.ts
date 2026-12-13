@@ -16,7 +16,7 @@ export type { TrackingOption, PaymentType, ItineraryType, FlightFormState };
 interface UseFlightModalStateProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (savedFlight?: Flight, isNew?: boolean) => boolean | void;
   initialFlight?: Flight | null;
   settings?: Settings | null;
 }
@@ -471,6 +471,8 @@ export function useFlightModalState({
         throw new Error(errMessage);
       }
 
+      const savedFlight = (await res.json().catch(() => null)) as Flight | null;
+
       if (initialFlight && refreshAfterEdit && !isAutomatedDisabled && initialFlight.status !== 'Past') {
         const checkRes = await fetch(`/api/flights/${initialFlight.id}/check`, {
           method: 'POST',
@@ -486,7 +488,7 @@ export function useFlightModalState({
               : 'Flight saved, but refreshing live fare results failed.';
           searchErr = refreshErr;
           setFormData(DEFAULT_FORM_STATE);
-          onSuccess();
+          onSuccess(savedFlight ?? undefined, false);
           onClose();
           return;
         }
@@ -495,8 +497,10 @@ export function useFlightModalState({
       searchOk = true;
       setFormData(DEFAULT_FORM_STATE);
       setLookupFailed(false);
-      onSuccess();
-      onClose();
+      const handledNavigation = onSuccess(savedFlight ?? undefined, !initialFlight);
+      if (handledNavigation !== true) {
+        onClose();
+      }
     } catch (err: any) {
       searchErr = err.message;
       setError(err.message);

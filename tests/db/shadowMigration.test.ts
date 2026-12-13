@@ -370,6 +370,8 @@ describe('Shadow-DB Rebuild & Atomic Swap Engine (ensureDatabaseMigrated)', () =
       expect(settingsRow.serpApiKey).toBe(rawCipherSerp);
       expect(settingsRow.maxStoredItineraries).toBe(24); // Clamped to CHECK <= 24
       expect(settingsRow.timeFormat).toBe('12h'); // Default applied for new column
+      expect(settingsRow.autoOpenHistoryOnAddAutomated).toBe(1);
+      expect(settingsRow.autoOpenHistoryOnAddManual).toBe(1);
       expect('legacyAppriseUrl' in settingsRow).toBe(false); // Retired column dropped
 
       const flightRow = migratedConn.prepare('SELECT * FROM flights WHERE id = 10').get() as Record<

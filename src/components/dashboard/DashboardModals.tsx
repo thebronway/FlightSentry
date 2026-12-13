@@ -35,6 +35,7 @@ interface DashboardModalsProps {
   initialPastSummary?: PastFlightsSummarySnapshot;
   onCloseRouteModal: () => void;
   onRefreshAll: () => void;
+  onFlightModalSuccess: (savedFlight?: Flight, isNew?: boolean) => boolean | void;
   onEmailQueueMutated?: () => void;
   onEditFlight: (flight: Flight) => void;
   onOpenConvert: (
@@ -74,6 +75,7 @@ export default function DashboardModals({
   initialPastSummary,
   onCloseRouteModal,
   onRefreshAll,
+  onFlightModalSuccess,
   onEmailQueueMutated,
   onEditFlight,
   onOpenConvert,
@@ -116,7 +118,7 @@ export default function DashboardModals({
       <FlightModal
         isOpen={isFlightModalOpen}
         onClose={onCloseRouteModal}
-        onSuccess={onRefreshAll}
+        onSuccess={onFlightModalSuccess}
         initialFlight={activeEditingFlight}
         settings={settings}
       />

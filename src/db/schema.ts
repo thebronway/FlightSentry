@@ -167,7 +167,9 @@ CREATE TABLE IF NOT EXISTS settings (
     emailScannerNotifyEnabled INTEGER NOT NULL DEFAULT 1 CHECK (emailScannerNotifyEnabled IN (0, 1)),
     appBaseUrl TEXT,
     onboardingCompleted INTEGER NOT NULL DEFAULT 0 CHECK (onboardingCompleted IN (0, 1)),
-    timeFormat TEXT NOT NULL DEFAULT '12h' CHECK (timeFormat IN ('12h', '24h'))
+    timeFormat TEXT NOT NULL DEFAULT '12h' CHECK (timeFormat IN ('12h', '24h')),
+    autoOpenHistoryOnAddAutomated INTEGER NOT NULL DEFAULT 1 CHECK (autoOpenHistoryOnAddAutomated IN (0, 1)),
+    autoOpenHistoryOnAddManual INTEGER NOT NULL DEFAULT 1 CHECK (autoOpenHistoryOnAddManual IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS imap_accounts (

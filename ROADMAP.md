@@ -8,15 +8,8 @@ This document tracks planned security hardening, stability fixes, component dedu
 
 ## Release Roadmap
 
-### Release v1.0.X
-- After adding a flight, should the history modal open? Make it a setting?
-
-### Release v1.0.X
-- Last row on condensed tooltip hidden
-- Exepcted Reponse on API documentation?
-- Edit Modal Save and Search and Save Only
-- Export contain version number
-- React flashes on slow connections (plane wifi)
+### Release v1.0.37
+- After adding a flight, should the history modal open? Make it a setting whether to auto open or not? what should be the deafult? Lets talk through it first
 
 ### Release v1.0.X
 - Look for hacks

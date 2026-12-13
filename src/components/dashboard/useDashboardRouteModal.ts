@@ -3,7 +3,19 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Flight, Settings } from '@/types';
+import { isPointsCurrency } from '@/utils/format';
 import { useWizardUrlState } from '@/hooks/useWizardUrlState';
+
+export function shouldAutoOpenHistoryForNewFlight(
+  flight: Pick<Flight, 'isManual' | 'currency'>,
+  settings?: Pick<Settings, 'autoOpenHistoryOnAddAutomated' | 'autoOpenHistoryOnAddManual'> | null
+): boolean {
+  const isManualOrPoints = flight.isManual === 1 || isPointsCurrency(flight.currency);
+  if (isManualOrPoints) {
+    return (settings?.autoOpenHistoryOnAddManual ?? 1) === 1;
+  }
+  return (settings?.autoOpenHistoryOnAddAutomated ?? 1) === 1;
+}
 
 export const DASHBOARD_URL_CHANGE_EVENT = 'flightsentry:dashboard-url-change';
 

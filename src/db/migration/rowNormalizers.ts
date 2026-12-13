@@ -94,6 +94,8 @@ const normalizeSettingsRow: RowNormalizer = (row) => {
     'emailScannerEnabled',
     'emailScannerNotifyEnabled',
     'onboardingCompleted',
+    'autoOpenHistoryOnAddAutomated',
+    'autoOpenHistoryOnAddManual',
   ]) {
     if (boolCol in out && out[boolCol] !== undefined && out[boolCol] !== null) {
       out[boolCol] = toSqlBool(out[boolCol], 0);

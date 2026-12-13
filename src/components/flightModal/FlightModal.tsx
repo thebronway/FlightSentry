@@ -20,7 +20,7 @@ import SettingsSelect from '../settings/shared/SettingsSelect';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (savedFlight?: Flight, isNew?: boolean) => boolean | void;
   initialFlight?: Flight | null;
   settings?: Settings | null;
 }

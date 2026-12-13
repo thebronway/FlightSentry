@@ -9,6 +9,7 @@ import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import SettingsCard from './shared/SettingsCard';
 import DisplayCurrencyCard from './general/DisplayCurrencyCard';
 import PointsCurrenciesCard from './general/PointsCurrenciesCard';
+import DashboardBehaviorCard from './general/DashboardBehaviorCard';
 import SystemTimezoneCard from './general/SystemTimezoneCard';
 import AppVersionSupportCard from './general/AppVersionSupportCard';
 import CurrencyWarningModal from './general/CurrencyWarningModal';
@@ -176,6 +177,39 @@ export default function GeneralTab({
         usageCounts={pointsUsageCounts}
         onAdd={handleAddPointsCurrency}
         onRemove={handleRemovePointsCurrency}
+      />
+
+      <DashboardBehaviorCard
+        autoOpenHistoryOnAddAutomated={(settings.autoOpenHistoryOnAddAutomated ?? 1) === 1}
+        autoOpenHistoryOnAddManual={(settings.autoOpenHistoryOnAddManual ?? 1) === 1}
+        onToggleAutomated={async (enabled) => {
+          const updated: Settings = { ...settings, autoOpenHistoryOnAddAutomated: enabled ? 1 : 0 };
+          onChange(updated);
+          if (onAutoSave) {
+            await onAutoSave(
+              updated,
+              'general',
+              undefined,
+              enabled
+                ? 'Auto-open Price History enabled for automated flights'
+                : 'Auto-open Price History disabled for automated flights'
+            );
+          }
+        }}
+        onToggleManual={async (enabled) => {
+          const updated: Settings = { ...settings, autoOpenHistoryOnAddManual: enabled ? 1 : 0 };
+          onChange(updated);
+          if (onAutoSave) {
+            await onAutoSave(
+              updated,
+              'general',
+              undefined,
+              enabled
+                ? 'Auto-open Price History enabled for manual & points flights'
+                : 'Auto-open Price History disabled for manual & points flights'
+            );
+          }
+        }}
       />
 
       <SettingsCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

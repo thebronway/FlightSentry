@@ -109,6 +109,8 @@ export const settingsSchema = z.object({
   appBaseUrl: safeHttpUrlSchema.transform((val) => val.replace(/\/+$/, '')).optional().nullable().or(z.literal('')),
   onboardingCompleted: z.number().int().min(0).max(1).optional(),
   timeFormat: z.enum(['12h', '24h']).optional(),
+  autoOpenHistoryOnAddAutomated: z.number().int().min(0).max(1).optional(),
+  autoOpenHistoryOnAddManual: z.number().int().min(0).max(1).optional(),
 });
 
 export const settingsPatchSchema = settingsSchema.partial();

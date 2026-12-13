@@ -77,6 +77,8 @@ export interface Settings {
   appBaseUrl?: string | null;
   onboardingCompleted: SqlBool;
   timeFormat: TimeFormat;
+  autoOpenHistoryOnAddAutomated: SqlBool;
+  autoOpenHistoryOnAddManual: SqlBool;
   hasSerpApiKey?: boolean;
   hasSearchApiKey?: boolean;
   hasOpenfareScraperApiKey?: boolean;

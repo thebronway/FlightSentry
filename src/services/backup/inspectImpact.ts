@@ -65,6 +65,8 @@ const FACTORY_DEFAULT_PREFERENCES: Record<string, unknown> = {
   emailScannerNotifyEnabled: 1,
   appBaseUrl: null,
   timeFormat: '12h',
+  autoOpenHistoryOnAddAutomated: 1,
+  autoOpenHistoryOnAddManual: 1,
 };
 
 function normalizeEmpty(val: unknown): unknown {
