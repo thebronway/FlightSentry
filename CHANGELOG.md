@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-12*  
-*Current Version: v1.0.35*
+*Current Version: v1.0.36*
 
 ## Changelog
+
+### Release v1.0.36
+- Added an automated zero-downtime SQLite shadow-database migration engine (`src/db/migration/`) that compares `src/db/schema.ts` against `flightsentry.db` via an ephemeral `:memory:` reference database, coordinates `server.js` and `dist/worker.cjs` startup with an exclusive `/app/data/.db_migration.lock` guard, and rebuilds `/app/data/flightsentry.migrating.db` via column-intersection copy and declarative row normalizers without decrypting stored secrets.
+- Added automatic pre-migration binary snapshots via `VACUUM INTO` at `/app/data/backups/flightsentry-pre-v<version>-<timestamp>.db` (`0600` permissions, retaining the 5 most recent snapshots) with authenticated list, download, and delete routes (`/api/settings/backup/snapshots` and `/api/settings/backup/snapshots/[filename]`) and an **Automatic Pre-Migration Snapshots** card under **Settings → Backup & Data**.
+- Added `PRAGMA foreign_key_check` and `PRAGMA integrity_check` verification prior to atomic `fs.renameSync` swap, with fail-safe rollback that leaves the original database untouched, pauses background worker jobs, and surfaces an authenticated recovery banner in `SystemBanners.tsx`.
+- Added unit and API regression tests in `tests/db/driftAndLock.test.ts`, `tests/db/snapshots.test.ts`, `tests/db/shadowMigration.test.ts`, and `tests/backup/autoSnapshotsApi.test.ts`.
 
 ### Release v1.0.35
 - Switched dashboard modal URL routing (`useDashboardRouteModal.ts` and `Navbar.tsx`) from `router.push` to `window.history.pushState` / `replaceState` + `popstate`, removed stacked `backdrop-blur-sm` from nested `z-[60]` sub-modals in `ModalShell.tsx`, memoized `FlightCard.tsx`, and deferred `QuotaRibbon.tsx` background refreshes while modals are open to prevent background flashes.

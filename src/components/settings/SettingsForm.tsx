@@ -351,6 +351,7 @@ export default function SettingsForm({
 
       {activeTab === 'data' && (
         <DataTab
+          initialAutoSnapshots={initialData?.autoSnapshots}
           onSettingsImported={(updated) => {
             const normalized = {
               ...updated,

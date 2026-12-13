@@ -1,7 +1,7 @@
 # FlightSentry Design System & Brand Guide
 
 *Last updated: 2026-12-12*  
-*Version: 1.8*
+*Version: 1.9*
 
 ## 1. Purpose & Brand Philosophy
 
@@ -353,8 +353,8 @@ Both **FlightSentry** and **OpenFareScraper** share identical folder organizatio
    - Encapsulate multi-step domain workflows, external I/O, secret encryption/redaction, and atomic `db.transaction(() => { ... })` writes.
    - House specialized runtime engines under `src/services/<engine>/` (e.g., `src/services/scraper/`, `src/services/providers/`, `src/services/emailScanner/`, `src/services/notifications/`, `src/services/backup/`, `src/services/publicApi/`).
 3. **SQLite Data Layer (`src/db/**`):**
-   - `src/db/index.ts`: Export a lazy `Proxy` wrapping `better-sqlite3` (`journal_mode = WAL`, `busy_timeout = 10000`, `foreign_keys = ON`) plus `closeDb()` executing `PRAGMA wal_checkpoint(TRUNCATE)`.
-   - `src/db/schema.ts` & `src/db/init.ts`: Maintain a clean greenfield `CREATE TABLE IF NOT EXISTS` schema with `CHECK` constraints (`IN (0, 1)`, enum lists, numeric bounds, `json_valid()`) and composite indexes. `initDb(targetDb?)` seeds singleton rows (`settings`, `auth_config`, `release_sync_state`) via `INSERT OR IGNORE` and accepts an optional `Database` argument so Vitest can run against `:memory:` databases. Handle legacy schema differences inside `importBackupJson()` rather than startup `ALTER TABLE` chains.
+   - `src/db/index.ts` & `src/db/migration/`: Export a lazy `Proxy` wrapping `better-sqlite3` (`journal_mode = WAL`, `busy_timeout = 10000`, `foreign_keys = ON`) plus `closeDb()` executing `PRAGMA wal_checkpoint(TRUNCATE)`. Before opening the primary connection, run `ensureDatabaseMigrated(dbPath)` under an exclusive `/app/data/.db_migration.lock` guard to detect structural drift against an ephemeral `:memory:` reference database, capture a `0600` pre-migration `VACUUM INTO` snapshot under `/app/data/backups/` (bounded to the 5 most recent snapshots), rebuild `.migrating.db` via column-intersection copy without decrypting secrets, verify `PRAGMA foreign_key_check` / `integrity_check`, and atomically swap into place (or abort safely with a recovery notice in `SystemBanners`).
+   - `src/db/schema.ts` & `src/db/init.ts`: Maintain a single greenfield `CREATE TABLE IF NOT EXISTS` schema with `CHECK` constraints (`IN (0, 1)`, enum lists, numeric bounds, `json_valid()`) and composite indexes. `initDb(targetDb?)` seeds singleton rows (`settings`, `auth_config`, `release_sync_state`) via `INSERT OR IGNORE` and accepts an optional `Database` argument so Vitest can run against `:memory:` databases.
    - Wrap log insertion and `OFFSET` threshold pruning in a single `db.transaction()`.
 
 ### 8.2 Authentication, Secrets & Network Hardening

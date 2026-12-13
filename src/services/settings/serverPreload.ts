@@ -11,6 +11,8 @@ import { checkScraperHealth, ScraperHealthResponse } from '@/services/providers/
 import { getUpdateBannerStatus } from '@/services/githubSync';
 import { isEnvAuthManaged } from '@/services/auth/bootstrap';
 import { SESSION_COOKIE_NAME, verifySignedSessionToken } from '@/services/auth/session';
+import { listAutoSnapshots } from '@/services/backup';
+import type { AutoSnapshotMetadata } from '@/services/backup/types';
 import { getPastFlightsSummary } from '@/services/flights/cleanupPast';
 import { normalizeStrategyOrder } from '@/utils/settingsHelpers';
 import { ApiKeyPublic, AuthPasskeyPublic, AuthSessionPublic, AuthStatusResponse, EmailScanLog, Flight, ImapAccountPublic, Settings, UpdateBannerStatus } from '@/types';
@@ -39,6 +41,7 @@ export interface SettingsPreloadData {
   imapAccounts: ImapAccountPublic[];
   emailScanLogs: EmailScanLog[];
   security: SecurityPreloadSnapshot;
+  autoSnapshots: AutoSnapshotMetadata[];
 }
 
 export function buildServerAuthStatus(): { status: AuthStatusResponse; currentSessionId: string | null } {
@@ -135,6 +138,7 @@ export async function preloadSettingsData(): Promise<SettingsPreloadData | null>
       imapAccounts,
       emailScanLogs,
       security,
+      autoSnapshots: listAutoSnapshots(),
     };
   } catch (err) {
     console.error('[SettingsPreload] Failed to preload settings data:', err);

@@ -49,3 +49,5 @@ export interface BackupOverwriteImpact {
   existingPriceHistoryCount: number;
   incomingFlightsCount: number;
 }
+
+export type { AutoSnapshotMetadata } from '@/db/migration/types';

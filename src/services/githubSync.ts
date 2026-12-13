@@ -1,4 +1,5 @@
 import packageInfo from '../../package.json';
+import { getDatabaseMigrationFailure } from '../db/migration';
 import { settingsDb } from '../db/settings';
 import { releaseSyncDb } from '../db/releaseSync';
 import { AnnouncementItem, ReleaseSyncState, UpdateBannerStatus } from '../types';
@@ -220,5 +221,6 @@ export async function getUpdateBannerStatus(options?: {
     lastSyncStatus: state.lastSyncStatus,
     announcements,
     encryptionKeyMismatch: hasEncryptionKeyMismatch(),
+    migrationFailure: getDatabaseMigrationFailure(),
   };
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
-import { ArrowUpCircle, BookOpen, Container, ExternalLink, Info, AlertTriangle, X, Clock } from 'lucide-react';
+import { ArrowUpCircle, BookOpen, Container, ExternalLink, Info, AlertTriangle, AlertCircle, X, Clock } from 'lucide-react';
 import { UpdateBannerStatus } from '@/types';
 import { getVersionUpdateSeverity } from '@/utils/semver';
 import { isSafeHttpUrl } from '@/utils/url';
@@ -28,6 +28,8 @@ function areUpdateStatusesEqual(
     a.lastCheckedAt !== b.lastCheckedAt ||
     a.lastSyncStatus !== b.lastSyncStatus ||
     Boolean(a.encryptionKeyMismatch) !== Boolean(b.encryptionKeyMismatch) ||
+    (a.migrationFailure?.failedAt ?? null) !== (b.migrationFailure?.failedAt ?? null) ||
+    (a.migrationFailure?.reason ?? null) !== (b.migrationFailure?.reason ?? null) ||
     a.announcements.length !== b.announcements.length
   ) {
     return false;
@@ -165,11 +167,51 @@ export default function SystemBanners({ initialStatus = null }: SystemBannersPro
   const hasUpdateBanner = Boolean(status.showUpdateBanner && status.latestVersion);
   const hasAnnouncements = status.announcements.length > 0;
   const hasKeyMismatch = Boolean(status.encryptionKeyMismatch);
+  const migrationFailure = status.migrationFailure ?? null;
 
-  if (!hasUpdateBanner && !hasAnnouncements && !hasKeyMismatch) return null;
+  if (!hasUpdateBanner && !hasAnnouncements && !hasKeyMismatch && !migrationFailure) return null;
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-3">
+      {/* Fail-Safe SQLite Schema Migration Recovery Notice */}
+      {migrationFailure && (
+        <div
+          role="alert"
+          className="rounded-lg px-4 py-3 border shadow-sm bg-rose-950/45 border-rose-700/70 text-rose-100 flex items-start gap-3"
+        >
+          <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
+          <div className="text-xs sm:text-sm min-w-0 space-y-1">
+            <div className="font-bold text-white">
+              Database Schema Migration Aborted Safely (v{migrationFailure.targetVersion})
+            </div>
+            <p className="text-xs leading-relaxed opacity-95">
+              Automatic schema migration failed verification ({migrationFailure.reason}). Your original{' '}
+              <code className="px-1 py-0.5 rounded bg-black/30 border border-white/10 font-mono text-[11px]">
+                flightsentry.db
+              </code>{' '}
+              was left untouched and background worker jobs are paused to prevent data corruption.
+              {migrationFailure.snapshotFileName ? (
+                <>
+                  {' '}Pre-migration snapshot{' '}
+                  <code className="px-1 py-0.5 rounded bg-black/30 border border-white/10 font-mono text-[11px]">
+                    {migrationFailure.snapshotFileName}
+                  </code>{' '}
+                  was saved.
+                </>
+              ) : null}{' '}
+              Go to{' '}
+              <a
+                href="/settings/data"
+                className="underline font-semibold text-rose-200 hover:text-white"
+              >
+                Settings &rarr; Backup &amp; Data
+              </a>{' '}
+              to download a portable JSON backup (or your pre-migration snapshot), then start a fresh database on the updated image and restore your backup—or roll back to your previous Docker image tag.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Encryption Key Mismatch Warning */}
       {hasKeyMismatch && (
         <div

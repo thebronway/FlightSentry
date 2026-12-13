@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { ensureParentDir, getDatabasePath } from '../utils/dataDir';
 import { initDb } from './init';
+import { ensureDatabaseMigrated } from './migration';
 
 const dbPath = getDatabasePath();
 
@@ -9,6 +10,10 @@ let dbInstance: InstanceType<typeof Database> | null = null;
 function getDb(): InstanceType<typeof Database> {
   if (!dbInstance) {
     ensureParentDir(dbPath);
+
+    // Coordinate cross-process schema drift check, pre-migration snapshot, and atomic shadow-DB swap
+    // BEFORE opening the long-lived WAL connection on this process.
+    ensureDatabaseMigrated(dbPath);
 
     dbInstance = new Database(dbPath, { fileMustExist: false, timeout: 10000 });
 

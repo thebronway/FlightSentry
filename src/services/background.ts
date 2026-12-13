@@ -1,5 +1,6 @@
 import cron, { ScheduledTask } from 'node-cron';
 import { closeDb } from '../db';
+import { hasDatabaseMigrationFailure } from '../db/migration';
 import { settingsDb } from '../db/settings';
 import { initDb } from '../db/init';
 import { processNextFlight, expireOldFlights } from './scheduler';
@@ -54,6 +55,11 @@ void syncGitHubMetadata({ force: false });
 const startWorkerLoop = async () => {
   while (!isShuttingDown) {
     try {
+      if (hasDatabaseMigrationFailure()) {
+        await interruptibleSleep(60000);
+        continue;
+      }
+
       activeFlightJob = processNextFlight();
       const processedJob = await activeFlightJob;
       activeFlightJob = null;
@@ -83,7 +89,7 @@ void startWorkerLoop();
 // 3. Expiration Cleanup Schedule (Runs daily at midnight UTC)
 cronTasks.push(
   cron.schedule('0 0 * * *', () => {
-    if (isShuttingDown) return;
+    if (isShuttingDown || hasDatabaseMigrationFailure()) return;
     try {
       console.log('🧹 Running daily flight expiration sweep.');
       const settings = settingsDb.get();
@@ -107,7 +113,7 @@ let lastEmailScanAtMs = 0;
 let isEmailScanRunning = false;
 
 const runScheduledEmailScan = async (): Promise<void> => {
-  if (isShuttingDown || isEmailScanRunning) return;
+  if (isShuttingDown || isEmailScanRunning || hasDatabaseMigrationFailure()) return;
   try {
     const settings = settingsDb.get();
     if (settings.emailScannerEnabled !== 1) return;

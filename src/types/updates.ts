@@ -23,6 +23,13 @@ export interface ReleaseSyncState {
   dismissedAnnouncementIds: string;
 }
 
+export interface MigrationFailureBannerInfo {
+  targetVersion: string;
+  failedAt: string;
+  reason: string;
+  snapshotFileName: string | null;
+}
+
 export interface UpdateBannerStatus {
   currentVersion: string;
   latestVersion: string | null;
@@ -33,4 +40,5 @@ export interface UpdateBannerStatus {
   lastSyncStatus: 'never' | 'ok' | 'offline' | 'error';
   announcements: AnnouncementItem[];
   encryptionKeyMismatch?: boolean;
+  migrationFailure?: MigrationFailureBannerInfo | null;
 }
