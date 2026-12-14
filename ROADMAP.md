@@ -1,6 +1,5 @@
 # FlightSentry Roadmap
-
-*Last updated: 2026-12-12*  
+*Last updated: 2026-12-14*  
 *Current Version: v1.0.36*
 
 ## Overview
@@ -8,214 +7,63 @@ This document tracks planned security hardening, stability fixes, component dedu
 
 ## Release Roadmap
 
-### Release v1.0.37
-- After adding a flight, should the history modal open? Make it a setting whether to auto open or not? what should be the deafult? Lets talk through it first
-
-### Release v1.1.X (multiple releases)
-
-You're only goal today is not to code, it is to plan out releases for the beginning of v1.1.x. You need to plan out multiple logical releases and put them in the roadmap in the problem and proposed solution format. The problem should be very specific, but the proposed solution should should not be because the code changes over time with every release, so if you mention a file or something like a name of a function that could change between releases, so you have to be consider of that. Below is the open fair scraper integration cheat sheet for v0.6.x. It details a ton of new features in the API available, including number of people, carry-on bags, checked bags, date ranges, and more. And we need to integrate all of that into the app and make sure the other two data sources also support that, and if not, we can discuss. But these are the features that we will be supporting, and if those other data sources do not support it, we will address that then. So the app has to be updated to incorporate all those new features.
-
-A few weather notes, when doing back-to-back searches for days, like say you want a range of days, for the history graph, we need to maybe do like every has multiple tabs for multiple days or something, and then it highlights the day with the lowest price. I don't know, or maybe put it all in one graph. We have to think through this logically. I really wanna think about UI and UX here. And then also when using OFS to do a multiple day search, it does a jitter between each search, so it won't tell you that, but you need to recognize that because it randomizes the time anywhere between 3 and 6 seconds between searches, so that anti-bot things aren't tripped. So in the toast we need to put something like that, like this search will take longer because blah, blah, blah
-
-I also want to add a search preference for international avoid basic economy sort of thing. So right now, if basic economy is not available, it like just does any flight, especially internationally, but now it will fail back to kayak and it will add a checked bag to simulate a non-basic economy flight if that's the user's preference, and we need to put that as an option like, hey, this is I don't want to use the word experimental, but this is just our best guess at the non-basic economy price sort of thing, and this should be optional off, or maybe optional on, I don't know, I want your opinion
-
-If a search does fail, like if it doesn't do the basic economy or can't get a bag, it will send that data through the API and I want that displayed to the user as a toast and on the history modal maybe. I don't know, need your thoughts there
-
-Oh, and there's also round-trip fares now. There's a lot more things here now. So the first step is to plan out the releases and what will go in each release from a high level, and then we will discuss details on, like UI, and you'll give me options and I will pick and then you'll put those into the roadmap. So below is a bunch of stuff. For each release, I will provide the updated API spec. In addition to this cheat sheet below. The cheat sheet does not need to go into the roadmap. I will include the cheat sheet and the updated API spec for every release while we're working on this.
-
-Yes, this is related around OFS, but I want the other data sources to support all these things, and if they don't, we need to talk
-
-And starting in v0.7.0, backwards compatible APIs will not be supported, so we need to just update all the APIs so that we don't break our app. We should plan for v0.7.0, though it hasn't been released yet.
-
-# FlightSentry Integration Cheatsheet — OpenFareScraper `v0.6.x` Changes
-
-*Target OpenFareScraper Version: `v0.6.7` (REST API `v1`)*  
-*Backward Compatibility: All `v0.6.x` additions are additive and non-breaking for existing `v0.5.x` clients, but starting in OpenFareScaper `v0.7.0` all backward compatiple API endpoints will be removed. 
-
----
-
-## 1. Dual-Engine Routing & Automatic Failback (Google Flights + KAYAK)
-
-**What changed:** OpenFareScraper is no longer a Google Flights–only scraper. It now runs both **Google Flights** and **KAYAK** inside the same serial FIFO Chromium worker, routing US/US-territory/Canada routes to Google Flights (where native `"Exclude Basic Economy"` works) and international routes to KAYAK by default. If Google cannot apply a requested filter (like bags or Exclude-Basic) or enters cooldown while KAYAK is healthy, OpenFareScraper automatically fails back to KAYAK in the same request.
-
-- **New optional request field on `POST /api/v1/scrape`:**
-  - `provider?: "google" | "kayak"` — Overrides the instance's configured `scraperRoutingMode` for a single request. Omit it to let OpenFareScraper route automatically.
-- **New response `meta` fields on `POST /api/v1/scrape`:**
-  - `meta.provider`: `"google" | "kayak" | "both"` — Which engine(s) produced the returned itineraries.
-  - `meta.failbackUsed`: `boolean` — `true` if Google failed back to KAYAK automatically.
-  - `meta.failbackReasons`: `string[]` — Human-readable reasons why failback occurred (e.g., Google cooldown or unavailable bag stepper).
-- **New `RouteItinerary` fields:**
-  - `provider?: "google" | "kayak"` — Which engine supplied this specific itinerary (especially useful in `both` mode).
-  - `bookingProvider?: string` — Winning KAYAK seller name (e.g., `"British Airways"`, `"Expedia"`).
-  - `bookingProviderTier?: "airlines" | "major_otas" | "other_otas"` — KAYAK provider tier (`airlines` is always ON; OTA tiers are opt-in in OpenFareScraper Settings).
-
----
-
-## 2. Machine-Readable Unapplied Filter Telemetry (`meta.degradedFilters`)
-
-**What changed:** Previously, if a requested filter couldn't be applied (for example, KAYAK has no native `"Exclude Basic Economy"` toggle, or Google couldn't apply a bag filter when failback was off), the caller had no reliable way to tell whether returned fares were filtered or unfiltered. `meta.degradedFilters` now reports the exact list of unapplied filters as typed enum strings.
-
-- **New `meta.degradedFilters` field:**
-  - Type: `Array<"exclude_basic_economy" | "carry_on_bags" | "checked_bags">`
-  - Empty array `[]` when every requested filter was natively enforced.
-- **Recommended FlightSentry handling:**
-  - Check `res.meta.degradedFilters?.includes("exclude_basic_economy")` when `fareTier === "Standard"`.
-  - Decide whether to display a subtle warning badge (e.g., *"Basic Economy not excluded"* / *"Bag filter unavailable"*) or suppress false price-drop alerts when a returned fare may include Basic Economy or exclude bag fees.
-
----
-
-## 3. Passengers, Carry-On Bags, Checked Bags & Per-Person Pricing
-
-**What changed:** Scrapes now support multi-passenger searches (`1–9` adults) and per-person baggage filters (`0–1` carry-on, `0–2` checked bags). Because Google Flights reports group totals when `passengers > 1` while KAYAK reports per-person fares, OpenFareScraper now normalizes `price` **strictly per person** across both engines and exposes `totalPrice` (`perPerson × passengers`) alongside it.
-
-- **New optional request fields on `POST /api/v1/scrape`:**
-  - `passengers?: number` (`1–9`, default `1`)
-  - `carryOnBags?: number` (`0–1` per person, default `0`)
-  - `checkedBags?: number` (`0–2` per person, default `0`)
-- **Normalized pricing fields:**
-  - `ScrapeResponse.price` & `RouteItinerary.price`: Always **per person** (covering the full round-trip when `returnDate` is set).
-  - `ScrapeResponse.totalPrice` & `RouteItinerary.totalPrice`: Group total (`price × passengers`).
-- **Echoed request metadata:**
-  - `meta.passengers`, `meta.carryOnBags`, `meta.checkedBags`.
-
----
-
-## 4. Exact Round-Trip Queries & Paired `returnSlice`
-
-**What changed:** OpenFareScraper now supports full round-trip searches in a single API call. KAYAK extracts paired outbound + return itineraries in one navigation, while Google Flights encodes native round-trip protobuf slices and resolves returning flights directly via `tfs` field 4 `SelectedLeg` without fragile DOM clicking.
-
-- **New optional request fields on `POST /api/v1/scrape`:**
-  - `returnDate?: string` (`YYYY-MM-DD`, must be `>= departureDate`).
-  - `returnAirline?: string` (2-char IATA carrier code; requires `returnDate`).
-  - `returnFlightNumber?: string` (single or comma-separated return flight numbers; requires `returnDate`).
-  - `returnLegs?: ScrapeLegInput[]` (2–4 contiguous return segments from `destination -> origin`; requires `returnDate`).
-- **New response fields:**
-  - `meta.tripType`: `"one_way" | "round_trip"`
-  - `meta.returnDate`: `string | null`
-  - `RouteItinerary.returnSlice`: Paired `ReturnFlightSlice` (`airline`, `airlineName`, `flightNumber`, `origin`, `destination`, `departureTime`, `arrivalTime`, `duration`, `durationMinutes`, `stops`, `isNonstop`, `layoverAirports`, `maxLayoverMinutes`, `legs[]`, `codeshares[]`).
-- **Rule to remember:** Round-trip queries require a **single exact `departureDate`** and **single exact `returnDate`** (flexible multi-date windows are one-way only).
-
----
-
-## 5. One-Way Flexible Multi-Date Windows (`±3` Days / Up to 7 Dates)
-
-**What changed:** Instead of sending 3–7 separate HTTP requests to compare nearby departure dates on a one-way trip, FlightSentry can send a single request covering up to 7 calendar dates within a `±3` day span. KAYAK fetches the entire window in **1 browser navigation** using native flexible URLs, while Google Flights queries each date sequentially with jitter.
-
-- **New optional request fields on `POST /api/v1/scrape` (one-way only):**
-  - `departureDates?: string[]` — 1–7 `YYYY-MM-DD` dates spanning at most 7 calendar days (`maxDate - minDate <= 6 days`).
-  - `departureFlexDays?: 0 | 1 | 2 | 3` — Convenience shorthand that expands a single anchor `departureDate` by `±N` days (cannot be combined with `departureDates[]` or `returnDate`).
-- **New response `meta` field:**
-  - `meta.requestedDates`: Sorted `string[]` of all queried `YYYY-MM-DD` dates.
-  - Each returned `RouteItinerary` includes its exact `departureTime` (`"YYYY-MM-DD HH:MM"`), so FlightSentry can group or compare lowest fares per date.
-
----
-
-## 6. Codeshare Deduplication (`codeshares[]`)
-
-**What changed:** KAYAK (and `both` mode) often return multiple listings for the exact same physical plane marketed under different codeshare numbers (e.g., `BA178` and `AA6190`). OpenFareScraper now collapses identical physical flights into one itinerary (keeping the lowest price, breaking ties `airlines > major_otas > other_otas`) while preserving alternate flight numbers in `codeshares[]` so specific flight-number tracking still matches.
-
-- **New fields:**
-  - `RouteItinerary.codeshares?: string[]`
-  - `ReturnFlightSlice.codeshares?: string[]`
-- **Matching behavior:** `flightNumber` and `returnFlightNumber` filters automatically match against `codeshares[]` in addition to primary operating `legs[]`.
-
----
-
-## 7. Dual-Engine Health, Independent Quotas & Pacing Telemetry
-
-**What changed:** Because Google Flights and KAYAK now have completely separate rate caps, jitter ranges, and circuit breakers, a Google `429` or `/sorry/index` cooldown no longer takes down KAYAK. `GET /api/v1/health` now exposes per-engine state and pacing config, and `POST /api/v1/scrape` reports actual jitter waited and browser navigations run so FlightSentry can size timeouts accurately.
-
-- **New fields on `GET /api/v1/health`:**
-  - `routingMode`: `"us_ca_google_else_kayak" | "google_only" | "kayak_only" | "both"`
-  - `googleFailbackToKayak`: `boolean`
-  - `pacing`: `{ google: { minJitterMs, maxJitterMs, settleDelayMs }, kayak: { minJitterMs, maxJitterMs, settleDelayMs } }`
-  - `engines`: `{ google: EngineHealthTelemetry, kayak: EngineHealthTelemetry }` — each containing `state`, `circuitBreakerActive`, `rateLimited`, `statusReason`, `retryAfter`, and `usage`.
-  - *Note:* Top-level `state` remains `"ready"` if at least one eligible engine is healthy (e.g., Google is in cooldown but failback is enabled and KAYAK is ready).
-- **New pacing fields on `POST /api/v1/scrape` `meta`:**
-  - `meta.jitterMs`: Actual milliseconds spent waiting in inter-navigation / same-engine pacing jitter (switching Google ↔ KAYAK waits `0ms`).
-  - `meta.navigationsRun`: Total Chromium navigations executed for the request (e.g., `1` for KAYAK flex, `2` for Google round-trip or failback, `N` for Google multi-date).
-- **Recommended FlightSentry timeout sizing:** Keep HTTP read timeouts at `>= 90,000 ms` (or scale dynamically using `pacing` × date count on multi-date Google searches).
-
----
-
-## Quick Example: Round-Trip with Passengers & Bags
-
-```json
-POST /api/v1/scrape
-{
-  "origin": ["DCA", "IAD"],
-  "destination": "LAX",
-  "departureDate": "2027-06-10",
-  "returnDate": "2027-06-17",
-  "cabinClass": "economy",
-  "fareTier": "Standard",
-  "currency": "USD",
-  "passengers": 2,
-  "carryOnBags": 1,
-  "checkedBags": 1
-}
-```
-
-Key response fields to inspect:
-
-```json
-{
-  "status": "Success",
-  "price": 412,
-  "totalPrice": 824,
-  "currency": "USD",
-  "itineraries": [
-    {
-      "airline": "AA",
-      "flightNumber": "3283",
-      "price": 412,
-      "totalPrice": 824,
-      "provider": "kayak",
-      "bookingProvider": "American Airlines",
-      "bookingProviderTier": "airlines",
-      "codeshares": ["BA1521"],
-      "returnSlice": {
-        "airline": "AA",
-        "flightNumber": "2971",
-        "origin": "LAX",
-        "destination": "DCA"
-      }
-    }
-  ],
-  "meta": {
-    "tripType": "round_trip",
-    "provider": "kayak",
-    "failbackUsed": true,
-    "failbackReasons": ["Requested checkedBags=1 unavailable on Google route"],
-    "degradedFilters": ["exclude_basic_economy"],
-    "jitterMs": 0,
-    "navigationsRun": 2,
-    "passengers": 2,
-    "carryOnBags": 1,
-    "checkedBags": 1
-  }
-}
-```
-
-### Release v1.1.X: Passenger Count & Fare Bucket Tracking (`Adults > 1`)
-- **Multi-Passenger Seat Bucket Pricing for Groups & Families**
-  - *Problem:* Airlines allocate discounted fare classes in limited seat buckets. Querying a single adult seat (`1 passenger`) often returns a lower per-ticket fare than what is actually bookable when purchasing 2–9 tickets together on one reservation, leading to false price-drop alerts or inaccurate baselines for couples, families, and group trips.
+### Release v1.1.0: OpenFareScraper `v0.7.0` API Readiness, Dual-Engine Telemetry, Codeshares & Degraded Filter Handling
+- **Strict `v1` Contract Alignment & Dual-Engine Health / Pacing Telemetry**
+  - *Problem:* OpenFareScraper `v0.6.x` transitioned from a single-engine Google Flights scraper to a dual-engine Google Flights + KAYAK worker with independent per-engine rate limits, circuit breakers, pacing jitter, and normalized response contracts, and starting in `v0.7.0` all backward-compatible legacy fields and endpoints will be removed. Relying on legacy fields or single-engine health checks risks breaking self-hosted scraping on `v0.7.0` upgrades, prematurely blocking requests when one engine is in cooldown while failback is healthy, or timing out during multi-navigation scrapes.
   - *Proposed Solution:*
-    1. Add a configurable passenger count (`adults`, defaulting to `1`) to tracked flights, global search defaults, validation schemas, backups, and the Public REST API.
-    2. Pass the requested passenger count through all active search provider adapters (metered APIs and self-hosted scraper) and encode it into generated Google Flights deep links so live checks and manual verification reflect true multi-seat availability.
-    3. Clarify total party price vs. per-passenger fare display across flight cards, condensed views, price history charts, rebook calculations, and alert notifications when tracking more than one traveler.
+    1. Update the self-hosted scraper integration to use the canonical `v1` request and response contract exclusively, removing reliance on deprecated legacy fields and raising recommended version compatibility thresholds to `v0.6.7+`.
+    2. Adopt dual-engine health, routing-mode, failback, and per-engine quota/cooldown telemetry across pre-flight checks, balanced-usage routing, Settings health panels, the Dashboard Quota Ribbon, and Public REST API status reporting so scraping proceeds whenever at least one eligible engine is ready.
+    3. Scale HTTP and client progress-tracking timeouts dynamically based on reported engine pacing and navigation counts so multi-navigation and failback requests complete cleanly.
+- **Codeshare Flight Matching & Seller Provenance**
+  - *Problem:* Dual-engine and KAYAK searches deduplicate identical physical aircraft marketed under multiple partner flight numbers into a single lowest-priced listing, which can cause a specific flight-number watch booked under a partner codeshare to report a false `SoldOut` if matching only inspects the primary operating carrier code. Users also lack visibility into whether a returned fare was priced directly by an airline or through an online travel agency.
+  - *Proposed Solution:*
+    1. Extend flight-number and segment matching to evaluate deduplicated alternate codeshare flight Designators alongside primary operating flight numbers, and preserve codeshare and seller provenance (`airline` vs. `OTA`) in stored check metadata for display in price history and competitor breakdowns.
+- **Unapplied / Degraded Filter Warnings & False Price-Drop Alert Suppression**
+  - *Problem:* Upstream engines cannot always enforce every requested filter—for example, KAYAK has no native Basic Economy exclusion toggle, Google Flights lacks bag controls on certain international carriers, and SerpAPI does not support checked-bag filtering. When a check returns an unfiltered fare against a previously filtered baseline, the apparent price drop is an artifact of missing restrictions rather than a real discount, causing misleading history data and false price-drop alerts.
+  - *Proposed Solution:*
+    1. Capture machine-readable degraded-filter telemetry from the self-hosted scraper and synthesize equivalent degraded-filter flags on metered API adapters whenever a requested filter cannot be natively enforced.
+    2. Surface an immediate warning toast after interactive checks or flight creation when filters degrade, render dedicated multi-line warning badges with explanatory hover tooltips on affected flight cards, modal headers, and recorded check rows, and automatically suppress automated price-drop notifications when a degraded check is compared against a clean filtered baseline.
+- **Per-Provider Capabilities & Limitations Disclosures in Settings**
+  - *Problem:* Because OpenFareScraper, SearchApi.io, and SerpAPI differ in checked-bag support, anti-bot pacing latency, and multi-credit consumption for round-trips and flexible dates, users configuring provider priority have no in-app visibility into each source's trade-offs.
+  - *Proposed Solution:*
+    1. Add a collapsible **Capabilities & Limitations** disclosure footer with summary warning pills to each data source card in Settings (and Onboarding) outlining supported filters, baggage gaps, anti-bot pacing delays, and multi-credit query behaviors in a clean multi-line layout.
 
-### Release v1.1.X: Round-Trip Itinerary & Return-Leg Fare Tracking
+### Release v1.1.1: Multi-Passenger Seat Buckets (`1–9`), Baggage Filters & International Standard-Fare Estimation
+- **Multi-Passenger Seat Bucket & Baggage-Inclusive Pricing Across Providers**
+  - *Problem:* Airlines allocate discounted fare classes in limited seat buckets and unbundle carry-on and checked bag fees across carriers. Querying `1` passenger with `0` bags returns fares that are often unbookable for couples, families, or travelers carrying luggage—and because Google-based metered APIs return group total prices for multiple adults while OpenFareScraper normalizes fares strictly per person, rotating across providers without unit normalization causes dramatic `2x–9x` price swings.
+  - *Proposed Solution:*
+    1. Add configurable adult passenger count (`1–9`, defaulting to `1`), per-person carry-on bags (`0–1`), and per-person checked bags (`0–2`) across flight creation/editing, global search preference defaults, validation, portable backups, Google Flights deep links, and the Public REST API.
+    2. Normalize all provider adapters to a uniform per-person primary fare alongside group total price calculations, and apply smart capability-aware routing that prioritizes checked-bag-capable providers when checked bags are requested—only falling back to providers lacking checked-bag parameters as a last resort with degraded-filter flagging.
+    3. Present traveler and baggage context using a multi-line layout: group inputs into a dedicated **Travelers & Baggage** form card, render non-default passenger/baggage chips on their own secondary attribute line on cards and headers (hidden when at `1 Adult` and `0 Bags`), and stack a muted per-person + group-total sub-line beneath the hero price when tracking more than one passenger.
+- **International Standard-Fare Estimation (`+1 Checked Bag` Proxy When Basic Exclusion Is Unavailable)**
+  - *Problem:* Native `"Exclude Basic Economy"` filtering works reliably on US and Canadian routes via Google Flights, but international routes and KAYAK failback searches lack a native Basic Economy exclusion toggle—returning bare unbundled "Light / Basic" fares even when the user selected `Standard` fare tier.
+  - *Proposed Solution:*
+    1. Add an **Estimate Standard Fare with 1 Checked Bag When Filter Unavailable** preference (enabled by default in global Search Preferences and inherited per flight whenever Cabin is Economy and Fare Tier is Standard) that automatically requests `1` checked bag as a best-estimate proxy for Standard / Main Cabin pricing when native Basic Economy exclusion cannot be applied.
+    2. Automatically disable and supersede this estimation setting whenever the user explicitly selects `1` or `2` checked bags (displaying clear helper text so bags are never double-counted), and display a dedicated `Est. Standard (+1 Bag)` indicator badge on cards and history checks whenever the proxy is active.
+
+### Release v1.1.2: Net Base Fare Benchmark ("Price Paid Minus Extras")
+- **Base Airfare vs. Optional Seat & Ancillary Add-On Separation on Booked Flights**
+  - *Problem:* Travelers frequently pay extra at checkout for optional ancillaries such as extra-legroom seats, advance seat assignments, priority boarding, or fare bundles. Because automated flight search providers only return standard base airfare without seat or add-on upgrades, storing the full receipt total as the active price-drop benchmark inflates the comparison baseline—triggering premature drop alerts when live base fares have not actually fallen below the base airfare originally paid.
+  - *Proposed Solution:*
+    1. Add an optional **Non-Fare Extras Included** deduction alongside total amount paid across booked flight creation, watch-to-booked conversion, rebook logging, Email Scanner review queue editing, backups, and the Public REST API, deriving the active tracked base-fare benchmark (`Total Paid − Extras`, normalized cleanly with multi-passenger counts).
+    2. Present purchase math in a multi-line **Booking & Purchase Details** layout featuring a live computed summary bar (`Total Receipt − Extras = Tracked Base Fare Benchmark`), evaluate all automated rebooking drop thresholds and deltas strictly against net base airfare, and display a muted total-paid breakdown on a separate secondary line across flight cards, condensed table cells, and price history views whenever extras are recorded.
+
+### Release v1.1.3: Exact Round-Trip Itinerary & Paired Return-Leg Fare Tracking
 - **Combined Outbound + Return Pricing for International & Legacy Carrier Trips**
-  - *Problem:* While domestic one-way fares typically price independently, international flights and legacy full-service carriers frequently apply round-trip minimum-stay rules and fare combinability discounts—making two separate one-way watches significantly more expensive than a single round-trip ticket.
+  - *Problem:* While domestic one-way tickets typically price independently, international itineraries and legacy full-service carriers frequently enforce round-trip minimum-stay rules and fare combinability discounts—making two separate one-way watches significantly more expensive than a single combined round-trip reservation.
   - *Proposed Solution:*
-    1. Add a **One-Way** vs. **Round-Trip** trip type option across flight creation, conversion, database storage, backups, and the Public REST API, capturing return date and optional return-leg flight/schedule details alongside outbound parameters.
-    2. Extend search provider adapters, two-step return-selection queries where required by upstream engines, itinerary matching, and Google Flights URL generation to evaluate combined round-trip fares accurately for both route watches and specific flight itineraries.
-    3. Update dashboard cards, condensed rows, price history charts, alert templates, expiration logic (archiving after the return date), and Email Scanner correlation to display and manage round-trip bookings cohesively.
+    1. Add a **One-Way** vs. **Round-Trip** trip type segmented selector across flight creation, conversion, database storage, backups, post-return-date archiving, Google Flights deep links, and the Public REST API, supporting both round-trip route watches and specific outbound + return flight itineraries (including multi-leg connecting return chains and return codeshares).
+    2. Execute paired single-call round-trip scrapes on the self-hosted scraper and two-step outbound-token + return-leg queries on metered APIs when matching specific round-trip flights, accurately recording `2` metered quota credits whenever a two-request upstream lookup is performed.
+    3. Extend Email Scanner correlation to pair outbound and return segments sharing a confirmation code into a cohesive round-trip booking, and render outbound (`OUT`) and return (`RET`) schedules on dedicated stacked lines across flight modals, dashboard cards, condensed rows, price history tables, and alert notifications without single-line crowding.
 
-### Release v1.1.X:
-- Price paid minus extras, so that it only tracks the price paid because extras wouldn't be included in the automatic price checks
-
+### Release v1.1.4: One-Way Flexible Multi-Date Window Tracking (`±1` to `±3` Days / Up to 7 Dates)
+- **Multi-Date Departure Window Comparison, Quota-Safe Failover & Pacing Feedback**
+  - *Problem:* Prospective travelers with flexible schedules currently must create up to 7 separate flight watches to compare nearby departure days—multiplying background check traffic and cluttering the dashboard. At the same time, multi-date scraping on Google Flights introduces `3–6s` of randomized anti-bot pacing jitter between dates (lengthening interactive searches), while running a 7-date sweep on metered APIs would consume up to `7` credits in a single check.
+  - *Proposed Solution:*
+    1. Add configurable departure date flexibility (`Exact Date`, `±1 Day`, `±2 Days`, `±3 Days` — up to 7 calendar dates) for one-way route watches across flight creation/editing, database storage, backups, and the Public REST API.
+    2. Query the full date window in a single self-hosted scraper request while defaulting metered API failovers to check only the primary anchor date (`1` credit) unless the user explicitly enables an opt-in multi-credit flex setting in Data Sources settings, and enrich the live search progress popup with clear sub-status copy explaining per-date anti-bot pacing delays during multi-date runs.
+    3. Format multi-date UI across dedicated lines and comparative views: show the monitored date span plus an emerald-highlighted winning departure date line on flight cards and condensed rows, and add a **Departure Date Pill Bar** above the Price History chart defaulting to an **All Dates (Compare)** daily-floor trend chart with a Date Comparison Matrix and 1-click **Pin This Date** action—while clicking any individual date pill scopes the chart, carrier breakdown, and check logs to that specific departure day.
+    
 ### Release v1.1.X
 - Look for hacks
 - Look for non stable components
