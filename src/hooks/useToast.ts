@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 
 export interface ToastMessage {
   message: string;
-  type: 'success' | 'error';
+  type: 'success' | 'error' | 'warning';
 }
 
 export function useToast() {
@@ -59,10 +59,10 @@ export function useToast() {
   }, [scheduleDismiss]);
 
   const showToast = useCallback(
-    (message: string, type: 'success' | 'error' = 'success') => {
+    (message: string, type: 'success' | 'error' | 'warning' = 'success') => {
       setToast({ message, type });
       pausedRef.current = false;
-      scheduleDismiss(type === 'error' ? 8000 : 5000);
+      scheduleDismiss(type === 'success' ? 5000 : 8000);
     },
     [scheduleDismiss]
   );

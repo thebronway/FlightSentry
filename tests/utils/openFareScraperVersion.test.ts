@@ -6,19 +6,19 @@ import {
 } from '@/utils/openFareScraperVersion';
 
 describe('evaluateOpenFareScraperVersion', () => {
-  it('enforces v0.5.5 minimum and v0.6.0 recommended thresholds', () => {
+  it('enforces v0.5.5 minimum and v0.6.6 recommended thresholds', () => {
     expect(OPENFARESCRAPER_MIN_VERSION).toBe('0.5.5');
-    expect(OPENFARESCRAPER_RECOMMENDED_VERSION).toBe('0.6.0');
+    expect(OPENFARESCRAPER_RECOMMENDED_VERSION).toBe('0.6.6');
 
     const blocked = evaluateOpenFareScraperVersion('0.5.4');
     expect(blocked.status).toBe('unsupported');
     expect(blocked.isBlocked).toBe(true);
 
-    const outdated = evaluateOpenFareScraperVersion('0.5.5');
+    const outdated = evaluateOpenFareScraperVersion('0.6.5');
     expect(outdated.status).toBe('outdated');
     expect(outdated.isBlocked).toBe(false);
 
-    const supported = evaluateOpenFareScraperVersion('0.6.0');
+    const supported = evaluateOpenFareScraperVersion('0.6.6');
     expect(supported.status).toBe('supported');
     expect(supported.isBlocked).toBe(false);
     expect(supported.message).toBeNull();

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
-    "version": "1.0.36",
+    "version": "1.1.0",
     "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, managing the email review queue, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
@@ -218,6 +218,17 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "degradedFilters": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "exclude_basic_economy",
+                          "carry_on_bags",
+                          "checked_bags"
+                        ]
+                      }
                     }
                   }
                 }
@@ -499,6 +510,17 @@
                     "nextCheckAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "degradedFilters": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "exclude_basic_economy",
+                          "carry_on_bags",
+                          "checked_bags"
+                        ]
+                      }
                     },
                     "flight": {
                       "$ref": "#/components/schemas/FlightSummary"
@@ -1304,6 +1326,18 @@
               }
             }
           },
+          "degradedFilters": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "exclude_basic_economy",
+                "carry_on_bags",
+                "checked_bags"
+              ]
+            },
+            "description": "Filters requested on the flight that could not be natively enforced on the latest check."
+          },
           "notes": {
             "type": [
               "string",
@@ -1397,6 +1431,12 @@
             ]
           },
           "metadata": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "degradedFilters": {
             "type": [
               "string",
               "null"
@@ -2105,6 +2145,52 @@
           }
         }
       },
+      "OpenFareScraperEngineHealth": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "rate_limited",
+              "cooldown",
+              "paused"
+            ]
+          },
+          "circuitBreakerActive": {
+            "type": "boolean"
+          },
+          "rateLimited": {
+            "type": "boolean"
+          },
+          "statusReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "retryAfter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rollingQuotas": {
+            "type": "object",
+            "properties": {
+              "hourly": {
+                "$ref": "#/components/schemas/RollingQuotaWindow"
+              },
+              "daily": {
+                "$ref": "#/components/schemas/RollingQuotaWindow"
+              }
+            }
+          }
+        }
+      },
       "OpenFareScraperHealth": {
         "type": [
           "object",
@@ -2199,6 +2285,45 @@
               "string",
               "null"
             ]
+          },
+          "routingMode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "us_ca_google_else_kayak",
+              "google_only",
+              "kayak_only",
+              "both",
+              null
+            ]
+          },
+          "googleFailbackToKayak": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "pacing": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "engines": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "google": {
+                "$ref": "#/components/schemas/OpenFareScraperEngineHealth"
+              },
+              "kayak": {
+                "$ref": "#/components/schemas/OpenFareScraperEngineHealth"
+              }
+            }
           },
           "rollingQuotas": {
             "type": [

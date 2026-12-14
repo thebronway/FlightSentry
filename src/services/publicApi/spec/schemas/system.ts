@@ -17,6 +17,23 @@ export const systemSchemas: Record<string, unknown> = {
       remaining: { type: ['integer', 'null'] },
     },
   },
+  OpenFareScraperEngineHealth: {
+    type: ['object', 'null'],
+    properties: {
+      state: { type: 'string', enum: ['ready', 'rate_limited', 'cooldown', 'paused'] },
+      circuitBreakerActive: { type: 'boolean' },
+      rateLimited: { type: 'boolean' },
+      statusReason: { type: ['string', 'null'] },
+      retryAfter: { type: ['string', 'null'] },
+      rollingQuotas: {
+        type: 'object',
+        properties: {
+          hourly: { $ref: '#/components/schemas/RollingQuotaWindow' },
+          daily: { $ref: '#/components/schemas/RollingQuotaWindow' },
+        },
+      },
+    },
+  },
   OpenFareScraperHealth: {
     type: ['object', 'null'],
     properties: {
@@ -32,6 +49,19 @@ export const systemSchemas: Record<string, unknown> = {
       version: { type: ['string', 'null'] },
       versionStatus: { type: ['string', 'null'], enum: ['supported', 'outdated', 'unsupported', null] },
       versionMessage: { type: ['string', 'null'] },
+      routingMode: {
+        type: ['string', 'null'],
+        enum: ['us_ca_google_else_kayak', 'google_only', 'kayak_only', 'both', null],
+      },
+      googleFailbackToKayak: { type: ['boolean', 'null'] },
+      pacing: { type: ['object', 'null'] },
+      engines: {
+        type: ['object', 'null'],
+        properties: {
+          google: { $ref: '#/components/schemas/OpenFareScraperEngineHealth' },
+          kayak: { $ref: '#/components/schemas/OpenFareScraperEngineHealth' },
+        },
+      },
       rollingQuotas: {
         type: ['object', 'null'],
         properties: {

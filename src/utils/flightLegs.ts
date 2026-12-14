@@ -89,6 +89,25 @@ export function getLegUniqueCarriers(legs: TrackedFlightLeg[]): string[] {
   }
   return unique;
 }
+export function matchesCodeshareDesignator(
+  codeshares: string[] | null | undefined,
+  targetAirline: string,
+  targetFlightNumber: string
+): boolean {
+  if (!Array.isArray(codeshares) || codeshares.length === 0) return false;
+  const cleanTargetNum = cleanFlightNumber(targetFlightNumber || '', targetAirline || undefined);
+  if (!cleanTargetNum) return false;
+  const hasTargetAirline = Boolean(targetAirline && targetAirline !== 'UN');
+
+  return codeshares.some((raw) => {
+    if (typeof raw !== 'string' || !raw.trim()) return false;
+    const csCode = normalizeAirlineCode('', raw);
+    const csNum = cleanFlightNumber(raw, csCode !== 'UN' ? csCode : undefined);
+    if (!csNum || csNum !== cleanTargetNum) return false;
+    return hasTargetAirline ? csCode === targetAirline : true;
+  });
+}
+
 export function matchesTrackedFlightLegs(
   itinerarySegments: Array<{
     airline: string;
@@ -96,7 +115,8 @@ export function matchesTrackedFlightLegs(
     origin?: string;
     destination?: string;
   }>,
-  trackedLegs: TrackedFlightLeg[]
+  trackedLegs: TrackedFlightLeg[],
+  itineraryCodeshares?: string[] | null
 ): boolean {
   if (trackedLegs.length < 2 || itinerarySegments.length !== trackedLegs.length) {
     return false;
@@ -110,7 +130,11 @@ export function matchesTrackedFlightLegs(
     const actualNum = cleanFlightNumber(actual.flightNumber || '', actualCode);
     const expectedNum = cleanFlightNumber(expected.flightNumber, expected.airline);
 
-    if (actualCode !== expected.airline || actualNum !== expectedNum) {
+    const primaryMatch = actualCode === expected.airline && actualNum === expectedNum;
+    const codeshareMatch =
+      !primaryMatch && matchesCodeshareDesignator(itineraryCodeshares, expected.airline, expectedNum);
+
+    if (!primaryMatch && !codeshareMatch) {
       return false;
     }
 

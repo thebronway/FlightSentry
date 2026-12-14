@@ -1,9 +1,10 @@
-import { Flight, Settings, RouteItinerary, CheckResultStatus } from '../../types';
+import { Flight, Settings, RouteItinerary, CheckResultStatus, DegradedFilterType } from '../../types';
 import { settingsDb } from '../../db/settings';
 import { logsDb } from '../../db/logs';
 import { checkFlightPrice as querySerpApi } from './serpapi';
 import { checkSearchApiPrice as querySearchApi } from './searchapi';
 import { checkOpenFareScraperPrice as queryOpenFareScraper, checkScraperHealth } from './openFareScraper';
+import { computeScraperBalancedUsageRatio } from '../../utils/openFareScraperHealth';
 import { redactProviderSecrets } from './secretRedaction';
 import { ensureStopCategoryRepresentation } from '../../utils/routeIntelligence';
 import { beginSearchTelemetry, finishSearchTelemetry, formatProviderLabel, recordSearchAttempt, recordSearchFailover } from '../searchTelemetry';
@@ -21,6 +22,7 @@ export interface DataSourceResult {
   matchedArrivalTime?: string | null;
   matchedArrivalDayOffset?: number | null;
   itineraries?: RouteItinerary[];
+  degradedFilters?: DegradedFilterType[];
   errorMessage?: string | null;
 }
 
@@ -114,7 +116,11 @@ export const executeSearchStrategy = async (
       const count = result.itineraries?.length || 0;
       const winner = result.leadingAirline || flight.airline || 'Carrier';
       const flightNumStr = result.leadingFlightNumber ? ` #${result.leadingFlightNumber}` : '';
-      failureReason = `Retrieved fare: $${result.price} (${winner}${flightNumStr}, ${count} ${count === 1 ? 'itinerary' : 'itineraries'} captured)`;
+      const degradedSuffix =
+        result.degradedFilters && result.degradedFilters.length > 0
+          ? ` [Degraded filters: ${result.degradedFilters.join(', ')}]`
+          : '';
+      failureReason = `Retrieved fare: $${result.price} (${winner}${flightNumStr}, ${count} ${count === 1 ? 'itinerary' : 'itineraries'} captured)${degradedSuffix}`;
     } else if (result.status === 'Paused') {
       failureReason = result.errorMessage || failureReason || 'Scraper is globally paused';
       console.warn(`[Router] PAUSED state detected on provider: ${strategy}. Failing over to next provider.`);
@@ -190,13 +196,7 @@ export const executeSearchStrategy = async (
       if (pool.includes('openfarescraper')) {
         try {
           const health = await checkScraperHealth(scraperUrl, scraperKey);
-          if (health.paused || health.circuitBreakerActive || health.rateLimited) {
-            scraperRatio = 1;
-          } else {
-            const hRatio = health.usage.hourlyLimit > 0 ? health.usage.hourlyUsed / health.usage.hourlyLimit : 0;
-            const dRatio = health.usage.dailyLimit > 0 ? health.usage.dailyUsed / health.usage.dailyLimit : 0;
-            scraperRatio = Math.max(hRatio, dRatio);
-          }
+          scraperRatio = computeScraperBalancedUsageRatio(health);
         } catch {
           scraperRatio = 0;
         }

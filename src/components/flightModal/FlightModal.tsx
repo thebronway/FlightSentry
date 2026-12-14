@@ -21,6 +21,7 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (savedFlight?: Flight, isNew?: boolean) => boolean | void;
+  onWarning?: (message: string) => void;
   initialFlight?: Flight | null;
   settings?: Settings | null;
 }
@@ -29,6 +30,7 @@ export default function FlightModal({
   isOpen,
   onClose,
   onSuccess,
+  onWarning,
   initialFlight,
   settings,
 }: Props) {
@@ -72,6 +74,7 @@ export default function FlightModal({
     isOpen,
     onClose,
     onSuccess,
+    onWarning,
     initialFlight,
     settings,
   });

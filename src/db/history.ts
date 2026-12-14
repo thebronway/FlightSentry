@@ -29,13 +29,14 @@ export const historyDb = {
       airline?: string | null;
       flightNumber?: string | null;
       metadata?: string | null;
+      degradedFilters?: string | null;
       sourceUsed?: string | null;
       checkedAt?: string | null;
     }
   ): void => {
     const stmt = db.prepare(`
-      INSERT INTO price_history (flightId, price, status, airline, flightNumber, metadata, sourceUsed, checkedAt)
-      VALUES (@flightId, @price, @status, @airline, @flightNumber, @metadata, @sourceUsed, @checkedAt)
+      INSERT INTO price_history (flightId, price, status, airline, flightNumber, metadata, degradedFilters, sourceUsed, checkedAt)
+      VALUES (@flightId, @price, @status, @airline, @flightNumber, @metadata, @degradedFilters, @sourceUsed, @checkedAt)
     `);
     stmt.run({
       flightId,
@@ -44,6 +45,7 @@ export const historyDb = {
       airline: details?.airline ?? null,
       flightNumber: details?.flightNumber ?? null,
       metadata: details?.metadata ?? null,
+      degradedFilters: details?.degradedFilters ?? null,
       sourceUsed: details?.sourceUsed ?? null,
       checkedAt: details?.checkedAt || new Date().toISOString(),
     });

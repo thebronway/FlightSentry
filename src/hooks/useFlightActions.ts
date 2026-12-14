@@ -3,6 +3,7 @@
 import { useState, useCallback } from 'react';
 import { Flight } from '@/types';
 import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
+import { formatDegradedFiltersSummary, parseDegradedFilters } from '@/utils/degradedFilters';
 
 export const CABIN_LABEL_MAP: Record<string, string> = {
   economy: 'Economy',
@@ -20,7 +21,8 @@ export const CONDENSED_CABIN_LABEL_MAP: Record<string, string> = {
 
 export function useFlightActions(
   onRefresh: () => void,
-  onError?: (message: string) => void
+  onError?: (message: string) => void,
+  onWarning?: (message: string) => void
 ) {
   const [loadingFlightId, setLoadingFlightId] = useState<number | null>(null);
 
@@ -99,6 +101,13 @@ export function useFlightActions(
         });
         if (res.ok) {
           checkOk = true;
+          const data = await res.json().catch(() => ({}));
+          const degraded = parseDegradedFilters(data?.degradedFilters);
+          if (degraded.length > 0) {
+            onWarning?.(
+              `Filter warning: ${formatDegradedFiltersSummary(degraded)}. Automated drop alerts were suppressed for this check.`
+            );
+          }
           onRefresh();
         } else {
           const data = await res.json().catch(() => ({}));
@@ -118,7 +127,7 @@ export function useFlightActions(
         setLoadingFlightId(null);
       }
     },
-    [onRefresh, onError]
+    [onRefresh, onError, onWarning]
   );
 
   return {

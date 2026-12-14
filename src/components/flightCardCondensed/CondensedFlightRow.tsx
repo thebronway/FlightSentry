@@ -6,6 +6,7 @@ import { isBookedFlight } from '@/utils/flightHelpers';
 import { getCurrentPriceAirline } from '@/utils/airline';
 import { formatScheduleTime } from '@/utils/scheduleTime';
 import AirlineBadge from '../common/AirlineBadge';
+import DegradedFilterBadge from '../common/DegradedFilterBadge';
 import FlightRouteDisplay from '../flightCardShared/FlightRouteDisplay';
 import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';
 import FlightStatusBadges from '../flightCardShared/FlightStatusBadges';
@@ -19,6 +20,7 @@ interface CondensedFlightRowProps {
   isHistoryHovered: boolean;
   onRefresh: () => void;
   onActionError?: (message: string) => void;
+  onActionWarning?: (message: string) => void;
   onShowHistory: (flight: Flight) => void;
   onEdit: (flight: Flight) => void;
   onConvertToBooked?: (flight: Flight) => void;
@@ -34,6 +36,7 @@ export default function CondensedFlightRow({
   isHistoryHovered,
   onRefresh,
   onActionError,
+  onActionWarning,
   onShowHistory,
   onEdit,
   onConvertToBooked,
@@ -111,12 +114,19 @@ export default function CondensedFlightRow({
 
       {/* 3. Cabin & Tier */}
       <td className="py-3 px-3">
-        <FlightCabinBadges
-          flight={flight}
-          size="xs"
-          showRebookSavings={true}
-          showPnr={false}
-        />
+        <div className="space-y-1">
+          <FlightCabinBadges
+            flight={flight}
+            size="xs"
+            showRebookSavings={true}
+            showPnr={false}
+          />
+          <DegradedFilterBadge
+            degradedFilters={flight.latestDegradedFilters}
+            size="xs"
+            align="left"
+          />
+        </div>
       </td>
 
       {/* 4. Current Price */}
@@ -183,6 +193,7 @@ export default function CondensedFlightRow({
           settings={settings}
           onRefresh={onRefresh}
           onActionError={onActionError}
+          onActionWarning={onActionWarning}
           onShowHistory={() => onShowHistory(flight)}
           onEdit={onEdit}
           onConvertToBooked={onConvertToBooked}

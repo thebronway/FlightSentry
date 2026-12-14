@@ -55,6 +55,18 @@ const FLIGHT_WITH_STATS_CTE = `
       WHERE status IN ('Success', 'Booked') AND metadata IS NOT NULL
     )
     WHERE rn = 1
+  ),
+  latest_degraded AS (
+    SELECT flightId, degradedFilters
+    FROM (
+      SELECT
+        flightId,
+        degradedFilters,
+        ROW_NUMBER() OVER (PARTITION BY flightId ORDER BY checkedAt DESC, id DESC) AS rn
+      FROM price_history
+      WHERE status IN ('Success', 'Booked')
+    )
+    WHERE rn = 1
   )
 `;
 
@@ -145,10 +157,12 @@ export const flightDb = {
         f.*,
         hs.allTimeLow,
         hs.allTimeHigh,
-        lm.metadata AS latestMetadata
+        lm.metadata AS latestMetadata,
+        ld.degradedFilters AS latestDegradedFilters
       FROM flights f
       LEFT JOIN history_stats hs ON hs.flightId = f.id
       LEFT JOIN latest_meta lm ON lm.flightId = f.id
+      LEFT JOIN latest_degraded ld ON ld.flightId = f.id
       ${whereSql}
       ORDER BY f.departureDate ASC
     `).all(params) as Flight[];
@@ -161,7 +175,8 @@ export const flightDb = {
         f.*,
         hs.allTimeLow,
         hs.allTimeHigh,
-        lm.metadata AS latestMetadata
+        lm.metadata AS latestMetadata,
+        ld.degradedFilters AS latestDegradedFilters
       FROM flights f
       LEFT JOIN (
         SELECT flightId, MIN(price) AS allTimeLow, MAX(price) AS allTimeHigh
@@ -176,6 +191,13 @@ export const flightDb = {
         ORDER BY checkedAt DESC, id DESC
         LIMIT 1
       ) lm ON lm.flightId = f.id
+      LEFT JOIN (
+        SELECT flightId, degradedFilters
+        FROM price_history
+        WHERE flightId = @id AND status IN ('Success', 'Booked')
+        ORDER BY checkedAt DESC, id DESC
+        LIMIT 1
+      ) ld ON ld.flightId = f.id
       WHERE f.id = @id
     `).get({ id }) as Flight | undefined;
     return row ? applyIgnoredStatsAdjustment(row) : undefined;

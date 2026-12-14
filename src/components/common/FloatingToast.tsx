@@ -1,7 +1,7 @@
 'use client';
 
 import { createPortal } from 'react-dom';
-import { CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, AlertTriangle, X } from 'lucide-react';
 import type { ToastMessage } from '@/hooks/useToast';
 
 interface FloatingToastProps {
@@ -36,11 +36,15 @@ export default function FloatingToast({
         className={`flex items-start gap-3 px-4 py-3 rounded-xl border shadow-2xl shadow-black/80 backdrop-blur-md text-sm font-semibold max-w-full sm:max-w-md ${
           toast.type === 'success'
             ? 'bg-gunmetal-card/95 border-emerald-500/80 text-slate-100 ring-1 ring-emerald-500/40'
+            : toast.type === 'warning'
+            ? 'bg-gunmetal-card/95 border-amber-500/80 text-slate-100 ring-1 ring-amber-500/40'
             : 'bg-gunmetal-card/95 border-rose-500/80 text-slate-100 ring-1 ring-rose-500/40'
         }`}
       >
         {toast.type === 'success' ? (
           <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0 mt-0.5" />
+        ) : toast.type === 'warning' ? (
+          <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
         ) : (
           <AlertCircle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
         )}

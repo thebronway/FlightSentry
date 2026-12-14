@@ -109,6 +109,43 @@ export async function GET(req: NextRequest) {
         const dailyRemaining =
           dailyLimit > 0 ? Math.max(0, dailyLimit - dailyUsed) : null;
 
+        const formatEngineHealth = (
+          engine?: ScraperHealthResponse['engines'] extends infer E
+            ? E extends { google: infer G }
+              ? G
+              : never
+            : never
+        ) => {
+          if (!engine) return null;
+          const engHourlyLimit = engine.usage?.hourlyLimit ?? 0;
+          const engHourlyUsed = engine.usage?.hourlyUsed ?? 0;
+          const engDailyLimit = engine.usage?.dailyLimit ?? 0;
+          const engDailyUsed = engine.usage?.dailyUsed ?? 0;
+          return {
+            state: engine.state,
+            circuitBreakerActive: engine.circuitBreakerActive === true,
+            rateLimited: engine.rateLimited === true,
+            statusReason: engine.statusReason
+              ? redactScraperSecrets(engine.statusReason)
+              : null,
+            retryAfter: engine.retryAfter ?? null,
+            rollingQuotas: {
+              hourly: {
+                used: engHourlyUsed,
+                limit: engHourlyLimit,
+                remaining:
+                  engHourlyLimit > 0 ? Math.max(0, engHourlyLimit - engHourlyUsed) : null,
+              },
+              daily: {
+                used: engDailyUsed,
+                limit: engDailyLimit,
+                remaining:
+                  engDailyLimit > 0 ? Math.max(0, engDailyLimit - engDailyUsed) : null,
+              },
+            },
+          };
+        };
+
         scraperHealthPayload = {
           reachable: true,
           state: liveHealth.state,
@@ -124,6 +161,18 @@ export async function GET(req: NextRequest) {
           version: liveHealth.version,
           versionStatus: versionEval.status,
           versionMessage: versionEval.message,
+          routingMode: liveHealth.routingMode ?? null,
+          googleFailbackToKayak:
+            typeof liveHealth.googleFailbackToKayak === 'boolean'
+              ? liveHealth.googleFailbackToKayak
+              : null,
+          pacing: liveHealth.pacing ?? null,
+          engines: liveHealth.engines
+            ? {
+                google: formatEngineHealth(liveHealth.engines.google),
+                kayak: formatEngineHealth(liveHealth.engines.kayak),
+              }
+            : null,
           rollingQuotas: {
             hourly: {
               used: hourlyUsed,
@@ -152,6 +201,10 @@ export async function GET(req: NextRequest) {
           version: null,
           versionStatus: null,
           versionMessage: null,
+          routingMode: null,
+          googleFailbackToKayak: null,
+          pacing: null,
+          engines: null,
           rollingQuotas: null,
           error: redactScraperSecrets(
             healthErr?.message || 'Unable to reach OpenFareScraper'

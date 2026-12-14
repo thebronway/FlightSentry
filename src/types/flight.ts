@@ -4,6 +4,7 @@ export type FareTier = 'Basic Economy' | 'Standard';
 export type CabinClass = 'economy' | 'premium_economy' | 'business' | 'first';
 export type SearchMode = 'Route' | 'FlightNumber';
 export type PriceTrackingDirection = 'drop' | 'increase' | 'both';
+export type DegradedFilterType = 'exclude_basic_economy' | 'carry_on_bags' | 'checked_bags';
 
 export interface TrackedFlightLeg {
   airline: string;
@@ -59,6 +60,7 @@ export interface Flight {
   allTimeLow?: number | null;
   allTimeHigh?: number | null;
   latestMetadata?: string | null;
+  latestDegradedFilters?: string | null;
   earliestDeparture?: string | null; // HH:MM
   latestDeparture?: string | null; // HH:MM
   noRedeye: SqlBool;
@@ -117,6 +119,8 @@ export interface RouteSegment {
   durationMinutes: number;
 }
 
+export type BookingProviderTier = 'airlines' | 'major_otas' | 'other_otas';
+
 export interface RouteItinerary {
   airline: string;
   airlineName?: string;
@@ -124,6 +128,7 @@ export interface RouteItinerary {
   origin?: string;
   destination?: string;
   price: number;
+  totalPrice?: number;
   departureTime?: string;
   arrivalTime?: string;
   duration?: string;
@@ -133,6 +138,10 @@ export interface RouteItinerary {
   layoverAirports?: string[];
   maxLayoverMinutes?: number | null;
   legs?: RouteSegment[];
+  provider?: 'google' | 'kayak';
+  bookingProvider?: string;
+  bookingProviderTier?: BookingProviderTier;
+  codeshares?: string[];
 }
 
 export interface PriceHistory {
@@ -144,5 +153,6 @@ export interface PriceHistory {
   airline?: string | null;
   flightNumber?: string | null;
   metadata?: string | null; // JSON-encoded RouteItinerary[]
+  degradedFilters?: string | null; // JSON-encoded DegradedFilterType[]
   sourceUsed?: string | null;
 }

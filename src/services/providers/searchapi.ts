@@ -5,6 +5,7 @@ import { resolveToApiAirportCodes } from '../../utils/coLocations';
 import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
 import { redactProviderSecrets } from './secretRedaction';
 import { matchAndFilterItineraries } from './itineraryMatcher';
+import { synthesizeMeteredDegradedFilters } from '../../utils/degradedFilters';
 import { GoogleFlightsJsonResponse, mapGoogleFlightsOptions } from './googleFlightsJsonMapper';
 
 export const checkSearchApiPrice = async (
@@ -150,10 +151,15 @@ export const checkSearchApiPrice = async (
       fallbackDepartureDate: flight.departureDate,
     });
 
-    return matchAndFilterItineraries(flight, parsedItineraries, {
+    const matched = matchAndFilterItineraries(flight, parsedItineraries, {
       providerLabel: 'SearchApi.io',
       rawItineraryCount: allFlights.length,
     });
+    const degradedFilters = synthesizeMeteredDegradedFilters('searchapi', {
+      cabinClass: flight.cabinClass,
+      fareTier: flight.fareTier,
+    });
+    return degradedFilters.length > 0 ? { ...matched, degradedFilters } : matched;
   } catch (error: any) {
     const msg = redactProviderSecrets(
       error?.message || 'Network exception calling SearchApi.io',

@@ -8,6 +8,7 @@ import { isPointsCurrency } from '@/utils/format';
 import { parsePointsCurrencies } from '@/utils/flightHelpers';
 import { sanitizeSingleAirportCode, normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
+import { formatDegradedFiltersSummary, parseDegradedFilters } from '@/utils/degradedFilters';
 import { buildInitialFormState, DEFAULT_FORM_STATE, FlightFormState, ItineraryType, PaymentType, resolveCarrierInput, TrackingOption } from './formDefaults';
 import { buildFlightPayload, hasPriceRelevantFlightChanges, validateFlightForm } from './flightFormValidation';
 
@@ -17,6 +18,7 @@ interface UseFlightModalStateProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (savedFlight?: Flight, isNew?: boolean) => boolean | void;
+  onWarning?: (message: string) => void;
   initialFlight?: Flight | null;
   settings?: Settings | null;
 }
@@ -25,6 +27,7 @@ export function useFlightModalState({
   isOpen,
   onClose,
   onSuccess,
+  onWarning,
   initialFlight,
   settings,
 }: UseFlightModalStateProps) {
@@ -491,6 +494,12 @@ export function useFlightModalState({
           onSuccess(savedFlight ?? undefined, false);
           onClose();
           return;
+        }
+        const degraded = parseDegradedFilters(checkData?.degradedFilters);
+        if (degraded.length > 0) {
+          onWarning?.(
+            `Filter warning: ${formatDegradedFiltersSummary(degraded)}. Automated drop alerts were suppressed for this check.`
+          );
         }
       }
 

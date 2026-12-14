@@ -166,7 +166,12 @@ export async function POST(req: NextRequest) {
         {
           flight: serializePublicFlightSummary(result.flight, defaultCurrency),
           initialCheckExecuted: result.initialCheckExecuted,
-          ...(result.initialCheckExecuted ? { providerUsed: result.providerUsed } : {}),
+          ...(result.initialCheckExecuted
+            ? {
+                providerUsed: result.providerUsed,
+                degradedFilters: result.degradedFilters,
+              }
+            : {}),
         },
         { status: 201, rateLimit: authCheck.rateLimit }
       )

@@ -6,6 +6,7 @@ import { calculateNextResetDate, formatOrdinalDay } from '@/utils/date';
 import { getQuotaThresholdLevel } from '@/components/quotaRibbon/types';
 import SettingsSelect from '../shared/SettingsSelect';
 import MaskedSecretInput from '../shared/MaskedSecretInput';
+import ProviderCapabilitiesFooter from './ProviderCapabilitiesFooter';
 
 export type MeteredProviderKey = 'serpapi' | 'searchapi';
 export type QuotaResetMode = 'monthly' | 'one-time';
@@ -406,6 +407,8 @@ export default function MeteredProviderCard({
         </div>
         )}
       </div>
+
+      <ProviderCapabilitiesFooter providerKey={providerKey} />
     </div>
   );
 }

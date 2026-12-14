@@ -8,6 +8,7 @@ import { parseItineraryMetadata } from '@/utils/flightHelpers';
 import { formatTimeInTimezone } from '@/utils/date';
 import { isHistoryRecordDirectlyIgnored, isItineraryIgnored } from '@/utils/ignoredItineraries';
 import AirlineBadge from '../common/AirlineBadge';
+import DegradedFilterBadge from '../common/DegradedFilterBadge';
 import RoutePairPills from '../common/RoutePairPills';
 import GoogleIcon from '../common/GoogleIcon';
 import { getGoogleFlightsUrl } from '@/utils/airline';
@@ -200,6 +201,11 @@ export default function HistoryCheckRow({
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <HistoryCheckBadges record={sourceRecord} currency={flight.currency} />
+            <DegradedFilterBadge
+              degradedFilters={sourceRecord.degradedFilters}
+              size="xs"
+              align="right"
+            />
 
             {rawItineraries.length > 0 && (
               <button

@@ -59,6 +59,14 @@ export const flightSchemas: Record<string, unknown> = {
           withStops: { type: ['number', 'null'] },
         },
       },
+      degradedFilters: {
+        type: 'array',
+        items: {
+          type: 'string',
+          enum: ['exclude_basic_economy', 'carry_on_bags', 'checked_bags'],
+        },
+        description: 'Filters requested on the flight that could not be natively enforced on the latest check.',
+      },
       notes: { type: ['string', 'null'] },
       bookingDate: { type: ['string', 'null'] },
       nextCheckAt: { type: ['string', 'null'], format: 'date-time' },
@@ -93,6 +101,7 @@ export const flightSchemas: Record<string, unknown> = {
       airline: { type: ['string', 'null'] },
       flightNumber: { type: ['string', 'null'] },
       metadata: { type: ['string', 'null'] },
+      degradedFilters: { type: ['string', 'null'] },
       sourceUsed: { type: ['string', 'null'] },
       checkedAt: { type: 'string', format: 'date-time' },
     },

@@ -48,6 +48,10 @@ export function computeCarrierMatrix(
     isNonstop?: boolean;
     stops?: number;
     layoverAirports?: string[];
+    provider?: RouteItinerary['provider'];
+    bookingProvider?: string;
+    bookingProviderTier?: RouteItinerary['bookingProviderTier'];
+    codeshares?: string[];
   }
 
   const carrierHistories: Record<string, CarrierCheckRecord[]> = {};
@@ -77,6 +81,10 @@ export function computeCarrierMatrix(
           isNonstop: bestIt.isNonstop,
           stops: bestIt.stops,
           layoverAirports: bestIt.layoverAirports,
+          provider: bestIt.provider,
+          bookingProvider: bestIt.bookingProvider,
+          bookingProviderTier: bestIt.bookingProviderTier,
+          codeshares: bestIt.codeshares,
         });
       });
     } else if (h.airline) {
@@ -196,6 +204,10 @@ export function computeCarrierMatrix(
         stops: it.stops,
         isNonstop: it.isNonstop,
         layoverAirports: it.layoverAirports,
+        provider: it.provider,
+        bookingProvider: it.bookingProvider,
+        bookingProviderTier: it.bookingProviderTier,
+        codeshares: it.codeshares,
       };
     });
 
@@ -217,6 +229,10 @@ export function computeCarrierMatrix(
       deltaStatus,
       isRouteFloor: latest.price === minCurrentPrice,
       layoverAirports: latest.layoverAirports,
+      provider: latest.provider,
+      bookingProvider: latest.bookingProvider,
+      bookingProviderTier: latest.bookingProviderTier,
+      codeshares: latest.codeshares,
       departures: departures.length > 0 ? departures : undefined,
     };
   });

@@ -1,3 +1,5 @@
+import type { EngineHealthTelemetry, ScraperRoutingMode } from '@/utils/openFareScraperHealth';
+
 export type QuotaPauseKey =
   | 'serpApiPaused'
   | 'searchApiPaused'
@@ -14,6 +16,12 @@ export interface QuotaSourceItem {
   remoteState?: 'ready' | 'rate_limited' | 'cooldown' | 'paused';
   remoteStatusReason?: string | null;
   remoteVersion?: string | null;
+  routingMode?: ScraperRoutingMode;
+  googleFailbackToKayak?: boolean;
+  engines?: {
+    google: EngineHealthTelemetry;
+    kayak: EngineHealthTelemetry;
+  };
   pauseKey: QuotaPauseKey;
   used: number;
   quota: number;

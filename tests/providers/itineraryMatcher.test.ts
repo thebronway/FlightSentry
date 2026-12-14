@@ -185,6 +185,94 @@ describe('matchAndFilterItineraries', () => {
     expect(result.matchedArrivalDayOffset).toBe(0);
   });
 
+  it('matches partner codeshare flight numbers in single-leg and multi-leg FlightNumber watches', () => {
+    const codeshareItineraries: RouteItinerary[] = [
+      {
+        airline: 'BA',
+        flightNumber: '178',
+        origin: 'JFK',
+        destination: 'LHR',
+        price: 540,
+        departureTime: '2026-12-20 08:00',
+        arrivalTime: '2026-12-20 20:05',
+        stops: 0,
+        isNonstop: true,
+        provider: 'kayak',
+        bookingProvider: 'British Airways',
+        bookingProviderTier: 'airlines',
+        codeshares: ['AA6190', 'IB4652'],
+      },
+      {
+        airline: 'BA',
+        flightNumber: '178',
+        origin: 'JFK',
+        destination: 'MAD',
+        price: 610,
+        departureTime: '2026-12-20 08:00',
+        arrivalTime: '2026-12-21 00:30',
+        stops: 1,
+        isNonstop: false,
+        codeshares: ['AA6190'],
+        legs: [
+          {
+            airline: 'BA',
+            flightNumber: '178',
+            origin: 'JFK',
+            destination: 'LHR',
+            departureTime: '2026-12-20 08:00',
+            arrivalTime: '2026-12-20 20:05',
+            durationMinutes: 425,
+          },
+          {
+            airline: 'IB',
+            flightNumber: '3165',
+            origin: 'LHR',
+            destination: 'MAD',
+            departureTime: '2026-12-20 21:30',
+            arrivalTime: '2026-12-21 00:30',
+            durationMinutes: 120,
+          },
+        ],
+      },
+    ];
+
+    const singleWatch: Flight = {
+      ...baseRouteFlight,
+      searchMode: 'FlightNumber',
+      origin: 'JFK',
+      destination: 'LHR',
+      airline: 'AA',
+      flightNumber: '6190',
+    };
+
+    const singleMatch = matchAndFilterItineraries(singleWatch, codeshareItineraries, {
+      providerLabel: 'OpenFareScraper',
+    });
+    expect(singleMatch.status).toBe('Success');
+    expect(singleMatch.price).toBe(540);
+    expect(singleMatch.leadingAirline).toBe('AA');
+    expect(singleMatch.leadingFlightNumber).toBe('6190');
+
+    const multiLegWatch: Flight = {
+      ...baseRouteFlight,
+      searchMode: 'FlightNumber',
+      origin: 'JFK',
+      destination: 'MAD',
+      airline: 'AA',
+      flightNumber: '6190',
+      legs: JSON.stringify([
+        { airline: 'AA', flightNumber: '6190', origin: 'JFK', destination: 'LHR' },
+        { airline: 'IB', flightNumber: '3165', origin: 'LHR', destination: 'MAD' },
+      ]),
+    };
+
+    const multiMatch = matchAndFilterItineraries(multiLegWatch, codeshareItineraries, {
+      providerLabel: 'OpenFareScraper',
+    });
+    expect(multiMatch.status).toBe('Success');
+    expect(multiMatch.price).toBe(610);
+  });
+
   it('returns SoldOut when tracked flight number is absent', () => {
     const missingFlight: Flight = {
       ...baseRouteFlight,

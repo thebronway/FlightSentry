@@ -43,7 +43,7 @@ interface DashboardModalsProps {
     mode?: 'booked' | 'flight_watch',
     candidate?: ConvertPreselectedCandidate | null
   ) => void;
-  onNotify?: (message: string, type?: 'success' | 'error') => void;
+  onNotify?: (message: string, type?: 'success' | 'error' | 'warning') => void;
   onCloseManualEntry: () => void;
   onCloseRebook: () => void;
   onCloseConvert: () => void;
@@ -119,6 +119,7 @@ export default function DashboardModals({
         isOpen={isFlightModalOpen}
         onClose={onCloseRouteModal}
         onSuccess={onFlightModalSuccess}
+        onWarning={(msg) => onNotify?.(msg, 'warning')}
         initialFlight={activeEditingFlight}
         settings={settings}
       />

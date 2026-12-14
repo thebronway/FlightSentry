@@ -33,7 +33,7 @@ interface Props {
     candidate?: ConvertPreselectedCandidate | null
   ) => void;
   onUpdateFlight?: (updatedFlight?: Flight) => void;
-  onNotify?: (message: string, type?: 'success' | 'error') => void;
+  onNotify?: (message: string, type?: 'success' | 'error' | 'warning') => void;
 }
 
 export default function HistoryModal({
@@ -131,9 +131,17 @@ export default function HistoryModal({
     [onNotify]
   );
 
+  const handleActionWarning = useCallback(
+    (msg: string) => {
+      onNotify?.(msg, 'warning');
+    },
+    [onNotify]
+  );
+
   const { toggleStatus, checkNow, loadingFlightId } = useFlightActions(
     handleActionRefresh,
-    handleActionError
+    handleActionError,
+    handleActionWarning
   );
 
   const handleRevertToRouteWatch = useCallback(async () => {

@@ -125,6 +125,31 @@ export default function QuotaCategorySummaryPill({
             </div>
           );
         })}
+        {kind === 'self-hosted' && scraperSrc?.engines && (
+          <div className="pt-1 mt-1 border-t border-gunmetal-border/70 space-y-0.5 text-[10px]">
+            {(['google', 'kayak'] as const).map((engKey) => {
+              const eng = scraperSrc.engines?.[engKey];
+              if (!eng) return null;
+              const name = engKey === 'google' ? 'Google Flights' : 'KAYAK';
+              const tone =
+                eng.state === 'ready'
+                  ? 'text-emerald-300'
+                  : eng.state === 'rate_limited'
+                  ? 'text-rose-300'
+                  : 'text-amber-300';
+              return (
+                <div key={engKey} className={`flex items-center justify-between gap-3 ${tone}`}>
+                  <span className="font-sans">{name}</span>
+                  <span>
+                    {eng.state === 'ready'
+                      ? `Hr ${eng.usage.hourlyUsed}/${eng.usage.hourlyLimit} • Day ${eng.usage.dailyUsed}/${eng.usage.dailyLimit}`
+                      : eng.state.toUpperCase()}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -100,6 +100,33 @@ export default function HistoryCheckItinerariesList({
                   {depTime ? ` · ${depTime}${arrTime ? ` → ${arrTime}` : ''}` : ''}
                 </span>
 
+                {it.bookingProvider && (
+                  <span
+                    title={
+                      it.bookingProviderTier === 'airlines'
+                        ? `Priced directly by airline (${it.bookingProvider})`
+                        : `Priced via online travel agency (${it.bookingProvider})`
+                    }
+                    className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${
+                      it.bookingProviderTier === 'airlines'
+                        ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/50'
+                        : 'bg-amber-950/50 text-amber-300 border-amber-800/50'
+                    }`}
+                  >
+                    {it.bookingProviderTier === 'airlines' ? 'Airline' : 'OTA'}: {it.bookingProvider}
+                  </span>
+                )}
+
+                {it.codeshares && it.codeshares.length > 0 && (
+                  <span
+                    title={`Also marketed as: ${it.codeshares.join(', ')}`}
+                    className="px-1.5 py-0.5 rounded border text-[10px] font-mono bg-gunmetal-card text-slate-300 border-gunmetal-border"
+                  >
+                    Also {it.codeshares.slice(0, 2).join(', ')}
+                    {it.codeshares.length > 2 ? ` +${it.codeshares.length - 2}` : ''}
+                  </span>
+                )}
+
                 {ignored && (
                   <span className="px-2 py-0.5 rounded border text-[10px] font-semibold bg-amber-950/60 text-amber-300 border-amber-800/60">
                     Ignored

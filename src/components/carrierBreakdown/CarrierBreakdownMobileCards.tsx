@@ -142,6 +142,31 @@ export default function CarrierBreakdownMobileCards({
                 </div>
               )}
 
+              {(row.bookingProvider || (row.codeshares && row.codeshares.length > 0)) && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {row.bookingProvider && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${
+                        row.bookingProviderTier === 'airlines'
+                          ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/50'
+                          : 'bg-amber-950/50 text-amber-300 border-amber-800/50'
+                      }`}
+                    >
+                      {row.bookingProviderTier === 'airlines' ? 'Airline' : 'OTA'}: {row.bookingProvider}
+                    </span>
+                  )}
+                  {row.codeshares && row.codeshares.length > 0 && (
+                    <span
+                      title={`Also marketed as: ${row.codeshares.join(', ')}`}
+                      className="px-1.5 py-0.5 rounded border text-[10px] font-mono bg-gunmetal-canvas text-slate-300 border-gunmetal-border"
+                    >
+                      Also {row.codeshares.slice(0, 2).join(', ')}
+                      {row.codeshares.length > 2 ? ` +${row.codeshares.length - 2}` : ''}
+                    </span>
+                  )}
+                </div>
+              )}
+
               {row.flightNumber && (onWatchFlight || onIgnoreFlight) && (
                 <div className="flex items-center gap-2 pt-1">
                   {canWatchFlight && onWatchFlight && (

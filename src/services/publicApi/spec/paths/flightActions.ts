@@ -29,6 +29,13 @@ export const flightActionPaths: Record<string, Record<string, unknown>> = {
                   previousPrice: { type: 'number' },
                   providerUsed: { type: ['string', 'null'] },
                   nextCheckAt: { type: 'string', format: 'date-time' },
+                  degradedFilters: {
+                    type: 'array',
+                    items: {
+                      type: 'string',
+                      enum: ['exclude_basic_economy', 'carry_on_bags', 'checked_bags'],
+                    },
+                  },
                   flight: { $ref: '#/components/schemas/FlightSummary' },
                 },
               },

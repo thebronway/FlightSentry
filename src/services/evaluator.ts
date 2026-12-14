@@ -1,13 +1,16 @@
-import { Flight, Settings, RouteItinerary } from '../types';
+import { Flight, Settings, RouteItinerary, DegradedFilterType } from '../types';
 import db from '../db';
 import { flightDb } from '../db/flights';
 import { historyDb } from '../db/history';
+import { normalizeDegradedFilters, serializeDegradedFilters } from '../utils/degradedFilters';
 import { sendPriceDropAlert, sendPriceIncreaseAlert } from './notifications';
 
 export interface EvaluationDetails {
   airline?: string | null;
   flightNumber?: string | null;
   metadata?: string | null;
+  degradedFilters?: DegradedFilterType[] | null;
+  baselineDegradedFilters?: DegradedFilterType[] | null;
   sourceUsed?: string | null;
   itineraries?: RouteItinerary[];
 }
@@ -18,6 +21,9 @@ export const evaluatePrice = async (
   settings: Settings,
   details?: EvaluationDetails
 ): Promise<void> => {
+  const currentDegraded = normalizeDegradedFilters(details?.degradedFilters);
+  const serializedDegraded = serializeDegradedFilters(currentDegraded);
+
   // 1 & 2. Atomically update current price and append price history
   const persistTx = db.transaction(() => {
     flightDb.updatePrice(flight.id, newPrice);
@@ -25,6 +31,7 @@ export const evaluatePrice = async (
       airline: details?.airline,
       flightNumber: details?.flightNumber,
       metadata: details?.metadata,
+      degradedFilters: serializedDegraded,
       sourceUsed: details?.sourceUsed,
     });
   });
@@ -68,9 +75,22 @@ export const evaluatePrice = async (
 
     const hitsTargetPrice = flight.targetPrice ? newPrice <= flight.targetPrice : false;
 
+    const baselineDegraded = isBooked
+      ? []
+      : normalizeDegradedFilters(details?.baselineDegradedFilters);
+    const suppressDropForDegradedCheck = currentDegraded.some(
+      (filter) => !baselineDegraded.includes(filter)
+    );
+
     if (isLowerThanPrevious && isLowerThanBenchmark && (hitsDollarThreshold || hitsPercentThreshold || hitsTargetPrice)) {
-      console.log(`[Alert] Drop alert triggered for Flight ID: ${flight.id} at ${newPrice} (Benchmark: ${benchmarkPrice}, MinAmount: ${minDropDollar}, Min%: ${minDropPercent})`);
-      await sendPriceDropAlert(settings, flight, newPrice, details);
+      if (suppressDropForDegradedCheck) {
+        console.warn(
+          `[Alert] Suppressed price drop alert for Flight ID: ${flight.id} at ${newPrice} due to degraded filter(s): ${currentDegraded.join(', ')}`
+        );
+      } else {
+        console.log(`[Alert] Drop alert triggered for Flight ID: ${flight.id} at ${newPrice} (Benchmark: ${benchmarkPrice}, MinAmount: ${minDropDollar}, Min%: ${minDropPercent})`);
+        await sendPriceDropAlert(settings, flight, newPrice, details);
+      }
     }
   }
 

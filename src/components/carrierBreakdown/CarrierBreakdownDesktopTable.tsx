@@ -123,6 +123,35 @@ export default function CarrierBreakdownDesktopTable({
                         {row.scheduleDetail}
                       </div>
                     )}
+                    {(row.bookingProvider || (row.codeshares && row.codeshares.length > 0)) && (
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        {row.bookingProvider && (
+                          <span
+                            title={
+                              row.bookingProviderTier === 'airlines'
+                                ? `Priced directly by airline (${row.bookingProvider})`
+                                : `Priced via online travel agency (${row.bookingProvider})`
+                            }
+                            className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${
+                              row.bookingProviderTier === 'airlines'
+                                ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/50'
+                                : 'bg-amber-950/50 text-amber-300 border-amber-800/50'
+                            }`}
+                          >
+                            {row.bookingProviderTier === 'airlines' ? 'Airline' : 'OTA'}: {row.bookingProvider}
+                          </span>
+                        )}
+                        {row.codeshares && row.codeshares.length > 0 && (
+                          <span
+                            title={`Also marketed as: ${row.codeshares.join(', ')}`}
+                            className="px-1.5 py-0.5 rounded border text-[10px] font-mono bg-gunmetal-canvas text-slate-300 border-gunmetal-border"
+                          >
+                            Also {row.codeshares.slice(0, 2).join(', ')}
+                            {row.codeshares.length > 2 ? ` +${row.codeshares.length - 2}` : ''}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </td>
 
                   <td className="py-3 px-3.5 whitespace-nowrap">
@@ -236,6 +265,30 @@ export default function CarrierBreakdownDesktopTable({
                         </div>
                         {dep.scheduleDetail && (
                           <div className="text-[10px] text-gunmetal-muted mt-0.5">{dep.scheduleDetail}</div>
+                        )}
+                        {(dep.bookingProvider || (dep.codeshares && dep.codeshares.length > 0)) && (
+                          <div className="flex flex-wrap items-center gap-1 mt-1">
+                            {dep.bookingProvider && (
+                              <span
+                                className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${
+                                  dep.bookingProviderTier === 'airlines'
+                                    ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/50'
+                                    : 'bg-amber-950/50 text-amber-300 border-amber-800/50'
+                                }`}
+                              >
+                                {dep.bookingProviderTier === 'airlines' ? 'Airline' : 'OTA'}: {dep.bookingProvider}
+                              </span>
+                            )}
+                            {dep.codeshares && dep.codeshares.length > 0 && (
+                              <span
+                                title={`Also marketed as: ${dep.codeshares.join(', ')}`}
+                                className="px-1.5 py-0.5 rounded border text-[10px] font-mono bg-gunmetal-card text-slate-300 border-gunmetal-border"
+                              >
+                                Also {dep.codeshares.slice(0, 2).join(', ')}
+                                {dep.codeshares.length > 2 ? ` +${dep.codeshares.length - 2}` : ''}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </td>
                       <td className="py-2 px-3.5 font-mono">

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { PriceHistory, RouteItinerary } from '@/types';
-import { selectDiverseItineraries, ensureStopCategoryRepresentation, computeCheckStopPrices, computeStopComparisonMetrics } from '@/utils/routeIntelligence';
+import { selectDiverseItineraries, ensureStopCategoryRepresentation, computeCheckStopPrices, computeStopComparisonMetrics, computeCarrierMatrix } from '@/utils/routeIntelligence';
 
 describe('routeIntelligence: carrierDiversity, stopDiversity & stopMetrics', () => {
   it('guarantees at least one lowest fare per operating carrier before filling remaining slots', () => {
@@ -84,5 +84,40 @@ describe('routeIntelligence: carrierDiversity, stopDiversity & stopMetrics', () 
     expect(metrics.current).toEqual({ nonstop: 300, withStops: 260, overall: 260 });
     expect(metrics.allTimeLow).toEqual({ nonstop: 300, withStops: 260, overall: 260 });
     expect(metrics.allTimeHigh).toEqual({ nonstop: 320, withStops: 280, overall: 280 });
+  });
+
+  it('preserves codeshares and seller provenance in computeCarrierMatrix', () => {
+    const history: PriceHistory[] = [
+      {
+        id: 1,
+        flightId: 10,
+        price: 540,
+        status: 'Success',
+        checkedAt: '2026-12-01T12:00:00.000Z',
+        metadata: JSON.stringify([
+          {
+            airline: 'BA',
+            flightNumber: '178',
+            origin: 'JFK',
+            destination: 'LHR',
+            price: 540,
+            stops: 0,
+            isNonstop: true,
+            provider: 'kayak',
+            bookingProvider: 'British Airways',
+            bookingProviderTier: 'airlines',
+            codeshares: ['AA6190', 'IB4652'],
+          },
+        ]),
+      },
+    ];
+
+    const rows = computeCarrierMatrix(history, 'JFK → LHR');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].bookingProvider).toBe('British Airways');
+    expect(rows[0].bookingProviderTier).toBe('airlines');
+    expect(rows[0].codeshares).toEqual(['AA6190', 'IB4652']);
+    expect(rows[0].departures?.[0].bookingProvider).toBe('British Airways');
+    expect(rows[0].departures?.[0].codeshares).toEqual(['AA6190', 'IB4652']);
   });
 });

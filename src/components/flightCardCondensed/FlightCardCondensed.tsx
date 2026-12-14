@@ -11,6 +11,7 @@ interface Props {
   settings?: Settings | null;
   onRefresh: () => void;
   onActionError?: (message: string) => void;
+  onActionWarning?: (message: string) => void;
   onShowHistory: (flight: Flight) => void;
   onEdit: (flight: Flight) => void;
   onConvertToBooked?: (flight: Flight) => void;
@@ -24,6 +25,7 @@ export default function FlightCardCondensed({
   settings,
   onRefresh,
   onActionError,
+  onActionWarning,
   onShowHistory,
   onEdit,
   onConvertToBooked,
@@ -44,6 +46,7 @@ export default function FlightCardCondensed({
             settings={settings}
             onRefresh={onRefresh}
             onActionError={onActionError}
+            onActionWarning={onActionWarning}
             onShowHistory={onShowHistory}
             onEdit={onEdit}
             onConvertToBooked={onConvertToBooked}
@@ -67,6 +70,7 @@ export default function FlightCardCondensed({
                 isHistoryHovered={hoveredHistoryFlightId === flight.id}
                 onRefresh={onRefresh}
                 onActionError={onActionError}
+                onActionWarning={onActionWarning}
                 onShowHistory={onShowHistory}
                 onEdit={onEdit}
                 onConvertToBooked={onConvertToBooked}

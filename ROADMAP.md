@@ -1,32 +1,11 @@
 # FlightSentry Roadmap
 *Last updated: 2026-12-14*  
-*Current Version: v1.0.36*
+*Current Version: v1.1.0*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.0: OpenFareScraper `v0.7.0` API Readiness, Dual-Engine Telemetry, Codeshares & Degraded Filter Handling
-- **Strict `v1` Contract Alignment & Dual-Engine Health / Pacing Telemetry**
-  - *Problem:* OpenFareScraper `v0.6.x` transitioned from a single-engine Google Flights scraper to a dual-engine Google Flights + KAYAK worker with independent per-engine rate limits, circuit breakers, pacing jitter, and normalized response contracts, and starting in `v0.7.0` all backward-compatible legacy fields and endpoints will be removed. Relying on legacy fields or single-engine health checks risks breaking self-hosted scraping on `v0.7.0` upgrades, prematurely blocking requests when one engine is in cooldown while failback is healthy, or timing out during multi-navigation scrapes.
-  - *Proposed Solution:*
-    1. Update the self-hosted scraper integration to use the canonical `v1` request and response contract exclusively, removing reliance on deprecated legacy fields and raising recommended version compatibility thresholds to `v0.6.7+`.
-    2. Adopt dual-engine health, routing-mode, failback, and per-engine quota/cooldown telemetry across pre-flight checks, balanced-usage routing, Settings health panels, the Dashboard Quota Ribbon, and Public REST API status reporting so scraping proceeds whenever at least one eligible engine is ready.
-    3. Scale HTTP and client progress-tracking timeouts dynamically based on reported engine pacing and navigation counts so multi-navigation and failback requests complete cleanly.
-- **Codeshare Flight Matching & Seller Provenance**
-  - *Problem:* Dual-engine and KAYAK searches deduplicate identical physical aircraft marketed under multiple partner flight numbers into a single lowest-priced listing, which can cause a specific flight-number watch booked under a partner codeshare to report a false `SoldOut` if matching only inspects the primary operating carrier code. Users also lack visibility into whether a returned fare was priced directly by an airline or through an online travel agency.
-  - *Proposed Solution:*
-    1. Extend flight-number and segment matching to evaluate deduplicated alternate codeshare flight Designators alongside primary operating flight numbers, and preserve codeshare and seller provenance (`airline` vs. `OTA`) in stored check metadata for display in price history and competitor breakdowns.
-- **Unapplied / Degraded Filter Warnings & False Price-Drop Alert Suppression**
-  - *Problem:* Upstream engines cannot always enforce every requested filter—for example, KAYAK has no native Basic Economy exclusion toggle, Google Flights lacks bag controls on certain international carriers, and SerpAPI does not support checked-bag filtering. When a check returns an unfiltered fare against a previously filtered baseline, the apparent price drop is an artifact of missing restrictions rather than a real discount, causing misleading history data and false price-drop alerts.
-  - *Proposed Solution:*
-    1. Capture machine-readable degraded-filter telemetry from the self-hosted scraper and synthesize equivalent degraded-filter flags on metered API adapters whenever a requested filter cannot be natively enforced.
-    2. Surface an immediate warning toast after interactive checks or flight creation when filters degrade, render dedicated multi-line warning badges with explanatory hover tooltips on affected flight cards, modal headers, and recorded check rows, and automatically suppress automated price-drop notifications when a degraded check is compared against a clean filtered baseline.
-- **Per-Provider Capabilities & Limitations Disclosures in Settings**
-  - *Problem:* Because OpenFareScraper, SearchApi.io, and SerpAPI differ in checked-bag support, anti-bot pacing latency, and multi-credit consumption for round-trips and flexible dates, users configuring provider priority have no in-app visibility into each source's trade-offs.
-  - *Proposed Solution:*
-    1. Add a collapsible **Capabilities & Limitations** disclosure footer with summary warning pills to each data source card in Settings (and Onboarding) outlining supported filters, baggage gaps, anti-bot pacing delays, and multi-credit query behaviors in a clean multi-line layout.
 
 ### Release v1.1.1: Multi-Passenger Seat Buckets (`1–9`), Baggage Filters & International Standard-Fare Estimation
 - **Multi-Passenger Seat Bucket & Baggage-Inclusive Pricing Across Providers**
@@ -63,7 +42,7 @@ This document tracks planned security hardening, stability fixes, component dedu
     1. Add configurable departure date flexibility (`Exact Date`, `±1 Day`, `±2 Days`, `±3 Days` — up to 7 calendar dates) for one-way route watches across flight creation/editing, database storage, backups, and the Public REST API.
     2. Query the full date window in a single self-hosted scraper request while defaulting metered API failovers to check only the primary anchor date (`1` credit) unless the user explicitly enables an opt-in multi-credit flex setting in Data Sources settings, and enrich the live search progress popup with clear sub-status copy explaining per-date anti-bot pacing delays during multi-date runs.
     3. Format multi-date UI across dedicated lines and comparative views: show the monitored date span plus an emerald-highlighted winning departure date line on flight cards and condensed rows, and add a **Departure Date Pill Bar** above the Price History chart defaulting to an **All Dates (Compare)** daily-floor trend chart with a Date Comparison Matrix and 1-click **Pin This Date** action—while clicking any individual date pill scopes the chart, carrier breakdown, and check logs to that specific departure day.
-    
+
 ### Release v1.1.X
 - Look for hacks
 - Look for non stable components

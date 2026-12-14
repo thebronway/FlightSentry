@@ -8,7 +8,8 @@ import { getDataSourceStatus } from '@/utils/dataSourceStatus';
 import { calculateNextCheck } from '@/utils/queue';
 import { getTodayDateString } from '@/utils/date';
 import { serializeFlightLegs } from '@/utils/flightLegs';
-import { Flight, FlightStatus, TrackedFlightLeg } from '@/types';
+import { normalizeDegradedFilters, serializeDegradedFilters } from '@/utils/degradedFilters';
+import { DegradedFilterType, Flight, FlightStatus, TrackedFlightLeg } from '@/types';
 import { FlightServiceError } from './errors';
 import { isFlightPointsCurrency, normalizePointsTaxes } from './helpers';
 
@@ -65,6 +66,7 @@ export interface CreateFlightResult {
   flight: Flight;
   initialCheckExecuted: boolean;
   providerUsed: string | null;
+  degradedFilters: DegradedFilterType[];
 }
 
 export async function createFlight(input: CreateFlightInput): Promise<CreateFlightResult> {
@@ -193,6 +195,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       flight: flightDb.getById(newFlightId)!,
       initialCheckExecuted: false,
       providerUsed: null,
+      degradedFilters: [],
     };
   }
 
@@ -263,6 +266,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       flight: flightDb.getById(newFlightId)!,
       initialCheckExecuted: false,
       providerUsed: null,
+      degradedFilters: [],
     };
   }
 
@@ -283,6 +287,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
   let initialArrivalTime: string | null = input.arrivalTime || null;
   let initialArrivalDayOffset: number | null = input.arrivalDayOffset ?? null;
   let initialMetadata: string | null = null;
+  let initialDegradedFilters: DegradedFilterType[] = [];
   let initialSourceUsed: string | null = null;
   let liveSearchResultPrice: number | null = null;
 
@@ -341,6 +346,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     initialArrivalTime = searchResult.matchedArrivalTime || initialArrivalTime;
     initialArrivalDayOffset = searchResult.matchedArrivalDayOffset ?? initialArrivalDayOffset;
     initialMetadata = searchResult.itineraries ? JSON.stringify(searchResult.itineraries) : null;
+    initialDegradedFilters = normalizeDegradedFilters(searchResult.degradedFilters);
     initialSourceUsed = searchResult.sourceUsed || null;
 
     if (searchResult.sourceUsed) {
@@ -423,11 +429,13 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       });
     }
 
+    const serializedInitialDegraded = serializeDegradedFilters(initialDegradedFilters);
     if (liveSearchResultPrice !== null) {
       historyDb.insert(id, liveSearchResultPrice, 'Success', {
         airline: initialAirline,
         flightNumber: initialFlightNumber,
         metadata: initialMetadata,
+        degradedFilters: serializedInitialDegraded,
         sourceUsed: initialSourceUsed,
       });
     } else if (!isBooked) {
@@ -435,6 +443,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         airline: initialAirline,
         flightNumber: initialFlightNumber,
         metadata: initialMetadata,
+        degradedFilters: serializedInitialDegraded,
         sourceUsed: initialSourceUsed,
       });
     }
@@ -446,5 +455,6 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     flight: flightDb.getById(newFlightId)!,
     initialCheckExecuted: true,
     providerUsed: initialSourceUsed,
+    degradedFilters: initialDegradedFilters,
   };
 }

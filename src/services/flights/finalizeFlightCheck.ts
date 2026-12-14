@@ -4,12 +4,14 @@ import { settingsDb } from '@/db/settings';
 import { DataSourceResult } from '@/services/providers/datasource';
 import { evaluatePrice } from '@/services/evaluator';
 import { calculateNextCheck } from '@/utils/queue';
-import { Flight, Settings } from '@/types';
+import { normalizeDegradedFilters, serializeDegradedFilters } from '@/utils/degradedFilters';
+import { DegradedFilterType, Flight, Settings } from '@/types';
 
 export interface FinalizeFlightCheckResult {
   rateLimitedCircuitBreaker: boolean;
   pauseUntil?: string;
   nextCheckAt: string | null;
+  degradedFilters: DegradedFilterType[];
 }
 
 export async function finalizeFlightCheck(
@@ -25,8 +27,11 @@ export async function finalizeFlightCheck(
       rateLimitedCircuitBreaker: true,
       pauseUntil,
       nextCheckAt: null,
+      degradedFilters: [],
     };
   }
+
+  const degradedFilters = normalizeDegradedFilters(result.degradedFilters);
 
   const shouldIncrementUsage =
     result.status !== 'Error' &&
@@ -51,6 +56,7 @@ export async function finalizeFlightCheck(
       airline: result.leadingAirline,
       flightNumber: result.leadingFlightNumber,
       metadata: result.itineraries ? JSON.stringify(result.itineraries) : null,
+      degradedFilters,
       sourceUsed: result.sourceUsed,
       itineraries: result.itineraries,
     });
@@ -59,6 +65,7 @@ export async function finalizeFlightCheck(
       airline: result.leadingAirline || flight.airline,
       flightNumber: result.leadingFlightNumber || flight.flightNumber,
       metadata: result.itineraries ? JSON.stringify(result.itineraries) : null,
+      degradedFilters: serializeDegradedFilters(degradedFilters),
       sourceUsed: result.sourceUsed,
     });
   }
@@ -68,6 +75,7 @@ export async function finalizeFlightCheck(
     return {
       rateLimitedCircuitBreaker: false,
       nextCheckAt: null,
+      degradedFilters,
     };
   }
 
@@ -83,5 +91,6 @@ export async function finalizeFlightCheck(
   return {
     rateLimitedCircuitBreaker: false,
     nextCheckAt,
+    degradedFilters,
   };
 }

@@ -3,7 +3,7 @@ import { DataSourceResult } from './datasource';
 import { normalizeAirlineCode, cleanFlightNumber, expandAlliancesToAirlines } from '../../utils/airline';
 import { normalizeScheduleTime, computeArrivalDayOffset } from '../../utils/scheduleTime';
 import { filterItinerariesBySearchPreferences } from '../../utils/routeIntelligence';
-import { parseFlightLegs, matchesTrackedFlightLegs } from '../../utils/flightLegs';
+import { parseFlightLegs, matchesTrackedFlightLegs, matchesCodeshareDesignator } from '../../utils/flightLegs';
 import { filterOutIgnoredItineraries } from '../../utils/ignoredItineraries';
 
 export interface MatchItinerariesOptions {
@@ -31,12 +31,16 @@ export function matchAndFilterItineraries(
         if (!Array.isArray(it.legs) || it.legs.length !== trackedLegs.length) {
           return false;
         }
-        return matchesTrackedFlightLegs(it.legs, trackedLegs);
+        return matchesTrackedFlightLegs(it.legs, trackedLegs, it.codeshares);
       }
 
       const topMatchesAirline = targetCode && targetCode !== 'UN' ? it.airline === targetCode : true;
       const topMatchesNum = Boolean(it.flightNumber) && it.flightNumber === targetNum;
       if (topMatchesAirline && topMatchesNum) {
+        return true;
+      }
+
+      if (matchesCodeshareDesignator(it.codeshares, targetCode, targetNum)) {
         return true;
       }
 

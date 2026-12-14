@@ -6,7 +6,7 @@ import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from '@/u
 import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { parseItineraryMetadata } from '@/utils/flightHelpers';
-import { matchesTrackedFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
+import { matchesCodeshareDesignator, matchesTrackedFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
 import { projectHistoryExcludingIgnored } from '@/utils/ignoredItineraries';
 import { calculateNextCheck } from '@/utils/queue';
 import { computeArrivalDayOffset, normalizeScheduleTime } from '@/utils/scheduleTime';
@@ -62,13 +62,14 @@ function findMatchingLatestItinerary(
         return (
           Array.isArray(it.legs) &&
           it.legs.length === normalizedLegs.length &&
-          matchesTrackedFlightLegs(it.legs, normalizedLegs)
+          matchesTrackedFlightLegs(it.legs, normalizedLegs, it.codeshares)
         );
       }
       if (!cleanFlightNum) return false;
       const topCarrier = normalizeAirlineCode(it.airline || '', it.flightNumber);
       const topNum = cleanFlightNumber(it.flightNumber || '', topCarrier);
       if (topCarrier === cleanAirline && topNum === cleanFlightNum) return true;
+      if (matchesCodeshareDesignator(it.codeshares, cleanAirline, cleanFlightNum)) return true;
       if (Array.isArray(it.legs) && it.legs.length > 0) {
         return it.legs.some((leg) => {
           const legCarrier = normalizeAirlineCode(leg.airline || '', leg.flightNumber);

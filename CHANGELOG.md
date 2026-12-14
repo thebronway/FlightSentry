@@ -1,9 +1,18 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-12*  
-*Current Version: v1.0.36*
+*Last updated: 2026-12-14*  
+*Current Version: v1.1.0*
 
 ## Changelog
+
+### Release v1.1.0
+- Aligned the `OpenFareScraper` integration (`src/services/providers/openFareScraper.ts`) to the canonical `v1` request/response contract, removed deprecated legacy response field fallbacks, and raised the recommended version threshold to `v0.6.6+`.
+- Added dual-engine readiness, routing-mode, failback, pacing, and per-engine quota/cooldown handling (`src/utils/openFareScraperHealth.ts`) across pre-flight checks, balanced-usage routing, **Settings → Data Sources**, the **Dashboard Quota Ribbon**, and `GET /api/v1/system/status`.
+- Scaled `OpenFareScraper` HTTP read timeouts and client/server search telemetry windows dynamically from reported engine pacing and queue depth.
+- Extended single-leg and multi-leg flight matching (`src/utils/flightLegs.ts`, `itineraryMatcher.ts`, `convertFlight.ts`, `devApiTester.ts`) to evaluate deduplicated partner `codeshares[]` alongside operating flight numbers, and displayed codeshares and seller provenance (`Airline` vs. `OTA`) in Carrier Breakdown and Recorded Price Checks.
+- Added `price_history.degradedFilters` persistence, metered adapter degraded-filter synthesis (`src/utils/degradedFilters.ts`), automatic false price-drop alert suppression in `evaluatePrice()`, amber warning toasts after interactive checks/creation, and multi-line `DegradedFilterBadge` indicators with hover tooltips across cards, condensed rows, and Price History.
+- Added collapsible **Capabilities & Limitations** disclosures with summary pills to `OpenFareScraper`, `SearchApi.io`, and `SerpAPI` cards in Settings and Onboarding.
+- Added unit tests in `tests/providers/openFareScraperHealth.test.ts` and `tests/utils/degradedFilters.test.ts`, and expanded `openFareScraperVersion.test.ts`, `itineraryMatcher.test.ts`, `routeIntelligence.test.ts`, `evaluator.test.ts`, and `finalizeFlightCheck.test.ts`.
 
 ### Release v1.0.36
 - Added an automated zero-downtime SQLite shadow-database migration engine (`src/db/migration/`) that compares `src/db/schema.ts` against `flightsentry.db` via an ephemeral `:memory:` reference database, coordinates `server.js` and `dist/worker.cjs` startup with an exclusive `/app/data/.db_migration.lock` guard, and rebuilds `/app/data/flightsentry.migrating.db` via column-intersection copy and declarative row normalizers without decrypting stored secrets.

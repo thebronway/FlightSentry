@@ -14,6 +14,7 @@ interface FlightActionBarProps {
   settings?: Settings | null;
   onRefresh: () => void;
   onActionError?: (message: string) => void;
+  onActionWarning?: (message: string) => void;
   onShowHistory: () => void;
   onEdit: (flight: Flight) => void;
   onConvertToBooked?: (flight: Flight) => void;
@@ -29,6 +30,7 @@ export default function FlightActionBar({
   settings,
   onRefresh,
   onActionError,
+  onActionWarning,
   onShowHistory,
   onEdit,
   onConvertToBooked,
@@ -38,7 +40,11 @@ export default function FlightActionBar({
   variant = 'card',
   isHistoryHovered = false,
 }: FlightActionBarProps) {
-  const { toggleStatus, checkNow, loadingFlightId } = useFlightActions(onRefresh, onActionError);
+  const { toggleStatus, checkNow, loadingFlightId } = useFlightActions(
+    onRefresh,
+    onActionError,
+    onActionWarning
+  );
   const isFlightBusy = loadingFlightId === flight.id;
   const isPast = flight.status === 'Past';
   const isPurchased = isBookedFlight(flight);

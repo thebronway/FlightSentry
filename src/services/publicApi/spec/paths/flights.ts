@@ -123,6 +123,13 @@ export const flightPaths: Record<string, Record<string, unknown>> = {
                   flight: { $ref: '#/components/schemas/FlightSummary' },
                   initialCheckExecuted: { type: 'boolean' },
                   providerUsed: { type: ['string', 'null'] },
+                  degradedFilters: {
+                    type: 'array',
+                    items: {
+                      type: 'string',
+                      enum: ['exclude_basic_economy', 'carry_on_bags', 'checked_bags'],
+                    },
+                  },
                 },
               },
             },

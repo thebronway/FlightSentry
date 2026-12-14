@@ -5,7 +5,7 @@ import { executeSearchStrategy } from '@/services/providers/datasource';
 import { checkAndResetQuota, canMakeApiCall } from '@/services/quota';
 import { isPointsCurrency } from '@/utils/format';
 import { getTodayDateString } from '@/utils/date';
-import { CheckResultStatus, Flight } from '@/types';
+import { CheckResultStatus, DegradedFilterType, Flight } from '@/types';
 import { FlightServiceError } from './errors';
 import { finalizeFlightCheck } from './finalizeFlightCheck';
 
@@ -16,6 +16,7 @@ export interface CheckFlightResult {
   previousPrice: number;
   providerUsed: string | null;
   nextCheckAt: string | null;
+  degradedFilters: DegradedFilterType[];
   flight: Flight;
 }
 
@@ -96,6 +97,7 @@ export async function runLiveFlightCheck(
       previousPrice,
       providerUsed: result.sourceUsed || null,
       nextCheckAt: finalized.nextCheckAt,
+      degradedFilters: finalized.degradedFilters,
       flight: flightDb.getById(flight.id)!,
     };
   } finally {

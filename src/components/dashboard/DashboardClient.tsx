@@ -11,6 +11,7 @@ import QuotaRibbon from '@/components/quotaRibbon/QuotaRibbon';
 import { ChevronRight, AlertTriangle, Play } from 'lucide-react';
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
 import { isBookedFlight } from '@/utils/flightHelpers';
+import { formatDegradedFiltersSummary, parseDegradedFilters } from '@/utils/degradedFilters';
 import { useToast } from '@/hooks/useToast';
 import FloatingToast from '@/components/common/FloatingToast';
 import { isAnyModalOpen } from '@/components/common/modalState';
@@ -109,6 +110,13 @@ export default function DashboardClient({
     [showActionToast]
   );
 
+  const showActionWarning = useCallback(
+    (message: string) => {
+      showActionToast(message, 'warning');
+    },
+    [showActionToast]
+  );
+
   const fetchFlights = useCallback(async () => {
     try {
       const res = await fetch('/api/flights', { cache: 'no-store' });
@@ -130,7 +138,8 @@ export default function DashboardClient({
               a.status !== b.status ||
               a.isPaused !== b.isPaused ||
               a.searchMode !== b.searchMode ||
-              a.ignoredItineraries !== b.ignoredItineraries
+              a.ignoredItineraries !== b.ignoredItineraries ||
+              a.latestDegradedFilters !== b.latestDegradedFilters
             ) {
               return nextFlights;
             }
@@ -178,6 +187,13 @@ export default function DashboardClient({
         setFlights(prev =>
           prev.some(f => f.id === savedFlight.id) ? prev : [...prev, savedFlight]
         );
+        const degraded = parseDegradedFilters(savedFlight.latestDegradedFilters);
+        if (degraded.length > 0) {
+          showActionToast(
+            `Filter warning: ${formatDegradedFiltersSummary(degraded)}.`,
+            'warning'
+          );
+        }
         handleRefreshAll();
         if (shouldAutoOpenHistoryForNewFlight(savedFlight, settings)) {
           navigateDashboardModalUrl(`/dashboard/flights/${savedFlight.id}`, { replace: true });
@@ -188,7 +204,7 @@ export default function DashboardClient({
       handleRefreshAll();
       return false;
     },
-    [handleRefreshAll, settings]
+    [handleRefreshAll, settings, showActionToast]
   );
 
   const handleEmailQueueMutated = useCallback(() => {
@@ -429,6 +445,7 @@ export default function DashboardClient({
                     settings={settings}
                     onRefresh={handleRefreshAll} 
                     onActionError={showActionError}
+                    onActionWarning={showActionWarning}
                     onShowHistory={handleShowHistory}
                     onEdit={handleEdit} 
                     onConvertToBooked={handleCardConvertToBooked}
@@ -444,6 +461,7 @@ export default function DashboardClient({
                 settings={settings}
                 onRefresh={handleRefreshAll} 
                 onActionError={showActionError}
+                onActionWarning={showActionWarning}
                 onShowHistory={handleShowHistory}
                 onEdit={handleEdit} 
                 onConvertToBooked={handleCardConvertToBooked}

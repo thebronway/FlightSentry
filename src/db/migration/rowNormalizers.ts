@@ -346,6 +346,9 @@ const normalizePriceHistoryRow: RowNormalizer = (row) => {
     'Error'
   );
   out.metadata = ensureValidJsonOrNull(out.metadata);
+  if ('degradedFilters' in out) {
+    out.degradedFilters = ensureValidJsonOrNull(out.degradedFilters);
+  }
   if (!out.checkedAt || typeof out.checkedAt !== 'string') {
     out.checkedAt = new Date().toISOString();
   }

@@ -132,7 +132,7 @@ export function useSearchProgress(disabled: boolean = false) {
           tokensToDelete.push(token);
           return;
         }
-      } else if (nowMs - opt.startedAtMs > 60_000) {
+      } else if (nowMs - opt.startedAtMs > 240_000) {
         tokensToDelete.push(token);
         return;
       }

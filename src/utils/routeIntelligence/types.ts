@@ -1,3 +1,5 @@
+import type { BookingProviderTier } from '@/types';
+
 export interface CarrierDepartureDetail {
   flightIdentifier: string;
   flightNumber?: string;
@@ -12,6 +14,10 @@ export interface CarrierDepartureDetail {
   stops?: number;
   isNonstop?: boolean;
   layoverAirports?: string[];
+  provider?: 'google' | 'kayak';
+  bookingProvider?: string;
+  bookingProviderTier?: BookingProviderTier;
+  codeshares?: string[];
 }
 
 export interface CarrierMatrixRow {
@@ -32,6 +38,10 @@ export interface CarrierMatrixRow {
   deltaStatus: 'dropped' | 'risen' | 'steady';
   isRouteFloor: boolean;
   layoverAirports?: string[];
+  provider?: 'google' | 'kayak';
+  bookingProvider?: string;
+  bookingProviderTier?: BookingProviderTier;
+  codeshares?: string[];
   departures?: CarrierDepartureDetail[];
 }
 

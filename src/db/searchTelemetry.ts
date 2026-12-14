@@ -78,7 +78,7 @@ export const searchTelemetryDb = {
 
   getActiveAndRecent: (recentWindowMs: number = 8000): SearchTelemetryItem[] => {
     const nowMs = Date.now();
-    const staleInFlightCutoff = new Date(nowMs - 120_000).toISOString();
+    const staleInFlightCutoff = new Date(nowMs - 270_000).toISOString();
     const recentCompletedCutoff = new Date(nowMs - recentWindowMs).toISOString();
 
     return db
@@ -94,8 +94,8 @@ export const searchTelemetryDb = {
   pruneStale: (): void => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const staleInFlightCutoff = new Date(nowMs - 120_000).toISOString();
-    const pruneCutoff = new Date(nowMs - 300_000).toISOString();
+    const staleInFlightCutoff = new Date(nowMs - 270_000).toISOString();
+    const pruneCutoff = new Date(nowMs - 360_000).toISOString();
 
     const tx = db.transaction(() => {
       db.prepare(`

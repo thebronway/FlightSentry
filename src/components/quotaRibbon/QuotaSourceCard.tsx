@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { Pause, Play } from 'lucide-react';
 import { getQuotaThresholdLevel, QuotaPauseKey, QuotaSourceItem } from './types';
+import { formatRoutingModeLabel } from '@/utils/openFareScraperHealth';
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
 
 interface QuotaSourceCardProps {
@@ -127,6 +128,11 @@ export default function QuotaSourceCard({
                 className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-700/70 flex-shrink-0"
               >
                 UPDATE RECOMMENDED (v{versionCheck.normalizedVersion})
+              </span>
+            )}
+            {source.isScraper && source.routingMode && (
+              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-950/60 text-sky-300 border border-sky-800/60 flex-shrink-0">
+                {formatRoutingModeLabel(source.routingMode)}
               </span>
             )}
           </div>
@@ -258,6 +264,36 @@ export default function QuotaSourceCard({
               />
             </div>
           </div>
+
+          {source.engines && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              {(['google', 'kayak'] as const).map((engKey) => {
+                const eng = source.engines?.[engKey];
+                if (!eng) return null;
+                const label = engKey === 'google' ? 'Google' : 'KAYAK';
+                const stateStyle =
+                  eng.state === 'ready'
+                    ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/60'
+                    : eng.state === 'rate_limited'
+                    ? 'bg-rose-950/50 text-rose-300 border-rose-800/60'
+                    : 'bg-amber-950/50 text-amber-300 border-amber-800/60';
+                return (
+                  <span
+                    key={engKey}
+                    title={eng.statusReason || `${label}: ${eng.state}`}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono text-[10px] font-semibold ${stateStyle}`}
+                  >
+                    <span className="font-sans">{label}:</span>
+                    <span>
+                      {eng.state === 'ready'
+                        ? `Hr ${eng.usage.hourlyUsed}/${eng.usage.hourlyLimit} · Day ${eng.usage.dailyUsed}/${eng.usage.dailyLimit}`
+                        : eng.state.replace('_', ' ')}
+                    </span>
+                  </span>
+                );
+              })}
+            </div>
+          )}
         </div>
       ) : (
         <div className="w-full bg-gunmetal-card border border-gunmetal-border rounded-full h-2 overflow-hidden">

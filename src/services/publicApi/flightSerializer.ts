@@ -1,4 +1,5 @@
-import { CabinClass, FareTier, Flight, FlightStatus, IgnoredItineraryRule, PriceHistory, PriceTrackingDirection, SearchMode, Settings, TrackedFlightLeg } from '@/types';
+import { CabinClass, DegradedFilterType, FareTier, Flight, FlightStatus, IgnoredItineraryRule, PriceHistory, PriceTrackingDirection, SearchMode, Settings, TrackedFlightLeg } from '@/types';
+import { parseDegradedFilters } from '@/utils/degradedFilters';
 import { getLayoverAirports, parseFlightLegs } from '@/utils/flightLegs';
 import { isBookedFlight, parseItineraryMetadata } from '@/utils/flightHelpers';
 import { filterOutIgnoredItineraries, parseIgnoredItineraries } from '@/utils/ignoredItineraries';
@@ -48,6 +49,7 @@ export interface PublicFlightSummary {
   priceDelta: number | null;
   priceDeltaPercent: number | null;
   stopBreakdown: PublicFlightStopBreakdown;
+  degradedFilters: DegradedFilterType[];
   notes: string | null;
   bookingDate: string | null;
   nextCheckAt: string | null;
@@ -209,6 +211,7 @@ export function serializePublicFlightSummary(
     priceDelta,
     priceDeltaPercent,
     stopBreakdown: extractLatestStopBreakdown(flight),
+    degradedFilters: parseDegradedFilters(flight.latestDegradedFilters),
     notes: flight.notes ?? null,
     bookingDate: flight.bookingDate ?? null,
     nextCheckAt: flight.nextCheckAt,

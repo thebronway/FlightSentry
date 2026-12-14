@@ -9,6 +9,7 @@ import { checkOpenFareScraperPrice as queryOpenFareScraper } from './openFareScr
 import { redactProviderSecrets } from './secretRedaction';
 import { DevProviderTestInput } from '@/utils/validation';
 import { normalizeAirlineCode, cleanFlightNumber } from '@/utils/airline';
+import { matchesCodeshareDesignator } from '@/utils/flightLegs';
 import { evaluateProviderParity, ProviderParityReport } from './providerParity';
 
 export interface DevProviderTestItemResult {
@@ -379,7 +380,8 @@ export async function runDevProviderComparison(
           const itNum = cleanFlightNumber(it.flightNumber || '', it.airline);
           const numMatches = itNum === targetNum;
           const airlineMatches = targetAirline ? it.airline === targetAirline : true;
-          return numMatches && airlineMatches;
+          if (numMatches && airlineMatches) return true;
+          return matchesCodeshareDesignator(it.codeshares, targetAirline || '', targetNum);
         });
 
         if (matchingItins.length > 0) {

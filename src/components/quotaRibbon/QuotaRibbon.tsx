@@ -117,7 +117,13 @@ export default function QuotaRibbon({
               prev.usage?.hourlyUsed === nextHealth.usage?.hourlyUsed &&
               prev.usage?.hourlyLimit === nextHealth.usage?.hourlyLimit &&
               prev.usage?.dailyUsed === nextHealth.usage?.dailyUsed &&
-              prev.usage?.dailyLimit === nextHealth.usage?.dailyLimit
+              prev.usage?.dailyLimit === nextHealth.usage?.dailyLimit &&
+              prev.routingMode === nextHealth.routingMode &&
+              prev.googleFailbackToKayak === nextHealth.googleFailbackToKayak &&
+              prev.engines?.google?.state === nextHealth.engines?.google?.state &&
+              prev.engines?.kayak?.state === nextHealth.engines?.kayak?.state &&
+              prev.engines?.google?.usage?.hourlyUsed === nextHealth.engines?.google?.usage?.hourlyUsed &&
+              prev.engines?.kayak?.usage?.hourlyUsed === nextHealth.engines?.kayak?.usage?.hourlyUsed
             ) {
               return prev;
             }
@@ -258,6 +264,9 @@ export default function QuotaRibbon({
       remoteState: scraperHealth?.state,
       remoteStatusReason: scraperHealth?.statusReason ?? null,
       remoteVersion: scraperHealth?.version ?? null,
+      routingMode: scraperHealth?.routingMode,
+      googleFailbackToKayak: scraperHealth?.googleFailbackToKayak,
+      engines: scraperHealth?.engines,
       pauseKey: 'openfareScraperPaused',
       used: settings.openfareScraperUsed,
       quota: 0,

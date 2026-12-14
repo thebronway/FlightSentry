@@ -154,4 +154,25 @@ describe('evaluatePrice', () => {
     await evaluatePrice(bookedFlight, 380, baseSettings);
     expect(mockSendIncreaseAlert).not.toHaveBeenCalled();
   });
+
+  it('suppresses automated price-drop alerts when a degraded check is compared against a clean baseline while still persisting history', async () => {
+    await evaluatePrice(baseFlight, 220, baseSettings, {
+      airline: 'DL',
+      flightNumber: '452',
+      sourceUsed: 'openfarescraper',
+      degradedFilters: ['exclude_basic_economy'],
+    });
+
+    expect(mockUpdatePrice).toHaveBeenCalledWith(42, 220);
+    expect(mockInsertHistory).toHaveBeenCalledWith(
+      42,
+      220,
+      'Success',
+      expect.objectContaining({
+        degradedFilters: '["exclude_basic_economy"]',
+        sourceUsed: 'openfarescraper',
+      })
+    );
+    expect(mockSendDropAlert).not.toHaveBeenCalled();
+  });
 });

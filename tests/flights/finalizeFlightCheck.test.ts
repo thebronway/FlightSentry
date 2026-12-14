@@ -124,9 +124,35 @@ describe('finalizeFlightCheck', () => {
       baseFlight,
       250,
       baseSettings,
-      expect.objectContaining({ airline: 'DL', flightNumber: '452', sourceUsed: 'serpapi' })
+      expect.objectContaining({
+        airline: 'DL',
+        flightNumber: '452',
+        sourceUsed: 'serpapi',
+        degradedFilters: [],
+      })
     );
+    expect(res.degradedFilters).toEqual([]);
     expect(mockUpdateNextCheckAt).toHaveBeenCalledWith(7, '2026-12-10T11:00:00.000Z');
+  });
+
+  it('forwards degradedFilters to evaluatePrice and returns them in the check result', async () => {
+    const res = await finalizeFlightCheck(baseFlight, baseSettings, {
+      status: 'Success',
+      price: 210,
+      sourceUsed: 'openfarescraper',
+      degradedFilters: ['exclude_basic_economy'],
+    });
+
+    expect(res.degradedFilters).toEqual(['exclude_basic_economy']);
+    expect(mockEvaluatePrice).toHaveBeenCalledWith(
+      baseFlight,
+      210,
+      baseSettings,
+      expect.objectContaining({
+        degradedFilters: ['exclude_basic_economy'],
+        sourceUsed: 'openfarescraper',
+      })
+    );
   });
 
   it('preserves nextCheckAt = null when a flight is paused, switched to manual, or archived mid-check', async () => {

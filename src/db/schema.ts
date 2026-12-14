@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS price_history (
     airline TEXT,
     flightNumber TEXT,
     metadata TEXT CHECK (metadata IS NULL OR json_valid(metadata)),
+    degradedFilters TEXT CHECK (degradedFilters IS NULL OR json_valid(degradedFilters)),
     sourceUsed TEXT,
     checkedAt TEXT NOT NULL,
     FOREIGN KEY (flightId) REFERENCES flights(id) ON DELETE CASCADE

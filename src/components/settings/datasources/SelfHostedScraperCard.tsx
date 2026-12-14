@@ -4,8 +4,10 @@ import { useEffect, useState, useCallback } from 'react';
 import Image from 'next/image';
 import { ChevronUp, ChevronDown, FileText, RefreshCw, CheckCircle2, AlertTriangle, AlertCircle, ExternalLink } from 'lucide-react';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
+import { formatRoutingModeLabel } from '@/utils/openFareScraperHealth';
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
 import MaskedSecretInput from '../shared/MaskedSecretInput';
+import ProviderCapabilitiesFooter from './ProviderCapabilitiesFooter';
 
 interface Props {
   providerName: string;
@@ -388,6 +390,22 @@ export default function SelfHostedScraperCard({
                 >
                   {STATE_DISPLAY[healthResult.state]?.label || healthResult.state}
                 </span>
+                {healthResult.routingMode && (
+                  <span className="px-2 py-0.5 rounded border text-xs font-semibold bg-sky-950/60 text-sky-300 border-sky-800/60">
+                    {formatRoutingModeLabel(healthResult.routingMode)}
+                  </span>
+                )}
+                {typeof healthResult.googleFailbackToKayak === 'boolean' && (
+                  <span
+                    className={`px-2 py-0.5 rounded border text-xs font-semibold ${
+                      healthResult.googleFailbackToKayak
+                        ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/50'
+                        : 'bg-gunmetal-canvas text-gunmetal-muted border-gunmetal-border'
+                    }`}
+                  >
+                    Failback: {healthResult.googleFailbackToKayak ? 'ON' : 'OFF'}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-2.5">
                 <span className="text-xs font-mono text-gunmetal-muted">
@@ -453,6 +471,54 @@ export default function SelfHostedScraperCard({
               </div>
             </div>
 
+            {healthResult.engines && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+                {(['google', 'kayak'] as const).map((engineKey) => {
+                  const eng = healthResult.engines?.[engineKey];
+                  if (!eng) return null;
+                  const pacing = healthResult.pacing?.[engineKey];
+                  const label = engineKey === 'google' ? 'Google Flights' : 'KAYAK';
+                  const engState = STATE_DISPLAY[eng.state] || {
+                    label: eng.state,
+                    badgeClass: 'bg-slate-800 text-slate-300 border-slate-700',
+                  };
+                  return (
+                    <div
+                      key={engineKey}
+                      className="p-2.5 rounded bg-gunmetal-canvas/70 border border-gunmetal-border space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-slate-200">{label}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${engState.badgeClass}`}
+                        >
+                          {engState.label}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-slate-300">
+                        <span>
+                          Hr: <strong>{eng.usage.hourlyUsed}</strong>/{eng.usage.hourlyLimit}
+                        </span>
+                        <span>
+                          Day: <strong>{eng.usage.dailyUsed}</strong>/{eng.usage.dailyLimit}
+                        </span>
+                        {pacing && (
+                          <span className="text-gunmetal-muted">
+                            Jitter: {(pacing.minJitterMs / 1000).toFixed(1)}–{(pacing.maxJitterMs / 1000).toFixed(1)}s
+                          </span>
+                        )}
+                      </div>
+                      {eng.statusReason && (
+                        <p className="text-[11px] text-amber-300/90 break-words">
+                          {eng.statusReason}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             {versionCheck.status === 'unsupported' && versionCheck.message && (
               <div className="p-2.5 rounded-md bg-rose-950/45 border border-rose-700/70 flex items-start gap-2 text-xs text-rose-200">
                 <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
@@ -480,6 +546,8 @@ export default function SelfHostedScraperCard({
           );
         })()}
       </div>
+
+      <ProviderCapabilitiesFooter providerKey="openfarescraper" />
     </div>
   );
 }

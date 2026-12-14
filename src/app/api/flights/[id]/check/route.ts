@@ -22,10 +22,15 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         success: true,
         price: result.price,
         nextCheckAt: result.nextCheckAt,
+        degradedFilters: result.degradedFilters,
       });
     }
 
-    return NextResponse.json({ success: false, status: result.status });
+    return NextResponse.json({
+      success: false,
+      status: result.status,
+      degradedFilters: result.degradedFilters,
+    });
   } catch (error) {
     if (error instanceof FlightServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

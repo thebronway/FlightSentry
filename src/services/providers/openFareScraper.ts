@@ -3,29 +3,14 @@ import { DataSourceResult } from './datasource';
 import { normalizeAirlineCode, getAirlineName, cleanFlightNumber, expandAlliancesToAirlines } from '../../utils/airline';
 import { resolveToAirportList } from '../../utils/coLocations';
 import { evaluateOpenFareScraperVersion } from '../../utils/openFareScraperVersion';
+import { computeScraperTimeoutMs, evaluateScraperReadiness, ScraperHealthResponse } from '../../utils/openFareScraperHealth';
+import { normalizeDegradedFilters } from '../../utils/degradedFilters';
 import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
 import { pinnedFetch } from '../ssrfDnsGuard';
 import { redactProviderSecrets } from './secretRedaction';
 import { matchAndFilterItineraries } from './itineraryMatcher';
 
-export interface ScraperHealthResponse {
-  status: 'ok' | 'rate_limited' | 'cooldown' | 'paused';
-  state: 'ready' | 'rate_limited' | 'cooldown' | 'paused';
-  version: string;
-  apiVersion: string;
-  paused: boolean;
-  circuitBreakerActive: boolean;
-  rateLimited: boolean;
-  statusReason: string | null;
-  retryAfter: string | null;
-  queueDepth: number;
-  usage: {
-    hourlyUsed: number;
-    hourlyLimit: number;
-    dailyUsed: number;
-    dailyLimit: number;
-  };
-}
+export type { EngineHealthTelemetry, EnginePacingTelemetry, ScraperEngineKey, ScraperHealthResponse, ScraperRoutingMode, UsageQuotaStats } from '../../utils/openFareScraperHealth';
 
 export interface ScraperQueryRequest {
   origin: string | string[];
@@ -59,6 +44,7 @@ export interface ScraperItinerary {
   origin: string;
   destination: string;
   price: number;
+  totalPrice?: number;
   departureTime: string;
   arrivalTime: string;
   duration: string;
@@ -68,23 +54,38 @@ export interface ScraperItinerary {
   layoverAirports: string[];
   maxLayoverMinutes?: number | null;
   legs?: ScraperSegment[];
+  provider?: 'google' | 'kayak';
+  bookingProvider?: string;
+  bookingProviderTier?: 'airlines' | 'major_otas' | 'other_otas';
+  codeshares?: string[];
 }
 
 export interface ScraperQueryResponse {
   status: 'Success' | 'SoldOut' | 'RateLimited' | 'Paused' | 'Error';
-  provider: 'openfarescraper';
+  price: number | null;
+  totalPrice?: number | null;
   currency: string;
-  lowestPrice: number | null;
+  leadingAirline: string | null;
+  leadingFlightNumber: string | null;
   itineraries: ScraperItinerary[];
+  errorMessage: string | null;
   meta: {
     durationMs: number;
-    source: 'structured' | 'dom' | 'none';
-    queryUrl: string;
-    itineraryCount: number;
-    rawPayload?: string;
+    retryAfter: string | null;
+    rawPayload: string | null;
+    tripType?: 'one_way' | 'round_trip';
+    provider?: 'google' | 'kayak' | 'both';
+    failbackUsed?: boolean;
+    failbackReasons?: string[];
+    degradedFilters?: Array<'exclude_basic_economy' | 'carry_on_bags' | 'checked_bags'>;
+    jitterMs?: number;
+    navigationsRun?: number;
+    passengers?: number;
+    carryOnBags?: number;
+    checkedBags?: number;
+    requestedDates?: string[];
+    returnDate?: string | null;
   };
-  error?: string;
-  retryAfter?: string;
 }
 
 export class ScraperHttpError extends Error {
@@ -139,7 +140,8 @@ export async function checkScraperHealth(
   }
 
   if (!res.ok) {
-    const detail = payload?.error || payload?.message || `HTTP ${res.status}`;
+    const detail =
+      payload?.errorMessage || payload?.error || payload?.message || `HTTP ${res.status}`;
     throw new ScraperHttpError(
       res.status,
       redactScraperSecrets(`Health check failed (HTTP ${res.status}): ${detail}`)
@@ -225,54 +227,30 @@ export const checkOpenFareScraperPrice = async (
     console.warn(`[OpenFareScraper] ${versionEval.message}`);
   }
 
-  if (health.paused === true || health.state === 'paused' || health.status === 'paused') {
-    const reason = health.statusReason
-      ? `OpenFareScraper is paused: ${redactScraperSecrets(health.statusReason)}`
-      : 'OpenFareScraper is globally paused';
-    console.log(`[OpenFareScraper] Skipping scrape because remote service is paused.`);
-    return {
-      price: null,
-      status: 'Paused',
-      errorMessage: reason,
-    };
-  }
+  const readiness = evaluateScraperReadiness(health);
+  if (!readiness.ready) {
+    const safeReason = readiness.reason ? redactScraperSecrets(readiness.reason) : null;
+    if (readiness.status === 'paused') {
+      console.log(`[OpenFareScraper] Skipping scrape because remote service is paused.`);
+      return {
+        price: null,
+        status: 'Paused',
+        errorMessage: safeReason
+          ? `OpenFareScraper is paused: ${safeReason}`
+          : 'OpenFareScraper is globally paused',
+      };
+    }
 
-  if (
-    health.circuitBreakerActive === true ||
-    health.state === 'cooldown' ||
-    health.status === 'cooldown'
-  ) {
-    const reasonSuffix = health.statusReason ? `: ${redactScraperSecrets(health.statusReason)}` : '';
-    const retrySuffix = health.retryAfter ? ` (retry after ${health.retryAfter})` : '';
-    return {
-      price: null,
-      status: 'RateLimited',
-      errorMessage: `OpenFareScraper cooldown active${reasonSuffix}${retrySuffix}`,
-    };
-  }
-
-  const hourlyExhausted =
-    typeof health.usage?.hourlyLimit === 'number' &&
-    health.usage.hourlyLimit > 0 &&
-    health.usage.hourlyUsed >= health.usage.hourlyLimit;
-  const dailyExhausted =
-    typeof health.usage?.dailyLimit === 'number' &&
-    health.usage.dailyLimit > 0 &&
-    health.usage.dailyUsed >= health.usage.dailyLimit;
-
-  if (
-    health.rateLimited === true ||
-    health.state === 'rate_limited' ||
-    health.status === 'rate_limited' ||
-    hourlyExhausted ||
-    dailyExhausted
-  ) {
-    const reasonSuffix = health.statusReason ? `: ${redactScraperSecrets(health.statusReason)}` : '';
-    const retrySuffix = health.retryAfter ? ` (retry after ${health.retryAfter})` : '';
+    const reasonSuffix = safeReason ? `: ${safeReason}` : '';
+    const retrySuffix = readiness.retryAfter ? ` (retry after ${readiness.retryAfter})` : '';
+    const prefix =
+      readiness.status === 'cooldown'
+        ? 'OpenFareScraper cooldown active'
+        : 'OpenFareScraper rate limit / rolling quota reached';
     return {
       price: null,
       status: 'RateLimited',
-      errorMessage: `OpenFareScraper rate limit / rolling quota reached${reasonSuffix}${retrySuffix}`,
+      errorMessage: `${prefix}${reasonSuffix}${retrySuffix}`,
     };
   }
 
@@ -342,9 +320,10 @@ export const checkOpenFareScraperPrice = async (
     }
   }
 
-  // 3. Execute POST /api/v1/scrape (90,000 ms timeout)
+  // 3. Execute POST /api/v1/scrape with dynamic pacing-scaled timeout
+  const scrapeTimeoutMs = computeScraperTimeoutMs(health);
   console.log(
-    `[OpenFareScraper] Querying [${origins.join(',')}] -> [${destinations.join(',')}] on ${flight.departureDate}`
+    `[OpenFareScraper] Querying [${origins.join(',')}] -> [${destinations.join(',')}] on ${flight.departureDate} (timeout=${scrapeTimeoutMs}ms)`
   );
 
   let res: Response;
@@ -357,7 +336,7 @@ export const checkOpenFareScraperPrice = async (
         Accept: 'application/json',
       },
       body: JSON.stringify(payload),
-      timeoutMs: 90_000,
+      timeoutMs: scrapeTimeoutMs,
     });
   } catch (err: any) {
     const safeMsg = redactScraperSecrets(err?.message || String(err));
@@ -382,7 +361,7 @@ export const checkOpenFareScraperPrice = async (
   // Handle HTTP 503 / Paused cleanly without tripping circuit breaker
   if (res.status === 503 || body?.status === 'Paused') {
     const safeMsg = redactScraperSecrets(
-      body?.error || 'OpenFareScraper is globally paused (HTTP 503)'
+      body?.errorMessage || 'OpenFareScraper is globally paused (HTTP 503)'
     );
     return {
       price: null,
@@ -393,9 +372,9 @@ export const checkOpenFareScraperPrice = async (
 
   // Handle HTTP 429 / RateLimited cleanly without tripping FlightSentry's global circuit breaker
   if (res.status === 429 || body?.status === 'RateLimited') {
-    const retryAfter = body?.retryAfter || res.headers.get('Retry-After');
+    const retryAfter = body?.meta?.retryAfter || res.headers.get('Retry-After');
     const baseMsg = redactScraperSecrets(
-      body?.error || 'OpenFareScraper rate limit or cooldown active (HTTP 429)'
+      body?.errorMessage || 'OpenFareScraper rate limit or cooldown active (HTTP 429)'
     );
     const retrySuffix = retryAfter && !baseMsg.includes(retryAfter) ? ` (retry after ${retryAfter})` : '';
     return {
@@ -407,7 +386,7 @@ export const checkOpenFareScraperPrice = async (
 
   if (!res.ok || body?.status === 'Error') {
     const safeMsg = redactScraperSecrets(
-      body?.error || `OpenFareScraper HTTP ${res.status}`
+      body?.errorMessage || `OpenFareScraper HTTP ${res.status}`
     );
     console.error(`[OpenFareScraper] Error response: ${safeMsg}`);
     return {
@@ -418,14 +397,24 @@ export const checkOpenFareScraperPrice = async (
   }
 
   const rawItineraries = Array.isArray(body?.itineraries) ? body.itineraries : [];
-  console.log(`[OpenFareScraper] Returned ${rawItineraries.length} itineraries`);
+  const engineSummary = body?.meta?.provider
+    ? ` via ${body.meta.provider}${body.meta.failbackUsed ? ' (failback)' : ''}`
+    : '';
+  const navSummary =
+    typeof body?.meta?.navigationsRun === 'number'
+      ? ` [navs=${body.meta.navigationsRun}, jitter=${body.meta.jitterMs ?? 0}ms]`
+      : '';
+  console.log(
+    `[OpenFareScraper] Returned ${rawItineraries.length} itineraries${engineSummary}${navSummary}`
+  );
 
   if (body?.status === 'SoldOut' || rawItineraries.length === 0) {
     return {
       price: null,
       status: 'SoldOut',
       errorMessage: redactScraperSecrets(
-        body?.error || 'OpenFareScraper returned 0 matching flight itineraries for this route and date'
+        body?.errorMessage ||
+          'OpenFareScraper returned 0 matching flight itineraries for this route and date'
       ),
     };
   }
@@ -487,11 +476,40 @@ export const checkOpenFareScraperPrice = async (
             : undefined,
         maxLayoverMinutes: it.maxLayoverMinutes ?? null,
         legs: mappedLegs,
+        ...(typeof it.totalPrice === 'number' && it.totalPrice > 0
+          ? { totalPrice: it.totalPrice }
+          : {}),
+        ...(it.provider === 'google' || it.provider === 'kayak'
+          ? { provider: it.provider }
+          : body?.meta?.provider === 'google' || body?.meta?.provider === 'kayak'
+          ? { provider: body.meta.provider }
+          : {}),
+        ...(typeof it.bookingProvider === 'string' && it.bookingProvider.trim()
+          ? { bookingProvider: it.bookingProvider.trim() }
+          : {}),
+        ...(it.bookingProviderTier === 'airlines' ||
+        it.bookingProviderTier === 'major_otas' ||
+        it.bookingProviderTier === 'other_otas'
+          ? { bookingProviderTier: it.bookingProviderTier }
+          : {}),
+        ...(Array.isArray(it.codeshares) && it.codeshares.length > 0
+          ? {
+              codeshares: Array.from(
+                new Set(
+                  it.codeshares
+                    .map((cs) => (typeof cs === 'string' ? cs.trim().toUpperCase().replace(/\s+/g, '') : ''))
+                    .filter(Boolean)
+                )
+              ),
+            }
+          : {}),
       };
     });
 
   // 5. Match specific flight number / multi-leg itinerary or filter route candidates
-  return matchAndFilterItineraries(flight, parsedItineraries, {
+  const matched = matchAndFilterItineraries(flight, parsedItineraries, {
     providerLabel: 'OpenFareScraper',
   });
+  const degradedFilters = normalizeDegradedFilters(body?.meta?.degradedFilters);
+  return degradedFilters.length > 0 ? { ...matched, degradedFilters } : matched;
 };

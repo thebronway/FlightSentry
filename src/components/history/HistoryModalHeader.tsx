@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { Flight, Settings } from '@/types';
 import { X, Plus, RotateCcw, Coins, RefreshCw, Pencil, Pause, Play, ShoppingBag, Compass, PlaneTakeoff } from 'lucide-react';
 import AirlineBadge from '../common/AirlineBadge';
+import DegradedFilterBadge from '../common/DegradedFilterBadge';
 import GoogleIcon from '../common/GoogleIcon';
 import FlightRouteDisplay from '../flightCardShared/FlightRouteDisplay';
 import FlightStatusBadges from '../flightCardShared/FlightStatusBadges';
@@ -111,6 +112,12 @@ export default function HistoryModalHeader({
           )}
           <FlightTargetAlertChip flight={flight} settings={settings} size="sm" />
         </div>
+
+        <DegradedFilterBadge
+          degradedFilters={flight.latestDegradedFilters}
+          size="sm"
+          align="left"
+        />
       </div>
 
       {/* Action Buttons + Top-Right Pinned Desktop Close Button */}

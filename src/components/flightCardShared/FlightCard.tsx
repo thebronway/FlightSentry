@@ -6,6 +6,7 @@ import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { isBookedFlight } from '@/utils/flightHelpers';
 import { getCurrentPriceAirline, getOperatingAirlines } from '@/utils/airline';
 import AirlineBadge from '../common/AirlineBadge';
+import DegradedFilterBadge from '../common/DegradedFilterBadge';
 import FlightStatusBadges from './FlightStatusBadges';
 import FlightRouteDisplay from './FlightRouteDisplay';
 import FlightCabinBadges from './FlightCabinBadges';
@@ -18,6 +19,7 @@ interface Props {
   settings?: Settings | null;
   onRefresh: () => void;
   onActionError?: (message: string) => void;
+  onActionWarning?: (message: string) => void;
   onShowHistory: (flight: Flight) => void;
   onEdit: (flight: Flight) => void;
   onConvertToBooked?: (flight: Flight) => void;
@@ -31,6 +33,7 @@ function FlightCard({
   settings,
   onRefresh,
   onActionError,
+  onActionWarning,
   onShowHistory,
   onEdit,
   onConvertToBooked,
@@ -101,8 +104,13 @@ function FlightCard({
             </div>
           )}
 
-          <div className="my-2.5">
+          <div className="my-2.5 space-y-1.5">
             <FlightCabinBadges flight={flight} size="sm" showRebookSavings showPnr />
+            <DegradedFilterBadge
+              degradedFilters={flight.latestDegradedFilters}
+              size="sm"
+              align="left"
+            />
           </div>
 
           {/* Price & Target Alert Block */}
@@ -162,6 +170,7 @@ function FlightCard({
         settings={settings}
         onRefresh={onRefresh}
         onActionError={onActionError}
+        onActionWarning={onActionWarning}
         onShowHistory={handleOpenHistory}
         onEdit={onEdit}
         onConvertToBooked={onConvertToBooked}
