@@ -13,10 +13,19 @@ import { matchAndFilterItineraries } from './itineraryMatcher';
 
 export type { EngineHealthTelemetry, EnginePacingTelemetry, ScraperEngineKey, ScraperHealthResponse, ScraperRoutingMode, UsageQuotaStats } from '../../utils/openFareScraperHealth';
 
+export interface ScraperLegInput {
+  airline: string;
+  bookingAirline?: string | null;
+  flightNumber: string;
+  origin: string;
+  destination: string;
+}
+
 export interface ScraperQueryRequest {
   origin: string | string[];
   destination: string | string[];
   departureDate: string;
+  returnDate?: string;
   cabinClass?: 'economy' | 'premium_economy' | 'business' | 'first';
   fareTier?: 'Basic' | 'Standard';
   currency?: string;
@@ -26,6 +35,10 @@ export interface ScraperQueryRequest {
   maxStops?: number;
   airline?: string;
   flightNumber?: string;
+  legs?: ScraperLegInput[];
+  returnAirline?: string;
+  returnFlightNumber?: string;
+  returnLegs?: ScraperLegInput[];
   includedAirlines?: string[];
   excludedAirlines?: string[];
   includeRaw?: boolean;
@@ -58,9 +71,28 @@ export interface ScraperItinerary {
   layoverAirports: string[];
   maxLayoverMinutes?: number | null;
   legs?: ScraperSegment[];
+  returnSlice?: ScraperReturnSlice;
   provider?: 'google' | 'kayak';
   bookingProvider?: string;
   bookingProviderTier?: 'airlines' | 'major_otas' | 'other_otas';
+  codeshares?: string[];
+}
+
+export interface ScraperReturnSlice {
+  airline: string;
+  airlineName: string;
+  flightNumber: string;
+  origin: string;
+  destination: string;
+  departureTime: string;
+  arrivalTime: string;
+  duration: string;
+  durationMinutes: number;
+  stops: number;
+  isNonstop: boolean;
+  layoverAirports: string[];
+  maxLayoverMinutes?: number | null;
+  legs?: ScraperSegment[];
   codeshares?: string[];
 }
 
@@ -277,11 +309,13 @@ export const checkOpenFareScraperPrice = async (
     forceNativeBasicUnavailable: willRouteKayakOnly,
   });
 
+  const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
   const activeCurrency = (currency || flight.currency || 'USD').trim().toUpperCase();
   const payload: ScraperQueryRequest = {
     origin: origins,
     destination: destinations,
     departureDate: flight.departureDate,
+    ...(isRoundTrip && flight.returnDate ? { returnDate: flight.returnDate } : {}),
     cabinClass: flight.cabinClass || 'economy',
     fareTier: flight.fareTier === 'Basic Economy' ? 'Basic' : 'Standard',
     currency: activeCurrency,
@@ -314,6 +348,7 @@ export const checkOpenFareScraperPrice = async (
   } else if (flight.searchMode === 'FlightNumber' && flight.monitorRouteAlternatives !== 1) {
     const trackedLegs = parseFlightLegs(flight.legs);
     if (trackedLegs.length >= 2) {
+      payload.legs = trackedLegs;
       const legCarriers = getLegUniqueCarriers(trackedLegs);
       if (legCarriers.length > 0) {
         payload.includedAirlines = legCarriers;
@@ -329,6 +364,29 @@ export const checkOpenFareScraperPrice = async (
         const cleanedNum = cleanFlightNumber(flight.flightNumber, targetCode || undefined);
         if (cleanedNum) {
           payload.flightNumber = cleanedNum;
+        }
+      }
+    }
+
+    if (isRoundTrip) {
+      const trackedReturnLegs = parseFlightLegs(flight.returnLegs);
+      if (trackedReturnLegs.length >= 2) {
+        payload.returnLegs = trackedReturnLegs;
+        const retCarriers = getLegUniqueCarriers(trackedReturnLegs);
+        const merged = Array.from(new Set([...(payload.includedAirlines || []), ...retCarriers]));
+        if (merged.length > 0) payload.includedAirlines = merged;
+      } else {
+        const retCode = flight.returnAirline
+          ? normalizeAirlineCode(flight.returnAirline, flight.returnFlightNumber || undefined)
+          : '';
+        if (retCode && retCode !== 'UN') {
+          payload.returnAirline = retCode;
+        }
+        if (flight.returnFlightNumber) {
+          const cleanedRetNum = cleanFlightNumber(flight.returnFlightNumber, retCode || undefined);
+          if (cleanedRetNum) {
+            payload.returnFlightNumber = cleanedRetNum;
+          }
         }
       }
     }
@@ -516,6 +574,79 @@ export const checkOpenFareScraperPrice = async (
                 )
               ),
             }
+          : {}),
+        ...(it.returnSlice
+          ? (() => {
+              const rs = it.returnSlice;
+              const retCode = normalizeAirlineCode(
+                rs.airline || rs.airlineName || '',
+                rs.flightNumber
+              );
+              const resolvedRetCode =
+                retCode !== 'UN' ? retCode : (rs.airline || 'UN').trim().toUpperCase();
+              const retFlightNum = cleanFlightNumber(rs.flightNumber || '', resolvedRetCode);
+              const retStops =
+                typeof rs.stops === 'number'
+                  ? rs.stops
+                  : Math.max(0, (rs.legs?.length || 1) - 1);
+              const mappedRetLegs: RouteSegment[] | undefined = Array.isArray(rs.legs)
+                ? rs.legs.map((leg) => {
+                    const legCode = normalizeAirlineCode(leg.airline || '', leg.flightNumber);
+                    const resolvedLegCode =
+                      legCode !== 'UN' ? legCode : (leg.airline || '').trim().toUpperCase();
+                    return {
+                      airline: resolvedLegCode,
+                      flightNumber:
+                        cleanFlightNumber(leg.flightNumber || '', resolvedLegCode) ||
+                        (leg.flightNumber || '').trim(),
+                      origin: (leg.origin || '').trim().toUpperCase(),
+                      destination: (leg.destination || '').trim().toUpperCase(),
+                      departureTime: leg.departureTime,
+                      arrivalTime: leg.arrivalTime,
+                      durationMinutes: leg.durationMinutes,
+                    };
+                  })
+                : undefined;
+
+              return {
+                returnAirline: resolvedRetCode,
+                returnAirlineName: (rs.airlineName || '').trim() || getAirlineName(resolvedRetCode),
+                returnFlightNumber: retFlightNum || undefined,
+                returnOrigin: rs.origin ? rs.origin.trim().toUpperCase() : undefined,
+                returnDestination: rs.destination
+                  ? rs.destination.trim().toUpperCase()
+                  : undefined,
+                returnDepartureTime: rs.departureTime,
+                returnArrivalTime: rs.arrivalTime,
+                returnDuration: rs.duration,
+                returnDurationMinutes:
+                  typeof rs.durationMinutes === 'number' ? rs.durationMinutes : undefined,
+                returnStops: retStops,
+                returnIsNonstop:
+                  typeof rs.isNonstop === 'boolean' ? rs.isNonstop : retStops === 0,
+                returnLayoverAirports:
+                  Array.isArray(rs.layoverAirports) && rs.layoverAirports.length > 0
+                    ? rs.layoverAirports
+                        .map((c) => c.trim().toUpperCase())
+                        .filter((c) => c.length === 3)
+                    : undefined,
+                returnMaxLayoverMinutes: rs.maxLayoverMinutes ?? null,
+                returnLegs: mappedRetLegs,
+                ...(Array.isArray(rs.codeshares) && rs.codeshares.length > 0
+                  ? {
+                      returnCodeshares: Array.from(
+                        new Set(
+                          rs.codeshares
+                            .map((cs) =>
+                              typeof cs === 'string' ? cs.trim().toUpperCase().replace(/\s+/g, '') : ''
+                            )
+                            .filter(Boolean)
+                        )
+                      ),
+                    }
+                  : {}),
+              };
+            })()
           : {}),
       };
     });

@@ -22,6 +22,10 @@ export interface DataSourceResult {
   matchedDepartureTime?: string | null;
   matchedArrivalTime?: string | null;
   matchedArrivalDayOffset?: number | null;
+  matchedReturnDepartureTime?: string | null;
+  matchedReturnArrivalTime?: string | null;
+  matchedReturnArrivalDayOffset?: number | null;
+  creditsUsed?: number;
   itineraries?: RouteItinerary[];
   degradedFilters?: DegradedFilterType[];
   standardFareEstimated?: boolean;

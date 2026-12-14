@@ -97,6 +97,7 @@ export const emailQueueItemEditSchema = z.object({
     .optional()
     .nullable()
     .or(z.literal('')),
+  tripType: z.enum(['one_way', 'round_trip']).optional(),
   departureDate: z
     .string()
     .trim()
@@ -115,6 +116,43 @@ export const emailQueueItemEditSchema = z.object({
     .string()
     .trim()
     .regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, 'Arrival time must be HH:MM')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  returnDate: z
+    .string()
+    .trim()
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/, 'Return date must be YYYY-MM-DD')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  returnDepartureTime: z
+    .string()
+    .trim()
+    .regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, 'Return departure time must be HH:MM')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  returnArrivalTime: z
+    .string()
+    .trim()
+    .regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, 'Return arrival time must be HH:MM')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  returnAirline: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((val) => !val || isValidAirlineCode(val), INVALID_AIRLINE_MESSAGE)
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  returnFlightNumber: z
+    .string()
+    .trim()
+    .regex(/^\d*$/, 'Return flight number must be digits only')
+    .max(6)
     .optional()
     .nullable()
     .or(z.literal('')),

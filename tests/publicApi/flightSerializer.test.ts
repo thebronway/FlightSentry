@@ -87,4 +87,34 @@ describe('serializePublicFlightSummary', () => {
     expect(summary.priceDelta).toBe(-35);
     expect(summary.priceDeltaPercent).toBe(-10);
   });
+
+  it('serializes round-trip fields and return layover airports cleanly', () => {
+    const rtFlight: Flight = {
+      ...baseFlight,
+      searchMode: 'FlightNumber',
+      tripType: 'round_trip',
+      returnDate: '2027-06-18',
+      returnDepartureTime: '13:15',
+      returnArrivalTime: '16:20',
+      returnArrivalDayOffset: 0,
+      airline: 'BA',
+      flightNumber: '178',
+      returnAirline: 'BA',
+      returnFlightNumber: '177',
+      returnLegs: JSON.stringify([
+        { airline: 'BA', flightNumber: '177', origin: 'LHR', destination: 'BOS' },
+        { airline: 'AA', flightNumber: '210', origin: 'BOS', destination: 'JFK' },
+      ]),
+    };
+
+    const summary = serializePublicFlightSummary(rtFlight, 'USD');
+    expect(summary.tripType).toBe('round_trip');
+    expect(summary.returnDate).toBe('2027-06-18');
+    expect(summary.returnAirline).toBe('BA');
+    expect(summary.returnFlightNumber).toBe('177');
+    expect(summary.returnDepartureTime).toBe('13:15');
+    expect(summary.returnArrivalTime).toBe('16:20');
+    expect(summary.returnLegs).toHaveLength(2);
+    expect(summary.returnLayoverAirports).toEqual(['BOS']);
+  });
 });

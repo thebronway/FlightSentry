@@ -190,6 +190,93 @@ export function findMatchingFlightId(
   return null;
 }
 
+/**
+ * Pairs outbound and return segments sharing a confirmation code (PNR) and
+ * reversed origin/destination (including metro co-locations) into a single
+ * cohesive round-trip `ParsedFlightEmailEvent`.
+ */
+export function pairRoundTripEmailEvents(
+  events: ParsedFlightEmailEvent[]
+): ParsedFlightEmailEvent[] {
+  if (events.length < 2) return events;
+
+  const consumed = new Set<number>();
+  const paired: ParsedFlightEmailEvent[] = [];
+
+  for (let i = 0; i < events.length; i++) {
+    if (consumed.has(i)) continue;
+    const first = events[i];
+    const firstPnr = (first.pnr || '').trim().toUpperCase();
+
+    if (
+      !firstPnr ||
+      !first.origin ||
+      !first.destination ||
+      !first.departureDate ||
+      first.tripType === 'round_trip'
+    ) {
+      paired.push(first);
+      continue;
+    }
+
+    let matchIdx = -1;
+    for (let j = i + 1; j < events.length; j++) {
+      if (consumed.has(j)) continue;
+      const candidate = events[j];
+      if (candidate.tripType === 'round_trip') continue;
+      if (candidate.eventType !== first.eventType) continue;
+
+      const candPnr = (candidate.pnr || '').trim().toUpperCase();
+      if (!candPnr || candPnr !== firstPnr) continue;
+      if (!candidate.origin || !candidate.destination || !candidate.departureDate) continue;
+
+      const isReversedRoute =
+        matchesAirportOrMetro(first.origin, candidate.destination) &&
+        matchesAirportOrMetro(first.destination, candidate.origin);
+      if (!isReversedRoute) continue;
+
+      matchIdx = j;
+      break;
+    }
+
+    if (matchIdx === -1) {
+      paired.push(first);
+      continue;
+    }
+
+    consumed.add(i);
+    consumed.add(matchIdx);
+    const second = events[matchIdx];
+
+    // Order chronologically so outbound is always the earlier date
+    const [outbound, inbound] =
+      second.departureDate! < first.departureDate! ? [second, first] : [first, second];
+
+    const mergedPrice = outbound.price ?? inbound.price ?? null;
+    const mergedCurrency = outbound.currency ?? inbound.currency ?? null;
+    const mergedIsPoints = outbound.isPoints === 1 || inbound.isPoints === 1 ? 1 : 0;
+    const mergedTaxes = outbound.taxesAmount ?? inbound.taxesAmount ?? null;
+    const mergedTaxesCurrency = outbound.taxesCurrency ?? inbound.taxesCurrency ?? null;
+
+    paired.push({
+      ...outbound,
+      tripType: 'round_trip',
+      returnDate: inbound.departureDate ?? null,
+      returnDepartureTime: inbound.departureTime ?? null,
+      returnArrivalTime: inbound.arrivalTime ?? null,
+      returnAirline: inbound.airline ?? null,
+      returnFlightNumber: inbound.flightNumber ?? null,
+      price: mergedPrice,
+      currency: mergedCurrency,
+      isPoints: mergedIsPoints,
+      taxesAmount: mergedTaxes,
+      taxesCurrency: mergedTaxesCurrency,
+    });
+  }
+
+  return paired;
+}
+
 export function correlateEventWithTrackedFlights(
   rawEvent: ParsedFlightEmailEvent,
   flights: Flight[]

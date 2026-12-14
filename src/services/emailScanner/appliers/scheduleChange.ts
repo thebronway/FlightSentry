@@ -52,6 +52,11 @@ export function applyScheduleChangeEvent(
 
   const dateChanged = updatedDate !== targetFlight.departureDate;
 
+  const updatedReturnDate =
+    item.returnDate && /^\d{4}-\d{2}-\d{2}$/.test(item.returnDate)
+      ? item.returnDate.trim()
+      : targetFlight.returnDate;
+
   flightDb.update(targetFlight.id, {
     searchMode: canTrackSpecificFlight ? 'FlightNumber' : targetFlight.searchMode,
     airline: updatedCarrier,
@@ -61,6 +66,21 @@ export function applyScheduleChangeEvent(
     departureDate: updatedDate,
     departureTime: item.departureTime || targetFlight.departureTime || null,
     arrivalTime: item.arrivalTime || targetFlight.arrivalTime || null,
+    ...(targetFlight.tripType === 'round_trip' || item.tripType === 'round_trip'
+      ? {
+          returnDate: updatedReturnDate ?? null,
+          returnDepartureTime:
+            item.returnDepartureTime || targetFlight.returnDepartureTime || null,
+          returnArrivalTime: item.returnArrivalTime || targetFlight.returnArrivalTime || null,
+          returnAirline:
+            item.returnAirline && isValidAirlineCode(item.returnAirline)
+              ? item.returnAirline.trim().toUpperCase()
+              : targetFlight.returnAirline ?? null,
+          returnFlightNumber: item.returnFlightNumber
+            ? item.returnFlightNumber.trim().replace(/\D+/g, '')
+            : targetFlight.returnFlightNumber ?? null,
+        }
+      : {}),
     pnr: updatedPnr,
   });
 

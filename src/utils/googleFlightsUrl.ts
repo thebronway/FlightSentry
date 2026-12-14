@@ -2,9 +2,11 @@ import { resolveToAirportList } from './coLocations';
 import { isPointsCurrency } from './format';
 
 export interface GoogleFlightsUrlInput {
+  tripType?: 'one_way' | 'round_trip' | null;
   origin?: string | string[] | null;
   destination?: string | string[] | null;
   departureDate: string;
+  returnDate?: string | null;
   cabinClass?: string | null;
   fareTier?: string | null;
   currency?: string | null;
@@ -54,6 +56,7 @@ const ROOT_FIELD_SORT_OR_MODE = 19;
 const ROOT_FIELD_EXCLUDE_BASIC_ECONOMY = 25;
 
 const TFS_SCHEMA_VERSION = 28;
+const TRIP_TYPE_ROUND_TRIP = 1;
 const TRIP_TYPE_ONE_WAY = 2;
 const DEFAULT_ADULT_COUNT = 1;
 const DEFAULT_MODE_VALUE = 2;
@@ -137,6 +140,8 @@ export function buildGoogleFlightsUrl(
   const originAirports = normalizeAirportCodes(req.origin);
   const destAirports = normalizeAirportCodes(req.destination);
   const departureDate = (req.departureDate || '').trim();
+  const returnDate = (req.returnDate || '').trim();
+  const isRoundTrip = req.tripType === 'round_trip' && Boolean(returnDate);
 
   if (originAirports.length === 0 || destAirports.length === 0 || !departureDate) {
     return 'https://www.google.com/travel/flights';
@@ -183,10 +188,32 @@ export function buildGoogleFlightsUrl(
     passengerParts.push(...fieldVarint(ROOT_FIELD_ADULT_PASSENGERS, 1));
   }
 
+  const returnSliceParts: number[] = [];
+  if (isRoundTrip) {
+    returnSliceParts.push(...fieldString(SLICE_FIELD_DEPARTURE_DATE, returnDate));
+    for (const retOrigin of destAirports) {
+      returnSliceParts.push(
+        ...fieldBytes(SLICE_FIELD_ORIGIN_AIRPORT, [
+          ...fieldVarint(AIRPORT_FIELD_TYPE, AIRPORT_TYPE_IATA),
+          ...fieldString(AIRPORT_FIELD_IATA_CODE, retOrigin),
+        ])
+      );
+    }
+    for (const retDest of originAirports) {
+      returnSliceParts.push(
+        ...fieldBytes(SLICE_FIELD_DESTINATION_AIRPORT, [
+          ...fieldVarint(AIRPORT_FIELD_TYPE, AIRPORT_TYPE_IATA),
+          ...fieldString(AIRPORT_FIELD_IATA_CODE, retDest),
+        ])
+      );
+    }
+  }
+
   const rootParts: number[] = [
     ...fieldVarint(ROOT_FIELD_VERSION, TFS_SCHEMA_VERSION),
-    ...fieldVarint(ROOT_FIELD_TRIP_TYPE, TRIP_TYPE_ONE_WAY),
+    ...fieldVarint(ROOT_FIELD_TRIP_TYPE, isRoundTrip ? TRIP_TYPE_ROUND_TRIP : TRIP_TYPE_ONE_WAY),
     ...fieldBytes(ROOT_FIELD_FLIGHT_SLICE, flightSliceParts),
+    ...(isRoundTrip ? fieldBytes(ROOT_FIELD_FLIGHT_SLICE, returnSliceParts) : []),
     ...passengerParts,
     ...fieldVarint(ROOT_FIELD_CABIN_CLASS, encodeCabinEnum(normalizedCabin)),
   ];

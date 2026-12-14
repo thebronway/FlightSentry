@@ -36,9 +36,11 @@ export default function ApiTestWorkspace({
   );
 
   const [form, setForm] = useState<ApiTestFormState>({
+    tripType: 'one_way',
     origin: 'JFK',
     destination: 'LAX',
     departureDate: defaultDepartureDate,
+    returnDate: '',
     cabinClass: 'economy',
     fareTier: 'Standard',
     passengers: 1,
@@ -125,9 +127,13 @@ export default function ApiTestWorkspace({
 
     try {
       const payload = {
+        tripType: form.tripType,
         origin: form.origin.trim().toUpperCase(),
         destination: form.destination.trim().toUpperCase(),
         departureDate: form.departureDate.trim(),
+        ...(form.tripType === 'round_trip' && form.returnDate.trim()
+          ? { returnDate: form.returnDate.trim() }
+          : {}),
         cabinClass: form.cabinClass,
         fareTier: form.fareTier,
         passengers: form.passengers,

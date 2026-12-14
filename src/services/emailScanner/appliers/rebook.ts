@@ -77,11 +77,21 @@ export function applyRebookEvent(
     checkedAt,
   });
 
-  if (item.departureTime || item.arrivalTime) {
+  if (
+    item.departureTime ||
+    item.arrivalTime ||
+    item.returnDepartureTime ||
+    item.returnArrivalTime
+  ) {
     flightDb.updateScheduleTimes(
       targetFlight.id,
       item.departureTime,
-      item.arrivalTime
+      item.arrivalTime,
+      undefined,
+      {
+        returnDepartureTime: item.returnDepartureTime,
+        returnArrivalTime: item.returnArrivalTime,
+      }
     );
   }
 

@@ -322,6 +322,16 @@ export function importBackupJson(rawPayload: unknown): BackupImportSummary {
             params.ignoredItineraries as string | null
           );
         }
+        if (
+          params.tripType === 'round_trip' &&
+          (typeof params.returnDate !== 'string' ||
+            !params.returnDate.trim() ||
+            (typeof params.departureDate === 'string' && params.returnDate < params.departureDate))
+        ) {
+          params.tripType = 'one_way';
+          if (!cols.includes('returnDate')) cols.push('returnDate');
+          params.returnDate = null;
+        }
 
         const uniqueCols = Array.from(new Set(cols));
         if (uniqueCols.length === 0) continue;

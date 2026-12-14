@@ -41,7 +41,11 @@ export async function runLiveFlightCheck(
 
   let settings = settingsDb.get();
   const todayStr = getTodayDateString(settings.timezone);
-  if (flight.status === 'Past' || flight.departureDate < todayStr) {
+  const effectiveEndDate =
+    flight.tripType === 'round_trip' && flight.returnDate
+      ? flight.returnDate
+      : flight.departureDate;
+  if (flight.status === 'Past' || effectiveEndDate < todayStr) {
     throw new FlightServiceError(
       400,
       'bad_request',

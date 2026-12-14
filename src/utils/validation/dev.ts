@@ -26,10 +26,33 @@ export const devProviderTestSchema = z.object({
       IATA_CODE_OR_LIST_REGEX,
       'Destination must be a 3-letter IATA code or comma-separated IATA codes (e.g. LAX or WAS)'
     ),
+  tripType: z.enum(['one_way', 'round_trip']).default('one_way'),
   departureDate: z
     .string()
     .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Departure date must be YYYY-MM-DD'),
+  returnDate: z
+    .string()
+    .trim()
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/, 'Return date must be YYYY-MM-DD')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  returnAirline: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((val) => !val || isValidAirlineCode(val), INVALID_AIRLINE_MESSAGE)
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  returnFlightNumber: z
+    .string()
+    .trim()
+    .regex(/^(?:[A-Z0-9]{2}\s*)?\d{1,5}$/i, 'Return flight number must be numeric (e.g. 453) or carrier + digits (e.g. DL453)')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
   cabinClass: z
     .enum(['economy', 'premium_economy', 'business', 'first'])
     .default('economy'),

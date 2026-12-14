@@ -44,7 +44,9 @@ export function formatPriceIncreaseAlert(
   const googleFlightsUrl = getGoogleFlightsUrl(flight, currency);
   const flightHistoryUrl = `${resolveBaseUrl(appBaseUrl)}/dashboard/flights/${flight.id}`;
 
-  const title = `Price Surge Alert: ${flight.origin} → ${flight.destination} via ${leadingAirlineCode}${leadingFlightNum ? ` #${leadingFlightNum}` : ''} (${formatCurrency(newPrice, currency)})`;
+  const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
+  const routeArrow = isRoundTrip ? '⇄' : '→';
+  const title = `Price Surge Alert: ${flight.origin} ${routeArrow} ${flight.destination} via ${leadingAirlineCode}${leadingFlightNum ? ` #${leadingFlightNum}` : ''} (${formatCurrency(newPrice, currency)})`;
 
   const sortedCompetitors = extractCompetitorSummaries(
     details?.itineraries,
@@ -69,9 +71,18 @@ export function formatPriceIncreaseAlert(
   // Markdown Body (Discord, Slack, Generic Webhook)
   let body = `⚠️ **Price Surge Alert!**\n\n`;
   body += `Fares on your watched route are climbing. Consider booking soon before prices increase further.\n\n`;
-  body += `**Route:** ${flight.origin} → ${flight.destination}\n`;
-  body += `**${isFlightNumMode ? 'Tracked Flight' : 'Current Lowest'}:** ${flightIdentifier} (${leadingAirlineName})\n`;
-  body += `**Departure Date:** ${flight.departureDate}\n`;
+  body += `**Route:** ${flight.origin} ${routeArrow} ${flight.destination}${isRoundTrip ? ' (Round-Trip)' : ''}\n`;
+  if (isRoundTrip) {
+    const retIdent =
+      flight.returnAirline && flight.returnFlightNumber
+        ? ` · ${flight.returnAirline} ${flight.returnFlightNumber}`
+        : '';
+    body += `**OUT:** ${flight.departureDate} · ${flightIdentifier} (${leadingAirlineName})\n`;
+    body += `**RET:** ${flight.returnDate}${retIdent}\n`;
+  } else {
+    body += `**${isFlightNumMode ? 'Tracked Flight' : 'Current Lowest'}:** ${flightIdentifier} (${leadingAirlineName})\n`;
+    body += `**Departure Date:** ${flight.departureDate}\n`;
+  }
   body += `**Cabin / Fare Tier:** ${flight.cabinClass.replace('_', ' ')} (${flight.fareTier})\n`;
   if (travelerSummary) body += `**Travelers & Bags:** ${travelerSummary}\n`;
   if (details?.sourceUsed) body += `**Data Provider:** ${details.sourceUsed}\n`;
@@ -89,9 +100,18 @@ export function formatPriceIncreaseAlert(
   // HTML Body (SMTP Email)
   let htmlBody = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">`;
   htmlBody += `<h2 style="color: #b91c1c; margin-bottom: 4px;">⚠️ Price Surge Alert!</h2>`;
-  htmlBody += `<p style="font-size: 16px; margin-top: 0; color: #475569;">Fares for <strong>${escapeHtml(flight.origin || '')} &rarr; ${escapeHtml(flight.destination || '')}</strong> on ${escapeHtml(flight.departureDate)} are rising.</p>`;
+  htmlBody += `<p style="font-size: 16px; margin-top: 0; color: #475569;">Fares for <strong>${escapeHtml(flight.origin || '')} ${isRoundTrip ? '&harr;' : '&rarr;'} ${escapeHtml(flight.destination || '')}</strong>${isRoundTrip ? ' (Round-Trip)' : ` on ${escapeHtml(flight.departureDate)}`} are rising.</p>`;
   htmlBody += `<div style="background-color: #fef2f2; border: 1px solid #fecaca; padding: 14px 18px; border-radius: 8px; margin-bottom: 20px;">`;
-  htmlBody += `<p style="margin: 4px 0;"><strong>${isFlightNumMode ? 'Tracked Flight' : 'Lowest Available Flight'}:</strong> ${escapeHtml(flightIdentifier)} (${escapeHtml(leadingAirlineName)})</p>`;
+  if (isRoundTrip) {
+    const retIdent =
+      flight.returnAirline && flight.returnFlightNumber
+        ? ` &middot; ${escapeHtml(flight.returnAirline)} ${escapeHtml(flight.returnFlightNumber)}`
+        : '';
+    htmlBody += `<p style="margin: 4px 0;"><strong>OUT:</strong> ${escapeHtml(flight.departureDate)} &middot; ${escapeHtml(flightIdentifier)} (${escapeHtml(leadingAirlineName)})</p>`;
+    htmlBody += `<p style="margin: 4px 0;"><strong>RET:</strong> ${escapeHtml(flight.returnDate || '')}${retIdent}</p>`;
+  } else {
+    htmlBody += `<p style="margin: 4px 0;"><strong>${isFlightNumMode ? 'Tracked Flight' : 'Lowest Available Flight'}:</strong> ${escapeHtml(flightIdentifier)} (${escapeHtml(leadingAirlineName)})</p>`;
+  }
   htmlBody += `<p style="margin: 4px 0;"><strong>Cabin Class:</strong> ${escapeHtml(flight.cabinClass.replace('_', ' '))} &middot; <strong>Tier:</strong> ${escapeHtml(flight.fareTier)}</p>`;
   if (travelerSummary) htmlBody += `<p style="margin: 4px 0;"><strong>Travelers &amp; Bags:</strong> ${escapeHtml(travelerSummary)}</p>`;
   if (details?.sourceUsed) htmlBody += `<p style="margin: 4px 0; font-size: 12px; color: #64748b;">Verified via ${escapeHtml(details.sourceUsed)}</p>`;

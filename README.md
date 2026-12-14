@@ -1,7 +1,7 @@
 # FlightSentry
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-v1.1.2-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.1.3-blue.svg)
 ![Docker](https://img.shields.io/docker/pulls/thebronway/flightsentry?logo=docker)
 
 ### A self-hosted flight price tracker that monitors flight prices and sends alerts when fares drop.
@@ -18,7 +18,7 @@ FlightSentry tracks prices for specific flight numbers or entire routes and send
 **Support:** Find this useful? [Support my work (Buy me a coffee)](https://buymeacoffee.com/brianconway).
 
 ## Features
-- **Route & Flight Tracking:** Monitor general city-pair routes, nonstop flights, or multi-leg connecting itineraries with route auto-detection and mismatch guidance alerts.
+- **One-Way & Round-Trip Route & Flight Tracking:** Monitor one-way or combined round-trip city pairs, nonstop flights, and multi-leg connecting outbound/return itineraries (including codeshares) with route auto-detection and mismatch guidance alerts.
 - **Tracking Goals:** Support for prospective fare monitoring ("Planning to Book") and post-purchase rebooking credit drop tracking ("Already Booked") with booking confirmation (PNR) logging and optional non-fare extras deduction (`Total Paid − Extras`) so drop alerts benchmark strictly against net base airfare.
 - **Cabin Class, Restrictions, Travelers & Baggage:** Support for Economy, Premium Economy, Business, and First Class, Basic vs. Standard fare tiers, `1–9` adult passengers, `0–1` carry-on and `0–2` checked bags per person with per-person fare normalization, capability-aware provider routing, and `+1` checked-bag Standard-fare estimation on international/KAYAK routes when Basic exclusion is unavailable.
 - **Interactive Price Graphs:** Multi-airline and single-flight trend charts with carrier filter toggles, tooltips, benchmark lines, and route corridor gauges.

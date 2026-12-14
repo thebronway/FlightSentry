@@ -86,10 +86,11 @@ export const settingsDb = {
     });
     return atomicTx();
   },
-  incrementApiUsage: (source: 'serpapi' | 'searchapi' | 'openfarescraper'): void => {
-    if (source === 'serpapi') db.prepare('UPDATE settings SET serpApiUsed = serpApiUsed + 1 WHERE id = 1').run();
-    if (source === 'searchapi') db.prepare('UPDATE settings SET searchApiUsed = searchApiUsed + 1 WHERE id = 1').run();
-    if (source === 'openfarescraper') db.prepare('UPDATE settings SET openfareScraperUsed = openfareScraperUsed + 1 WHERE id = 1').run();
+  incrementApiUsage: (source: 'serpapi' | 'searchapi' | 'openfarescraper', count = 1): void => {
+    const delta = Math.max(1, Math.floor(count || 1));
+    if (source === 'serpapi') db.prepare('UPDATE settings SET serpApiUsed = serpApiUsed + ? WHERE id = 1').run(delta);
+    if (source === 'searchapi') db.prepare('UPDATE settings SET searchApiUsed = searchApiUsed + ? WHERE id = 1').run(delta);
+    if (source === 'openfarescraper') db.prepare('UPDATE settings SET openfareScraperUsed = openfareScraperUsed + ? WHERE id = 1').run(delta);
   },
   adjustProviderUsage: (
     source: 'serpapi' | 'searchapi',

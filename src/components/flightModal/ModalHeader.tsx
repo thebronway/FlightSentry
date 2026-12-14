@@ -24,7 +24,7 @@ export default function ModalHeader({ initialFlight, trackingType, onCloseReques
     : 'Watch Route';
 
   return (
-    <div className="px-5 py-4 border-b border-gunmetal-border flex justify-between items-center sticky top-0 bg-gunmetal-card z-20">
+    <div className="px-5 py-4 border-b border-gunmetal-border flex justify-between items-center bg-gunmetal-card z-10 flex-shrink-0">
       <div>
         <h2 className="text-lg sm:text-xl font-bold text-slate-100">
           {title}

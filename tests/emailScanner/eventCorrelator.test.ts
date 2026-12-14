@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Flight, ParsedFlightEmailEvent } from '@/types';
-import { correlateEventWithTrackedFlights } from '@/services/emailScanner/eventCorrelator';
+import { correlateEventWithTrackedFlights, pairRoundTripEmailEvents } from '@/services/emailScanner/eventCorrelator';
 
 const makeFlight = (overrides: Partial<Flight>): Flight =>
   ({
@@ -113,5 +113,56 @@ describe('correlateEventWithTrackedFlights', () => {
     };
     const matched = correlateEventWithTrackedFlights(materialChange, [bookedFlight]);
     expect(matched?.matchedFlightId).toBe(5);
+  });
+
+  it('pairs outbound and return segments sharing a PNR into a single round-trip event', () => {
+    const outbound: ParsedFlightEmailEvent = {
+      eventType: 'new_booking',
+      pnr: 'RT1234',
+      airline: 'BA',
+      flightNumber: '178',
+      origin: 'JFK',
+      destination: 'LHR',
+      departureDate: '2026-12-20',
+      departureTime: '08:00',
+      arrivalTime: '20:05',
+      price: 715,
+      currency: 'USD',
+      confidence: 'high',
+      parserSource: 'schema_org',
+    };
+    const inbound: ParsedFlightEmailEvent = {
+      eventType: 'new_booking',
+      pnr: 'RT1234',
+      airline: 'BA',
+      flightNumber: '177',
+      origin: 'LHR',
+      destination: 'JFK',
+      departureDate: '2026-12-28',
+      departureTime: '13:15',
+      arrivalTime: '16:20',
+      price: null,
+      currency: null,
+      confidence: 'high',
+      parserSource: 'schema_org',
+    };
+
+    const paired = pairRoundTripEmailEvents([outbound, inbound]);
+    expect(paired).toHaveLength(1);
+    expect(paired[0]).toMatchObject({
+      tripType: 'round_trip',
+      pnr: 'RT1234',
+      origin: 'JFK',
+      destination: 'LHR',
+      departureDate: '2026-12-20',
+      returnDate: '2026-12-28',
+      airline: 'BA',
+      flightNumber: '178',
+      returnAirline: 'BA',
+      returnFlightNumber: '177',
+      returnDepartureTime: '13:15',
+      returnArrivalTime: '16:20',
+      price: 715,
+    });
   });
 });

@@ -244,6 +244,16 @@ const normalizeFlightRow: RowNormalizer = (row) => {
   const nowIso = new Date().toISOString();
 
   out.searchMode = normalizeEnum(out.searchMode, ['Route', 'FlightNumber'] as const, 'Route');
+  out.tripType = normalizeEnum(out.tripType, ['one_way', 'round_trip'] as const, 'one_way');
+  if (
+    out.tripType === 'round_trip' &&
+    (typeof out.returnDate !== 'string' ||
+      !out.returnDate.trim() ||
+      (typeof out.departureDate === 'string' && out.returnDate < out.departureDate))
+  ) {
+    out.tripType = 'one_way';
+    out.returnDate = null;
+  }
   out.fareTier = normalizeEnum(out.fareTier, ['Basic Economy', 'Standard'] as const, 'Standard');
   out.cabinClass = normalizeEnum(
     out.cabinClass,
@@ -301,6 +311,16 @@ const normalizeFlightRow: RowNormalizer = (row) => {
     }
   }
 
+  if ('returnArrivalDayOffset' in out) {
+    const off = out.returnArrivalDayOffset;
+    if (off === null || off === undefined || off === '') {
+      out.returnArrivalDayOffset = null;
+    } else {
+      const n = Number(off);
+      out.returnArrivalDayOffset = Number.isInteger(n) && n >= 0 && n <= 5 ? n : null;
+    }
+  }
+
   if ('maxStops' in out) {
     const s = out.maxStops;
     if (s === null || s === undefined || s === '') {
@@ -322,6 +342,9 @@ const normalizeFlightRow: RowNormalizer = (row) => {
   }
 
   out.legs = ensureValidJsonOrNull(out.legs);
+  if ('returnLegs' in out) {
+    out.returnLegs = ensureValidJsonOrNull(out.returnLegs);
+  }
   out.scheduleOverride = ensureValidJsonOrNull(out.scheduleOverride);
   if ('ignoredItineraries' in out) {
     out.ignoredItineraries = ensureValidJsonOrDefault(out.ignoredItineraries, '[]');
@@ -413,6 +436,9 @@ const normalizeEmailQueueRow: RowNormalizer = (row) => {
     ['new_booking', 'rebook', 'schedule_change', 'cancellation'] as const,
     'new_booking'
   );
+  if ('tripType' in out) {
+    out.tripType = normalizeEnum(out.tripType, ['one_way', 'round_trip'] as const, 'one_way');
+  }
   out.cabinClass = normalizeOptionalEnum(out.cabinClass, [
     'economy',
     'premium_economy',

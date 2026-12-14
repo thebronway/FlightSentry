@@ -54,7 +54,9 @@ export function formatPriceDropAlert(
   const googleFlightsUrl = getGoogleFlightsUrl(flight, currency);
   const flightHistoryUrl = `${resolveBaseUrl(appBaseUrl)}/dashboard/flights/${flight.id}`;
 
-  const title = `${alertType}: ${flight.origin} → ${flight.destination} via ${leadingAirlineCode}${leadingFlightNum ? ` #${leadingFlightNum}` : ''} (${formatCurrency(newPrice, currency)})`;
+  const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
+  const routeArrow = isRoundTrip ? '⇄' : '→';
+  const title = `${alertType}: ${flight.origin} ${routeArrow} ${flight.destination} via ${leadingAirlineCode}${leadingFlightNum ? ` #${leadingFlightNum}` : ''} (${formatCurrency(newPrice, currency)})`;
 
   const sortedCompetitors = extractCompetitorSummaries(
     details?.itineraries,
@@ -78,9 +80,18 @@ export function formatPriceDropAlert(
 
   // Markdown Body (Discord, Slack, Generic Webhook)
   let body = `**${alertType}!**\n\n`;
-  body += `**Route:** ${flight.origin} → ${flight.destination}\n`;
-  body += `**${isFlightNumMode ? 'Tracked Flight' : 'Leading Flight'}:** ${flightIdentifier} (${leadingAirlineName})\n`;
-  body += `**Departure Date:** ${flight.departureDate}\n`;
+  body += `**Route:** ${flight.origin} ${routeArrow} ${flight.destination}${isRoundTrip ? ' (Round-Trip)' : ''}\n`;
+  if (isRoundTrip) {
+    const retIdent =
+      flight.returnAirline && flight.returnFlightNumber
+        ? ` · ${flight.returnAirline} ${flight.returnFlightNumber}`
+        : '';
+    body += `**OUT:** ${flight.departureDate} · ${flightIdentifier} (${leadingAirlineName})\n`;
+    body += `**RET:** ${flight.returnDate}${retIdent}\n`;
+  } else {
+    body += `**${isFlightNumMode ? 'Tracked Flight' : 'Leading Flight'}:** ${flightIdentifier} (${leadingAirlineName})\n`;
+    body += `**Departure Date:** ${flight.departureDate}\n`;
+  }
   body += `**Cabin / Fare Tier:** ${flight.cabinClass.replace('_', ' ')} (${flight.fareTier})\n`;
   if (travelerSummary) body += `**Travelers & Bags:** ${travelerSummary}\n`;
   if (flight.pnr) body += `**Booking Confirmation (PNR):** ${flight.pnr}\n`;
@@ -108,9 +119,19 @@ export function formatPriceDropAlert(
   // HTML Body (SMTP Email)
   let htmlBody = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">`;
   htmlBody += `<h2 style="color: #0f172a; margin-bottom: 4px;">${escapeHtml(alertType)}!</h2>`;
-  htmlBody += `<p style="font-size: 16px; margin-top: 0; color: #475569;"><strong>${escapeHtml(flight.origin || '')} &rarr; ${escapeHtml(flight.destination || '')}</strong> &middot; ${escapeHtml(flight.departureDate)}</p>`;
+  htmlBody += `<p style="font-size: 16px; margin-top: 0; color: #475569;"><strong>${escapeHtml(flight.origin || '')} ${isRoundTrip ? '&harr;' : '&rarr;'} ${escapeHtml(flight.destination || '')}</strong>${isRoundTrip ? ' (Round-Trip)' : ''}</p>`;
   htmlBody += `<div style="background-color: #f1f5f9; padding: 14px 18px; border-radius: 8px; margin-bottom: 20px;">`;
-  htmlBody += `<p style="margin: 4px 0;"><strong>${isFlightNumMode ? 'Tracked Flight' : 'Winning Flight'}:</strong> ${escapeHtml(flightIdentifier)} (${escapeHtml(leadingAirlineName)})</p>`;
+  if (isRoundTrip) {
+    const retIdent =
+      flight.returnAirline && flight.returnFlightNumber
+        ? ` &middot; ${escapeHtml(flight.returnAirline)} ${escapeHtml(flight.returnFlightNumber)}`
+        : '';
+    htmlBody += `<p style="margin: 4px 0;"><strong>OUT:</strong> ${escapeHtml(flight.departureDate)} &middot; ${escapeHtml(flightIdentifier)} (${escapeHtml(leadingAirlineName)})</p>`;
+    htmlBody += `<p style="margin: 4px 0;"><strong>RET:</strong> ${escapeHtml(flight.returnDate || '')}${retIdent}</p>`;
+  } else {
+    htmlBody += `<p style="margin: 4px 0;"><strong>${isFlightNumMode ? 'Tracked Flight' : 'Winning Flight'}:</strong> ${escapeHtml(flightIdentifier)} (${escapeHtml(leadingAirlineName)})</p>`;
+    htmlBody += `<p style="margin: 4px 0;"><strong>Departure Date:</strong> ${escapeHtml(flight.departureDate)}</p>`;
+  }
   htmlBody += `<p style="margin: 4px 0;"><strong>Cabin Class:</strong> ${escapeHtml(flight.cabinClass.replace('_', ' '))} &middot; <strong>Tier:</strong> ${escapeHtml(flight.fareTier)}</p>`;
   if (travelerSummary) htmlBody += `<p style="margin: 4px 0;"><strong>Travelers &amp; Bags:</strong> ${escapeHtml(travelerSummary)}</p>`;
   if (flight.pnr) htmlBody += `<p style="margin: 4px 0;"><strong>PNR:</strong> ${escapeHtml(flight.pnr)}</p>`;

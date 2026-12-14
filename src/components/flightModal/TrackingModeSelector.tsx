@@ -1,12 +1,14 @@
 'use client';
 
-import { PlaneTakeoff, Compass, ShoppingBag, Coins, DollarSign, Wrench, Lock } from 'lucide-react';
+import { PlaneTakeoff, Compass, ShoppingBag, Coins, DollarSign, Wrench, Lock, ArrowRight, ArrowLeftRight } from 'lucide-react';
+import type { TripType } from '@/types';
 import { TrackingOption, PaymentType } from './useFlightModalState';
 import { getCurrencySymbol, isPointsCurrency } from '@/utils/format';
 import SettingsSelect from '../settings/shared/SettingsSelect';
 
 interface Props {
   trackingType: TrackingOption;
+  tripType: TripType;
   paymentType: PaymentType;
   isManual: boolean;
   currency: string;
@@ -15,6 +17,7 @@ interface Props {
   isInitialFlight: boolean;
   automatedUnavailable?: boolean;
   onTrackingTypeChange: (type: TrackingOption) => void;
+  onTripTypeChange: (type: TripType) => void;
   onPaymentTypeChange: (type: PaymentType) => void;
   onCurrencyChange: (currency: string) => void;
   onManualChange: (isManual: boolean) => void;
@@ -22,6 +25,7 @@ interface Props {
 
 export default function TrackingModeSelector({
   trackingType,
+  tripType,
   paymentType,
   isManual,
   currency,
@@ -30,6 +34,7 @@ export default function TrackingModeSelector({
   isInitialFlight,
   automatedUnavailable = false,
   onTrackingTypeChange,
+  onTripTypeChange,
   onPaymentTypeChange,
   onCurrencyChange,
   onManualChange,
@@ -127,6 +132,48 @@ export default function TrackingModeSelector({
             </button>
           </div>
         )}
+      </div>
+
+      {/* Trip Type Selector (One-Way vs Round-Trip) */}
+      <div className="pt-3 border-t border-gunmetal-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-300 block">
+            Trip Type
+          </span>
+          <span className="text-[11px] text-gunmetal-muted block">
+            Track a single one-way leg or a combined round-trip reservation.
+          </span>
+        </div>
+        <div
+          role="group"
+          aria-label="Trip type"
+          className="inline-flex items-center p-0.5 rounded-lg bg-gunmetal-canvas border border-gunmetal-border self-start sm:self-center"
+        >
+          <button
+            type="button"
+            onClick={() => onTripTypeChange('one_way')}
+            className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              tripType === 'one_way'
+                ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
+                : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
+            }`}
+          >
+            <ArrowRight className="w-3.5 h-3.5 text-sky-400" />
+            <span>One-Way</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onTripTypeChange('round_trip')}
+            className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              tripType === 'round_trip'
+                ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
+                : 'border border-transparent text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas/70'
+            }`}
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5 text-sky-400" />
+            <span>Round-Trip</span>
+          </button>
+        </div>
       </div>
 
       {/* Payment & Currency Selector + Manual Tracking Toggle */}

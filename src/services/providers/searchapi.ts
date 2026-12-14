@@ -4,9 +4,10 @@ import { normalizeAirlineCode, expandAlliancesToAirlines } from '../../utils/air
 import { resolveToApiAirportCodes } from '../../utils/coLocations';
 import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
 import { redactProviderSecrets } from './secretRedaction';
-import { matchAndFilterItineraries } from './itineraryMatcher';
+import { matchAndFilterItineraries, matchesSingleDirectionItinerary } from './itineraryMatcher';
 import { synthesizeMeteredDegradedFilters } from '../../utils/degradedFilters';
 import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
+import { computeArrivalDayOffset, normalizeScheduleTime } from '../../utils/scheduleTime';
 import { GoogleFlightsJsonResponse, mapGoogleFlightsOptions } from './googleFlightsJsonMapper';
 
 export const checkSearchApiPrice = async (
@@ -25,11 +26,15 @@ export const checkSearchApiPrice = async (
 
     const departureId = resolveToApiAirportCodes(flight.origin);
     const arrivalId = resolveToApiAirportCodes(flight.destination);
+    const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
 
     url.searchParams.append('departure_id', departureId);
     url.searchParams.append('arrival_id', arrivalId);
     url.searchParams.append('outbound_date', flight.departureDate);
-    url.searchParams.append('flight_type', 'one_way'); // SearchApi.io documented parameter
+    url.searchParams.append('flight_type', isRoundTrip ? 'round_trip' : 'one_way');
+    if (isRoundTrip && flight.returnDate) {
+      url.searchParams.append('return_date', flight.returnDate);
+    }
     url.searchParams.append('currency', currency || 'USD');
     url.searchParams.append('hl', 'en');
     url.searchParams.append('api_key', apiKey);
@@ -174,10 +179,6 @@ export const checkSearchApiPrice = async (
       passengers: baggage.passengers,
     });
 
-    const matched = matchAndFilterItineraries(flight, parsedItineraries, {
-      providerLabel: 'SearchApi.io',
-      rawItineraryCount: allFlights.length,
-    });
     const degradedFilters = synthesizeMeteredDegradedFilters('searchapi', {
       cabinClass: flight.cabinClass,
       fareTier: flight.fareTier,
@@ -193,6 +194,133 @@ export const checkSearchApiPrice = async (
     ) {
       degradedFilters.push('exclude_basic_economy');
     }
+
+    // Two-step outbound-token + return-leg query for specific Round-Trip flights (2 credits)
+    if (isRoundTrip && flight.searchMode === 'FlightNumber') {
+      const outboundMatch = [...parsedItineraries]
+        .sort((a, b) => a.price - b.price)
+        .find((it) =>
+          matchesSingleDirectionItinerary(it, flight.airline, flight.flightNumber, flight.legs)
+        );
+
+      if (!outboundMatch || !outboundMatch.departureToken) {
+        return {
+          price: null,
+          status: 'SoldOut',
+          creditsUsed: 1,
+          errorMessage: `SearchApi.io returned ${allFlights.length} outbound options, but outbound flight ${flight.airline} ${flight.flightNumber || ''} was not found`,
+          ...(degradedFilters.length > 0 ? { degradedFilters } : {}),
+          ...(baggage.standardFareEstimated ? { standardFareEstimated: true } : {}),
+        };
+      }
+
+      const retUrl = new URL(url.toString());
+      retUrl.searchParams.delete('included_airlines');
+      retUrl.searchParams.delete('excluded_airlines');
+      retUrl.searchParams.set('departure_token', outboundMatch.departureToken);
+
+      const retRes = await fetch(retUrl.toString(), {
+        signal: AbortSignal.timeout(25_000),
+      });
+      if (retRes.status === 429) {
+        return {
+          price: null,
+          status: 'RateLimited',
+          creditsUsed: 1,
+          errorMessage: 'SearchApi.io rate limit (HTTP 429) on return-leg lookup',
+        };
+      }
+      if (!retRes.ok) {
+        const retErrText = await retRes.text();
+        return {
+          price: null,
+          status: 'Error',
+          creditsUsed: 1,
+          errorMessage: `SearchApi return-leg HTTP ${retRes.status}: ${redactProviderSecrets(retErrText, [apiKey])}`,
+        };
+      }
+
+      const retData = (await retRes.json()) as GoogleFlightsJsonResponse;
+      options?.onRawPayload?.({ outbound: data, returnLeg: retData });
+      const retAll = [...(retData.best_flights || []), ...(retData.other_flights || [])];
+      const retParsed = mapGoogleFlightsOptions(retAll, {
+        combineAirportDateAndTime: true,
+        fallbackDepartureDate: flight.returnDate || undefined,
+        passengers: baggage.passengers,
+      });
+
+      const returnMatch = [...retParsed]
+        .sort((a, b) => a.price - b.price)
+        .find((it) =>
+          matchesSingleDirectionItinerary(
+            it,
+            flight.returnAirline,
+            flight.returnFlightNumber,
+            flight.returnLegs
+          )
+        );
+
+      if (!returnMatch || returnMatch.price <= 0) {
+        return {
+          price: null,
+          status: 'SoldOut',
+          creditsUsed: 2,
+          errorMessage: `SearchApi.io returned ${retAll.length} return options, but return flight ${flight.returnAirline || ''} ${flight.returnFlightNumber || ''} was not found`,
+          ...(degradedFilters.length > 0 ? { degradedFilters } : {}),
+          ...(baggage.standardFareEstimated ? { standardFareEstimated: true } : {}),
+        };
+      }
+
+      const rawOutDep = outboundMatch.departureTime || outboundMatch.legs?.[0]?.departureTime;
+      const rawOutArr =
+        outboundMatch.arrivalTime ||
+        outboundMatch.legs?.[outboundMatch.legs.length - 1]?.arrivalTime;
+      const rawRetDep = returnMatch.departureTime || returnMatch.legs?.[0]?.departureTime;
+      const rawRetArr =
+        returnMatch.arrivalTime || returnMatch.legs?.[returnMatch.legs.length - 1]?.arrivalTime;
+
+      const combinedItinerary = {
+        ...outboundMatch,
+        price: returnMatch.price,
+        ...(returnMatch.totalPrice ? { totalPrice: returnMatch.totalPrice } : {}),
+        returnAirline: returnMatch.airline,
+        returnAirlineName: returnMatch.airlineName,
+        returnFlightNumber: returnMatch.flightNumber,
+        returnOrigin: returnMatch.origin,
+        returnDestination: returnMatch.destination,
+        returnDepartureTime: returnMatch.departureTime,
+        returnArrivalTime: returnMatch.arrivalTime,
+        returnDuration: returnMatch.duration,
+        returnDurationMinutes: returnMatch.durationMinutes,
+        returnStops: returnMatch.stops,
+        returnIsNonstop: returnMatch.isNonstop,
+        returnLayoverAirports: returnMatch.layoverAirports,
+        returnMaxLayoverMinutes: returnMatch.maxLayoverMinutes,
+        returnLegs: returnMatch.legs,
+      };
+
+      return {
+        price: returnMatch.price,
+        status: 'Success',
+        creditsUsed: 2,
+        leadingAirline: flight.airline || outboundMatch.airline,
+        leadingFlightNumber: flight.flightNumber,
+        matchedDepartureTime: normalizeScheduleTime(rawOutDep),
+        matchedArrivalTime: normalizeScheduleTime(rawOutArr),
+        matchedArrivalDayOffset: computeArrivalDayOffset(rawOutDep, rawOutArr, flight.departureDate),
+        matchedReturnDepartureTime: normalizeScheduleTime(rawRetDep),
+        matchedReturnArrivalTime: normalizeScheduleTime(rawRetArr),
+        matchedReturnArrivalDayOffset: computeArrivalDayOffset(rawRetDep, rawRetArr, flight.returnDate),
+        itineraries: [combinedItinerary],
+        ...(degradedFilters.length > 0 ? { degradedFilters } : {}),
+        ...(baggage.standardFareEstimated ? { standardFareEstimated: true } : {}),
+      };
+    }
+
+    const matched = matchAndFilterItineraries(flight, parsedItineraries, {
+      providerLabel: 'SearchApi.io',
+      rawItineraryCount: allFlights.length,
+    });
     return {
       ...matched,
       ...(degradedFilters.length > 0 ? { degradedFilters } : {}),

@@ -68,26 +68,28 @@ export default function ModalShell({
   const tierStyle = TIER_CLASSES[tier];
   const isNestedModal = zIndexClass !== 'z-50';
   const scrimClass = isNestedModal
-    ? 'fixed inset-0 bg-black/70 pointer-events-none transform-gpu'
-    : 'fixed inset-0 bg-black/75 backdrop-blur-sm pointer-events-none transform-gpu';
+    ? `fixed inset-0 ${zIndexClass} bg-black/70 pointer-events-none transform-gpu [contain:strict]`
+    : `fixed inset-0 ${zIndexClass} bg-black/75 backdrop-blur-sm pointer-events-none transform-gpu [contain:strict]`;
 
   return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={ariaLabelledBy}
-      className={`fixed inset-0 ${zIndexClass} flex items-center justify-center ${tierStyle.backdrop}`}
-    >
+    <>
       <div
         aria-hidden="true"
         className={scrimClass}
       />
       <div
-        className={`relative bg-gunmetal-card shadow-2xl flex flex-col overflow-hidden isolate ${tierStyle.panel} ${panelClassName}`.trim()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={ariaLabelledBy}
+        className={`fixed inset-0 ${zIndexClass} flex items-center justify-center ${tierStyle.backdrop}`}
       >
-        {children}
+        <div
+          className={`relative bg-gunmetal-card shadow-2xl flex flex-col overflow-hidden isolate [contain:paint] ${tierStyle.panel} ${panelClassName}`.trim()}
+        >
+          {children}
+        </div>
       </div>
-    </div>,
+    </>,
     document.body
   );
 }

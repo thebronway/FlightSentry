@@ -46,12 +46,17 @@ export function hasPriceRelevantFlightChanges(
   currentState: FlightFormState
 ): boolean {
   if (
+    initialState.tripType !== currentState.tripType ||
     normalizeAirportSpec(initialState.origin) !== normalizeAirportSpec(currentState.origin) ||
     normalizeAirportSpec(initialState.destination) !== normalizeAirportSpec(currentState.destination) ||
     (initialState.departureDate || '').trim() !== (currentState.departureDate || '').trim() ||
+    (initialState.returnDate || '').trim() !== (currentState.returnDate || '').trim() ||
     (initialState.airline || '').trim().toUpperCase() !== (currentState.airline || '').trim().toUpperCase() ||
     (initialState.flightNumber || '').trim() !== (currentState.flightNumber || '').trim() ||
     normalizeLegsForComparison(initialState.legs) !== normalizeLegsForComparison(currentState.legs) ||
+    (initialState.returnAirline || '').trim().toUpperCase() !== (currentState.returnAirline || '').trim().toUpperCase() ||
+    (initialState.returnFlightNumber || '').trim() !== (currentState.returnFlightNumber || '').trim() ||
+    normalizeLegsForComparison(initialState.returnLegs) !== normalizeLegsForComparison(currentState.returnLegs) ||
     initialState.cabinClass !== currentState.cabinClass ||
     initialState.fareTier !== currentState.fareTier ||
     initialState.passengers !== currentState.passengers ||
@@ -93,6 +98,7 @@ export function validateFlightForm(params: {
   formData: FlightFormState;
   draftAirline: string;
   draftBookingAirline: string;
+  draftReturnAirline?: string;
   initialFlight?: Flight | null;
   defaultSettings: Settings | null;
   isPointsFlight: boolean;
@@ -103,6 +109,7 @@ export function validateFlightForm(params: {
     formData,
     draftAirline,
     draftBookingAirline,
+    draftReturnAirline = '',
     initialFlight,
     defaultSettings,
     isPointsFlight,
@@ -114,6 +121,48 @@ export function validateFlightForm(params: {
 
   if (formData.departureDate < todayStr) {
     return 'Departure date cannot be in the past. Please select today or a future date.';
+  }
+
+  const isRoundTrip = formData.tripType === 'round_trip';
+  if (isRoundTrip) {
+    if (!formData.returnDate.trim()) {
+      return 'Return date is required for round-trip flights.';
+    }
+    if (formData.returnDate < formData.departureDate) {
+      return 'Return date must be on or after the outbound departure date.';
+    }
+    if (formData.trackingType !== 'route_watch') {
+      const hasReturnLegs = formData.returnLegs.length >= 2;
+      if (hasReturnLegs) {
+        for (let i = 0; i < formData.returnLegs.length; i++) {
+          const leg = formData.returnLegs[i];
+          const legLabel = `Return Leg ${i + 1}`;
+          if (!isValidAirlineCode(leg.airline)) {
+            return `${legLabel}: Carrier must be a valid 2-character IATA airline code.`;
+          }
+          if (!leg.flightNumber || !/^\d+$/.test(leg.flightNumber.trim())) {
+            return `${legLabel}: Numeric flight number is required.`;
+          }
+          if (!/^[A-Z]{3}$/.test(leg.origin) || isMetroCode(leg.origin)) {
+            return `${legLabel}: Origin must be a single 3-letter IATA airport code.`;
+          }
+          if (!/^[A-Z]{3}$/.test(leg.destination) || isMetroCode(leg.destination)) {
+            return `${legLabel}: Destination must be a single 3-letter IATA airport code.`;
+          }
+          if (leg.origin === leg.destination) {
+            return `${legLabel}: Origin and destination airports must be different.`;
+          }
+        }
+      } else {
+        const resolvedRetCarrier = resolveCarrierInput(formData.returnAirline, draftReturnAirline);
+        if (!resolvedRetCarrier || !isValidAirlineCode(resolvedRetCarrier)) {
+          return "Return Carrier must be a valid 2-character IATA airline code (e.g. DL, BA).";
+        }
+        if (!formData.returnFlightNumber.trim() || !/^\d+$/.test(formData.returnFlightNumber.trim())) {
+          return 'Return flight number is required for specific round-trip flights.';
+        }
+      }
+    }
   }
 
   const hasLayoverLegs = formData.trackingType !== 'route_watch' && formData.legs.length >= 2;
@@ -247,11 +296,20 @@ export function buildFlightPayload(params: {
   formData: FlightFormState;
   draftAirline: string;
   draftBookingAirline: string;
+  draftReturnAirline?: string;
   defaultSettings: Settings | null;
   isPointsFlight: boolean;
   detectedRoute: DetectedRouteCandidate | null;
 }) {
-  const { formData, draftAirline, draftBookingAirline, defaultSettings, isPointsFlight, detectedRoute } = params;
+  const {
+    formData,
+    draftAirline,
+    draftBookingAirline,
+    draftReturnAirline = '',
+    defaultSettings,
+    isPointsFlight,
+    detectedRoute,
+  } = params;
   const isAutomatedDisabled = isPointsFlight || formData.isManual || formData.pauseTracking;
 
   const scheduleOverride =
@@ -306,10 +364,27 @@ export function buildFlightPayload(params: {
     parsedBaseline = parsedPurchase;
   }
 
+  const isRoundTrip = formData.tripType === 'round_trip';
   const effectiveSearchModeVal: SearchMode = formData.trackingType === 'route_watch' ? 'Route' : 'FlightNumber';
   const serializedLegs =
     effectiveSearchModeVal === 'FlightNumber' && formData.legs.length >= 2
       ? serializeFlightLegs(formData.legs)
+      : null;
+  const serializedReturnLegs =
+    isRoundTrip && effectiveSearchModeVal === 'FlightNumber' && formData.returnLegs.length >= 2
+      ? serializeFlightLegs(formData.returnLegs)
+      : null;
+  const resolvedReturnAirline = resolveCarrierInput(formData.returnAirline, draftReturnAirline);
+  const cleanReturnAirline = isRoundTrip
+    ? serializedReturnLegs
+      ? formData.returnLegs[0].airline.trim().toUpperCase()
+      : resolvedReturnAirline || null
+    : null;
+  const cleanReturnFlightNum =
+    isRoundTrip && effectiveSearchModeVal === 'FlightNumber'
+      ? serializedReturnLegs
+        ? formData.returnLegs[0].flightNumber.trim()
+        : formData.returnFlightNumber.trim() || null
       : null;
 
   const effectiveOrigin = serializedLegs
@@ -340,18 +415,29 @@ export function buildFlightPayload(params: {
     cleanFlightNum,
     payload: {
       searchMode: effectiveSearchModeVal,
+      tripType: isRoundTrip ? ('round_trip' as const) : ('one_way' as const),
       origin: effectiveOrigin,
       destination: effectiveDest,
       airline: cleanAirline,
       bookingAirline: cleanBookingAirline || cleanAirline || null,
       flightNumber: cleanFlightNum,
       legs: serializedLegs,
+      returnAirline: cleanReturnAirline,
+      returnFlightNumber: cleanReturnFlightNum,
+      returnLegs: serializedReturnLegs,
       includedAirlines: formData.includedAirlines ? formData.includedAirlines.trim().toUpperCase() : null,
       excludedAirlines: formData.excludedAirlines ? formData.excludedAirlines.trim().toUpperCase() : null,
       departureDate: formData.departureDate,
       departureTime: formData.departureTime ? formData.departureTime.trim() : null,
       arrivalTime: formData.arrivalTime ? formData.arrivalTime.trim() : null,
       arrivalDayOffset: formData.arrivalTime ? (formData.arrivalDayOffset || 0) : 0,
+      returnDate: isRoundTrip ? formData.returnDate.trim() || null : null,
+      returnDepartureTime:
+        isRoundTrip && formData.returnDepartureTime ? formData.returnDepartureTime.trim() : null,
+      returnArrivalTime:
+        isRoundTrip && formData.returnArrivalTime ? formData.returnArrivalTime.trim() : null,
+      returnArrivalDayOffset:
+        isRoundTrip && formData.returnArrivalTime ? formData.returnArrivalDayOffset || 0 : 0,
       bookingDate: formData.trackingType === 'flight_booked' ? formData.bookingDate : null,
       isManual: isPointsFlight || formData.isManual ? 1 : 0,
       fareTier: formData.fareTier,

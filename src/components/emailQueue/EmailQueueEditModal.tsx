@@ -41,12 +41,24 @@ export default function EmailQueueEditModal({
     setAirline,
     flightNumber,
     setFlightNumber,
+    tripType,
+    setTripType,
     departureDate,
     setDepartureDate,
     departureTime,
     setDepartureTime,
     arrivalTime,
     setArrivalTime,
+    returnDate,
+    setReturnDate,
+    returnDepartureTime,
+    setReturnDepartureTime,
+    returnArrivalTime,
+    setReturnArrivalTime,
+    returnAirline,
+    setReturnAirline,
+    returnFlightNumber,
+    setReturnFlightNumber,
     pnr,
     setPnr,
     isPoints,
@@ -256,6 +268,34 @@ export default function EmailQueueEditModal({
               </div>
             )}
 
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-300">Trip Type</span>
+              <div className="inline-flex items-center p-0.5 rounded-lg bg-gunmetal-canvas border border-gunmetal-border">
+                <button
+                  type="button"
+                  onClick={() => setTripType('one_way')}
+                  className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    tripType === 'one_way'
+                      ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
+                      : 'border border-transparent text-gunmetal-muted hover:text-slate-100'
+                  }`}
+                >
+                  One-Way
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTripType('round_trip')}
+                  className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    tripType === 'round_trip'
+                      ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
+                      : 'border border-transparent text-gunmetal-muted hover:text-slate-100'
+                  }`}
+                >
+                  Round-Trip
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
@@ -293,6 +333,77 @@ export default function EmailQueueEditModal({
                 />
               </div>
             </div>
+
+            {tripType === 'round_trip' && (
+              <div className="p-3.5 rounded-xl bg-gunmetal-canvas/70 border border-gunmetal-border space-y-3">
+                <span className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                  Return Leg Details
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Return Date *
+                    </label>
+                    <input
+                      type="date"
+                      value={returnDate}
+                      onChange={(e) => setReturnDate(e.target.value)}
+                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Return Carrier
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={2}
+                      value={returnAirline}
+                      onChange={(e) => setReturnAirline(e.target.value.toUpperCase())}
+                      placeholder={airline || 'DL'}
+                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Return Flight #
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={6}
+                      value={returnFlightNumber}
+                      onChange={(e) => setReturnFlightNumber(e.target.value.replace(/\D+/g, ''))}
+                      placeholder="1429"
+                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Return Departure Time
+                    </label>
+                    <input
+                      type="time"
+                      value={returnDepartureTime}
+                      onChange={(e) => setReturnDepartureTime(e.target.value)}
+                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Return Arrival Time
+                    </label>
+                    <input
+                      type="time"
+                      value={returnArrivalTime}
+                      onChange={(e) => setReturnArrivalTime(e.target.value)}
+                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             <EmailQueuePaymentSection
               isPoints={isPoints}

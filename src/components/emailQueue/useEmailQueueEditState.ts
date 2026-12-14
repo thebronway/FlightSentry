@@ -29,9 +29,15 @@ export function useEmailQueueEditState({
   const [destination, setDestination] = useState('');
   const [airline, setAirline] = useState('');
   const [flightNumber, setFlightNumber] = useState('');
+  const [tripType, setTripType] = useState<'one_way' | 'round_trip'>('one_way');
   const [departureDate, setDepartureDate] = useState('');
   const [departureTime, setDepartureTime] = useState('');
   const [arrivalTime, setArrivalTime] = useState('');
+  const [returnDate, setReturnDate] = useState('');
+  const [returnDepartureTime, setReturnDepartureTime] = useState('');
+  const [returnArrivalTime, setReturnArrivalTime] = useState('');
+  const [returnAirline, setReturnAirline] = useState('');
+  const [returnFlightNumber, setReturnFlightNumber] = useState('');
   const [pnr, setPnr] = useState('');
   const [isPoints, setIsPoints] = useState(false);
   const [price, setPrice] = useState('');
@@ -54,9 +60,15 @@ export function useEmailQueueEditState({
     setDestination(item.destination || '');
     setAirline(item.airline || '');
     setFlightNumber(item.flightNumber || '');
+    setTripType(item.tripType === 'round_trip' && item.returnDate ? 'round_trip' : 'one_way');
     setDepartureDate(item.departureDate || '');
     setDepartureTime(item.departureTime || '');
     setArrivalTime(item.arrivalTime || '');
+    setReturnDate(item.returnDate || '');
+    setReturnDepartureTime(item.returnDepartureTime || '');
+    setReturnArrivalTime(item.returnArrivalTime || '');
+    setReturnAirline(item.returnAirline || '');
+    setReturnFlightNumber(item.returnFlightNumber || '');
     setPnr(item.pnr || '');
 
     const itemIsPoints = Boolean(
@@ -184,9 +196,15 @@ export function useEmailQueueEditState({
           destination: destination.trim().toUpperCase(),
           airline: airline.trim().toUpperCase(),
           flightNumber: flightNumber.trim(),
+          tripType,
           departureDate: departureDate.trim(),
           departureTime: departureTime.trim(),
           arrivalTime: arrivalTime.trim(),
+          returnDate: tripType === 'round_trip' ? returnDate.trim() : null,
+          returnDepartureTime: tripType === 'round_trip' ? returnDepartureTime.trim() : null,
+          returnArrivalTime: tripType === 'round_trip' ? returnArrivalTime.trim() : null,
+          returnAirline: tripType === 'round_trip' ? returnAirline.trim().toUpperCase() : null,
+          returnFlightNumber: tripType === 'round_trip' ? returnFlightNumber.trim() : null,
           pnr: pnr.trim().toUpperCase(),
           isPoints: isPoints ? 1 : 0,
           price: parsedPrice,
@@ -228,12 +246,24 @@ export function useEmailQueueEditState({
     setAirline,
     flightNumber,
     setFlightNumber,
+    tripType,
+    setTripType,
     departureDate,
     setDepartureDate,
     departureTime,
     setDepartureTime,
     arrivalTime,
     setArrivalTime,
+    returnDate,
+    setReturnDate,
+    returnDepartureTime,
+    setReturnDepartureTime,
+    returnArrivalTime,
+    setReturnArrivalTime,
+    returnAirline,
+    setReturnAirline,
+    returnFlightNumber,
+    setReturnFlightNumber,
     pnr,
     setPnr,
     isPoints,

@@ -16,16 +16,24 @@ import { isFlightPointsCurrency, normalizePointsTaxes, resolveServiceBookingAmou
 
 export interface CreateFlightInput {
   searchMode: 'Route' | 'FlightNumber';
+  tripType?: 'one_way' | 'round_trip';
   origin?: string | null;
   destination?: string | null;
   departureDate: string;
   departureTime?: string | null;
   arrivalTime?: string | null;
   arrivalDayOffset?: number | null;
+  returnDate?: string | null;
+  returnDepartureTime?: string | null;
+  returnArrivalTime?: string | null;
+  returnArrivalDayOffset?: number | null;
   airline?: string | null;
   bookingAirline?: string | null;
   flightNumber?: string | null;
   legs?: TrackedFlightLeg[] | null;
+  returnAirline?: string | null;
+  returnFlightNumber?: string | null;
+  returnLegs?: TrackedFlightLeg[] | null;
   ignoredItineraries?: string | null;
   includedAirlines?: string | null;
   excludedAirlines?: string | null;
@@ -80,12 +88,38 @@ export interface CreateFlightResult {
 
 export async function createFlight(input: CreateFlightInput): Promise<CreateFlightResult> {
   const runInitialCheck = input.runInitialCheck !== false;
+  const isRoundTrip = input.tripType === 'round_trip';
+  const effectiveTripType: 'one_way' | 'round_trip' = isRoundTrip ? 'round_trip' : 'one_way';
+  const effectiveReturnDate = isRoundTrip && input.returnDate ? input.returnDate.trim() : null;
+  if (isRoundTrip && (!effectiveReturnDate || effectiveReturnDate < input.departureDate)) {
+    throw new FlightServiceError(
+      400,
+      'bad_request',
+      'Return date is required and must be on or after departure date for round-trip flights.'
+    );
+  }
+
   const normalizedLegs = Array.isArray(input.legs) && input.legs.length >= 2 ? input.legs : null;
   const serializedLegs = serializeFlightLegs(normalizedLegs);
+  const normalizedReturnLegs =
+    isRoundTrip && Array.isArray(input.returnLegs) && input.returnLegs.length >= 2
+      ? input.returnLegs
+      : null;
+  const serializedReturnLegs = serializeFlightLegs(normalizedReturnLegs);
   const effectiveOrigin = normalizedLegs ? normalizedLegs[0].origin : input.origin;
   const effectiveDestination = normalizedLegs ? normalizedLegs[normalizedLegs.length - 1].destination : input.destination;
   const effectiveAirline = normalizedLegs ? normalizedLegs[0].airline : input.airline;
   const effectiveFlightNumber = normalizedLegs ? normalizedLegs[0].flightNumber : input.flightNumber;
+  const effectiveReturnAirline = isRoundTrip
+    ? normalizedReturnLegs
+      ? normalizedReturnLegs[0].airline
+      : input.returnAirline || null
+    : null;
+  const effectiveReturnFlightNumber = isRoundTrip
+    ? normalizedReturnLegs
+      ? normalizedReturnLegs[0].flightNumber
+      : input.returnFlightNumber || null
+    : null;
   const effectiveBookingAirline = normalizedLegs
     ? (input.bookingAirline || normalizedLegs[0].bookingAirline || effectiveAirline || null)
     : (input.bookingAirline || effectiveAirline || null);
@@ -181,12 +215,17 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     const newFlightId = db.transaction(() => {
       const id = flightDb.create({
         ...input,
+        tripType: effectiveTripType,
+        returnDate: effectiveReturnDate,
         origin: effectiveOrigin,
         destination: effectiveDestination,
         airline: effectiveAirline,
         bookingAirline: effectiveBookingAirline,
         flightNumber: effectiveFlightNumber,
         legs: serializedLegs,
+        returnAirline: effectiveReturnAirline,
+        returnFlightNumber: effectiveReturnFlightNumber,
+        returnLegs: serializedReturnLegs,
         cabinClass: input.cabinClass,
         fareTier: input.fareTier,
         passengers,
@@ -267,12 +306,17 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     const newFlightId = db.transaction(() => {
       const id = flightDb.create({
         ...input,
+        tripType: effectiveTripType,
+        returnDate: effectiveReturnDate,
         origin: effectiveOrigin,
         destination: effectiveDestination,
         airline: finalAirline,
         bookingAirline: finalBookingAirline,
         flightNumber: finalFlightNumber,
         legs: serializedLegs,
+        returnAirline: isRouteMode ? null : effectiveReturnAirline,
+        returnFlightNumber: isRouteMode ? null : effectiveReturnFlightNumber,
+        returnLegs: isRouteMode ? null : serializedReturnLegs,
         cabinClass: input.cabinClass,
         fareTier: input.fareTier,
         passengers,
@@ -341,6 +385,9 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
   let initialDepartureTime: string | null = input.departureTime || null;
   let initialArrivalTime: string | null = input.arrivalTime || null;
   let initialArrivalDayOffset: number | null = input.arrivalDayOffset ?? null;
+  let initialReturnDepartureTime: string | null = isRoundTrip ? (input.returnDepartureTime || null) : null;
+  let initialReturnArrivalTime: string | null = isRoundTrip ? (input.returnArrivalTime || null) : null;
+  let initialReturnArrivalDayOffset: number | null = isRoundTrip ? (input.returnArrivalDayOffset ?? null) : null;
   let initialMetadata: string | null = null;
   let initialDegradedFilters: DegradedFilterType[] = [];
   let initialStandardFareEstimated = false;
@@ -350,12 +397,17 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
   const probeFlight: Flight = {
     id: 0,
     searchMode: input.searchMode,
+    tripType: effectiveTripType,
     origin: effectiveOrigin,
     destination: effectiveDestination,
     departureDate: input.departureDate,
+    returnDate: effectiveReturnDate,
     airline: effectiveAirline || '',
     flightNumber: effectiveFlightNumber || null,
     legs: serializedLegs,
+    returnAirline: effectiveReturnAirline,
+    returnFlightNumber: effectiveReturnFlightNumber,
+    returnLegs: serializedReturnLegs,
     includedAirlines: input.includedAirlines || null,
     excludedAirlines: input.excludedAirlines || null,
     fareTier: input.fareTier,
@@ -406,13 +458,21 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     initialDepartureTime = searchResult.matchedDepartureTime || initialDepartureTime;
     initialArrivalTime = searchResult.matchedArrivalTime || initialArrivalTime;
     initialArrivalDayOffset = searchResult.matchedArrivalDayOffset ?? initialArrivalDayOffset;
+    if (isRoundTrip) {
+      initialReturnDepartureTime =
+        searchResult.matchedReturnDepartureTime || initialReturnDepartureTime;
+      initialReturnArrivalTime =
+        searchResult.matchedReturnArrivalTime || initialReturnArrivalTime;
+      initialReturnArrivalDayOffset =
+        searchResult.matchedReturnArrivalDayOffset ?? initialReturnArrivalDayOffset;
+    }
     initialMetadata = searchResult.itineraries ? JSON.stringify(searchResult.itineraries) : null;
     initialDegradedFilters = normalizeDegradedFilters(searchResult.degradedFilters);
     initialStandardFareEstimated = Boolean(searchResult.standardFareEstimated);
     initialSourceUsed = searchResult.sourceUsed || null;
 
     if (searchResult.sourceUsed) {
-      settingsDb.incrementApiUsage(searchResult.sourceUsed);
+      settingsDb.incrementApiUsage(searchResult.sourceUsed, searchResult.creditsUsed ?? 1);
     }
   } else if (!isBooked) {
     const errorMsg =
@@ -450,15 +510,23 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
   const newFlightId = db.transaction(() => {
     const id = flightDb.create({
       ...input,
+      tripType: effectiveTripType,
+      returnDate: effectiveReturnDate,
       origin: effectiveOrigin,
       destination: effectiveDestination,
       departureTime: initialDepartureTime,
       arrivalTime: initialArrivalTime,
       arrivalDayOffset: initialArrivalDayOffset,
+      returnDepartureTime: initialReturnDepartureTime,
+      returnArrivalTime: initialReturnArrivalTime,
+      returnArrivalDayOffset: initialReturnArrivalDayOffset,
       airline: finalAirline,
       bookingAirline: finalBookingAirline,
       flightNumber: finalFlightNumber,
       legs: serializedLegs,
+      returnAirline: isRouteMode ? null : effectiveReturnAirline,
+      returnFlightNumber: isRouteMode ? null : effectiveReturnFlightNumber,
+      returnLegs: isRouteMode ? null : serializedReturnLegs,
       cabinClass: input.cabinClass,
       fareTier: input.fareTier,
       passengers,

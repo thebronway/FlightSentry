@@ -90,8 +90,8 @@ export default function CondensedFlightRow({
 
       {/* 2. Departure Date & Time */}
       <td className="py-3 px-3 text-slate-200 font-medium whitespace-nowrap">
-        <div>{flight.departureDate}</div>
-        {flight.departureTime && (() => {
+        {(() => {
+          const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
           const fmt = settings?.timeFormat || '12h';
           const dep = formatScheduleTime(flight.departureTime, fmt);
           const arr = formatScheduleTime(flight.arrivalTime, fmt);
@@ -99,18 +99,59 @@ export default function CondensedFlightRow({
             typeof flight.arrivalDayOffset === 'number' && flight.arrivalDayOffset > 0
               ? flight.arrivalDayOffset
               : 0;
-          if (!dep) return null;
+          const retDep = formatScheduleTime(flight.returnDepartureTime, fmt);
+          const retArr = formatScheduleTime(flight.returnArrivalTime, fmt);
+          const retOffset =
+            typeof flight.returnArrivalDayOffset === 'number' && flight.returnArrivalDayOffset > 0
+              ? flight.returnArrivalDayOffset
+              : 0;
+
           return (
-            <div className="text-[11px] font-mono text-gunmetal-muted mt-0.5">
-              {dep}
-              {arr ? ` → ${arr}` : ''}
-              {arr && offset > 0 && (
-                <sup
-                  title={`Arrives ${offset} day${offset > 1 ? 's' : ''} later`}
-                  className="text-[10px] font-bold text-amber-400 ml-1.5 -top-[0.25em]"
-                >
-                  +{offset}
-                </sup>
+            <div className="space-y-1">
+              <div>
+                {isRoundTrip && (
+                  <span className="text-[10px] font-mono font-bold text-sky-400/90 mr-1.5">
+                    OUT
+                  </span>
+                )}
+                <span>{flight.departureDate}</span>
+                {dep && (
+                  <div className="text-[11px] font-mono text-gunmetal-muted mt-0.5">
+                    {dep}
+                    {arr ? ` → ${arr}` : ''}
+                    {arr && offset > 0 && (
+                      <sup
+                        title={`Arrives ${offset} day${offset > 1 ? 's' : ''} later`}
+                        className="text-[10px] font-bold text-amber-400 ml-1.5 -top-[0.25em]"
+                      >
+                        +{offset}
+                      </sup>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {isRoundTrip && flight.returnDate && (
+                <div className="pt-1 border-t border-gunmetal-border/50">
+                  <span className="text-[10px] font-mono font-bold text-sky-400/90 mr-1.5">
+                    RET
+                  </span>
+                  <span>{flight.returnDate}</span>
+                  {retDep && (
+                    <div className="text-[11px] font-mono text-gunmetal-muted mt-0.5">
+                      {retDep}
+                      {retArr ? ` → ${retArr}` : ''}
+                      {retArr && retOffset > 0 && (
+                        <sup
+                          title={`Arrives ${retOffset} day${retOffset > 1 ? 's' : ''} later`}
+                          className="text-[10px] font-bold text-amber-400 ml-1.5 -top-[0.25em]"
+                        >
+                          +{retOffset}
+                        </sup>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           );

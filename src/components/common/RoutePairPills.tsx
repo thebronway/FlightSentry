@@ -1,12 +1,13 @@
 'use client';
 
-import { ArrowRight } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight } from 'lucide-react';
 import { resolveLocationDisplay } from '@/utils/coLocations';
 import Tooltip from './Tooltip';
 
 interface RoutePairPillsProps {
   origin?: string | null;
   destination?: string | null;
+  tripType?: 'one_way' | 'round_trip';
   size?: 'xs' | 'sm' | 'lg';
   showTooltip?: boolean;
   className?: string;
@@ -15,6 +16,7 @@ interface RoutePairPillsProps {
 export default function RoutePairPills({
   origin,
   destination,
+  tripType = 'one_way',
   size = 'sm',
   showTooltip = true,
   className = '',
@@ -67,7 +69,11 @@ export default function RoutePairPills({
   return (
     <span className={`inline-flex items-center whitespace-nowrap ${gapClass} ${className}`.trim()}>
       {renderPill(originDisplay, 'left')}
-      <ArrowRight className={`${arrowClass} text-gunmetal-muted flex-shrink-0`} />
+      {tripType === 'round_trip' ? (
+        <ArrowLeftRight className={`${arrowClass} text-sky-400 flex-shrink-0`} />
+      ) : (
+        <ArrowRight className={`${arrowClass} text-gunmetal-muted flex-shrink-0`} />
+      )}
       {renderPill(destDisplay, 'center')}
     </span>
   );

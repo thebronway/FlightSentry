@@ -1,4 +1,4 @@
-import { CabinClass, DegradedFilterType, FareTier, Flight, FlightStatus, IgnoredItineraryRule, PriceHistory, PriceTrackingDirection, SearchMode, Settings, TrackedFlightLeg } from '@/types';
+import { CabinClass, DegradedFilterType, FareTier, Flight, FlightStatus, IgnoredItineraryRule, PriceHistory, PriceTrackingDirection, SearchMode, Settings, TrackedFlightLeg, TripType } from '@/types';
 import { parseDegradedFilters } from '@/utils/degradedFilters';
 import { getLayoverAirports, parseFlightLegs } from '@/utils/flightLegs';
 import { isBookedFlight, parseItineraryMetadata } from '@/utils/flightHelpers';
@@ -16,6 +16,7 @@ export interface PublicFlightStopBreakdown {
 export interface PublicFlightSummary {
   id: number;
   searchMode: SearchMode;
+  tripType: TripType;
   status: FlightStatus;
   isPaused: boolean;
   origin: string | null;
@@ -24,11 +25,19 @@ export interface PublicFlightSummary {
   departureTime: string | null;
   arrivalTime: string | null;
   arrivalDayOffset: number | null;
+  returnDate: string | null;
+  returnDepartureTime: string | null;
+  returnArrivalTime: string | null;
+  returnArrivalDayOffset: number | null;
   airline: string;
   bookingAirline: string | null;
   flightNumber: string | null;
   legs: TrackedFlightLeg[];
   layoverAirports: string[];
+  returnAirline: string | null;
+  returnFlightNumber: string | null;
+  returnLegs: TrackedFlightLeg[];
+  returnLayoverAirports: string[];
   ignoredItineraries: IgnoredItineraryRule[];
   pnr: string | null;
   fareTier: FareTier;
@@ -188,9 +197,13 @@ export function serializePublicFlightSummary(
     priceDeltaPercent = Math.round((priceDelta / benchmark) * 10000) / 100;
   }
 
+  const parsedOutboundLegs = parseFlightLegs(flight.legs);
+  const parsedReturnLegs = parseFlightLegs(flight.returnLegs);
+
   return {
     id: flight.id,
     searchMode: flight.searchMode,
+    tripType: flight.tripType === 'round_trip' && flight.returnDate ? 'round_trip' : 'one_way',
     status: flight.status,
     isPaused: flight.isPaused === 1,
     origin: flight.origin ?? null,
@@ -199,11 +212,19 @@ export function serializePublicFlightSummary(
     departureTime: flight.departureTime ?? null,
     arrivalTime: flight.arrivalTime ?? null,
     arrivalDayOffset: flight.arrivalDayOffset ?? null,
+    returnDate: flight.returnDate ?? null,
+    returnDepartureTime: flight.returnDepartureTime ?? null,
+    returnArrivalTime: flight.returnArrivalTime ?? null,
+    returnArrivalDayOffset: flight.returnArrivalDayOffset ?? null,
     airline: flight.airline,
     bookingAirline: flight.bookingAirline ?? null,
     flightNumber: flight.flightNumber ?? null,
-    legs: parseFlightLegs(flight.legs),
-    layoverAirports: getLayoverAirports(parseFlightLegs(flight.legs)),
+    legs: parsedOutboundLegs,
+    layoverAirports: getLayoverAirports(parsedOutboundLegs),
+    returnAirline: flight.returnAirline ?? null,
+    returnFlightNumber: flight.returnFlightNumber ?? null,
+    returnLegs: parsedReturnLegs,
+    returnLayoverAirports: getLayoverAirports(parsedReturnLegs),
     ignoredItineraries: parseIgnoredItineraries(flight.ignoredItineraries),
     pnr: flight.pnr ?? null,
     fareTier: flight.fareTier,

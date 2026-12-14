@@ -19,6 +19,7 @@ export interface UpdateFlightPatch
       Flight,
       | 'id'
       | 'legs'
+      | 'returnLegs'
       | 'airline'
       | 'baselinePrice'
       | 'estimateStandardWithBag'
@@ -36,6 +37,7 @@ export interface UpdateFlightPatch
   totalPaid?: number | null;
   purchaseInputScale?: PurchaseInputScale;
   legs?: TrackedFlightLeg[] | null;
+  returnLegs?: TrackedFlightLeg[] | null;
   estimateStandardWithBag?: number;
   disableNotifications?: number;
   isPaused?: number;
@@ -71,6 +73,30 @@ export function updateFlight(
       : undefined;
   const serializedPatchLegs =
     normalizedPatchLegs !== undefined ? serializeFlightLegs(normalizedPatchLegs) : undefined;
+  const normalizedPatchReturnLegs =
+    patch.returnLegs !== undefined
+      ? (Array.isArray(patch.returnLegs) && patch.returnLegs.length >= 2 ? patch.returnLegs : null)
+      : undefined;
+  const serializedPatchReturnLegs =
+    normalizedPatchReturnLegs !== undefined ? serializeFlightLegs(normalizedPatchReturnLegs) : undefined;
+
+  const effectiveTripType = patch.tripType ?? existing.tripType ?? 'one_way';
+  const effectiveDepartureDate = patch.departureDate ?? existing.departureDate;
+  const effectiveReturnDate =
+    effectiveTripType === 'round_trip'
+      ? (patch.returnDate !== undefined ? patch.returnDate : existing.returnDate) || null
+      : null;
+
+  if (
+    effectiveTripType === 'round_trip' &&
+    (!effectiveReturnDate || effectiveReturnDate < effectiveDepartureDate)
+  ) {
+    throw new FlightServiceError(
+      400,
+      'bad_request',
+      'Return date is required and must be on or after departure date for round-trip flights.'
+    );
+  }
 
   const effectiveSearchMode = patch.searchMode ?? existing.searchMode;
   const effectiveAirline = normalizedPatchLegs
@@ -259,8 +285,50 @@ export function updateFlight(
         patch.bookingAirline !== undefined
           ? (patch.bookingAirline || effectiveAirline || existing.airline || null)
           : (existing.bookingAirline || effectiveAirline || existing.airline || null),
+      tripType: effectiveTripType,
+      returnDate: effectiveReturnDate,
+      returnDepartureTime:
+        effectiveTripType === 'round_trip'
+          ? patch.returnDepartureTime !== undefined
+            ? patch.returnDepartureTime
+            : existing.returnDepartureTime ?? null
+          : null,
+      returnArrivalTime:
+        effectiveTripType === 'round_trip'
+          ? patch.returnArrivalTime !== undefined
+            ? patch.returnArrivalTime
+            : existing.returnArrivalTime ?? null
+          : null,
+      returnArrivalDayOffset:
+        effectiveTripType === 'round_trip'
+          ? patch.returnArrivalDayOffset !== undefined
+            ? patch.returnArrivalDayOffset
+            : existing.returnArrivalDayOffset ?? null
+          : null,
       flightNumber: effectiveFlightNumber ?? null,
       legs: serializedPatchLegs !== undefined ? serializedPatchLegs : (existing.legs ?? null),
+      returnAirline:
+        effectiveTripType === 'round_trip'
+          ? normalizedPatchReturnLegs
+            ? normalizedPatchReturnLegs[0].airline
+            : patch.returnAirline !== undefined
+            ? patch.returnAirline
+            : existing.returnAirline ?? null
+          : null,
+      returnFlightNumber:
+        effectiveTripType === 'round_trip'
+          ? normalizedPatchReturnLegs
+            ? normalizedPatchReturnLegs[0].flightNumber
+            : patch.returnFlightNumber !== undefined
+            ? patch.returnFlightNumber
+            : existing.returnFlightNumber ?? null
+          : null,
+      returnLegs:
+        effectiveTripType === 'round_trip'
+          ? serializedPatchReturnLegs !== undefined
+            ? serializedPatchReturnLegs
+            : existing.returnLegs ?? null
+          : null,
       currency: effectiveCurrency ?? null,
       taxesAmount,
       taxesCurrency,

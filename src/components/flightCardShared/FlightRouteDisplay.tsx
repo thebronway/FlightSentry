@@ -34,6 +34,15 @@ export default function FlightRouteDisplay({
     return dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase();
   })();
 
+  const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
+  const returnWeekdayLabel = (() => {
+    if (!flight.returnDate) return '';
+    const parts = flight.returnDate.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return '';
+    const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    return dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase();
+  })();
+
   const formattedDepTime = formatScheduleTime(flight.departureTime, timeFormat);
   const formattedArrTime = formatScheduleTime(flight.arrivalTime, timeFormat);
   const dayOffset =
@@ -41,48 +50,64 @@ export default function FlightRouteDisplay({
       ? flight.arrivalDayOffset
       : 0;
 
-  const renderDepartureReadout = () => (
+  const formattedRetDepTime = formatScheduleTime(flight.returnDepartureTime, timeFormat);
+  const formattedRetArrTime = formatScheduleTime(flight.returnArrivalTime, timeFormat);
+  const retDayOffset =
+    typeof flight.returnArrivalDayOffset === 'number' && flight.returnArrivalDayOffset > 0
+      ? flight.returnArrivalDayOffset
+      : 0;
+
+  const renderScheduleRow = (
+    tag: 'DEP' | 'OUT' | 'RET',
+    dateStr: string,
+    weekday: string,
+    depTime: string | null,
+    arrTime: string | null,
+    offset: number,
+    flightTag?: string | null
+  ) => (
     <div
-      className={`mt-2 flex font-mono ${
+      className={`flex font-mono ${
         inlineTime
           ? 'flex-col sm:flex-row sm:items-center gap-x-1.5 gap-y-0.5'
           : 'flex-col gap-0.5'
       }`}
     >
       <div className="flex items-center gap-1.5">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-sky-400/90">
-          DEP
+        <span className="text-[10px] font-bold uppercase tracking-widest text-sky-400/90 w-7">
+          {tag}
         </span>
-        {weekdayLabel && (
+        {weekday && (
           <>
             <span className="text-[11px] font-semibold text-gunmetal-muted">
-              {weekdayLabel}
+              {weekday}
             </span>
             <span className="text-[11px] text-gunmetal-muted">·</span>
           </>
         )}
-        <span className="text-xs font-bold text-slate-200">
-          {flight.departureDate}
-        </span>
+        <span className="text-xs font-bold text-slate-200">{dateStr}</span>
+        {flightTag && (
+          <span className="text-[11px] font-semibold text-slate-300">· {flightTag}</span>
+        )}
       </div>
 
-      {formattedDepTime && (
+      {depTime && (
         <div className="flex items-center gap-1.5">
           {inlineTime && (
             <span className="hidden sm:inline text-[11px] text-gunmetal-muted">·</span>
           )}
           <span className="text-xs font-semibold text-slate-200 inline-flex items-center gap-1">
-            <span>{formattedDepTime}</span>
-            {formattedArrTime && (
+            <span>{depTime}</span>
+            {arrTime && (
               <>
                 <ArrowRight className="w-2.5 h-2.5 text-gunmetal-muted flex-shrink-0" />
-                <span className="text-slate-300">{formattedArrTime}</span>
-                {dayOffset > 0 && (
+                <span className="text-slate-300">{arrTime}</span>
+                {offset > 0 && (
                   <sup
-                    title={`Arrives ${dayOffset} day${dayOffset > 1 ? 's' : ''} later`}
+                    title={`Arrives ${offset} day${offset > 1 ? 's' : ''} later`}
                     className="text-[10px] font-bold text-amber-400 ml-0.5 -top-[0.25em]"
                   >
-                    +{dayOffset}
+                    +{offset}
                   </sup>
                 )}
               </>
@@ -90,6 +115,32 @@ export default function FlightRouteDisplay({
           </span>
         </div>
       )}
+    </div>
+  );
+
+  const renderDepartureReadout = () => (
+    <div className="mt-2 space-y-1">
+      {renderScheduleRow(
+        isRoundTrip ? 'OUT' : 'DEP',
+        flight.departureDate,
+        weekdayLabel,
+        formattedDepTime,
+        formattedArrTime,
+        dayOffset
+      )}
+      {isRoundTrip &&
+        flight.returnDate &&
+        renderScheduleRow(
+          'RET',
+          flight.returnDate,
+          returnWeekdayLabel,
+          formattedRetDepTime,
+          formattedRetArrTime,
+          retDayOffset,
+          flight.returnAirline && flight.returnFlightNumber
+            ? `${flight.returnAirline} ${flight.returnFlightNumber}`
+            : null
+        )}
     </div>
   );
 
@@ -227,6 +278,7 @@ export default function FlightRouteDisplay({
             <RoutePairPills
               origin={flight.origin}
               destination={flight.destination}
+              tripType={isRoundTrip ? 'round_trip' : 'one_way'}
               size="sm"
             />
           )}
@@ -246,13 +298,27 @@ export default function FlightRouteDisplay({
       <RoutePairPills
         origin={flight.origin}
         destination={flight.destination}
+        tripType={isRoundTrip ? 'round_trip' : 'one_way'}
         size={isCondensed ? 'sm' : 'lg'}
       />
 
       {!isCondensed && (
-        <p className="text-xs text-gunmetal-muted font-medium mt-1.5">
-          {flight.departureDate}
-        </p>
+        isRoundTrip && flight.returnDate ? (
+          <div className="mt-1.5 space-y-0.5 font-mono text-xs text-gunmetal-muted">
+            <div>
+              <span className="text-[10px] font-bold text-sky-400/90 mr-1.5">OUT</span>
+              <span className="text-slate-200 font-medium">{flight.departureDate}</span>
+            </div>
+            <div>
+              <span className="text-[10px] font-bold text-sky-400/90 mr-1.5">RET</span>
+              <span className="text-slate-200 font-medium">{flight.returnDate}</span>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-gunmetal-muted font-medium mt-1.5">
+            {flight.departureDate}
+          </p>
+        )
       )}
 
       {isCondensed && showOperatingAirlines && (

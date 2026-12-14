@@ -118,8 +118,12 @@ describe('finalizeFlightCheck', () => {
 
     expect(res.rateLimitedCircuitBreaker).toBe(false);
     expect(res.nextCheckAt).toBe('2026-12-10T11:00:00.000Z');
-    expect(mockIncrementApiUsage).toHaveBeenCalledWith('serpapi');
-    expect(mockUpdateScheduleTimes).toHaveBeenCalledWith(7, '08:15', '11:05', 0);
+    expect(mockIncrementApiUsage).toHaveBeenCalledWith('serpapi', 1);
+    expect(mockUpdateScheduleTimes).toHaveBeenCalledWith(7, '08:15', '11:05', 0, {
+      returnDepartureTime: undefined,
+      returnArrivalTime: undefined,
+      returnArrivalDayOffset: undefined,
+    });
     expect(mockEvaluatePrice).toHaveBeenCalledWith(
       baseFlight,
       250,
@@ -195,6 +199,31 @@ describe('finalizeFlightCheck', () => {
       expect(res.nextCheckAt).toBeNull();
       expect(mockUpdateNextCheckAt).toHaveBeenCalledWith(7, null);
     }
+  });
+
+  it('records 2 metered quota credits and return schedule times on two-step round-trip checks', async () => {
+    const res = await finalizeFlightCheck(baseFlight, baseSettings, {
+      status: 'Success',
+      price: 680,
+      sourceUsed: 'serpapi',
+      creditsUsed: 2,
+      leadingAirline: 'BA',
+      leadingFlightNumber: '178',
+      matchedDepartureTime: '08:00',
+      matchedArrivalTime: '20:05',
+      matchedArrivalDayOffset: 0,
+      matchedReturnDepartureTime: '13:15',
+      matchedReturnArrivalTime: '16:20',
+      matchedReturnArrivalDayOffset: 0,
+    });
+
+    expect(res.rateLimitedCircuitBreaker).toBe(false);
+    expect(mockIncrementApiUsage).toHaveBeenCalledWith('serpapi', 2);
+    expect(mockUpdateScheduleTimes).toHaveBeenCalledWith(7, '08:00', '20:05', 0, {
+      returnDepartureTime: '13:15',
+      returnArrivalTime: '16:20',
+      returnArrivalDayOffset: 0,
+    });
   });
 
   it('skips updateNextCheckAt if the flight was deleted while the check was in flight', async () => {

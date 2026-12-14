@@ -28,6 +28,9 @@ export interface ConvertFlightInput {
   airline?: string | null;
   flightNumber?: string | null;
   legs?: TrackedFlightLeg[] | null;
+  returnAirline?: string | null;
+  returnFlightNumber?: string | null;
+  returnLegs?: TrackedFlightLeg[] | null;
   bookingDate?: string | null;
   pnr?: string | null;
   currency?: string | null;
@@ -187,9 +190,15 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
         bookingAirline: null,
         flightNumber: null,
         legs: null,
+        returnAirline: null,
+        returnFlightNumber: null,
+        returnLegs: null,
         departureTime: null,
         arrivalTime: null,
         arrivalDayOffset: null,
+        returnDepartureTime: null,
+        returnArrivalTime: null,
+        returnArrivalDayOffset: null,
         monitorRouteAlternatives: 0,
         currentPrice: nextCurrentPrice,
         baselinePrice: nextBaselinePrice,
@@ -226,8 +235,28 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
   }
 
   // Shared Flight/Leg normalization for 'flight_watch' and 'booked'
+  const isRoundTrip = existing.tripType === 'round_trip' && Boolean(existing.returnDate);
   const normalizedLegs = Array.isArray(input.legs) && input.legs.length >= 2 ? input.legs : null;
   const serializedLegs = serializeFlightLegs(normalizedLegs);
+  const normalizedReturnLegs =
+    isRoundTrip && Array.isArray(input.returnLegs) && input.returnLegs.length >= 2
+      ? input.returnLegs
+      : null;
+  const serializedReturnLegs = serializeFlightLegs(normalizedReturnLegs);
+  const cleanReturnAirline = isRoundTrip
+    ? normalizedReturnLegs
+      ? normalizedReturnLegs[0].airline.trim().toUpperCase()
+      : input.returnAirline
+      ? input.returnAirline.trim().toUpperCase()
+      : existing.returnAirline ?? null
+    : null;
+  const cleanReturnFlightNum = isRoundTrip
+    ? normalizedReturnLegs
+      ? normalizedReturnLegs[0].flightNumber.trim()
+      : input.returnFlightNumber
+      ? input.returnFlightNumber.trim()
+      : existing.returnFlightNumber ?? null
+    : null;
   const cleanAirline = normalizedLegs
     ? normalizedLegs[0].airline.trim().toUpperCase()
     : (input.airline || '').trim().toUpperCase();
@@ -338,6 +367,9 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
         bookingAirline: cleanAirline,
         flightNumber: cleanFlightNum,
         legs: serializedLegs,
+        returnAirline: cleanReturnAirline,
+        returnFlightNumber: cleanReturnFlightNum,
+        returnLegs: serializedReturnLegs ?? (isRoundTrip ? existing.returnLegs ?? null : null),
         origin: effectiveOrigin,
         destination: effectiveDestination,
         departureTime: matchedDepTime ?? existing.departureTime ?? null,
@@ -433,6 +465,9 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
       bookingAirline: existing.bookingAirline || cleanAirline,
       flightNumber: cleanFlightNum,
       legs: serializedLegs,
+      returnAirline: cleanReturnAirline,
+      returnFlightNumber: cleanReturnFlightNum,
+      returnLegs: serializedReturnLegs ?? (isRoundTrip ? existing.returnLegs ?? null : null),
       pnr: cleanPnr,
       searchMode,
       currency: effectiveCurrency,

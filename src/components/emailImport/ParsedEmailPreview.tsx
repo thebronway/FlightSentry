@@ -220,13 +220,21 @@ export default function ParsedEmailPreview({
 
                   <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border">
                     <span className="text-[10px] uppercase tracking-wider text-gunmetal-muted block">
-                      Departure / Arrival
+                      {ev.tripType === 'round_trip' && ev.returnDate ? 'Schedule (OUT / RET)' : 'Departure / Arrival'}
                     </span>
                     <span className="font-mono text-slate-100 block mt-0.5">
+                      {ev.tripType === 'round_trip' && ev.returnDate ? 'OUT: ' : ''}
                       {ev.departureDate || 'Date missing'}
                       {ev.departureTime ? ` · ${ev.departureTime}` : ''}
                       {ev.arrivalTime ? ` → ${ev.arrivalTime}` : ''}
                     </span>
+                    {ev.tripType === 'round_trip' && ev.returnDate && (
+                      <span className="font-mono text-slate-300 block mt-0.5">
+                        RET: {ev.returnDate}
+                        {ev.returnAirline ? ` · ${ev.returnAirline}${ev.returnFlightNumber ? ` ${ev.returnFlightNumber}` : ''}` : ''}
+                        {ev.returnDepartureTime ? ` · ${ev.returnDepartureTime}` : ''}
+                      </span>
+                    )}
                   </div>
 
                   <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border">

@@ -1,4 +1,4 @@
-import { CabinClass, FareTier, SqlBool } from './flight';
+import { CabinClass, FareTier, SqlBool, TripType } from './flight';
 
 export interface ImapAccount {
   id: number;
@@ -32,6 +32,7 @@ export type EmailScanLogOutcome = 'queued' | 'duplicate' | 'skipped';
 
 export interface ParsedFlightEmailEvent {
   eventType: EmailQueueEventType;
+  tripType?: TripType | null;
   pnr?: string | null;
   airline?: string | null;
   flightNumber?: string | null;
@@ -40,6 +41,11 @@ export interface ParsedFlightEmailEvent {
   departureDate?: string | null; // YYYY-MM-DD
   departureTime?: string | null; // HH:MM
   arrivalTime?: string | null; // HH:MM
+  returnDate?: string | null; // YYYY-MM-DD
+  returnDepartureTime?: string | null; // HH:MM
+  returnArrivalTime?: string | null; // HH:MM
+  returnAirline?: string | null;
+  returnFlightNumber?: string | null;
   cabinClass?: CabinClass | null;
   fareTier?: FareTier | null;
   price?: number | null;
@@ -68,9 +74,15 @@ export interface EmailQueueItem {
   flightNumber?: string | null;
   origin?: string | null;
   destination?: string | null;
+  tripType?: TripType;
   departureDate?: string | null;
   departureTime?: string | null;
   arrivalTime?: string | null;
+  returnDate?: string | null;
+  returnDepartureTime?: string | null;
+  returnArrivalTime?: string | null;
+  returnAirline?: string | null;
+  returnFlightNumber?: string | null;
   cabinClass?: CabinClass | null;
   fareTier?: FareTier | null;
   price?: number | null;

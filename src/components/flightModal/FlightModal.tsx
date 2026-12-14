@@ -4,6 +4,7 @@ import { useFlightModalState } from './useFlightModalState';
 import ModalHeader from './ModalHeader';
 import TrackingModeSelector from './TrackingModeSelector';
 import FlightIdentitySection from './FlightIdentitySection';
+import ReturnFlightSection from './ReturnFlightSection';
 import BookingDetailsSection from './BookingDetailsSection';
 import RouteSection from './RouteSection';
 import DualRouteSection from './DualRouteSection';
@@ -55,12 +56,19 @@ export default function FlightModal({
     triggerManualLookup,
     handleFieldChange,
     itineraryType,
+    returnItineraryType,
     setDraftAirline,
     setDraftBookingAirline,
+    setDraftReturnAirline,
+    handleTripTypeChange,
     handleItineraryTypeChange,
+    handleReturnItineraryTypeChange,
     handleAddLayoverLeg,
     handleUpdateLayoverLeg,
     handleRemoveLayoverLeg,
+    handleAddReturnLayoverLeg,
+    handleUpdateReturnLayoverLeg,
+    handleRemoveReturnLayoverLeg,
     handleTrackingTypeChange,
     handlePaymentTypeChange,
     handleCurrencyChange,
@@ -176,6 +184,7 @@ export default function FlightModal({
           {/* 1. Tracking Mode & Payment Type Selector */}
           <TrackingModeSelector
             trackingType={formData.trackingType}
+            tripType={formData.tripType}
             paymentType={formData.paymentType}
             isManual={formData.isManual}
             currency={formData.currency || defaultSettings?.currency || 'USD'}
@@ -184,6 +193,7 @@ export default function FlightModal({
             isInitialFlight={Boolean(initialFlight)}
             automatedUnavailable={!initialFlight && !dsStatus.available}
             onTrackingTypeChange={handleTrackingTypeChange}
+            onTripTypeChange={handleTripTypeChange}
             onPaymentTypeChange={handlePaymentTypeChange}
             onCurrencyChange={handleCurrencyChange}
             onManualChange={val =>
@@ -240,6 +250,34 @@ export default function FlightModal({
             />
           )}
 
+          {/* 2b. Return Flight Details for Round-Trip Flight Watch & Booked */}
+          {isFlightMode && formData.tripType === 'round_trip' && (
+            <ReturnFlightSection
+              itineraryType={returnItineraryType}
+              returnDate={formData.returnDate}
+              minReturnDate={formData.departureDate || todayStr}
+              returnAirline={formData.returnAirline}
+              returnFlightNumber={formData.returnFlightNumber}
+              returnLegs={formData.returnLegs}
+              returnDepartureTime={formData.returnDepartureTime}
+              returnArrivalTime={formData.returnArrivalTime}
+              returnArrivalDayOffset={formData.returnArrivalDayOffset}
+              onItineraryTypeChange={handleReturnItineraryTypeChange}
+              onReturnDateChange={(val) => handleFieldChange({ returnDate: val })}
+              onReturnAirlineChange={(val) => handleFieldChange({ returnAirline: val })}
+              onReturnAirlineDraftChange={setDraftReturnAirline}
+              onReturnFlightNumberChange={(val) => handleFieldChange({ returnFlightNumber: val })}
+              onReturnDepartureTimeChange={(val) => handleFieldChange({ returnDepartureTime: val })}
+              onReturnArrivalTimeChange={(val) => handleFieldChange({ returnArrivalTime: val })}
+              onReturnArrivalDayOffsetChange={(val) =>
+                handleFieldChange({ returnArrivalDayOffset: val })
+              }
+              onAddReturnLeg={handleAddReturnLayoverLeg}
+              onUpdateReturnLeg={handleUpdateReturnLayoverLeg}
+              onRemoveReturnLeg={handleRemoveReturnLayoverLeg}
+            />
+          )}
+
           {/* 3. Booking Details (Amount Paid, Extras, Booking Date, PNR) for Booked Flight */}
           {isBooked && (
             <BookingDetailsSection
@@ -267,12 +305,14 @@ export default function FlightModal({
           {/* 4. Route & Airport Parameters (Origin/Destination) */}
           <RouteSection
             trackingType={formData.trackingType}
+            tripType={formData.tripType}
             showRouteDetails={formData.showRouteDetails}
             hasConnectingLegs={formData.legs.length >= 2}
             monitorRouteAlternatives={formData.monitorRouteAlternatives && !isAutomatedDisabled}
             origin={formData.origin}
             destination={formData.destination}
             departureDate={formData.departureDate}
+            returnDate={formData.returnDate}
             minDepartureDate={todayStr}
             includedAirlines={formData.includedAirlines}
             excludedAirlines={formData.excludedAirlines}
@@ -281,6 +321,7 @@ export default function FlightModal({
             onOriginChange={val => handleFieldChange({ origin: val })}
             onDestinationChange={val => handleFieldChange({ destination: val })}
             onDepartureDateChange={val => handleFieldChange({ departureDate: val })}
+            onReturnDateChange={val => handleFieldChange({ returnDate: val })}
             onIncludedAirlinesChange={val => handleFieldChange({ includedAirlines: val })}
             onExcludedAirlinesChange={val => handleFieldChange({ excludedAirlines: val })}
           />

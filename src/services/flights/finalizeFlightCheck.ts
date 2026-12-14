@@ -43,16 +43,26 @@ export async function finalizeFlightCheck(
     Boolean(result.sourceUsed);
 
   if (shouldIncrementUsage && result.sourceUsed) {
-    settingsDb.incrementApiUsage(result.sourceUsed);
+    settingsDb.incrementApiUsage(result.sourceUsed, result.creditsUsed ?? 1);
   }
 
   if (result.status === 'Success' && result.price !== null) {
-    if (result.matchedDepartureTime || result.matchedArrivalTime) {
+    if (
+      result.matchedDepartureTime ||
+      result.matchedArrivalTime ||
+      result.matchedReturnDepartureTime ||
+      result.matchedReturnArrivalTime
+    ) {
       flightDb.updateScheduleTimes(
         flight.id,
         result.matchedDepartureTime,
         result.matchedArrivalTime,
-        result.matchedArrivalDayOffset
+        result.matchedArrivalDayOffset,
+        {
+          returnDepartureTime: result.matchedReturnDepartureTime,
+          returnArrivalTime: result.matchedReturnArrivalTime,
+          returnArrivalDayOffset: result.matchedReturnArrivalDayOffset,
+        }
       );
     }
     await evaluatePrice(flight, result.price, settings, {

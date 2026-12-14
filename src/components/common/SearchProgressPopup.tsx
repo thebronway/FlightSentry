@@ -57,7 +57,7 @@ export default function SearchProgressPopup() {
         return (
           <div
             key={item.id}
-            className={`pointer-events-auto bg-gunmetal-card/95 backdrop-blur-md border ${borderClass} rounded-xl shadow-2xl shadow-black/80 p-4 transition-all`}
+            className={`pointer-events-auto bg-gunmetal-card border ${borderClass} rounded-xl shadow-2xl shadow-black/80 p-4 transition-all`}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0 flex-1">

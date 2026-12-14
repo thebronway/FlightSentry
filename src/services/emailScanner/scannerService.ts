@@ -20,9 +20,9 @@ import { classifyStructuredTierWithTrace } from './parser/eventClassifier';
 import { validateRequiredFlightFields } from './parser/aviationValidator';
 import { extractItineraryWindow, extractPaymentWindow, preprocessEmailContent } from './parser/textPreprocessor';
 import { isFlightSentrySelfEmail, unwrapEmailEnvelope } from './envelopeUnwrapper';
-import { correlateEventWithTrackedFlights, findMatchingFlightId, reconcilePendingQueueForEvent } from './eventCorrelator';
+import { correlateEventWithTrackedFlights, findMatchingFlightId, pairRoundTripEmailEvents, reconcilePendingQueueForEvent } from './eventCorrelator';
 
-export { correlateEventWithTrackedFlights, findMatchingFlightId, reconcilePendingQueueForEvent };
+export { correlateEventWithTrackedFlights, findMatchingFlightId, pairRoundTripEmailEvents, reconcilePendingQueueForEvent };
 
 export interface AccountScanResult {
   accountId: number;
@@ -156,7 +156,9 @@ export async function parseEmailBuffer(
     }
   }
 
-  const completeEvents = events.filter((ev) => validateRequiredFlightFields(ev).valid);
+  const completeEvents = pairRoundTripEmailEvents(
+    events.filter((ev) => validateRequiredFlightFields(ev).valid)
+  );
 
   return {
     messageId,
@@ -555,9 +557,15 @@ export async function scanAccount(
           flightNumber: event.flightNumber ?? null,
           origin: event.origin ?? null,
           destination: event.destination ?? null,
+          tripType: event.tripType === 'round_trip' && event.returnDate ? 'round_trip' : 'one_way',
           departureDate: event.departureDate ?? null,
           departureTime: event.departureTime ?? null,
           arrivalTime: event.arrivalTime ?? null,
+          returnDate: event.returnDate ?? null,
+          returnDepartureTime: event.returnDepartureTime ?? null,
+          returnArrivalTime: event.returnArrivalTime ?? null,
+          returnAirline: event.returnAirline ?? null,
+          returnFlightNumber: event.returnFlightNumber ?? null,
           cabinClass: event.cabinClass ?? null,
           fareTier: event.fareTier ?? null,
           price: event.price ?? null,

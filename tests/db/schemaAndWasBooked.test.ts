@@ -227,4 +227,55 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
         .run(now)
     ).toThrow(/CHECK constraint failed/i);
   });
+
+  it('persists round-trip fields and enforces tripType/returnDate CHECK invariants', () => {
+    const now = new Date().toISOString();
+
+    const rtInfo = conn
+      .prepare(`
+        INSERT INTO flights (
+          searchMode, tripType, origin, destination, departureDate, returnDate,
+          airline, flightNumber, returnAirline, returnFlightNumber,
+          baselinePrice, currentPrice, status, wasBooked, isPaused, isManual, nextCheckAt,
+          createdAt, updatedAt
+        ) VALUES ('FlightNumber', 'round_trip', 'JFK', 'LHR', '2026-12-20', '2026-12-28', 'BA', '178', 'BA', '177', 720, 720, 'Watching', 0, 0, 0, ?, ?, ?)
+      `)
+      .run(now, now, now);
+
+    const row = conn
+      .prepare('SELECT tripType, returnDate, returnAirline, returnFlightNumber FROM flights WHERE id = ?')
+      .get(rtInfo.lastInsertRowid) as Record<string, unknown>;
+    expect(row).toEqual({
+      tripType: 'round_trip',
+      returnDate: '2026-12-28',
+      returnAirline: 'BA',
+      returnFlightNumber: '177',
+    });
+
+    // Rejects round_trip with NULL returnDate
+    expect(() =>
+      conn
+        .prepare(`
+          INSERT INTO flights (
+            searchMode, tripType, origin, destination, departureDate, returnDate, airline,
+            baselinePrice, currentPrice, status, wasBooked, isPaused, isManual, nextCheckAt,
+            createdAt, updatedAt
+          ) VALUES ('Route', 'round_trip', 'JFK', 'LHR', '2026-12-20', NULL, 'ALL', 700, 700, 'Watching', 0, 0, 0, ?, ?, ?)
+        `)
+        .run(now, now, now)
+    ).toThrow(/CHECK constraint failed/i);
+
+    // Rejects round_trip with returnDate before departureDate
+    expect(() =>
+      conn
+        .prepare(`
+          INSERT INTO flights (
+            searchMode, tripType, origin, destination, departureDate, returnDate, airline,
+            baselinePrice, currentPrice, status, wasBooked, isPaused, isManual, nextCheckAt,
+            createdAt, updatedAt
+          ) VALUES ('Route', 'round_trip', 'JFK', 'LHR', '2026-12-20', '2026-12-18', 'ALL', 700, 700, 'Watching', 0, 0, 0, ?, ?, ?)
+        `)
+        .run(now, now, now)
+    ).toThrow(/CHECK constraint failed/i);
+  });
 });

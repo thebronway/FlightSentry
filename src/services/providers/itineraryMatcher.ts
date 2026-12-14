@@ -11,6 +11,47 @@ export interface MatchItinerariesOptions {
   rawItineraryCount?: number;
 }
 
+export function matchesSingleDirectionItinerary(
+  it: Pick<RouteItinerary, 'airline' | 'flightNumber' | 'legs' | 'codeshares'>,
+  targetAirline: string | null | undefined,
+  targetFlightNumber: string | null | undefined,
+  trackedLegsInput?: string | null
+): boolean {
+  const trackedLegs = parseFlightLegs(trackedLegsInput);
+  if (trackedLegs.length >= 2) {
+    if (!Array.isArray(it.legs) || it.legs.length !== trackedLegs.length) {
+      return false;
+    }
+    return matchesTrackedFlightLegs(it.legs, trackedLegs, it.codeshares);
+  }
+
+  const targetCode = normalizeAirlineCode(targetAirline || '', targetFlightNumber || undefined);
+  const targetNum = cleanFlightNumber(targetFlightNumber || '', targetCode);
+  if (!targetNum) return false;
+
+  const topMatchesAirline = targetCode && targetCode !== 'UN' ? it.airline === targetCode : true;
+  const topMatchesNum = Boolean(it.flightNumber) && it.flightNumber === targetNum;
+  if (topMatchesAirline && topMatchesNum) {
+    return true;
+  }
+
+  if (matchesCodeshareDesignator(it.codeshares, targetCode, targetNum)) {
+    return true;
+  }
+
+  if (Array.isArray(it.legs) && it.legs.length > 0) {
+    return it.legs.some((leg) => {
+      const legCode = normalizeAirlineCode(leg.airline || '', leg.flightNumber);
+      const legNum = cleanFlightNumber(leg.flightNumber || '', legCode);
+      const legMatchesAirline =
+        targetCode && targetCode !== 'UN' ? legCode === targetCode : true;
+      return legMatchesAirline && legNum === targetNum;
+    });
+  }
+
+  return false;
+}
+
 export function matchAndFilterItineraries(
   flight: Flight,
   parsedItineraries: RouteItinerary[],
@@ -19,6 +60,10 @@ export function matchAndFilterItineraries(
   const { providerLabel } = options;
   const reportedCount = options.rawItineraryCount ?? parsedItineraries.length;
   const trackedLegs = parseFlightLegs(flight.legs);
+  const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
+  const trackedReturnLegs = isRoundTrip ? parseFlightLegs(flight.returnLegs) : [];
+  const hasReturnTarget =
+    isRoundTrip && (Boolean(flight.returnFlightNumber) || trackedReturnLegs.length >= 2);
 
   // 1. Specific Flight Number (or Multi-Leg Layover Itinerary) matching
   if (flight.searchMode === 'FlightNumber' && (flight.flightNumber || trackedLegs.length >= 2)) {
@@ -27,34 +72,30 @@ export function matchAndFilterItineraries(
 
     const sortedByPrice = [...parsedItineraries].sort((a, b) => a.price - b.price);
     const targetItinerary = sortedByPrice.find((it) => {
-      if (trackedLegs.length >= 2) {
-        if (!Array.isArray(it.legs) || it.legs.length !== trackedLegs.length) {
-          return false;
-        }
-        return matchesTrackedFlightLegs(it.legs, trackedLegs, it.codeshares);
+      const outboundMatched = matchesSingleDirectionItinerary(
+        it,
+        flight.airline,
+        flight.flightNumber,
+        flight.legs
+      );
+      if (!outboundMatched) return false;
+
+      if (hasReturnTarget) {
+        const returnSlice: Pick<RouteItinerary, 'airline' | 'flightNumber' | 'legs' | 'codeshares'> = {
+          airline: it.returnAirline || '',
+          flightNumber: it.returnFlightNumber,
+          legs: it.returnLegs,
+          codeshares: it.returnCodeshares,
+        };
+        return matchesSingleDirectionItinerary(
+          returnSlice,
+          flight.returnAirline,
+          flight.returnFlightNumber,
+          flight.returnLegs
+        );
       }
 
-      const topMatchesAirline = targetCode && targetCode !== 'UN' ? it.airline === targetCode : true;
-      const topMatchesNum = Boolean(it.flightNumber) && it.flightNumber === targetNum;
-      if (topMatchesAirline && topMatchesNum) {
-        return true;
-      }
-
-      if (matchesCodeshareDesignator(it.codeshares, targetCode, targetNum)) {
-        return true;
-      }
-
-      if (Array.isArray(it.legs) && it.legs.length > 0) {
-        return it.legs.some((leg) => {
-          const legCode = normalizeAirlineCode(leg.airline || '', leg.flightNumber);
-          const legNum = cleanFlightNumber(leg.flightNumber || '', legCode);
-          const legMatchesAirline =
-            targetCode && targetCode !== 'UN' ? legCode === targetCode : true;
-          return legMatchesAirline && legNum === targetNum;
-        });
-      }
-
-      return false;
+      return true;
     });
 
     if (targetItinerary && targetItinerary.price > 0) {
@@ -77,6 +118,11 @@ export function matchAndFilterItineraries(
       const rawArrTime =
         targetItinerary.arrivalTime ||
         targetItinerary.legs?.[targetItinerary.legs.length - 1]?.arrivalTime;
+      const rawRetDepTime =
+        targetItinerary.returnDepartureTime || targetItinerary.returnLegs?.[0]?.departureTime;
+      const rawRetArrTime =
+        targetItinerary.returnArrivalTime ||
+        targetItinerary.returnLegs?.[targetItinerary.returnLegs.length - 1]?.arrivalTime;
 
       return {
         price: targetItinerary.price,
@@ -86,6 +132,17 @@ export function matchAndFilterItineraries(
         matchedDepartureTime: normalizeScheduleTime(rawDepTime),
         matchedArrivalTime: normalizeScheduleTime(rawArrTime),
         matchedArrivalDayOffset: computeArrivalDayOffset(rawDepTime, rawArrTime, flight.departureDate),
+        ...(isRoundTrip
+          ? {
+              matchedReturnDepartureTime: normalizeScheduleTime(rawRetDepTime),
+              matchedReturnArrivalTime: normalizeScheduleTime(rawRetArrTime),
+              matchedReturnArrivalDayOffset: computeArrivalDayOffset(
+                rawRetDepTime,
+                rawRetArrTime,
+                flight.returnDate
+              ),
+            }
+          : {}),
         itineraries: alternatives,
       };
     }
@@ -94,7 +151,12 @@ export function matchAndFilterItineraries(
       trackedLegs.length >= 2
         ? trackedLegs.map((l) => `${l.airline} ${l.flightNumber} (${l.origin}->${l.destination})`).join(' + ')
         : `${targetCode} ${targetNum}`;
-    const fnMsg = `${providerLabel} returned ${reportedCount} itineraries, but flight ${legSummary} was not found`;
+    const returnSummary = hasReturnTarget
+      ? trackedReturnLegs.length >= 2
+        ? ` / RET ${trackedReturnLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' + ')}`
+        : ` / RET ${flight.returnAirline || ''} ${flight.returnFlightNumber || ''}`
+      : '';
+    const fnMsg = `${providerLabel} returned ${reportedCount} itineraries, but flight ${legSummary}${returnSummary} was not found`;
     console.warn(`[${providerLabel}] ${fnMsg}`);
     return { price: null, status: 'SoldOut', errorMessage: fnMsg };
   }

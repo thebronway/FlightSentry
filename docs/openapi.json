@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
-    "version": "1.1.2",
+    "version": "1.1.3",
     "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, managing the email review queue, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
@@ -1130,6 +1130,14 @@
               "FlightNumber"
             ]
           },
+          "tripType": {
+            "type": "string",
+            "enum": [
+              "one_way",
+              "round_trip"
+            ],
+            "example": "one_way"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -1178,6 +1186,35 @@
             ],
             "example": 1
           },
+          "returnDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "example": "2026-12-28"
+          },
+          "returnDepartureTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "13:15"
+          },
+          "returnArrivalTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "16:20"
+          },
+          "returnArrivalDayOffset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "example": 0
+          },
           "airline": {
             "type": "string"
           },
@@ -1207,6 +1244,35 @@
               "example": "ATL"
             },
             "description": "Intermediate connecting airport IATA codes."
+          },
+          "returnAirline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "BA"
+          },
+          "returnFlightNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "177"
+          },
+          "returnLegs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackedFlightLeg"
+            },
+            "description": "Ordered return flight segments for multi-leg round-trip itineraries."
+          },
+          "returnLayoverAirports": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "example": "LHR"
+            },
+            "description": "Intermediate connecting airport IATA codes on the return leg."
           },
           "ignoredItineraries": {
             "type": "array",
@@ -1632,6 +1698,15 @@
             ],
             "description": "Track an entire route or a specific flight number."
           },
+          "tripType": {
+            "type": "string",
+            "enum": [
+              "one_way",
+              "round_trip"
+            ],
+            "default": "one_way",
+            "description": "One-way or combined round-trip fare tracking."
+          },
           "origin": {
             "type": "string",
             "example": "JFK",
@@ -1674,6 +1749,41 @@
             "example": 0,
             "description": "Days after departure when the flight arrives (0 = same day, 1 = next day)."
           },
+          "returnDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "example": "2026-12-28",
+            "description": "Return departure date (YYYY-MM-DD; required when tripType is round_trip)."
+          },
+          "returnDepartureTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "13:15",
+            "description": "Optional scheduled return departure time (HH:MM)."
+          },
+          "returnArrivalTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "16:20",
+            "description": "Optional scheduled return arrival time (HH:MM)."
+          },
+          "returnArrivalDayOffset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 5,
+            "example": 0,
+            "description": "Days after return departure when the return flight arrives."
+          },
           "airline": {
             "type": "string",
             "example": "DL",
@@ -1696,6 +1806,34 @@
               "$ref": "#/components/schemas/TrackedFlightLeg"
             },
             "description": "Optional ordered connecting flight segments (2–4 legs) to track a layover itinerary on one flight card."
+          },
+          "returnAirline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "DL",
+            "description": "2-character IATA carrier code for the return leg (required for round_trip FlightNumber unless returnLegs is supplied)."
+          },
+          "returnFlightNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "453",
+            "description": "Numeric flight number for the return leg (required for round_trip FlightNumber unless returnLegs is supplied)."
+          },
+          "returnLegs": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/TrackedFlightLeg"
+            },
+            "description": "Optional ordered connecting return flight segments (2–4 legs)."
           },
           "fareTier": {
             "type": "string",

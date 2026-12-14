@@ -18,6 +18,14 @@ export function applyNewBookingEvent(
   const origin = (item.origin || '').trim().toUpperCase();
   const destination = (item.destination || '').trim().toUpperCase();
   const departureDate = (item.departureDate || '').trim();
+  const returnDate = (item.returnDate || '').trim();
+  const isRoundTrip =
+    item.tripType === 'round_trip' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(returnDate) &&
+    returnDate >= departureDate;
+  const rawReturnCarrier = (item.returnAirline || '').trim().toUpperCase();
+  const validReturnCarrier = isValidAirlineCode(rawReturnCarrier) ? rawReturnCarrier : null;
+  const rawReturnFlightNum = (item.returnFlightNumber || '').trim().replace(/\D+/g, '');
 
   if (!/^[A-Z]{3}$/.test(origin)) {
     throw new Error('Origin 3-letter IATA airport code is required. Click "Edit Before Adding" to complete it.');
@@ -111,6 +119,16 @@ export function applyNewBookingEvent(
 
       flightDb.update(watchedTarget.id, {
         searchMode: effectiveSearchMode,
+        ...(isRoundTrip
+          ? {
+              tripType: 'round_trip' as const,
+              returnDate,
+              returnDepartureTime: item.returnDepartureTime || watchedTarget.returnDepartureTime || null,
+              returnArrivalTime: item.returnArrivalTime || watchedTarget.returnArrivalTime || null,
+              returnAirline: validReturnCarrier || watchedTarget.returnAirline || null,
+              returnFlightNumber: rawReturnFlightNum || watchedTarget.returnFlightNumber || null,
+            }
+          : {}),
         origin,
         destination,
         departureDate,
@@ -198,14 +216,20 @@ export function applyNewBookingEvent(
 
   const newFlightId = flightDb.create({
     searchMode,
+    tripType: isRoundTrip ? 'round_trip' : 'one_way',
     origin,
     destination,
     departureDate,
     departureTime: item.departureTime || null,
     arrivalTime: item.arrivalTime || null,
+    returnDate: isRoundTrip ? returnDate : null,
+    returnDepartureTime: isRoundTrip ? item.returnDepartureTime || null : null,
+    returnArrivalTime: isRoundTrip ? item.returnArrivalTime || null : null,
     airline: airlineCode,
     bookingAirline: validCarrier || null,
     flightNumber: hasSpecificFlight ? rawFlightNum : null,
+    returnAirline: isRoundTrip ? validReturnCarrier : null,
+    returnFlightNumber: isRoundTrip && rawReturnFlightNum ? rawReturnFlightNum : null,
     includedAirlines: !hasSpecificFlight && validCarrier ? validCarrier : null,
     excludedAirlines: null,
     pnr: item.pnr ? item.pnr.trim().toUpperCase() : null,

@@ -273,6 +273,56 @@ describe('matchAndFilterItineraries', () => {
     expect(multiMatch.price).toBe(610);
   });
 
+  it('matches exact paired round-trip itineraries including return codeshares and schedule times', () => {
+    const rtItineraries: RouteItinerary[] = [
+      {
+        airline: 'BA',
+        flightNumber: '178',
+        origin: 'JFK',
+        destination: 'LHR',
+        price: 715,
+        departureTime: '2026-12-20 08:00',
+        arrivalTime: '2026-12-20 20:05',
+        stops: 0,
+        isNonstop: true,
+        returnAirline: 'BA',
+        returnFlightNumber: '177',
+        returnOrigin: 'LHR',
+        returnDestination: 'JFK',
+        returnDepartureTime: '2026-12-28 13:15',
+        returnArrivalTime: '2026-12-28 16:20',
+        returnStops: 0,
+        returnIsNonstop: true,
+        returnCodeshares: ['AA6191'],
+      },
+    ];
+
+    const rtWatch: Flight = {
+      ...baseRouteFlight,
+      searchMode: 'FlightNumber',
+      tripType: 'round_trip',
+      origin: 'JFK',
+      destination: 'LHR',
+      departureDate: '2026-12-20',
+      returnDate: '2026-12-28',
+      airline: 'BA',
+      flightNumber: '178',
+      returnAirline: 'AA',
+      returnFlightNumber: '6191',
+    };
+
+    const matched = matchAndFilterItineraries(rtWatch, rtItineraries, {
+      providerLabel: 'OpenFareScraper',
+    });
+
+    expect(matched.status).toBe('Success');
+    expect(matched.price).toBe(715);
+    expect(matched.matchedDepartureTime).toBe('08:00');
+    expect(matched.matchedArrivalTime).toBe('20:05');
+    expect(matched.matchedReturnDepartureTime).toBe('13:15');
+    expect(matched.matchedReturnArrivalTime).toBe('16:20');
+  });
+
   it('returns SoldOut when tracked flight number is absent', () => {
     const missingFlight: Flight = {
       ...baseRouteFlight,

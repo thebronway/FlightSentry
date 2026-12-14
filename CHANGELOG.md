@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-14*  
-*Current Version: v1.1.2*
+*Current Version: v1.1.3*
 
 ## Changelog
+
+### Release v1.1.3
+- Added **One-Way** vs. **Round-Trip** trip type tracking (`tripType`, `returnDate`, `returnAirline`, `returnFlightNumber`, `returnLegs`, and return schedule times) across SQLite schema/shadow-DB migrations, Zod validation, backups, post-return-date archiving, Google Flights `tfs` URLs, flight lifecycle services, and `/api/v1/flights`.
+- Added paired single-call round-trip scraping in `OpenFareScraper` (`returnDate`, `legs`, `returnLegs`, and `returnSlice` mapping) and two-step `departure_token` outbound + return lookups in `SerpAPI` and `SearchApi.io`, recording `2` metered quota credits whenever a two-request lookup runs.
+- Added Email Scanner PNR-based round-trip pairing (`pairRoundTripEmailEvents`) and stacked `OUT` / `RET` schedules across `FlightModal`, `ReturnFlightSection`, `FlightRouteDisplay`, `CondensedFlightRow`, `HistoryCheckItinerariesList`, `EmailQueueItemCard`, `EmailQueueEditModal`, `ParsedEmailPreview`, `/api-test`, and alert notifications.
+- Isolated `ModalShell` scrim containment (`[contain:strict]`) and removed nested `backdrop-blur-*` layers on `Tooltip`, `SearchProgressPopup`, and `FloatingToast` to eliminate background flashes inside modals.
+- Added unit tests covering round-trip schema constraints, validation, backups, Google Flights URLs, paired itinerary matching, 2-credit quota accounting, flight services, Public API serialization, and Email Scanner round-trip pairing.
 
 ### Release v1.1.2
 - Added optional `nonFareExtrasAmount` across `flights` and `email_queue` SQLite schema/shadow-DB migrations, Zod validation, `purchaseMath.ts`, booked flight creation/updates, watch-to-booked conversion, rebook logging, Email Scanner review queue editing, backups, and `/api/v1/flights`.

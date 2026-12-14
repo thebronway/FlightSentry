@@ -96,9 +96,24 @@ export default function HistoryCheckItinerariesList({
                 </span>
 
                 <span className="text-[11px] text-gunmetal-muted font-mono">
+                  {it.returnAirline ? 'OUT: ' : ''}
                   {stopsText}
                   {depTime ? ` · ${depTime}${arrTime ? ` → ${arrTime}` : ''}` : ''}
                 </span>
+
+                {it.returnAirline && (
+                  <span className="w-full text-[11px] text-slate-300 font-mono pl-1">
+                    RET: {it.returnAirline}
+                    {it.returnFlightNumber ? ` ${it.returnFlightNumber}` : ''}
+                    {it.returnDepartureTime
+                      ? ` · ${formatScheduleTime(it.returnDepartureTime, timeFormat) || it.returnDepartureTime}${
+                          it.returnArrivalTime
+                            ? ` → ${formatScheduleTime(it.returnArrivalTime, timeFormat) || it.returnArrivalTime}`
+                            : ''
+                        }`
+                      : ''}
+                  </span>
+                )}
 
                 {it.bookingProvider && (
                   <span

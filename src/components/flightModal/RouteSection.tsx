@@ -11,12 +11,14 @@ import { TrackingOption } from './useFlightModalState';
 
 interface Props {
   trackingType: TrackingOption;
+  tripType?: 'one_way' | 'round_trip';
   showRouteDetails: boolean;
   hasConnectingLegs?: boolean;
   monitorRouteAlternatives?: boolean;
   origin: string;
   destination: string;
   departureDate: string;
+  returnDate?: string;
   minDepartureDate: string;
   includedAirlines: string;
   excludedAirlines: string;
@@ -25,18 +27,21 @@ interface Props {
   onOriginChange: (val: string) => void;
   onDestinationChange: (val: string) => void;
   onDepartureDateChange: (val: string) => void;
+  onReturnDateChange?: (val: string) => void;
   onIncludedAirlinesChange: (val: string) => void;
   onExcludedAirlinesChange: (val: string) => void;
 }
 
 export default function RouteSection({
   trackingType,
+  tripType = 'one_way',
   showRouteDetails,
   hasConnectingLegs = false,
   monitorRouteAlternatives = false,
   origin,
   destination,
   departureDate,
+  returnDate = '',
   minDepartureDate,
   includedAirlines,
   excludedAirlines,
@@ -45,6 +50,7 @@ export default function RouteSection({
   onOriginChange,
   onDestinationChange,
   onDepartureDateChange,
+  onReturnDateChange,
   onIncludedAirlinesChange,
   onExcludedAirlinesChange,
 }: Props) {
@@ -115,12 +121,20 @@ export default function RouteSection({
         </span>
       </div>
 
-      <div className={`grid ${isRouteWatch ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'} gap-3`}>
+      <div
+        className={`grid ${
+          isRouteWatch
+            ? tripType === 'round_trip'
+              ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+              : 'grid-cols-1 sm:grid-cols-3'
+            : 'grid-cols-1 sm:grid-cols-2'
+        } gap-3`}
+      >
         {/* Departure Date for Route Watch */}
         {isRouteWatch && (
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-              Departure Date *
+              {tripType === 'round_trip' ? 'Outbound Date *' : 'Departure Date *'}
             </label>
             <input
               required
@@ -128,6 +142,23 @@ export default function RouteSection({
               min={minDepartureDate}
               value={departureDate}
               onChange={e => onDepartureDateChange(e.target.value)}
+              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
+            />
+          </div>
+        )}
+
+        {/* Return Date for Round-Trip Route Watch */}
+        {isRouteWatch && tripType === 'round_trip' && (
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+              Return Date *
+            </label>
+            <input
+              required
+              type="date"
+              min={departureDate || minDepartureDate}
+              value={returnDate}
+              onChange={e => onReturnDateChange?.(e.target.value)}
               className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
             />
           </div>

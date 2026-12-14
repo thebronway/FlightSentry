@@ -256,6 +256,71 @@ describe('Zod validation schemas', () => {
         }).success
       ).toBe(false);
     });
+
+    it('validates round-trip flights, returnDate ordering, and return flight requirements', () => {
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'Route',
+          tripType: 'round_trip',
+          origin: 'JFK',
+          destination: 'LHR',
+          departureDate: '2026-12-20',
+          returnDate: '2026-12-28',
+        }).success
+      ).toBe(true);
+
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'FlightNumber',
+          tripType: 'round_trip',
+          origin: 'JFK',
+          destination: 'LHR',
+          departureDate: '2026-12-20',
+          returnDate: '2026-12-28',
+          airline: 'BA',
+          flightNumber: '178',
+          returnAirline: 'BA',
+          returnFlightNumber: '177',
+        }).success
+      ).toBe(true);
+
+      // Missing returnDate on round_trip
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'Route',
+          tripType: 'round_trip',
+          origin: 'JFK',
+          destination: 'LHR',
+          departureDate: '2026-12-20',
+        }).success
+      ).toBe(false);
+
+      // returnDate earlier than departureDate
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'Route',
+          tripType: 'round_trip',
+          origin: 'JFK',
+          destination: 'LHR',
+          departureDate: '2026-12-20',
+          returnDate: '2026-12-19',
+        }).success
+      ).toBe(false);
+
+      // Missing return flight identity in FlightNumber round_trip mode
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'FlightNumber',
+          tripType: 'round_trip',
+          origin: 'JFK',
+          destination: 'LHR',
+          departureDate: '2026-12-20',
+          returnDate: '2026-12-28',
+          airline: 'BA',
+          flightNumber: '178',
+        }).success
+      ).toBe(false);
+    });
   });
 
   describe('settingsPatchSchema', () => {

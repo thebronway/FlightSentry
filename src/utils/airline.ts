@@ -240,9 +240,11 @@ export function cleanFlightNumber(rawFlightNumber: string, airlineCode?: string)
 
 export function getGoogleFlightsUrl(
   flight: {
+    tripType?: 'one_way' | 'round_trip' | null;
     origin?: string | null;
     destination?: string | null;
     departureDate: string;
+    returnDate?: string | null;
     airline?: string | null;
     flightNumber?: string | null;
     cabinClass?: string | null;
@@ -255,9 +257,11 @@ export function getGoogleFlightsUrl(
 ): string {
   return buildGoogleFlightsUrl(
     {
+      tripType: flight.tripType,
       origin: flight.origin,
       destination: flight.destination,
       departureDate: flight.departureDate,
+      returnDate: flight.returnDate,
       cabinClass: flight.cabinClass,
       fareTier: flight.fareTier,
       currency: flight.currency,

@@ -3,6 +3,7 @@ export type FlightStatus = 'Watching' | 'Booked' | 'Past';
 export type FareTier = 'Basic Economy' | 'Standard';
 export type CabinClass = 'economy' | 'premium_economy' | 'business' | 'first';
 export type SearchMode = 'Route' | 'FlightNumber';
+export type TripType = 'one_way' | 'round_trip';
 export type PriceTrackingDirection = 'drop' | 'increase' | 'both';
 export type DegradedFilterType = 'exclude_basic_economy' | 'carry_on_bags' | 'checked_bags';
 
@@ -25,16 +26,24 @@ export interface IgnoredItineraryRule {
 export interface Flight {
   id: number;
   searchMode: SearchMode;
+  tripType?: TripType;
   origin?: string | null;
   destination?: string | null;
   departureDate: string; // YYYY-MM-DD
   departureTime?: string | null; // HH:MM (24h)
   arrivalTime?: string | null; // HH:MM (24h)
   arrivalDayOffset?: number | null; // 0 = same day, 1 = next day (+1), etc.
+  returnDate?: string | null; // YYYY-MM-DD
+  returnDepartureTime?: string | null; // HH:MM (24h)
+  returnArrivalTime?: string | null; // HH:MM (24h)
+  returnArrivalDayOffset?: number | null; // 0 = same day, 1 = next day (+1), etc.
   airline: string;
   bookingAirline?: string | null;
   flightNumber?: string | null;
   legs?: string | null; // JSON-encoded TrackedFlightLeg[] for multi-leg connecting itineraries
+  returnAirline?: string | null;
+  returnFlightNumber?: string | null;
+  returnLegs?: string | null; // JSON-encoded TrackedFlightLeg[] for multi-leg connecting return itineraries
   ignoredItineraries?: string | null; // JSON-encoded IgnoredItineraryRule[] excluded from prices, alerts & charts
   includedAirlines?: string | null; // Comma-separated IATA carrier codes or alliance keys
   excludedAirlines?: string | null; // Comma-separated IATA carrier codes or alliance keys
@@ -148,6 +157,22 @@ export interface RouteItinerary {
   bookingProvider?: string;
   bookingProviderTier?: BookingProviderTier;
   codeshares?: string[];
+  departureToken?: string;
+  returnAirline?: string;
+  returnAirlineName?: string;
+  returnFlightNumber?: string;
+  returnOrigin?: string;
+  returnDestination?: string;
+  returnDepartureTime?: string;
+  returnArrivalTime?: string;
+  returnDuration?: string;
+  returnDurationMinutes?: number;
+  returnStops?: number;
+  returnIsNonstop?: boolean;
+  returnLayoverAirports?: string[];
+  returnMaxLayoverMinutes?: number | null;
+  returnLegs?: RouteSegment[];
+  returnCodeshares?: string[];
 }
 
 export interface PriceHistory {

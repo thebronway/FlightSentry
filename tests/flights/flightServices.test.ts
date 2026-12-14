@@ -441,4 +441,63 @@ describe('flights service: createFlight, convertFlightToBooked & rebookFlight', 
     expect(rebooked.newPurchasePrice).toBe(290);
     expect(rebooked.creditClaimed).toBe(40);
   });
+
+  it('creates a round-trip flight and rejects missing or reversed returnDate', async () => {
+    mockCreate.mockReturnValue(202);
+    mockGetById.mockReturnValueOnce({
+      id: 202,
+      searchMode: 'FlightNumber',
+      tripType: 'round_trip',
+      origin: 'JFK',
+      destination: 'LHR',
+      departureDate: '2026-12-20',
+      returnDate: '2026-12-28',
+      airline: 'BA',
+      flightNumber: '178',
+      returnAirline: 'BA',
+      returnFlightNumber: '177',
+      status: 'Watching',
+    } as Flight);
+
+    await createFlight({
+      searchMode: 'FlightNumber',
+      tripType: 'round_trip',
+      origin: 'JFK',
+      destination: 'LHR',
+      departureDate: '2026-12-20',
+      returnDate: '2026-12-28',
+      airline: 'BA',
+      flightNumber: '178',
+      returnAirline: 'BA',
+      returnFlightNumber: '177',
+      fareTier: 'Standard',
+      cabinClass: 'economy',
+      baselinePrice: 720,
+      runInitialCheck: false,
+    });
+
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tripType: 'round_trip',
+        returnDate: '2026-12-28',
+        returnAirline: 'BA',
+        returnFlightNumber: '177',
+      })
+    );
+
+    await expect(
+      createFlight({
+        searchMode: 'Route',
+        tripType: 'round_trip',
+        origin: 'JFK',
+        destination: 'LHR',
+        departureDate: '2026-12-20',
+        returnDate: '2026-12-18',
+        fareTier: 'Standard',
+        cabinClass: 'economy',
+        baselinePrice: 720,
+        runInitialCheck: false,
+      })
+    ).rejects.toThrow(/Return date is required/i);
+  });
 });

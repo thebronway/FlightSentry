@@ -179,12 +179,14 @@ export default function EmailQueueItemCard({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
         <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border">
           <span className="text-[10px] uppercase tracking-wider text-gunmetal-muted block">
-            Route
+            {item.tripType === 'round_trip' && item.returnDate ? 'Route (Round-Trip)' : 'Route'}
           </span>
           <span className="font-mono font-bold text-sm text-slate-100 flex items-center gap-1.5 mt-0.5">
             <Plane className="w-3.5 h-3.5 text-sky-400" />
             <span>
-              {item.origin || '???'} &rarr; {item.destination || '???'}
+              {item.origin || '???'}{' '}
+              {item.tripType === 'round_trip' && item.returnDate ? '⇄' : '→'}{' '}
+              {item.destination || '???'}
             </span>
           </span>
         </div>
@@ -194,23 +196,37 @@ export default function EmailQueueItemCard({
             Carrier &amp; Flight
           </span>
           <span className="font-semibold text-slate-100 block mt-0.5 truncate">
+            {item.tripType === 'round_trip' && item.returnDate ? 'OUT: ' : ''}
             {carrierCode
               ? `${carrierCode}${item.flightNumber ? ` ${item.flightNumber}` : ''}${
                   carrierName ? ` (${carrierName})` : ''
                 }`
               : 'Not detected'}
           </span>
+          {item.tripType === 'round_trip' && item.returnAirline && (
+            <span className="font-semibold text-slate-300 block mt-0.5 truncate">
+              RET: {item.returnAirline}
+              {item.returnFlightNumber ? ` ${item.returnFlightNumber}` : ''}
+            </span>
+          )}
         </div>
 
         <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border">
           <span className="text-[10px] uppercase tracking-wider text-gunmetal-muted flex items-center gap-1">
             <Calendar className="w-3 h-3" />
-            Departure
+            {item.tripType === 'round_trip' && item.returnDate ? 'Schedule' : 'Departure'}
           </span>
           <span className="font-mono text-slate-100 block mt-0.5">
+            {item.tripType === 'round_trip' && item.returnDate ? 'OUT: ' : ''}
             {item.departureDate || 'Date missing'}
             {item.departureTime ? ` · ${item.departureTime}` : ''}
           </span>
+          {item.tripType === 'round_trip' && item.returnDate && (
+            <span className="font-mono text-slate-300 block mt-0.5">
+              RET: {item.returnDate}
+              {item.returnDepartureTime ? ` · ${item.returnDepartureTime}` : ''}
+            </span>
+          )}
         </div>
 
         <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border">

@@ -369,9 +369,9 @@ export async function runDevProviderComparison(
         !(provider === 'openfarescraper' && adapterResult.status === 'RateLimited');
 
       if (shouldCountUsage) {
-        settingsDb.incrementApiUsage(provider);
+        settingsDb.incrementApiUsage(provider, adapterResult.creditsUsed ?? 1);
         quotaIncremented = true;
-      }
+    }
 
       // Normalize itinerary list for parity inspection
       let itineraries: RouteItinerary[] = Array.isArray(adapterResult.itineraries)

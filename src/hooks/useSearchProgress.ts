@@ -253,7 +253,12 @@ export function useSearchProgress(disabled: boolean = false) {
         existing.completedAtMs = Date.now();
         existing.failedMessage = detail.ok ? null : detail.errorMessage || null;
       }
-      fastPollUntilRef.current = Math.max(fastPollUntilRef.current, Date.now() + 1500);
+      const hasOtherInFlight = Array.from(optimisticEntriesRef.current.values()).some(
+        (entry) => entry.completedAtMs === null
+      );
+      fastPollUntilRef.current = hasOtherInFlight
+        ? Math.max(fastPollUntilRef.current, Date.now() + 1500)
+        : Date.now() + 1500;
       void pollTelemetry();
       recomputeVisible();
     };

@@ -9,9 +9,11 @@ export interface ProviderOverrideDraft {
 export type ProviderOverridesState = Record<DataSourceProvider, ProviderOverrideDraft>;
 
 export interface ApiTestFormState {
+  tripType: 'one_way' | 'round_trip';
   origin: string;
   destination: string;
   departureDate: string;
+  returnDate: string;
   cabinClass: CabinClass;
   fareTier: FareTier;
   passengers: number;

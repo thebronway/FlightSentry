@@ -95,6 +95,27 @@ describe('buildGoogleFlightsUrl', () => {
     expect(bytes3.length - bytes1.length).toBe(4);
   });
 
+  it('encodes round-trip URLs with both outbound and return Protobuf slices', () => {
+    const rtUrl = new URL(
+      buildGoogleFlightsUrl({
+        tripType: 'round_trip',
+        origin: 'JFK',
+        destination: 'LHR',
+        departureDate: '2026-12-20',
+        returnDate: '2026-12-28',
+        cabinClass: 'economy',
+        fareTier: 'Standard',
+        currency: 'USD',
+      })
+    );
+
+    const decoded = Buffer.from(rtUrl.searchParams.get('tfs')!, 'base64url').toString('utf8');
+    expect(decoded).toContain('2026-12-20');
+    expect(decoded).toContain('2026-12-28');
+    expect(decoded).toContain('JFK');
+    expect(decoded).toContain('LHR');
+  });
+
   it('returns base Google Flights URL when required fields are missing', () => {
     expect(
       buildGoogleFlightsUrl({ origin: '', destination: 'LAX', departureDate: '2026-12-20' })

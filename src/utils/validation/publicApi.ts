@@ -86,6 +86,22 @@ export const publicFlightConvertSchema = z
       .nullable()
       .or(z.literal('')),
     legs: flightLegsInputSchema,
+    returnAirline: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine((val) => !val || isValidAirlineCode(val), INVALID_AIRLINE_MESSAGE)
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    returnFlightNumber: z
+      .string()
+      .trim()
+      .regex(/^\d+$/, 'Return flight number must be numbers only')
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    returnLegs: flightLegsInputSchema,
     bookingDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD')

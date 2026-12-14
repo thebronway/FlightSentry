@@ -1,19 +1,11 @@
 # FlightSentry Roadmap
 *Last updated: 2026-12-14*  
-*Current Version: v1.1.2*
+*Current Version: v1.1.3*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.3: Exact Round-Trip Itinerary & Paired Return-Leg Fare Tracking
-- **Combined Outbound + Return Pricing for International & Legacy Carrier Trips**
-  - *Problem:* While domestic one-way tickets typically price independently, international itineraries and legacy full-service carriers frequently enforce round-trip minimum-stay rules and fare combinability discounts—making two separate one-way watches significantly more expensive than a single combined round-trip reservation.
-  - *Proposed Solution:*
-    1. Add a **One-Way** vs. **Round-Trip** trip type segmented selector across flight creation, conversion, database storage, backups, post-return-date archiving, Google Flights deep links, and the Public REST API, supporting both round-trip route watches and specific outbound + return flight itineraries (including multi-leg connecting return chains and return codeshares).
-    2. Execute paired single-call round-trip scrapes on the self-hosted scraper and two-step outbound-token + return-leg queries on metered APIs when matching specific round-trip flights, accurately recording `2` metered quota credits whenever a two-request upstream lookup is performed.
-    3. Extend Email Scanner correlation to pair outbound and return segments sharing a confirmation code into a cohesive round-trip booking, and render outbound (`OUT`) and return (`RET`) schedules on dedicated stacked lines across flight modals, dashboard cards, condensed rows, price history tables, and alert notifications without single-line crowding.
 
 ### Release v1.1.4: One-Way Flexible Multi-Date Window Tracking (`±1` to `±3` Days / Up to 7 Dates)
 - **Multi-Date Departure Window Comparison, Quota-Safe Failover & Pacing Feedback**

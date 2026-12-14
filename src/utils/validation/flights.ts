@@ -6,6 +6,7 @@ import { airlineCodeSchema, commaSeparatedAirlinesOrAlliancesSchema, flightLegsI
 
 export const flightBaseObjectSchema = z.object({
   searchMode: z.enum(['Route', 'FlightNumber']),
+  tripType: z.enum(['one_way', 'round_trip']).optional().default('one_way'),
   origin: z
     .string()
     .regex(IATA_CODE_OR_LIST_REGEX, 'Must be a 3-letter IATA code or comma-separated IATA codes (e.g. DCA, WAS, or DFW, DAL)')
@@ -22,6 +23,10 @@ export const flightBaseObjectSchema = z.object({
   departureTime: z.string().regex(HHMM_TIME_REGEX, 'Must be HH:MM format').optional().nullable().or(z.literal('')),
   arrivalTime: z.string().regex(HHMM_TIME_REGEX, 'Must be HH:MM format').optional().nullable().or(z.literal('')),
   arrivalDayOffset: z.number().int().min(0).max(5).optional().nullable(),
+  returnDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Return date must be YYYY-MM-DD').optional().nullable().or(z.literal('')),
+  returnDepartureTime: z.string().regex(HHMM_TIME_REGEX, 'Must be HH:MM format').optional().nullable().or(z.literal('')),
+  returnArrivalTime: z.string().regex(HHMM_TIME_REGEX, 'Must be HH:MM format').optional().nullable().or(z.literal('')),
+  returnArrivalDayOffset: z.number().int().min(0).max(5).optional().nullable(),
   airline: z.string().trim().toUpperCase().optional().nullable(),
   bookingAirline: z
     .string()
@@ -32,6 +37,16 @@ export const flightBaseObjectSchema = z.object({
     .nullable(),
   flightNumber: z.string().regex(/^\d+$/, 'Flight number must be numbers only').optional().nullable(),
   legs: flightLegsInputSchema,
+  returnAirline: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((val) => !val || isValidAirlineCode(val), INVALID_AIRLINE_MESSAGE)
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  returnFlightNumber: z.string().regex(/^\d+$/, 'Return flight number must be numbers only').optional().nullable().or(z.literal('')),
+  returnLegs: flightLegsInputSchema,
   ignoredItineraries: ignoredItinerariesInputSchema,
   includedAirlines: commaSeparatedAirlinesOrAlliancesSchema,
   excludedAirlines: commaSeparatedAirlinesOrAlliancesSchema,
@@ -74,13 +89,59 @@ export const flightBaseObjectSchema = z.object({
 });
 
 export const flightSchema = flightBaseObjectSchema.superRefine((data, ctx) => {
+  const isRoundTrip = data.tripType === 'round_trip';
   const hasLegs = Array.isArray(data.legs) && data.legs.length >= 2;
+  const hasReturnLegs = Array.isArray(data.returnLegs) && data.returnLegs.length >= 2;
+
   if (hasLegs && data.searchMode !== 'FlightNumber') {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['legs'],
       message: 'Multi-leg layover tracking requires searchMode to be FlightNumber',
     });
+  }
+
+  if (hasReturnLegs && (!isRoundTrip || data.searchMode !== 'FlightNumber')) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['returnLegs'],
+      message: 'Multi-leg return tracking requires round_trip and searchMode FlightNumber',
+    });
+  }
+
+  if (isRoundTrip) {
+    const cleanReturnDate = (data.returnDate || '').trim();
+    if (!cleanReturnDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['returnDate'],
+        message: 'Return date is required for round-trip flights',
+      });
+    } else if (cleanReturnDate < data.departureDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['returnDate'],
+        message: 'Return date must be on or after the outbound departure date',
+      });
+    }
+
+    if (data.searchMode === 'FlightNumber' && !hasReturnLegs) {
+      const cleanReturnAirline = (data.returnAirline || '').trim().toUpperCase();
+      if (!isValidAirlineCode(cleanReturnAirline)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['returnAirline'],
+          message: INVALID_AIRLINE_MESSAGE,
+        });
+      }
+      if (!data.returnFlightNumber || !data.returnFlightNumber.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['returnFlightNumber'],
+          message: 'Return flight number is required when tracking a specific round-trip flight',
+        });
+      }
+    }
   }
 
   const cleanAirline = (data.airline || '').trim().toUpperCase();

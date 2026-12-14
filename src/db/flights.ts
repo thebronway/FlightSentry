@@ -80,16 +80,24 @@ export interface FlightQueryFilters {
 
 const WRITABLE_FLIGHT_COLUMNS = new Set<string>([
   'searchMode',
+  'tripType',
   'origin',
   'destination',
   'departureDate',
   'departureTime',
   'arrivalTime',
   'arrivalDayOffset',
+  'returnDate',
+  'returnDepartureTime',
+  'returnArrivalTime',
+  'returnArrivalDayOffset',
   'airline',
   'bookingAirline',
   'flightNumber',
   'legs',
+  'returnAirline',
+  'returnFlightNumber',
+  'returnLegs',
   'ignoredItineraries',
   'includedAirlines',
   'excludedAirlines',
@@ -288,7 +296,9 @@ export const flightDb = {
   create: (flight: Omit<Flight, 'id' | 'createdAt' | 'updatedAt' | 'currentPrice'> & { currentPrice?: number }): number => {
     const stmt = db.prepare(`
       INSERT INTO flights (
-        searchMode, origin, destination, departureDate, departureTime, arrivalTime, arrivalDayOffset, airline, bookingAirline, flightNumber, legs,
+        searchMode, tripType, origin, destination, departureDate, departureTime, arrivalTime, arrivalDayOffset,
+        returnDate, returnDepartureTime, returnArrivalTime, returnArrivalDayOffset,
+        airline, bookingAirline, flightNumber, legs, returnAirline, returnFlightNumber, returnLegs,
         ignoredItineraries, includedAirlines, excludedAirlines, pnr, fareTier, cabinClass,
         passengers, carryOnBags, checkedBags, estimateStandardWithBag, baselinePrice,
         purchasePrice, originalPurchasePrice, nonFareExtrasAmount, targetPrice, currentPrice, minDropDollar, minDropPercent,
@@ -300,7 +310,9 @@ export const flightDb = {
         maxLayoverMinutes, excludedConnectingAirports, maxTotalDurationMinutes,
         createdAt, updatedAt
       ) VALUES (
-        @searchMode, @origin, @destination, @departureDate, @departureTime, @arrivalTime, @arrivalDayOffset, @airline, @bookingAirline, @flightNumber, @legs,
+        @searchMode, @tripType, @origin, @destination, @departureDate, @departureTime, @arrivalTime, @arrivalDayOffset,
+        @returnDate, @returnDepartureTime, @returnArrivalTime, @returnArrivalDayOffset,
+        @airline, @bookingAirline, @flightNumber, @legs, @returnAirline, @returnFlightNumber, @returnLegs,
         @ignoredItineraries, @includedAirlines, @excludedAirlines, @pnr, @fareTier, @cabinClass,
         @passengers, @carryOnBags, @checkedBags, @estimateStandardWithBag, @baselinePrice,
         @purchasePrice, @originalPurchasePrice, @nonFareExtrasAmount, @targetPrice, @currentPrice, @minDropDollar, @minDropPercent,
@@ -378,17 +390,26 @@ export const flightDb = {
       ? flight.bookingAirline.trim().toUpperCase()
       : (flight.airline ? flight.airline.trim().toUpperCase() : null);
 
+    const tripType = flight.tripType === 'round_trip' && flight.returnDate ? 'round_trip' : 'one_way';
     const result = stmt.run({
       ...flight,
+      tripType,
       origin: flight.origin ?? null,
       destination: flight.destination ?? null,
       departureTime: flight.departureTime ?? null,
       arrivalTime: flight.arrivalTime ?? null,
       arrivalDayOffset: flight.arrivalDayOffset ?? null,
+      returnDate: tripType === 'round_trip' ? (flight.returnDate ?? null) : null,
+      returnDepartureTime: tripType === 'round_trip' ? (flight.returnDepartureTime ?? null) : null,
+      returnArrivalTime: tripType === 'round_trip' ? (flight.returnArrivalTime ?? null) : null,
+      returnArrivalDayOffset: tripType === 'round_trip' ? (flight.returnArrivalDayOffset ?? null) : null,
       airline: flight.airline ?? '',
       bookingAirline,
       flightNumber: flight.flightNumber ?? null,
       legs: flight.legs ?? null,
+      returnAirline: tripType === 'round_trip' ? (flight.returnAirline ?? null) : null,
+      returnFlightNumber: tripType === 'round_trip' ? (flight.returnFlightNumber ?? null) : null,
+      returnLegs: tripType === 'round_trip' ? (flight.returnLegs ?? null) : null,
       ignoredItineraries: flight.ignoredItineraries ?? '[]',
       includedAirlines: flight.includedAirlines ?? null,
       excludedAirlines: flight.excludedAirlines ?? null,
@@ -468,14 +489,28 @@ export const flightDb = {
     id: number,
     departureTime?: string | null,
     arrivalTime?: string | null,
-    arrivalDayOffset?: number | null
+    arrivalDayOffset?: number | null,
+    returnTimes?: {
+      returnDepartureTime?: string | null;
+      returnArrivalTime?: string | null;
+      returnArrivalDayOffset?: number | null;
+    }
   ): void => {
-    if (!departureTime && !arrivalTime && arrivalDayOffset === undefined) return;
+    const hasReturnTimes = Boolean(
+      returnTimes &&
+        (returnTimes.returnDepartureTime ||
+          returnTimes.returnArrivalTime ||
+          returnTimes.returnArrivalDayOffset !== undefined)
+    );
+    if (!departureTime && !arrivalTime && arrivalDayOffset === undefined && !hasReturnTimes) return;
     const stmt = db.prepare(`
       UPDATE flights
       SET departureTime = COALESCE(@departureTime, departureTime),
           arrivalTime = COALESCE(@arrivalTime, arrivalTime),
           arrivalDayOffset = COALESCE(@arrivalDayOffset, arrivalDayOffset),
+          returnDepartureTime = COALESCE(@returnDepartureTime, returnDepartureTime),
+          returnArrivalTime = COALESCE(@returnArrivalTime, returnArrivalTime),
+          returnArrivalDayOffset = COALESCE(@returnArrivalDayOffset, returnArrivalDayOffset),
           updatedAt = @now
       WHERE id = @id
     `);
@@ -484,6 +519,9 @@ export const flightDb = {
       departureTime: departureTime ?? null,
       arrivalTime: arrivalTime ?? null,
       arrivalDayOffset: arrivalDayOffset ?? null,
+      returnDepartureTime: returnTimes?.returnDepartureTime ?? null,
+      returnArrivalTime: returnTimes?.returnArrivalTime ?? null,
+      returnArrivalDayOffset: returnTimes?.returnArrivalDayOffset ?? null,
       now: new Date().toISOString(),
     });
   },
@@ -511,7 +549,7 @@ export const flightDb = {
       .prepare(`
         UPDATE flights
         SET status = 'Past', nextCheckAt = NULL, updatedAt = @now
-        WHERE status != 'Past' AND departureDate < @today
+        WHERE status != 'Past' AND COALESCE(returnDate, departureDate) < @today
       `)
       .run({ today: todayDateStr, now });
     return info.changes;

@@ -25,6 +25,7 @@ export interface GoogleFlightsOption {
   total_duration?: number;
   flights?: GoogleFlightsLeg[];
   layovers?: GoogleFlightsLayover[];
+  departure_token?: string;
 }
 
 export interface GoogleFlightsJsonResponse {
@@ -159,6 +160,9 @@ export function mapGoogleFlightsOptions(
         layoverAirports,
         maxLayoverMinutes,
         legs: mappedLegs,
+        ...(typeof f.departure_token === 'string' && f.departure_token.trim()
+          ? { departureToken: f.departure_token.trim() }
+          : {}),
       };
     });
 }

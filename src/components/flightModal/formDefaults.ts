@@ -1,4 +1,4 @@
-import { FareTier, CabinClass, PriceTrackingDirection, Flight, Settings, TrackedFlightLeg } from '@/types';
+import { FareTier, CabinClass, PriceTrackingDirection, Flight, Settings, TrackedFlightLeg, TripType } from '@/types';
 import { resolveCarrierInput } from '@/utils/airline';
 import { getTodayDateString } from '@/utils/date';
 import { isPointsCurrency } from '@/utils/format';
@@ -14,6 +14,7 @@ export type ItineraryType = 'nonstop' | 'layover';
 
 export interface FlightFormState {
   trackingType: TrackingOption;
+  tripType: TripType;
   paymentType: PaymentType;
   isManual: boolean;
   showRouteDetails: boolean;
@@ -23,11 +24,18 @@ export interface FlightFormState {
   departureTime: string;
   arrivalTime: string;
   arrivalDayOffset: number;
+  returnDate: string;
+  returnDepartureTime: string;
+  returnArrivalTime: string;
+  returnArrivalDayOffset: number;
   bookingDate: string;
   airline: string;
   bookingAirline: string;
   flightNumber: string;
   legs: TrackedFlightLeg[];
+  returnAirline: string;
+  returnFlightNumber: string;
+  returnLegs: TrackedFlightLeg[];
   includedAirlines: string;
   excludedAirlines: string;
   pnr: string;
@@ -66,6 +74,7 @@ export interface FlightFormState {
 
 export const DEFAULT_FORM_STATE: FlightFormState = {
   trackingType: 'route_watch',
+  tripType: 'one_way',
   paymentType: 'cash',
   isManual: false,
   showRouteDetails: false,
@@ -75,11 +84,18 @@ export const DEFAULT_FORM_STATE: FlightFormState = {
   departureTime: '',
   arrivalTime: '',
   arrivalDayOffset: 0,
+  returnDate: '',
+  returnDepartureTime: '',
+  returnArrivalTime: '',
+  returnArrivalDayOffset: 0,
   bookingDate: '',
   airline: '',
   bookingAirline: '',
   flightNumber: '',
   legs: [],
+  returnAirline: '',
+  returnFlightNumber: '',
+  returnLegs: [],
   includedAirlines: '',
   excludedAirlines: '',
   pnr: '',
@@ -188,6 +204,9 @@ export function buildInitialFormState(
   const paymentType: PaymentType = isPoints ? 'points' : 'cash';
   const isManual = initialFlight.isManual === 1;
   const parsedInitialLegs = parseFlightLegs(initialFlight.legs);
+  const parsedInitialReturnLegs = parseFlightLegs(initialFlight.returnLegs);
+  const initialTripType: TripType =
+    initialFlight.tripType === 'round_trip' && initialFlight.returnDate ? 'round_trip' : 'one_way';
   const initialPax = initialFlight.passengers ?? 1;
   const initialPurchaseScale: PurchaseInputScale =
     !isPoints && initialPax > 1 ? 'group_total' : 'per_person';
@@ -208,6 +227,7 @@ export function buildInitialFormState(
 
   return {
     trackingType,
+    tripType: initialTripType,
     paymentType,
     isManual,
     showRouteDetails: parsedInitialLegs.length >= 2 || Boolean(initialFlight.origin && initialFlight.destination),
@@ -217,6 +237,10 @@ export function buildInitialFormState(
     departureTime: initialFlight.departureTime || '',
     arrivalTime: initialFlight.arrivalTime || '',
     arrivalDayOffset: initialFlight.arrivalDayOffset ?? 0,
+    returnDate: initialFlight.returnDate || '',
+    returnDepartureTime: initialFlight.returnDepartureTime || '',
+    returnArrivalTime: initialFlight.returnArrivalTime || '',
+    returnArrivalDayOffset: initialFlight.returnArrivalDayOffset ?? 0,
     bookingDate: initialFlight.bookingDate || todayStr,
     airline: parsedInitialLegs[0]?.airline || initialFlight.airline || '',
     bookingAirline:
@@ -226,6 +250,9 @@ export function buildInitialFormState(
         : '',
     flightNumber: parsedInitialLegs[0]?.flightNumber || initialFlight.flightNumber || '',
     legs: parsedInitialLegs,
+    returnAirline: parsedInitialReturnLegs[0]?.airline || initialFlight.returnAirline || '',
+    returnFlightNumber: parsedInitialReturnLegs[0]?.flightNumber || initialFlight.returnFlightNumber || '',
+    returnLegs: parsedInitialReturnLegs,
     includedAirlines: initialFlight.includedAirlines || '',
     excludedAirlines: initialFlight.excludedAirlines || '',
     pnr: initialFlight.pnr || '',

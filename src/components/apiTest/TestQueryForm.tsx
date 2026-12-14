@@ -37,11 +37,37 @@ export default function TestQueryForm({
             Configure route, date, cabin tier, and optional carrier/flight number filters passed to each production adapter.
           </p>
         </div>
-        <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-gunmetal-canvas border border-gunmetal-border text-slate-300">
-          {form.airline.trim() && form.flightNumber.trim()
-            ? 'Mode: FlightNumber + Alternatives'
-            : 'Mode: Route Search'}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center p-0.5 rounded-lg bg-gunmetal-canvas border border-gunmetal-border">
+            <button
+              type="button"
+              onClick={() => onChange('tripType', 'one_way')}
+              className={`min-h-[44px] sm:min-h-[30px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                form.tripType === 'one_way'
+                  ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
+                  : 'border border-transparent text-gunmetal-muted hover:text-slate-100'
+              }`}
+            >
+              One-Way
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange('tripType', 'round_trip')}
+              className={`min-h-[44px] sm:min-h-[30px] px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                form.tripType === 'round_trip'
+                  ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
+                  : 'border border-transparent text-gunmetal-muted hover:text-slate-100'
+              }`}
+            >
+              Round-Trip
+            </button>
+          </div>
+          <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-gunmetal-canvas border border-gunmetal-border text-slate-300">
+            {form.airline.trim() && form.flightNumber.trim()
+              ? 'Mode: FlightNumber + Alternatives'
+              : 'Mode: Route Search'}
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
@@ -101,13 +127,13 @@ export default function TestQueryForm({
         </div>
 
         {/* Departure Date */}
-        <div className="lg:col-span-3">
+        <div className={form.tripType === 'round_trip' ? 'lg:col-span-2' : 'lg:col-span-3'}>
           <label
             htmlFor="api-test-date"
             className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
           >
             <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <span>Departure Date</span>
+            <span>{form.tripType === 'round_trip' ? 'Outbound Date' : 'Departure Date'}</span>
           </label>
           <input
             id="api-test-date"
@@ -118,6 +144,28 @@ export default function TestQueryForm({
             className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-100 font-mono focus:outline-none focus:border-slate-500 text-sm"
           />
         </div>
+
+        {/* Return Date (Round-Trip) */}
+        {form.tripType === 'round_trip' && (
+          <div className="lg:col-span-2">
+            <label
+              htmlFor="api-test-return-date"
+              className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+            >
+              <Calendar className="w-3.5 h-3.5 text-sky-400" />
+              <span>Return Date</span>
+            </label>
+            <input
+              id="api-test-return-date"
+              type="date"
+              required
+              min={form.departureDate}
+              value={form.returnDate}
+              onChange={(e) => onChange('returnDate', e.target.value)}
+              className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-100 font-mono focus:outline-none focus:border-slate-500 text-sm"
+            />
+          </div>
+        )}
 
         {/* Cabin Class */}
         <div className="lg:col-span-2">

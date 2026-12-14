@@ -58,14 +58,18 @@ export const emailQueueDb = {
       INSERT INTO email_queue (
         accountId, accountLabel, messageId, emailSubject, emailFrom, emailDate,
         eventType, dedupeKey, pnr, airline, flightNumber, origin, destination,
-        departureDate, departureTime, arrivalTime, cabinClass, fareTier,
+        tripType, departureDate, departureTime, arrivalTime,
+        returnDate, returnDepartureTime, returnArrivalTime, returnAirline, returnFlightNumber,
+        cabinClass, fareTier,
         price, nonFareExtrasAmount, currency, isPoints, taxesAmount, taxesCurrency, transactionDate,
         matchedFlightId, confidence, parserSource,
         status, createdAt, resolvedAt
       ) VALUES (
         @accountId, @accountLabel, @messageId, @emailSubject, @emailFrom, @emailDate,
         @eventType, @dedupeKey, @pnr, @airline, @flightNumber, @origin, @destination,
-        @departureDate, @departureTime, @arrivalTime, @cabinClass, @fareTier,
+        @tripType, @departureDate, @departureTime, @arrivalTime,
+        @returnDate, @returnDepartureTime, @returnArrivalTime, @returnAirline, @returnFlightNumber,
+        @cabinClass, @fareTier,
         @price, @nonFareExtrasAmount, @currency, @isPoints, @taxesAmount, @taxesCurrency, @transactionDate,
         @matchedFlightId, @confidence, @parserSource,
         'pending', @now, NULL
@@ -85,9 +89,15 @@ export const emailQueueDb = {
       flightNumber: item.flightNumber ?? null,
       origin: item.origin ?? null,
       destination: item.destination ?? null,
+      tripType: item.tripType === 'round_trip' && item.returnDate ? 'round_trip' : 'one_way',
       departureDate: item.departureDate ?? null,
       departureTime: item.departureTime ?? null,
       arrivalTime: item.arrivalTime ?? null,
+      returnDate: item.returnDate ?? null,
+      returnDepartureTime: item.returnDepartureTime ?? null,
+      returnArrivalTime: item.returnArrivalTime ?? null,
+      returnAirline: item.returnAirline ?? null,
+      returnFlightNumber: item.returnFlightNumber ?? null,
       cabinClass: item.cabinClass ?? null,
       fareTier: item.fareTier ?? null,
       price: item.price ?? null,
@@ -119,9 +129,15 @@ export const emailQueueDb = {
         | 'flightNumber'
         | 'origin'
         | 'destination'
+        | 'tripType'
         | 'departureDate'
         | 'departureTime'
         | 'arrivalTime'
+        | 'returnDate'
+        | 'returnDepartureTime'
+        | 'returnArrivalTime'
+        | 'returnAirline'
+        | 'returnFlightNumber'
         | 'cabinClass'
         | 'fareTier'
         | 'price'
@@ -146,9 +162,25 @@ export const emailQueueDb = {
       flightNumber: fields.flightNumber !== undefined ? fields.flightNumber : existing.flightNumber,
       origin: fields.origin !== undefined ? fields.origin : existing.origin,
       destination: fields.destination !== undefined ? fields.destination : existing.destination,
+      tripType: fields.tripType !== undefined ? fields.tripType : (existing.tripType ?? 'one_way'),
       departureDate: fields.departureDate !== undefined ? fields.departureDate : existing.departureDate,
       departureTime: fields.departureTime !== undefined ? fields.departureTime : existing.departureTime,
       arrivalTime: fields.arrivalTime !== undefined ? fields.arrivalTime : existing.arrivalTime,
+      returnDate: fields.returnDate !== undefined ? fields.returnDate : (existing.returnDate ?? null),
+      returnDepartureTime:
+        fields.returnDepartureTime !== undefined
+          ? fields.returnDepartureTime
+          : (existing.returnDepartureTime ?? null),
+      returnArrivalTime:
+        fields.returnArrivalTime !== undefined
+          ? fields.returnArrivalTime
+          : (existing.returnArrivalTime ?? null),
+      returnAirline:
+        fields.returnAirline !== undefined ? fields.returnAirline : (existing.returnAirline ?? null),
+      returnFlightNumber:
+        fields.returnFlightNumber !== undefined
+          ? fields.returnFlightNumber
+          : (existing.returnFlightNumber ?? null),
       cabinClass: fields.cabinClass !== undefined ? fields.cabinClass : existing.cabinClass,
       fareTier: fields.fareTier !== undefined ? fields.fareTier : existing.fareTier,
       price: fields.price !== undefined ? fields.price : existing.price,
@@ -174,9 +206,15 @@ export const emailQueueDb = {
         flightNumber = @flightNumber,
         origin = @origin,
         destination = @destination,
+        tripType = @tripType,
         departureDate = @departureDate,
         departureTime = @departureTime,
         arrivalTime = @arrivalTime,
+        returnDate = @returnDate,
+        returnDepartureTime = @returnDepartureTime,
+        returnArrivalTime = @returnArrivalTime,
+        returnAirline = @returnAirline,
+        returnFlightNumber = @returnFlightNumber,
         cabinClass = @cabinClass,
         fareTier = @fareTier,
         price = @price,

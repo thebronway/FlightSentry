@@ -64,11 +64,15 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
 
     const flightId = flightDb.create({
       searchMode: 'FlightNumber',
+      tripType: 'round_trip',
       origin: 'DCA',
       destination: 'LAX',
       departureDate: '2026-12-20',
+      returnDate: '2026-12-27',
       airline: 'DL',
       flightNumber: '452',
+      returnAirline: 'DL',
+      returnFlightNumber: '453',
       fareTier: 'Standard',
       cabinClass: 'economy',
       passengers: 3,
@@ -105,6 +109,10 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
     expect(full.imapAccounts?.[0].password).toBe('imap-secret-789');
     expect(full.flights).toHaveLength(1);
     expect(full.flights?.[0]).toMatchObject({
+      tripType: 'round_trip',
+      returnDate: '2026-12-27',
+      returnAirline: 'DL',
+      returnFlightNumber: '453',
       passengers: 3,
       carryOnBags: 1,
       checkedBags: 2,

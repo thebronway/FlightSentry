@@ -51,8 +51,19 @@ export function formatEmailQueueAlert(
       body += `**Source Inbox:** \`${item.accountLabel}\`\n`;
     }
 
-    body += `• **Route:** ${routeStr} · **Date:** ${item.departureDate || 'TBD'}\n`;
-    body += `• **Flight:** ${flightIdent}\n`;
+    const isRoundTripItem = item.tripType === 'round_trip' && Boolean(item.returnDate);
+    if (isRoundTripItem) {
+      const retIdent =
+        item.returnAirline && item.returnFlightNumber
+          ? ` · ${item.returnAirline} ${item.returnFlightNumber}`
+          : '';
+      body += `• **Route:** ${item.origin || '???'} ⇄ ${item.destination || '???'} (Round-Trip)\n`;
+      body += `• **OUT:** ${item.departureDate || 'TBD'} · ${flightIdent}\n`;
+      body += `• **RET:** ${item.returnDate}${retIdent}\n`;
+    } else {
+      body += `• **Route:** ${routeStr} · **Date:** ${item.departureDate || 'TBD'}\n`;
+      body += `• **Flight:** ${flightIdent}\n`;
+    }
     if (item.pnr) body += `• **PNR:** ${item.pnr}\n`;
     if (item.price && item.price > 0) {
       if (item.isPoints === 1) {
@@ -96,14 +107,33 @@ export function formatEmailQueueAlert(
     htmlBody += `<p style="margin: 0 0 6px 0; font-size: 13px; color: #0284c7; font-weight: 700;">${escapeHtml(
       EVENT_TYPE_LABELS[item.eventType]
     )} &middot; Inbox: ${escapeHtml(item.accountLabel)}</p>`;
-    htmlBody += `<p style="margin: 4px 0; font-size: 15px;"><strong>${escapeHtml(
-      item.origin || '???'
-    )} &rarr; ${escapeHtml(item.destination || '???')}</strong> &middot; ${escapeHtml(
-      item.departureDate || 'Date TBD'
-    )}</p>`;
-    htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>Flight:</strong> ${escapeHtml(
-      carrierCode ? `${carrierCode} ${item.flightNumber || ''} (${carrierName})` : 'Pending'
-    )}</p>`;
+    const isRoundTripItem = item.tripType === 'round_trip' && Boolean(item.returnDate);
+    if (isRoundTripItem) {
+      const retIdent =
+        item.returnAirline && item.returnFlightNumber
+          ? ` &middot; ${escapeHtml(item.returnAirline)} ${escapeHtml(item.returnFlightNumber)}`
+          : '';
+      htmlBody += `<p style="margin: 4px 0; font-size: 15px;"><strong>${escapeHtml(
+        item.origin || '???'
+      )} &harr; ${escapeHtml(item.destination || '???')}</strong> (Round-Trip)</p>`;
+      htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>OUT:</strong> ${escapeHtml(
+        item.departureDate || 'Date TBD'
+      )} &middot; ${escapeHtml(
+        carrierCode ? `${carrierCode} ${item.flightNumber || ''} (${carrierName})` : 'Pending'
+      )}</p>`;
+      htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>RET:</strong> ${escapeHtml(
+        item.returnDate || ''
+      )}${retIdent}</p>`;
+    } else {
+      htmlBody += `<p style="margin: 4px 0; font-size: 15px;"><strong>${escapeHtml(
+        item.origin || '???'
+      )} &rarr; ${escapeHtml(item.destination || '???')}</strong> &middot; ${escapeHtml(
+        item.departureDate || 'Date TBD'
+      )}</p>`;
+      htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>Flight:</strong> ${escapeHtml(
+        carrierCode ? `${carrierCode} ${item.flightNumber || ''} (${carrierName})` : 'Pending'
+      )}</p>`;
+    }
     if (item.pnr) {
       htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>PNR:</strong> ${escapeHtml(item.pnr)}</p>`;
     }

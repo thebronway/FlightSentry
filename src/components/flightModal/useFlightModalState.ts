@@ -39,6 +39,7 @@ export function useFlightModalState({
   const [showUnsavedPrompt, setShowUnsavedPrompt] = useState(false);
   const [draftAirline, setDraftAirline] = useState('');
   const [draftBookingAirline, setDraftBookingAirline] = useState('');
+  const [draftReturnAirline, setDraftReturnAirline] = useState('');
 
   const prevIsOpenRef = useRef(false);
   const prevInitialFlightIdRef = useRef<number | undefined>(undefined);
@@ -115,6 +116,7 @@ export function useFlightModalState({
       initialSnapshotRef.current = JSON.stringify(nextState);
       setDraftAirline('');
       setDraftBookingAirline('');
+      setDraftReturnAirline('');
       setError(null);
       setLookupFailed(false);
       setShowUnsavedPrompt(false);
@@ -289,6 +291,97 @@ export function useFlightModalState({
     [handleEnableLayover, handleClearLayovers]
   );
 
+  const handleTripTypeChange = useCallback(
+    (nextTripType: 'one_way' | 'round_trip') => {
+      setFormData((prev) => ({
+        ...prev,
+        tripType: nextTripType,
+        ...(nextTripType === 'one_way'
+          ? {
+              returnDate: '',
+              returnDepartureTime: '',
+              returnArrivalTime: '',
+              returnArrivalDayOffset: 0,
+              returnAirline: '',
+              returnFlightNumber: '',
+              returnLegs: [],
+            }
+          : {
+              returnAirline: prev.returnAirline || prev.airline,
+            }),
+      }));
+      if (error) setError(null);
+    },
+    [error]
+  );
+
+  const handleReturnItineraryTypeChange = useCallback(
+    (nextType: ItineraryType) => {
+      setFormData((prev) => {
+        if (nextType === 'layover') {
+          if (prev.returnLegs.length >= 2) return prev;
+          const carryCarrier = resolveCarrierInput(prev.returnAirline, draftReturnAirline) || prev.airline;
+          const initialRetLegs = createInitialConnectingLegs({
+            airline: carryCarrier,
+            flightNumber: prev.returnFlightNumber,
+            origin: sanitizeSingleAirportCode(prev.destination) || detectedRoute?.destination || '',
+            destination: sanitizeSingleAirportCode(prev.origin) || detectedRoute?.origin || '',
+          });
+          return { ...prev, returnLegs: initialRetLegs };
+        }
+        if (prev.returnLegs.length === 0) return prev;
+        return {
+          ...prev,
+          returnLegs: [],
+          returnAirline: prev.returnLegs[0]?.airline || prev.returnAirline,
+          returnFlightNumber: prev.returnLegs[0]?.flightNumber || prev.returnFlightNumber,
+        };
+      });
+      setDraftReturnAirline('');
+      if (error) setError(null);
+    },
+    [detectedRoute, draftReturnAirline, error]
+  );
+
+  const handleAddReturnLayoverLeg = useCallback(() => {
+    setFormData((prev) => ({
+      ...prev,
+      returnLegs: appendConnectingLeg(prev.returnLegs),
+    }));
+  }, []);
+
+  const handleUpdateReturnLayoverLeg = useCallback(
+    (index: number, patch: Partial<TrackedFlightLeg>) => {
+      setFormData((prev) => {
+        const nextLegs = patchConnectingLeg(prev.returnLegs, index, patch);
+        return {
+          ...prev,
+          returnLegs: nextLegs,
+          returnAirline: nextLegs[0]?.airline || prev.returnAirline,
+          returnFlightNumber: nextLegs[0]?.flightNumber || prev.returnFlightNumber,
+        };
+      });
+    },
+    []
+  );
+
+  const handleRemoveReturnLayoverLeg = useCallback((index: number) => {
+    setFormData((prev) => {
+      if (prev.returnLegs.length <= 2) {
+        return {
+          ...prev,
+          returnLegs: [],
+          returnAirline: prev.returnLegs[0]?.airline || prev.returnAirline,
+          returnFlightNumber: prev.returnLegs[0]?.flightNumber || prev.returnFlightNumber,
+        };
+      }
+      return {
+        ...prev,
+        returnLegs: removeConnectingLegAt(prev.returnLegs, index),
+      };
+    });
+  }, []);
+
   const handleTrackingTypeChange = useCallback((newType: TrackingOption) => {
     setFormData((prev) => {
       if (newType === 'route_watch' && (prev.isManual || prev.paymentType === 'points')) {
@@ -413,6 +506,7 @@ export function useFlightModalState({
       formData,
       draftAirline,
       draftBookingAirline,
+      draftReturnAirline,
       initialFlight,
       defaultSettings,
       isPointsFlight,
@@ -430,6 +524,7 @@ export function useFlightModalState({
         formData,
         draftAirline,
         draftBookingAirline,
+        draftReturnAirline,
         defaultSettings,
         isPointsFlight,
         detectedRoute,
@@ -556,13 +651,20 @@ export function useFlightModalState({
     triggerManualLookup,
     handleFieldChange,
     itineraryType: (isMultiLeg ? 'layover' : 'nonstop') as ItineraryType,
+    returnItineraryType: (formData.returnLegs.length >= 2 ? 'layover' : 'nonstop') as ItineraryType,
     setDraftAirline,
     setDraftBookingAirline,
+    setDraftReturnAirline,
+    handleTripTypeChange,
     handleItineraryTypeChange,
+    handleReturnItineraryTypeChange,
     handleEnableLayover,
     handleAddLayoverLeg,
     handleUpdateLayoverLeg,
     handleRemoveLayoverLeg,
+    handleAddReturnLayoverLeg,
+    handleUpdateReturnLayoverLeg,
+    handleRemoveReturnLayoverLeg,
     handleClearLayovers,
     handleTrackingTypeChange,
     handlePaymentTypeChange,
