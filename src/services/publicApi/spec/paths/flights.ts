@@ -124,17 +124,18 @@ export const flightPaths: Record<string, Record<string, unknown>> = {
                   initialCheckExecuted: { type: 'boolean' },
                   providerUsed: { type: ['string', 'null'] },
                   degradedFilters: {
-                    type: 'array',
-                    items: {
-                      type: 'string',
-                      enum: ['exclude_basic_economy', 'carry_on_bags', 'checked_bags'],
+                      type: 'array',
+                      items: {
+                        type: 'string',
+                        enum: ['exclude_basic_economy', 'carry_on_bags', 'checked_bags'],
+                      },
                     },
+                    standardFareEstimated: { type: 'boolean' },
                   },
                 },
               },
             },
           },
-        },
         '400': { $ref: '#/components/responses/BadRequest' },
         '401': { $ref: '#/components/responses/Unauthorized' },
         '403': { $ref: '#/components/responses/Forbidden' },

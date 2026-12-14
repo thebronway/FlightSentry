@@ -80,7 +80,8 @@ function arePriceHistoriesEqual(a: PriceHistory[], b: PriceHistory[]): boolean {
       x.flightNumber !== y.flightNumber ||
       x.sourceUsed !== y.sourceUsed ||
       x.metadata !== y.metadata ||
-      x.degradedFilters !== y.degradedFilters
+      x.degradedFilters !== y.degradedFilters ||
+      x.standardFareEstimated !== y.standardFareEstimated
     ) {
       return false;
     }

@@ -142,4 +142,64 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
         .run(new Date().toISOString())
     ).toThrow(/CHECK constraint failed/i);
   });
+
+  it('enforces passenger, baggage, and standard-fare estimation CHECK bounds on flights and settings', () => {
+    const now = new Date().toISOString();
+
+    const defaultSettings = conn
+      .prepare(
+        'SELECT defaultPassengers, defaultCarryOnBags, defaultCheckedBags, defaultEstimateStandardWithBag FROM settings WHERE id = 1'
+      )
+      .get() as Record<string, number>;
+    expect(defaultSettings).toEqual({
+      defaultPassengers: 1,
+      defaultCarryOnBags: 0,
+      defaultCheckedBags: 0,
+      defaultEstimateStandardWithBag: 1,
+    });
+
+    expect(() =>
+      conn.prepare('UPDATE settings SET defaultPassengers = 10 WHERE id = 1').run()
+    ).toThrow(/CHECK constraint failed/i);
+    expect(() =>
+      conn.prepare('UPDATE settings SET defaultCarryOnBags = 2 WHERE id = 1').run()
+    ).toThrow(/CHECK constraint failed/i);
+    expect(() =>
+      conn.prepare('UPDATE settings SET defaultCheckedBags = 3 WHERE id = 1').run()
+    ).toThrow(/CHECK constraint failed/i);
+
+    const validInfo = conn
+      .prepare(`
+        INSERT INTO flights (
+          searchMode, origin, destination, departureDate, airline,
+          passengers, carryOnBags, checkedBags, estimateStandardWithBag,
+          baselinePrice, currentPrice, status, wasBooked, isPaused, isManual, nextCheckAt,
+          createdAt, updatedAt
+        ) VALUES ('Route', 'JFK', 'LHR', '2026-12-20', 'ALL', 4, 1, 2, 0, 600, 600, 'Watching', 0, 0, 0, ?, ?, ?)
+      `)
+      .run(now, now, now);
+
+    const row = conn
+      .prepare(
+        'SELECT passengers, carryOnBags, checkedBags, estimateStandardWithBag FROM flights WHERE id = ?'
+      )
+      .get(validInfo.lastInsertRowid) as Record<string, number>;
+    expect(row).toEqual({
+      passengers: 4,
+      carryOnBags: 1,
+      checkedBags: 2,
+      estimateStandardWithBag: 0,
+    });
+
+    expect(() =>
+      conn
+        .prepare('UPDATE flights SET passengers = 0 WHERE id = ?')
+        .run(validInfo.lastInsertRowid)
+    ).toThrow(/CHECK constraint failed/i);
+    expect(() =>
+      conn
+        .prepare('UPDATE flights SET checkedBags = 3 WHERE id = ?')
+        .run(validInfo.lastInsertRowid)
+    ).toThrow(/CHECK constraint failed/i);
+  });
 });

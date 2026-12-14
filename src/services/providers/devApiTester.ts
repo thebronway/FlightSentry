@@ -37,6 +37,9 @@ export interface DevProviderTestResponse {
     departureDate: string;
     cabinClass: Flight['cabinClass'];
     fareTier: Flight['fareTier'];
+    passengers: number;
+    carryOnBags: number;
+    checkedBags: number;
     airline: string | null;
     flightNumber: string | null;
     searchMode: Flight['searchMode'];
@@ -164,6 +167,10 @@ function buildSyntheticFlight(
     pnr: null,
     fareTier: input.fareTier,
     cabinClass: input.cabinClass,
+    passengers: input.passengers ?? 1,
+    carryOnBags: input.carryOnBags ?? 0,
+    checkedBags: input.checkedBags ?? 0,
+    estimateStandardWithBag: 1,
     baselinePrice: 1,
     purchasePrice: null,
     originalPurchasePrice: null,
@@ -503,6 +510,9 @@ export async function runDevProviderComparison(
       departureDate: input.departureDate,
       cabinClass: input.cabinClass,
       fareTier: input.fareTier,
+      passengers: input.passengers ?? 1,
+      carryOnBags: input.carryOnBags ?? 0,
+      checkedBags: input.checkedBags ?? 0,
       airline: normalizedQuery.airline,
       flightNumber: normalizedQuery.flightNumber,
       searchMode: normalizedQuery.searchMode,

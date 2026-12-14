@@ -31,6 +31,10 @@ export interface CreateFlightInput {
   pnr?: string | null;
   fareTier: 'Basic Economy' | 'Standard';
   cabinClass: 'economy' | 'premium_economy' | 'business' | 'first';
+  passengers?: number;
+  carryOnBags?: number;
+  checkedBags?: number;
+  estimateStandardWithBag?: number;
   baselinePrice?: number | null;
   purchasePrice?: number | null;
   originalPurchasePrice?: number | null;
@@ -67,6 +71,7 @@ export interface CreateFlightResult {
   initialCheckExecuted: boolean;
   providerUsed: string | null;
   degradedFilters: DegradedFilterType[];
+  standardFareEstimated?: boolean;
 }
 
 export async function createFlight(input: CreateFlightInput): Promise<CreateFlightResult> {
@@ -85,6 +90,25 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
   if ((!baselinePrice || baselinePrice <= 0) && input.purchasePrice && input.purchasePrice > 0) {
     baselinePrice = input.purchasePrice;
   }
+
+  const passengers =
+    typeof input.passengers === 'number' && Number.isInteger(input.passengers)
+      ? Math.min(9, Math.max(1, input.passengers))
+      : 1;
+  const carryOnBags =
+    typeof input.carryOnBags === 'number' && Number.isInteger(input.carryOnBags)
+      ? Math.min(1, Math.max(0, input.carryOnBags))
+      : 0;
+  const checkedBags =
+    typeof input.checkedBags === 'number' && Number.isInteger(input.checkedBags)
+      ? Math.min(2, Math.max(0, input.checkedBags))
+      : 0;
+  const estimateStandardWithBag: 0 | 1 =
+    input.estimateStandardWithBag !== undefined
+      ? input.estimateStandardWithBag
+        ? 1
+        : 0
+      : 1;
 
   let settings = settingsDb.get();
   const defaultCurrency = (settings.currency || 'USD').trim();
@@ -146,6 +170,10 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         legs: serializedLegs,
         cabinClass: input.cabinClass,
         fareTier: input.fareTier,
+        passengers,
+        carryOnBags,
+        checkedBags,
+        estimateStandardWithBag,
         baselinePrice: initialAmount,
         purchasePrice: input.purchasePrice ?? null,
         minDropDollar: input.minDropDollar ?? null,
@@ -226,6 +254,10 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         legs: serializedLegs,
         cabinClass: input.cabinClass,
         fareTier: input.fareTier,
+        passengers,
+        carryOnBags,
+        checkedBags,
+        estimateStandardWithBag,
         baselinePrice: resolvedBaseline,
         purchasePrice: input.purchasePrice ?? null,
         minDropDollar: input.minDropDollar ?? null,
@@ -288,6 +320,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
   let initialArrivalDayOffset: number | null = input.arrivalDayOffset ?? null;
   let initialMetadata: string | null = null;
   let initialDegradedFilters: DegradedFilterType[] = [];
+  let initialStandardFareEstimated = false;
   let initialSourceUsed: string | null = null;
   let liveSearchResultPrice: number | null = null;
 
@@ -304,6 +337,10 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     excludedAirlines: input.excludedAirlines || null,
     fareTier: input.fareTier,
     cabinClass: input.cabinClass,
+    passengers,
+    carryOnBags,
+    checkedBags,
+    estimateStandardWithBag,
     baselinePrice: 0,
     purchasePrice: input.purchasePrice ?? null,
     targetPrice: input.targetPrice ?? null,
@@ -347,6 +384,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     initialArrivalDayOffset = searchResult.matchedArrivalDayOffset ?? initialArrivalDayOffset;
     initialMetadata = searchResult.itineraries ? JSON.stringify(searchResult.itineraries) : null;
     initialDegradedFilters = normalizeDegradedFilters(searchResult.degradedFilters);
+    initialStandardFareEstimated = Boolean(searchResult.standardFareEstimated);
     initialSourceUsed = searchResult.sourceUsed || null;
 
     if (searchResult.sourceUsed) {
@@ -399,6 +437,10 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       legs: serializedLegs,
       cabinClass: input.cabinClass,
       fareTier: input.fareTier,
+      passengers,
+      carryOnBags,
+      checkedBags,
+      estimateStandardWithBag,
       baselinePrice: resolvedBaseline,
       purchasePrice: input.purchasePrice ?? null,
       minDropDollar: input.minDropDollar ?? null,
@@ -436,6 +478,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         flightNumber: initialFlightNumber,
         metadata: initialMetadata,
         degradedFilters: serializedInitialDegraded,
+        standardFareEstimated: initialStandardFareEstimated ? 1 : 0,
         sourceUsed: initialSourceUsed,
       });
     } else if (!isBooked) {
@@ -444,6 +487,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         flightNumber: initialFlightNumber,
         metadata: initialMetadata,
         degradedFilters: serializedInitialDegraded,
+        standardFareEstimated: initialStandardFareEstimated ? 1 : 0,
         sourceUsed: initialSourceUsed,
       });
     }
@@ -456,5 +500,6 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     initialCheckExecuted: true,
     providerUsed: initialSourceUsed,
     degradedFilters: initialDegradedFilters,
+    standardFareEstimated: initialStandardFareEstimated,
   };
 }

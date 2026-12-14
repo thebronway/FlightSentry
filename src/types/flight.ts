@@ -41,6 +41,10 @@ export interface Flight {
   pnr?: string | null;
   fareTier: FareTier;
   cabinClass: CabinClass;
+  passengers?: number;
+  carryOnBags?: number;
+  checkedBags?: number;
+  estimateStandardWithBag?: SqlBool;
   baselinePrice: number;
   purchasePrice?: number | null;
   originalPurchasePrice?: number | null;
@@ -61,6 +65,7 @@ export interface Flight {
   allTimeHigh?: number | null;
   latestMetadata?: string | null;
   latestDegradedFilters?: string | null;
+  latestStandardFareEstimated?: SqlBool | null;
   earliestDeparture?: string | null; // HH:MM
   latestDeparture?: string | null; // HH:MM
   noRedeye: SqlBool;
@@ -154,5 +159,6 @@ export interface PriceHistory {
   flightNumber?: string | null;
   metadata?: string | null; // JSON-encoded RouteItinerary[]
   degradedFilters?: string | null; // JSON-encoded DegradedFilterType[]
+  standardFareEstimated?: SqlBool;
   sourceUsed?: string | null;
 }

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, managing the email review queue, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
@@ -229,6 +229,9 @@
                           "checked_bags"
                         ]
                       }
+                    },
+                    "standardFareEstimated": {
+                      "type": "boolean"
                     }
                   }
                 }
@@ -521,6 +524,9 @@
                           "checked_bags"
                         ]
                       }
+                    },
+                    "standardFareEstimated": {
+                      "type": "boolean"
                     },
                     "flight": {
                       "$ref": "#/components/schemas/FlightSummary"
@@ -1231,6 +1237,28 @@
               "first"
             ]
           },
+          "passengers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "example": 1
+          },
+          "carryOnBags": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "example": 0
+          },
+          "checkedBags": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2,
+            "example": 0
+          },
+          "estimateStandardWithBag": {
+            "type": "boolean",
+            "example": true
+          },
           "currency": {
             "type": "string"
           },
@@ -1262,7 +1290,12 @@
             "type": "boolean"
           },
           "currentPrice": {
-            "type": "number"
+            "type": "number",
+            "description": "Per-person current lowest fare."
+          },
+          "totalCurrentPrice": {
+            "type": "number",
+            "description": "Total group fare (currentPrice × passengers)."
           },
           "baselinePrice": {
             "type": "number"
@@ -1337,6 +1370,10 @@
               ]
             },
             "description": "Filters requested on the flight that could not be natively enforced on the latest check."
+          },
+          "standardFareEstimated": {
+            "type": "boolean",
+            "description": "True when the latest check used the +1 checked bag proxy to estimate a Standard fare on a route/engine without native Basic Economy exclusion."
           },
           "notes": {
             "type": [
@@ -1440,6 +1477,13 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "standardFareEstimated": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
             ]
           },
           "sourceUsed": {
@@ -1651,6 +1695,36 @@
             "default": "economy",
             "description": "Cabin class (economy, premium_economy, business, first)."
           },
+          "passengers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9,
+            "default": 1,
+            "description": "Number of adult passengers (1–9)."
+          },
+          "carryOnBags": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0,
+            "description": "Carry-on bags per passenger (0–1)."
+          },
+          "checkedBags": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2,
+            "default": 0,
+            "description": "Checked bags per passenger (0–2)."
+          },
+          "estimateStandardWithBag": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 1,
+            "description": "Use 1 checked bag as a Standard-fare proxy when native Basic Economy exclusion is unavailable (superseded if checkedBags >= 1)."
+          },
           "baselinePrice": {
             "type": "number",
             "description": "Initial benchmark fare or points cost."
@@ -1814,6 +1888,28 @@
             "items": {
               "$ref": "#/components/schemas/TrackedFlightLeg"
             }
+          },
+          "passengers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9
+          },
+          "carryOnBags": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "checkedBags": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "estimateStandardWithBag": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
           },
           "targetPrice": {
             "type": [

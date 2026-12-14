@@ -8,6 +8,7 @@ import StopPriceComparisonNote from './StopPriceComparisonNote';
 interface Props {
   metrics: RouteCorridorMetrics;
   currency?: string | null;
+  passengers?: number | null;
   baselinePrice?: number;
   purchasePrice?: number | null;
   stopComparison?: StopComparisonMetrics | null;
@@ -17,11 +18,13 @@ interface Props {
 export default function RouteCorridorSummary({
   metrics,
   currency,
+  passengers,
   baselinePrice,
   purchasePrice,
   stopComparison,
   showStopComparison = false,
 }: Props) {
+  const paxCount = typeof passengers === 'number' && passengers > 1 ? passengers : 1;
   const { currentFloor, allTimeLow, allTimeHigh, spreadPercent, hasSpread } = metrics;
 
   // Resolve human-readable deal label
@@ -55,6 +58,11 @@ export default function RouteCorridorSummary({
           <span className="text-base sm:text-lg font-black text-white block mt-0.5 truncate">
             {formatCurrency(currentFloor, currency)}
           </span>
+          {paxCount > 1 && currentFloor > 0 && (
+            <span className="text-[10px] font-mono text-gunmetal-muted block mt-0.5 truncate">
+              /person · {formatCurrency(currentFloor * paxCount, currency)} total
+            </span>
+          )}
           {showStopComparison && stopComparison && (
             <StopPriceComparisonNote breakdown={stopComparison.current} currency={currency} align="center" />
           )}

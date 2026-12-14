@@ -6,6 +6,7 @@ import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
 import { redactProviderSecrets } from './secretRedaction';
 import { matchAndFilterItineraries } from './itineraryMatcher';
 import { synthesizeMeteredDegradedFilters } from '../../utils/degradedFilters';
+import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
 import { GoogleFlightsJsonResponse, mapGoogleFlightsOptions } from './googleFlightsJsonMapper';
 
 export const checkSearchApiPrice = async (
@@ -40,11 +41,32 @@ export const checkSearchApiPrice = async (
       first: 'first_class',
     };
     const resolvedCabin = searchApiCabinMap[flight.cabinClass || 'economy'] || 'economy';
+    const baggage = resolveEffectiveBaggageForQuery(flight);
+
     url.searchParams.append('travel_class', resolvedCabin);
     url.searchParams.append('show_hidden', 'true');
 
-    // SearchApi.io only supports exclude_basic_economy when travel_class is economy
-    if (flight.fareTier === 'Standard' && resolvedCabin === 'economy') {
+    if (baggage.passengers > 1) {
+      url.searchParams.append('adults', String(baggage.passengers));
+    }
+    if (baggage.carryOnBags > 0) {
+      url.searchParams.append('carry_on_bags', String(baggage.carryOnBags * baggage.passengers));
+    }
+    if (baggage.effectiveCheckedBags > 0) {
+      // SearchApi.io caps checked_bags at total passenger count (1 per adult)
+      const apiCheckedBags = Math.min(
+        baggage.effectiveCheckedBags * baggage.passengers,
+        baggage.passengers
+      );
+      url.searchParams.append('checked_bags', String(apiCheckedBags));
+    }
+
+    // SearchApi.io only supports exclude_basic_economy on US/CA Economy routes
+    if (
+      flight.fareTier === 'Standard' &&
+      resolvedCabin === 'economy' &&
+      !baggage.isInternationalRoute
+    ) {
       url.searchParams.append('exclude_basic_economy', 'true');
     }
 
@@ -149,6 +171,7 @@ export const checkSearchApiPrice = async (
     const parsedItineraries = mapGoogleFlightsOptions(allFlights, {
       combineAirportDateAndTime: true,
       fallbackDepartureDate: flight.departureDate,
+      passengers: baggage.passengers,
     });
 
     const matched = matchAndFilterItineraries(flight, parsedItineraries, {
@@ -158,8 +181,23 @@ export const checkSearchApiPrice = async (
     const degradedFilters = synthesizeMeteredDegradedFilters('searchapi', {
       cabinClass: flight.cabinClass,
       fareTier: flight.fareTier,
+      carryOnBags: baggage.carryOnBags,
+      checkedBags: baggage.effectiveCheckedBags,
     });
-    return degradedFilters.length > 0 ? { ...matched, degradedFilters } : matched;
+    if (
+      baggage.isInternationalRoute &&
+      resolvedCabin === 'economy' &&
+      flight.fareTier === 'Standard' &&
+      !baggage.standardFareEstimated &&
+      baggage.explicitCheckedBags === 0
+    ) {
+      degradedFilters.push('exclude_basic_economy');
+    }
+    return {
+      ...matched,
+      ...(degradedFilters.length > 0 ? { degradedFilters } : {}),
+      ...(baggage.standardFareEstimated ? { standardFareEstimated: true } : {}),
+    };
   } catch (error: any) {
     const msg = redactProviderSecrets(
       error?.message || 'Network exception calling SearchApi.io',

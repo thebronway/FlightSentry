@@ -36,6 +36,7 @@ export const flightActionPaths: Record<string, Record<string, unknown>> = {
                       enum: ['exclude_basic_economy', 'carry_on_bags', 'checked_bags'],
                     },
                   },
+                  standardFareEstimated: { type: 'boolean' },
                   flight: { $ref: '#/components/schemas/FlightSummary' },
                 },
               },

@@ -5,6 +5,7 @@ import { resolveToAirportList } from '../../utils/coLocations';
 import { evaluateOpenFareScraperVersion } from '../../utils/openFareScraperVersion';
 import { computeScraperTimeoutMs, evaluateScraperReadiness, ScraperHealthResponse } from '../../utils/openFareScraperHealth';
 import { normalizeDegradedFilters } from '../../utils/degradedFilters';
+import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
 import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
 import { pinnedFetch } from '../ssrfDnsGuard';
 import { redactProviderSecrets } from './secretRedaction';
@@ -19,6 +20,9 @@ export interface ScraperQueryRequest {
   cabinClass?: 'economy' | 'premium_economy' | 'business' | 'first';
   fareTier?: 'Basic' | 'Standard';
   currency?: string;
+  passengers?: number;
+  carryOnBags?: number;
+  checkedBags?: number;
   maxStops?: number;
   airline?: string;
   flightNumber?: string;
@@ -266,6 +270,13 @@ export const checkOpenFareScraperPrice = async (
     };
   }
 
+  const willRouteKayakOnly =
+    health.routingMode === 'kayak_only' ||
+    (readiness.readyEngines.length === 1 && readiness.readyEngines[0] === 'kayak');
+  const baggage = resolveEffectiveBaggageForQuery(flight, {
+    forceNativeBasicUnavailable: willRouteKayakOnly,
+  });
+
   const activeCurrency = (currency || flight.currency || 'USD').trim().toUpperCase();
   const payload: ScraperQueryRequest = {
     origin: origins,
@@ -274,6 +285,9 @@ export const checkOpenFareScraperPrice = async (
     cabinClass: flight.cabinClass || 'economy',
     fareTier: flight.fareTier === 'Basic Economy' ? 'Basic' : 'Standard',
     currency: activeCurrency,
+    passengers: baggage.passengers,
+    carryOnBags: baggage.carryOnBags,
+    checkedBags: baggage.effectiveCheckedBags,
     includeRaw: Boolean(options?.onRawPayload),
   };
 
@@ -510,6 +524,15 @@ export const checkOpenFareScraperPrice = async (
   const matched = matchAndFilterItineraries(flight, parsedItineraries, {
     providerLabel: 'OpenFareScraper',
   });
-  const degradedFilters = normalizeDegradedFilters(body?.meta?.degradedFilters);
-  return degradedFilters.length > 0 ? { ...matched, degradedFilters } : matched;
+  let degradedFilters = normalizeDegradedFilters(body?.meta?.degradedFilters);
+  const proxySucceeded =
+    baggage.standardFareEstimated && !degradedFilters.includes('checked_bags');
+  if (proxySucceeded) {
+    degradedFilters = degradedFilters.filter((f) => f !== 'exclude_basic_economy');
+  }
+  return {
+    ...matched,
+    ...(degradedFilters.length > 0 ? { degradedFilters } : {}),
+    ...(proxySucceeded ? { standardFareEstimated: true } : {}),
+  };
 };

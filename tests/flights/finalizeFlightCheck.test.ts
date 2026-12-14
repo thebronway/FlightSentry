@@ -144,12 +144,34 @@ describe('finalizeFlightCheck', () => {
     });
 
     expect(res.degradedFilters).toEqual(['exclude_basic_economy']);
+    expect(res.standardFareEstimated).toBe(false);
     expect(mockEvaluatePrice).toHaveBeenCalledWith(
       baseFlight,
       210,
       baseSettings,
       expect.objectContaining({
         degradedFilters: ['exclude_basic_economy'],
+        standardFareEstimated: false,
+        sourceUsed: 'openfarescraper',
+      })
+    );
+  });
+
+  it('forwards standardFareEstimated to evaluatePrice and returns it in the check result', async () => {
+    const res = await finalizeFlightCheck(baseFlight, baseSettings, {
+      status: 'Success',
+      price: 540,
+      sourceUsed: 'openfarescraper',
+      standardFareEstimated: true,
+    });
+
+    expect(res.standardFareEstimated).toBe(true);
+    expect(mockEvaluatePrice).toHaveBeenCalledWith(
+      baseFlight,
+      540,
+      baseSettings,
+      expect.objectContaining({
+        standardFareEstimated: true,
         sourceUsed: 'openfarescraper',
       })
     );

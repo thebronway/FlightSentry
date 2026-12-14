@@ -107,6 +107,9 @@ export function synthesizeMeteredDegradedFilters(
 
   if (provider === 'serpapi' && checkedBags > 0) {
     degraded.push('checked_bags');
+  } else if (provider === 'searchapi' && checkedBags > 1) {
+    // SearchApi.io Google Flights caps checked_bags at 1 per passenger
+    degraded.push('checked_bags');
   }
 
   return degraded;

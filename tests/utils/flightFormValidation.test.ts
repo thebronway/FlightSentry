@@ -56,6 +56,12 @@ describe('hasPriceRelevantFlightChanges', () => {
     expect(hasPriceRelevantFlightChanges(base, { ...base, flightNumber: '453' })).toBe(true);
     expect(hasPriceRelevantFlightChanges(base, { ...base, cabinClass: 'business' })).toBe(true);
     expect(hasPriceRelevantFlightChanges(base, { ...base, fareTier: 'Basic Economy' })).toBe(true);
+    expect(hasPriceRelevantFlightChanges(base, { ...base, passengers: 2 })).toBe(true);
+    expect(hasPriceRelevantFlightChanges(base, { ...base, carryOnBags: 1 })).toBe(true);
+    expect(hasPriceRelevantFlightChanges(base, { ...base, checkedBags: 1 })).toBe(true);
+    expect(
+      hasPriceRelevantFlightChanges(base, { ...base, estimateStandardWithBag: false })
+    ).toBe(true);
     expect(hasPriceRelevantFlightChanges(base, { ...base, currency: 'EUR' })).toBe(true);
     expect(
       hasPriceRelevantFlightChanges(base, {

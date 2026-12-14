@@ -105,6 +105,14 @@ describe('shared v1.0.21 utilities', () => {
       departureTime: '2026-12-20 08:00',
       arrivalTime: '2026-12-20 13:30',
     });
+
+    const multiPax = mapGoogleFlightsOptions([{ ...rawOptions[0], price: 930 }], {
+      combineAirportDateAndTime: true,
+      fallbackDepartureDate: '2026-12-20',
+      passengers: 3,
+    });
+    expect(multiPax[0].price).toBe(310);
+    expect(multiPax[0].totalPrice).toBe(930);
   });
 
   it('strips HTML error pages cleanly in postJsonWebhook', async () => {

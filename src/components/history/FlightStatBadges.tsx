@@ -39,6 +39,7 @@ export default function FlightStatBadges({
   const lifetimeCredits = isRebooked ? originalPaid - flight.purchasePrice! : 0;
   const delta = benchmarkPrice - flight.currentPrice;
   const isDrop = flight.currentPrice < benchmarkPrice;
+  const paxCount = typeof flight.passengers === 'number' && flight.passengers > 1 ? flight.passengers : 1;
   const currentPriceAirline = useMemo(() => getCurrentPriceAirline(flight), [flight]);
 
   return (
@@ -70,6 +71,11 @@ export default function FlightStatBadges({
             />
           )}
         </div>
+        {paxCount > 1 && flight.currentPrice > 0 && (
+          <span className="text-[10px] font-mono text-gunmetal-muted block mt-0.5">
+            /person · {formatCurrency(flight.currentPrice * paxCount, flight.currency)} total ({paxCount} adults)
+          </span>
+        )}
         {delta !== 0 && (
           <span className={`text-xs font-bold block mt-0.5 ${isDrop ? 'text-emerald-400' : 'text-rose-400'}`}>
             {isDrop ? '▼' : '▲'} {formatCurrency(Math.abs(delta), flight.currency)}

@@ -1,24 +1,11 @@
 # FlightSentry Roadmap
 *Last updated: 2026-12-14*  
-*Current Version: v1.1.0*
+*Current Version: v1.1.1*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.1: Multi-Passenger Seat Buckets (`1–9`), Baggage Filters & International Standard-Fare Estimation
-- **Multi-Passenger Seat Bucket & Baggage-Inclusive Pricing Across Providers**
-  - *Problem:* Airlines allocate discounted fare classes in limited seat buckets and unbundle carry-on and checked bag fees across carriers. Querying `1` passenger with `0` bags returns fares that are often unbookable for couples, families, or travelers carrying luggage—and because Google-based metered APIs return group total prices for multiple adults while OpenFareScraper normalizes fares strictly per person, rotating across providers without unit normalization causes dramatic `2x–9x` price swings.
-  - *Proposed Solution:*
-    1. Add configurable adult passenger count (`1–9`, defaulting to `1`), per-person carry-on bags (`0–1`), and per-person checked bags (`0–2`) across flight creation/editing, global search preference defaults, validation, portable backups, Google Flights deep links, and the Public REST API.
-    2. Normalize all provider adapters to a uniform per-person primary fare alongside group total price calculations, and apply smart capability-aware routing that prioritizes checked-bag-capable providers when checked bags are requested—only falling back to providers lacking checked-bag parameters as a last resort with degraded-filter flagging.
-    3. Present traveler and baggage context using a multi-line layout: group inputs into a dedicated **Travelers & Baggage** form card, render non-default passenger/baggage chips on their own secondary attribute line on cards and headers (hidden when at `1 Adult` and `0 Bags`), and stack a muted per-person + group-total sub-line beneath the hero price when tracking more than one passenger.
-- **International Standard-Fare Estimation (`+1 Checked Bag` Proxy When Basic Exclusion Is Unavailable)**
-  - *Problem:* Native `"Exclude Basic Economy"` filtering works reliably on US and Canadian routes via Google Flights, but international routes and KAYAK failback searches lack a native Basic Economy exclusion toggle—returning bare unbundled "Light / Basic" fares even when the user selected `Standard` fare tier.
-  - *Proposed Solution:*
-    1. Add an **Estimate Standard Fare with 1 Checked Bag When Filter Unavailable** preference (enabled by default in global Search Preferences and inherited per flight whenever Cabin is Economy and Fare Tier is Standard) that automatically requests `1` checked bag as a best-estimate proxy for Standard / Main Cabin pricing when native Basic Economy exclusion cannot be applied.
-    2. Automatically disable and supersede this estimation setting whenever the user explicitly selects `1` or `2` checked bags (displaying clear helper text so bags are never double-counted), and display a dedicated `Est. Standard (+1 Bag)` indicator badge on cards and history checks whenever the proxy is active.
 
 ### Release v1.1.2: Net Base Fare Benchmark ("Price Paid Minus Extras")
 - **Base Airfare vs. Optional Seat & Ancillary Add-On Separation on Booked Flights**
@@ -71,6 +58,8 @@ This document tracks planned security hardening, stability fixes, component dedu
   - Sections and layout for both **FlightSentry** and **OpenFareScraper** (including API documentation)
   - Follow `DESIGN_GUIDE.md` (additional marketing/documentation elements permitted)
   - Capture updated product screenshots (no public demo or hosted version at launch)
+
+### Release v1.2.X: Auto-forward to flighty?
 
 ### Release v1.2.X: Optional AI / LLM Integration & Tier 4 Email Extraction
 - **Global Self-Hosted & Cloud LLM Provider Configuration + Opt-In Email Scanner Tier 4**

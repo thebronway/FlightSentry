@@ -8,6 +8,7 @@ export interface GoogleFlightsUrlInput {
   cabinClass?: string | null;
   fareTier?: string | null;
   currency?: string | null;
+  passengers?: number | null;
 }
 
 export interface BuildGoogleFlightsUrlOptions {
@@ -171,11 +172,22 @@ export function buildGoogleFlightsUrl(
     );
   }
 
+  const adultCount =
+    typeof req.passengers === 'number' && Number.isInteger(req.passengers)
+      ? Math.min(9, Math.max(1, req.passengers))
+      : DEFAULT_ADULT_COUNT;
+
+  const passengerParts: number[] = [];
+  for (let i = 0; i < adultCount; i++) {
+    // Field 8 is a repeated PassengerType enum where 1 = Adult (one entry per traveler)
+    passengerParts.push(...fieldVarint(ROOT_FIELD_ADULT_PASSENGERS, 1));
+  }
+
   const rootParts: number[] = [
     ...fieldVarint(ROOT_FIELD_VERSION, TFS_SCHEMA_VERSION),
     ...fieldVarint(ROOT_FIELD_TRIP_TYPE, TRIP_TYPE_ONE_WAY),
     ...fieldBytes(ROOT_FIELD_FLIGHT_SLICE, flightSliceParts),
-    ...fieldVarint(ROOT_FIELD_ADULT_PASSENGERS, DEFAULT_ADULT_COUNT),
+    ...passengerParts,
     ...fieldVarint(ROOT_FIELD_CABIN_CLASS, encodeCabinEnum(normalizedCabin)),
   ];
 

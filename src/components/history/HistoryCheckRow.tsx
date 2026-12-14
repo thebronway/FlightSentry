@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, Eye, EyeOff } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, Sparkles } from 'lucide-react';
 import { Flight, IgnoredItineraryRule, PriceHistory, TimeFormat } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { parseItineraryMetadata } from '@/utils/flightHelpers';
@@ -10,6 +10,7 @@ import { isHistoryRecordDirectlyIgnored, isItineraryIgnored } from '@/utils/igno
 import AirlineBadge from '../common/AirlineBadge';
 import DegradedFilterBadge from '../common/DegradedFilterBadge';
 import RoutePairPills from '../common/RoutePairPills';
+import Tooltip from '../common/Tooltip';
 import GoogleIcon from '../common/GoogleIcon';
 import { getGoogleFlightsUrl } from '@/utils/airline';
 import { computeCheckStopPrices } from '@/utils/routeIntelligence';
@@ -110,6 +111,8 @@ export default function HistoryCheckRow({
 
   const hasCheckRoute = Boolean(checkOrigin && checkDestination);
 
+  const paxCount = typeof flight.passengers === 'number' && flight.passengers > 1 ? flight.passengers : 1;
+
   const googleFlightsUrl = getGoogleFlightsUrl({
     origin: checkOrigin || flight.origin,
     destination: checkDestination || flight.destination,
@@ -117,6 +120,7 @@ export default function HistoryCheckRow({
     cabinClass: flight.cabinClass,
     fareTier: flight.fareTier,
     currency: flight.currency,
+    passengers: flight.passengers,
   });
 
   const canIgnoreSingleRow =
@@ -154,6 +158,11 @@ export default function HistoryCheckRow({
           >
             {formatCurrency(displayRecord.price, flight.currency)}
           </span>
+          {paxCount > 1 && !isFullyIgnoredCheck && displayRecord.price > 0 && (
+            <span className="text-[10px] font-mono text-gunmetal-muted">
+              ({formatCurrency(displayRecord.price * paxCount, flight.currency)} total)
+            </span>
+          )}
 
           {isFullyIgnoredCheck && (
             <span className="px-2 py-0.5 rounded border text-[10px] font-semibold bg-amber-950/60 text-amber-300 border-amber-800/60">
@@ -201,6 +210,20 @@ export default function HistoryCheckRow({
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <HistoryCheckBadges record={sourceRecord} currency={flight.currency} />
+            {sourceRecord.standardFareEstimated === 1 && (
+              <Tooltip
+                align="right"
+                content="Native Basic Economy exclusion was unavailable on this check; 1 checked bag per passenger was requested as a Standard-fare proxy."
+              >
+                <span
+                  tabIndex={0}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold bg-amber-950/60 text-amber-300 border-amber-800/60 cursor-help"
+                >
+                  <Sparkles className="w-2.5 h-2.5 text-amber-400 flex-shrink-0" />
+                  <span>Est. Standard (+1 Bag)</span>
+                </span>
+              </Tooltip>
+            )}
             <DegradedFilterBadge
               degradedFilters={sourceRecord.degradedFilters}
               size="xs"

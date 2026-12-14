@@ -14,6 +14,9 @@ export interface ApiTestFormState {
   departureDate: string;
   cabinClass: CabinClass;
   fareTier: FareTier;
+  passengers: number;
+  carryOnBags: number;
+  checkedBags: number;
   airline: string;
   flightNumber: string;
 }

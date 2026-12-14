@@ -5,6 +5,7 @@ import { checkFlightPrice as querySerpApi } from './serpapi';
 import { checkSearchApiPrice as querySearchApi } from './searchapi';
 import { checkOpenFareScraperPrice as queryOpenFareScraper, checkScraperHealth } from './openFareScraper';
 import { computeScraperBalancedUsageRatio } from '../../utils/openFareScraperHealth';
+import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
 import { redactProviderSecrets } from './secretRedaction';
 import { ensureStopCategoryRepresentation } from '../../utils/routeIntelligence';
 import { beginSearchTelemetry, finishSearchTelemetry, formatProviderLabel, recordSearchAttempt, recordSearchFailover } from '../searchTelemetry';
@@ -23,6 +24,7 @@ export interface DataSourceResult {
   matchedArrivalDayOffset?: number | null;
   itineraries?: RouteItinerary[];
   degradedFilters?: DegradedFilterType[];
+  standardFareEstimated?: boolean;
   errorMessage?: string | null;
 }
 
@@ -230,8 +232,28 @@ export const executeSearchStrategy = async (
     return rotated;
   };
 
+  const queryBaggage = resolveEffectiveBaggageForQuery(flight);
+  const needsCheckedBags = queryBaggage.effectiveCheckedBags > 0;
+
   let executionQueue: DataSourceProvider[] = [];
-  if (prioritizeScraperFirst && scraperActive) {
+  if (needsCheckedBags) {
+    // Capability-aware routing: prioritize checked-bag-capable providers ahead of SerpAPI
+    const capablePool = activeAll.filter((api) => api !== 'serpapi');
+    const fallbackPool = activeAll.filter((api) => api === 'serpapi');
+    const capableMetered = capablePool.filter(
+      (api): api is 'searchapi' => api === 'searchapi'
+    );
+
+    if (prioritizeScraperFirst && scraperActive) {
+      executionQueue = ['openfarescraper', ...capableMetered, ...fallbackPool];
+    } else {
+      const orderedCapable = await orderPool(capablePool);
+      executionQueue = [...orderedCapable, ...fallbackPool];
+    }
+    console.log(
+      `[Router] Checked-bag capability routing active (effectiveCheckedBags=${queryBaggage.effectiveCheckedBags}). Execution queue: [${executionQueue.join(', ')}]`
+    );
+  } else if (prioritizeScraperFirst && scraperActive) {
     const orderedMetered = await orderPool(activeMetered);
     executionQueue = ['openfarescraper', ...orderedMetered];
     console.log(`[Router] Scraper-first priority active. Execution queue: [${executionQueue.join(', ')}]`);

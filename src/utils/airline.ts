@@ -248,6 +248,7 @@ export function getGoogleFlightsUrl(
     cabinClass?: string | null;
     fareTier?: string | null;
     currency?: string | null;
+    passengers?: number | null;
     searchMode?: string | null;
   },
   fallbackCurrency?: string | null
@@ -260,6 +261,7 @@ export function getGoogleFlightsUrl(
       cabinClass: flight.cabinClass,
       fareTier: flight.fareTier,
       currency: flight.currency,
+      passengers: flight.passengers,
     },
     { fallbackCurrency }
   );

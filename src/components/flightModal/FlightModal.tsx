@@ -8,6 +8,7 @@ import BookingDetailsSection from './BookingDetailsSection';
 import RouteSection from './RouteSection';
 import DualRouteSection from './DualRouteSection';
 import PricingAndAlertsSection from './PricingAndAlertsSection';
+import TravelersBaggageSection from './TravelersBaggageSection';
 import SearchPreferencesSection from './SearchPreferencesSection';
 import CadenceOverridesSection from './CadenceOverridesSection';
 import UnsavedChangesPrompt from './UnsavedChangesPrompt';
@@ -318,6 +319,22 @@ export default function FlightModal({
               </div>
             </div>
           </div>
+
+          {/* 5b. Travelers & Baggage */}
+          <TravelersBaggageSection
+            passengers={formData.passengers}
+            carryOnBags={formData.carryOnBags}
+            checkedBags={formData.checkedBags}
+            estimateStandardWithBag={formData.estimateStandardWithBag}
+            cabinClass={formData.cabinClass}
+            fareTier={formData.fareTier}
+            onPassengersChange={val => handleFieldChange({ passengers: val })}
+            onCarryOnBagsChange={val => handleFieldChange({ carryOnBags: val })}
+            onCheckedBagsChange={val => handleFieldChange({ checkedBags: val })}
+            onEstimateStandardWithBagChange={checked =>
+              handleFieldChange({ estimateStandardWithBag: checked })
+            }
+          />
 
           {/* 6. Search Preferences (Stops, Time Windows, Redeye, Layovers, Duration) */}
           {(isRouteWatch || (formData.monitorRouteAlternatives && !isAutomatedDisabled)) && (

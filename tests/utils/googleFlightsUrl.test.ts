@@ -71,6 +71,30 @@ describe('buildGoogleFlightsUrl', () => {
     expect(decoded).toContain('DAL');
   });
 
+  it('encodes repeated adult passenger entries in tfs protobuf when passengers > 1', () => {
+    const oneAdultUrl = new URL(
+      buildGoogleFlightsUrl({
+        origin: 'JFK',
+        destination: 'LAX',
+        departureDate: '2026-12-20',
+        passengers: 1,
+      })
+    );
+    const threeAdultsUrl = new URL(
+      buildGoogleFlightsUrl({
+        origin: 'JFK',
+        destination: 'LAX',
+        departureDate: '2026-12-20',
+        passengers: 3,
+      })
+    );
+
+    const bytes1 = Buffer.from(oneAdultUrl.searchParams.get('tfs')!, 'base64url');
+    const bytes3 = Buffer.from(threeAdultsUrl.searchParams.get('tfs')!, 'base64url');
+    // Each additional adult adds 2 protobuf bytes (tag 0x40, value 0x01)
+    expect(bytes3.length - bytes1.length).toBe(4);
+  });
+
   it('returns base Google Flights URL when required fields are missing', () => {
     expect(
       buildGoogleFlightsUrl({ origin: '', destination: 'LAX', departureDate: '2026-12-20' })

@@ -41,6 +41,9 @@ export default function ApiTestWorkspace({
     departureDate: defaultDepartureDate,
     cabinClass: 'economy',
     fareTier: 'Standard',
+    passengers: 1,
+    carryOnBags: 0,
+    checkedBags: 0,
     airline: '',
     flightNumber: '',
   });
@@ -127,6 +130,9 @@ export default function ApiTestWorkspace({
         departureDate: form.departureDate.trim(),
         cabinClass: form.cabinClass,
         fareTier: form.fareTier,
+        passengers: form.passengers,
+        carryOnBags: form.carryOnBags,
+        checkedBags: form.checkedBags,
         airline: form.airline.trim() || null,
         flightNumber: form.flightNumber.trim() || null,
         providers: selectedProviders,
@@ -178,6 +184,7 @@ export default function ApiTestWorkspace({
         departureDate: activeSource.departureDate,
         cabinClass: activeSource.cabinClass,
         fareTier: activeSource.fareTier,
+        passengers: activeSource.passengers,
         currency: report?.currency || currency,
       },
       { fallbackCurrency: currency }

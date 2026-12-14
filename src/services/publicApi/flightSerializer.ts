@@ -32,6 +32,10 @@ export interface PublicFlightSummary {
   pnr: string | null;
   fareTier: FareTier;
   cabinClass: CabinClass;
+  passengers: number;
+  carryOnBags: number;
+  checkedBags: number;
+  estimateStandardWithBag: boolean;
   currency: string;
   taxesAmount: number | null;
   taxesCurrency: string | null;
@@ -40,6 +44,7 @@ export interface PublicFlightSummary {
   maxStops: number | null;
   noRedeye: boolean;
   currentPrice: number;
+  totalCurrentPrice: number;
   baselinePrice: number;
   purchasePrice: number | null;
   originalPurchasePrice: number | null;
@@ -50,6 +55,7 @@ export interface PublicFlightSummary {
   priceDeltaPercent: number | null;
   stopBreakdown: PublicFlightStopBreakdown;
   degradedFilters: DegradedFilterType[];
+  standardFareEstimated: boolean;
   notes: string | null;
   bookingDate: string | null;
   nextCheckAt: string | null;
@@ -167,6 +173,9 @@ export function serializePublicFlightSummary(
       ? flight.purchasePrice
       : flight.baselinePrice;
 
+  const paxCount =
+    typeof flight.passengers === 'number' && flight.passengers > 1 ? flight.passengers : 1;
+
   let priceDelta: number | null = null;
   let priceDeltaPercent: number | null = null;
   if (benchmark > 0 && flight.currentPrice > 0) {
@@ -194,6 +203,10 @@ export function serializePublicFlightSummary(
     pnr: flight.pnr ?? null,
     fareTier: flight.fareTier,
     cabinClass: flight.cabinClass,
+    passengers: paxCount,
+    carryOnBags: flight.carryOnBags ?? 0,
+    checkedBags: flight.checkedBags ?? 0,
+    estimateStandardWithBag: (flight.estimateStandardWithBag ?? 1) === 1,
     currency: (flight.currency || defaultCurrency || 'USD').trim(),
     taxesAmount: flight.taxesAmount ?? null,
     taxesCurrency: flight.taxesCurrency ?? null,
@@ -202,6 +215,7 @@ export function serializePublicFlightSummary(
     maxStops: flight.maxStops ?? null,
     noRedeye: flight.noRedeye === 1,
     currentPrice: flight.currentPrice,
+    totalCurrentPrice: Math.round(flight.currentPrice * paxCount * 100) / 100,
     baselinePrice: flight.baselinePrice,
     purchasePrice: flight.purchasePrice ?? null,
     originalPurchasePrice: flight.originalPurchasePrice ?? null,
@@ -212,6 +226,7 @@ export function serializePublicFlightSummary(
     priceDeltaPercent,
     stopBreakdown: extractLatestStopBreakdown(flight),
     degradedFilters: parseDegradedFilters(flight.latestDegradedFilters),
+    standardFareEstimated: flight.latestStandardFareEstimated === 1,
     notes: flight.notes ?? null,
     bookingDate: flight.bookingDate ?? null,
     nextCheckAt: flight.nextCheckAt,

@@ -53,6 +53,10 @@ export function hasPriceRelevantFlightChanges(
     normalizeLegsForComparison(initialState.legs) !== normalizeLegsForComparison(currentState.legs) ||
     initialState.cabinClass !== currentState.cabinClass ||
     initialState.fareTier !== currentState.fareTier ||
+    initialState.passengers !== currentState.passengers ||
+    initialState.carryOnBags !== currentState.carryOnBags ||
+    initialState.checkedBags !== currentState.checkedBags ||
+    initialState.estimateStandardWithBag !== currentState.estimateStandardWithBag ||
     (initialState.currency || '').trim().toUpperCase() !== (currentState.currency || '').trim().toUpperCase()
   ) {
     return true;
@@ -315,6 +319,10 @@ export function buildFlightPayload(params: {
       isManual: isPointsFlight || formData.isManual ? 1 : 0,
       fareTier: formData.fareTier,
       cabinClass: formData.cabinClass,
+      passengers: formData.passengers,
+      carryOnBags: formData.carryOnBags,
+      checkedBags: formData.checkedBags,
+      estimateStandardWithBag: formData.estimateStandardWithBag ? 1 : 0,
       baselinePrice: parsedBaseline,
       purchasePrice: parsedPurchase,
       currency: formData.currency || defaultSettings?.currency || 'USD',

@@ -6,6 +6,7 @@ import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
 import { redactProviderSecrets } from './secretRedaction';
 import { matchAndFilterItineraries } from './itineraryMatcher';
 import { synthesizeMeteredDegradedFilters } from '../../utils/degradedFilters';
+import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
 import { GoogleFlightsJsonResponse, mapGoogleFlightsOptions } from './googleFlightsJsonMapper';
 
 export const checkFlightPrice = async (
@@ -46,9 +47,22 @@ export const checkFlightPrice = async (
       first: '4',
     };
     const resolvedCabin = serpCabinMap[flight.cabinClass || 'economy'] || '1';
+    const baggage = resolveEffectiveBaggageForQuery(flight);
+
     url.searchParams.append('travel_class', resolvedCabin);
 
-    if (flight.fareTier === 'Standard' && resolvedCabin === '1') {
+    if (baggage.passengers > 1) {
+      url.searchParams.append('adults', String(baggage.passengers));
+    }
+    if (baggage.carryOnBags > 0) {
+      url.searchParams.append('bags', String(baggage.carryOnBags * baggage.passengers));
+    }
+
+    if (
+      flight.fareTier === 'Standard' &&
+      resolvedCabin === '1' &&
+      !baggage.isInternationalRoute
+    ) {
       url.searchParams.append('exclude_basic', 'true');
     }
 
@@ -143,6 +157,7 @@ export const checkFlightPrice = async (
 
     const parsedItineraries = mapGoogleFlightsOptions(allFlights, {
       combineAirportDateAndTime: false,
+      passengers: baggage.passengers,
     });
 
     const matched = matchAndFilterItineraries(flight, parsedItineraries, {
@@ -152,7 +167,16 @@ export const checkFlightPrice = async (
     const degradedFilters = synthesizeMeteredDegradedFilters('serpapi', {
       cabinClass: flight.cabinClass,
       fareTier: flight.fareTier,
+      carryOnBags: baggage.carryOnBags,
+      checkedBags: baggage.effectiveCheckedBags,
     });
+    if (
+      baggage.isInternationalRoute &&
+      resolvedCabin === '1' &&
+      flight.fareTier === 'Standard'
+    ) {
+      degradedFilters.push('exclude_basic_economy');
+    }
     return degradedFilters.length > 0 ? { ...matched, degradedFilters } : matched;
   } catch (error: any) {
     const msg = redactProviderSecrets(error?.message || String(error), [apiKey]);

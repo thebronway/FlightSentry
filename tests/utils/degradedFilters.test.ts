@@ -27,5 +27,8 @@ describe('degradedFilters utilities', () => {
     expect(
       synthesizeMeteredDegradedFilters('searchapi', { checkedBags: 1, fareTier: 'Standard' })
     ).toEqual([]);
+    expect(
+      synthesizeMeteredDegradedFilters('searchapi', { checkedBags: 2, fareTier: 'Standard' })
+    ).toEqual(['checked_bags']);
   });
 });

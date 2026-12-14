@@ -1,7 +1,7 @@
 # FlightSentry
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-v1.1.0-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.1.1-blue.svg)
 ![Docker](https://img.shields.io/docker/pulls/thebronway/flightsentry?logo=docker)
 
 ### A self-hosted flight price tracker that monitors flight prices and sends alerts when fares drop.
@@ -20,7 +20,7 @@ FlightSentry tracks prices for specific flight numbers or entire routes and send
 ## Features
 - **Route & Flight Tracking:** Monitor general city-pair routes, nonstop flights, or multi-leg connecting itineraries with route auto-detection and mismatch guidance alerts.
 - **Tracking Goals:** Support for prospective fare monitoring ("Planning to Book") and post-purchase rebooking credit drop tracking ("Already Booked") with booking confirmation (PNR) logging.
-- **Cabin Class & Restrictions:** Support for Economy, Premium Economy, Business, and First Class, with options to filter out or include Basic fares.
+- **Cabin Class, Restrictions, Travelers & Baggage:** Support for Economy, Premium Economy, Business, and First Class, Basic vs. Standard fare tiers, `1–9` adult passengers, `0–1` carry-on and `0–2` checked bags per person with per-person fare normalization, capability-aware provider routing, and `+1` checked-bag Standard-fare estimation on international/KAYAK routes when Basic exclusion is unavailable.
 - **Interactive Price Graphs:** Multi-airline and single-flight trend charts with carrier filter toggles, tooltips, benchmark lines, and route corridor gauges.
 - **Dashboard Views:** Toggle between full-card and condensed table views, with sorting by departure date, price, or route.
 - **Search Preferences:** Filter itineraries by departure time windows (earliest/latest in 15-minute increments) and exclude overnight redeye flights.

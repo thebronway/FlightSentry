@@ -121,6 +121,50 @@ describe('Zod validation schemas', () => {
       });
       expect(brokenChain.success).toBe(false);
     });
+
+    it('validates passengers (1-9), carryOnBags (0-1), checkedBags (0-2), and estimateStandardWithBag bounds', () => {
+      const valid = flightSchema.safeParse({
+        searchMode: 'Route',
+        origin: 'JFK',
+        destination: 'LHR',
+        departureDate: '2026-12-20',
+        passengers: 4,
+        carryOnBags: 1,
+        checkedBags: 2,
+        estimateStandardWithBag: 0,
+      });
+      expect(valid.success).toBe(true);
+
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'Route',
+          origin: 'JFK',
+          destination: 'LHR',
+          departureDate: '2026-12-20',
+          passengers: 10,
+        }).success
+      ).toBe(false);
+
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'Route',
+          origin: 'JFK',
+          destination: 'LHR',
+          departureDate: '2026-12-20',
+          carryOnBags: 2,
+        }).success
+      ).toBe(false);
+
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'Route',
+          origin: 'JFK',
+          destination: 'LHR',
+          departureDate: '2026-12-20',
+          checkedBags: 3,
+        }).success
+      ).toBe(false);
+    });
   });
 
   describe('settingsPatchSchema', () => {
@@ -166,6 +210,21 @@ describe('Zod validation schemas', () => {
       expect(
         settingsPatchSchema.safeParse({ autoOpenHistoryOnAddManual: -1 }).success
       ).toBe(false);
+    });
+
+    it('validates defaultPassengers, defaultCarryOnBags, defaultCheckedBags, and defaultEstimateStandardWithBag', () => {
+      expect(
+        settingsPatchSchema.safeParse({
+          defaultPassengers: 2,
+          defaultCarryOnBags: 1,
+          defaultCheckedBags: 1,
+          defaultEstimateStandardWithBag: 1,
+        }).success
+      ).toBe(true);
+
+      expect(settingsPatchSchema.safeParse({ defaultPassengers: 0 }).success).toBe(false);
+      expect(settingsPatchSchema.safeParse({ defaultCarryOnBags: 2 }).success).toBe(false);
+      expect(settingsPatchSchema.safeParse({ defaultCheckedBags: 3 }).success).toBe(false);
     });
   });
 });

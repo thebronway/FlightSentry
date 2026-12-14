@@ -170,6 +170,7 @@ export async function POST(req: NextRequest) {
             ? {
                 providerUsed: result.providerUsed,
                 degradedFilters: result.degradedFilters,
+                standardFareEstimated: Boolean(result.standardFareEstimated),
               }
             : {}),
         },

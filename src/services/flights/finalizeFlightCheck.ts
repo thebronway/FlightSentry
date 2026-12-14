@@ -12,6 +12,7 @@ export interface FinalizeFlightCheckResult {
   pauseUntil?: string;
   nextCheckAt: string | null;
   degradedFilters: DegradedFilterType[];
+  standardFareEstimated: boolean;
 }
 
 export async function finalizeFlightCheck(
@@ -28,10 +29,12 @@ export async function finalizeFlightCheck(
       pauseUntil,
       nextCheckAt: null,
       degradedFilters: [],
+      standardFareEstimated: false,
     };
   }
 
   const degradedFilters = normalizeDegradedFilters(result.degradedFilters);
+  const standardFareEstimated = Boolean(result.standardFareEstimated);
 
   const shouldIncrementUsage =
     result.status !== 'Error' &&
@@ -57,6 +60,7 @@ export async function finalizeFlightCheck(
       flightNumber: result.leadingFlightNumber,
       metadata: result.itineraries ? JSON.stringify(result.itineraries) : null,
       degradedFilters,
+      standardFareEstimated,
       sourceUsed: result.sourceUsed,
       itineraries: result.itineraries,
     });
@@ -66,6 +70,7 @@ export async function finalizeFlightCheck(
       flightNumber: result.leadingFlightNumber || flight.flightNumber,
       metadata: result.itineraries ? JSON.stringify(result.itineraries) : null,
       degradedFilters: serializeDegradedFilters(degradedFilters),
+      standardFareEstimated: standardFareEstimated ? 1 : 0,
       sourceUsed: result.sourceUsed,
     });
   }
@@ -76,6 +81,7 @@ export async function finalizeFlightCheck(
       rateLimitedCircuitBreaker: false,
       nextCheckAt: null,
       degradedFilters,
+      standardFareEstimated,
     };
   }
 
@@ -92,5 +98,6 @@ export async function finalizeFlightCheck(
     rateLimitedCircuitBreaker: false,
     nextCheckAt,
     degradedFilters,
+    standardFareEstimated,
   };
 }

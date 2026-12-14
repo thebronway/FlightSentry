@@ -25,6 +25,14 @@ export function formatPriceIncreaseAlert(
   const benchmarkPrice = flight.baselinePrice;
   const surgeAmount = newPrice - benchmarkPrice;
   const surgePercent = benchmarkPrice > 0 ? (surgeAmount / benchmarkPrice) * 100 : 0;
+  const paxCount = typeof flight.passengers === 'number' && flight.passengers > 1 ? flight.passengers : 1;
+  const carryOnCount = flight.carryOnBags ?? 0;
+  const checkedCount = flight.checkedBags ?? 0;
+  const travelerParts: string[] = [];
+  if (paxCount > 1) travelerParts.push(`${paxCount} Adults`);
+  if (carryOnCount > 0) travelerParts.push(`${carryOnCount} Carry-On`);
+  if (checkedCount > 0) travelerParts.push(`${checkedCount} Checked`);
+  const travelerSummary = travelerParts.join(' · ');
 
   const leadingAirlineCode = (details?.airline || flight.airline || '').toUpperCase();
   const leadingAirlineName = getAirlineName(leadingAirlineCode);
@@ -65,11 +73,12 @@ export function formatPriceIncreaseAlert(
   body += `**${isFlightNumMode ? 'Tracked Flight' : 'Current Lowest'}:** ${flightIdentifier} (${leadingAirlineName})\n`;
   body += `**Departure Date:** ${flight.departureDate}\n`;
   body += `**Cabin / Fare Tier:** ${flight.cabinClass.replace('_', ' ')} (${flight.fareTier})\n`;
+  if (travelerSummary) body += `**Travelers & Bags:** ${travelerSummary}\n`;
   if (details?.sourceUsed) body += `**Data Provider:** ${details.sourceUsed}\n`;
   body += `\n`;
-  body += `**Initial Baseline:** ${formatCurrency(benchmarkPrice, currency)}\n`;
-  body += `**New Current Price:** ${formatCurrency(newPrice, currency)}\n`;
-  body += `**Price Increase:** +${formatCurrency(surgeAmount, currency)} (+${formatPercent(surgePercent)})\n\n`;
+  body += `**Initial Baseline:** ${formatCurrency(benchmarkPrice, currency)}${paxCount > 1 ? '/person' : ''}\n`;
+  body += `**New Current Price:** ${formatCurrency(newPrice, currency)}${paxCount > 1 ? `/person (${formatCurrency(newPrice * paxCount, currency)} total for ${paxCount} adults)` : ''}\n`;
+  body += `**Price Increase:** +${formatCurrency(surgeAmount * paxCount, currency)} (+${formatPercent(surgePercent)})\n\n`;
 
   if (includeAlternatives && alternativeFlights.length > 0) {
     body += renderCompetitorsMarkdown(alternativeFlights, currency, alternativesHeading);
@@ -84,13 +93,14 @@ export function formatPriceIncreaseAlert(
   htmlBody += `<div style="background-color: #fef2f2; border: 1px solid #fecaca; padding: 14px 18px; border-radius: 8px; margin-bottom: 20px;">`;
   htmlBody += `<p style="margin: 4px 0;"><strong>${isFlightNumMode ? 'Tracked Flight' : 'Lowest Available Flight'}:</strong> ${escapeHtml(flightIdentifier)} (${escapeHtml(leadingAirlineName)})</p>`;
   htmlBody += `<p style="margin: 4px 0;"><strong>Cabin Class:</strong> ${escapeHtml(flight.cabinClass.replace('_', ' '))} &middot; <strong>Tier:</strong> ${escapeHtml(flight.fareTier)}</p>`;
+  if (travelerSummary) htmlBody += `<p style="margin: 4px 0;"><strong>Travelers &amp; Bags:</strong> ${escapeHtml(travelerSummary)}</p>`;
   if (details?.sourceUsed) htmlBody += `<p style="margin: 4px 0; font-size: 12px; color: #64748b;">Verified via ${escapeHtml(details.sourceUsed)}</p>`;
   htmlBody += `</div>`;
   htmlBody += `<div style="border-top: 2px solid #e2e8f0; border-bottom: 2px solid #e2e8f0; padding: 14px 0; margin-bottom: 20px;">`;
   htmlBody += `<table style="width: 100%; border-collapse: collapse;">`;
-  htmlBody += `<tr><td style="color: #64748b; padding: 4px 0;">Initial Baseline:</td><td style="text-align: right; font-weight: 600;">${escapeHtml(formatCurrency(benchmarkPrice, currency))}</td></tr>`;
-  htmlBody += `<tr><td style="color: #0f172a; font-size: 18px; font-weight: bold; padding: 4px 0;">New Current Fare:</td><td style="text-align: right; font-size: 20px; font-weight: 800; color: #dc2626;">${escapeHtml(formatCurrency(newPrice, currency))}</td></tr>`;
-  htmlBody += `<tr><td style="color: #dc2626; font-weight: 600; padding: 4px 0;">Total Surge:</td><td style="text-align: right; font-weight: 700; color: #dc2626;">+${escapeHtml(formatCurrency(surgeAmount, currency))} (+${escapeHtml(formatPercent(surgePercent))})</td></tr>`;
+  htmlBody += `<tr><td style="color: #64748b; padding: 4px 0;">Initial Baseline:</td><td style="text-align: right; font-weight: 600;">${escapeHtml(formatCurrency(benchmarkPrice, currency))}${paxCount > 1 ? '/person' : ''}</td></tr>`;
+  htmlBody += `<tr><td style="color: #0f172a; font-size: 18px; font-weight: bold; padding: 4px 0;">New Current Fare:</td><td style="text-align: right; font-size: 20px; font-weight: 800; color: #dc2626;">${escapeHtml(formatCurrency(newPrice, currency))}${paxCount > 1 ? `<span style="display:block;font-size:12px;font-weight:500;color:#64748b;">${escapeHtml(formatCurrency(newPrice * paxCount, currency))} total (${paxCount} adults)</span>` : ''}</td></tr>`;
+  htmlBody += `<tr><td style="color: #dc2626; font-weight: 600; padding: 4px 0;">Total Surge:</td><td style="text-align: right; font-weight: 700; color: #dc2626;">+${escapeHtml(formatCurrency(surgeAmount * paxCount, currency))} (+${escapeHtml(formatPercent(surgePercent))})</td></tr>`;
   htmlBody += `</table>`;
   htmlBody += `</div>`;
 

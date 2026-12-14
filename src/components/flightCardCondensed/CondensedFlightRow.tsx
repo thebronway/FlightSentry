@@ -9,6 +9,7 @@ import AirlineBadge from '../common/AirlineBadge';
 import DegradedFilterBadge from '../common/DegradedFilterBadge';
 import FlightRouteDisplay from '../flightCardShared/FlightRouteDisplay';
 import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';
+import FlightTravelerBadges from '../flightCardShared/FlightTravelerBadges';
 import FlightStatusBadges from '../flightCardShared/FlightStatusBadges';
 import FlightTargetAlertChip from '../flightCardShared/FlightTargetAlertChip';
 import FlightActionBar from '../flightCardShared/FlightActionBar';
@@ -54,6 +55,7 @@ export default function CondensedFlightRow({
   const isDrop = flight.currentPrice < benchmarkPrice;
   const delta = benchmarkPrice - flight.currentPrice;
   const isManualMode = flight.isManual === 1 || isPointsCurrency(flight.currency);
+  const paxCount = typeof flight.passengers === 'number' && flight.passengers > 1 ? flight.passengers : 1;
   const currentPriceAirline = getCurrentPriceAirline(flight);
 
   return (
@@ -121,6 +123,7 @@ export default function CondensedFlightRow({
             showRebookSavings={true}
             showPnr={false}
           />
+          <FlightTravelerBadges flight={flight} size="xs" align="left" />
           <DegradedFilterBadge
             degradedFilters={flight.latestDegradedFilters}
             size="xs"
@@ -144,6 +147,11 @@ export default function CondensedFlightRow({
             />
           )}
         </div>
+        {paxCount > 1 && flight.currentPrice > 0 && (
+          <div className="text-[10px] font-mono text-gunmetal-muted mt-0.5">
+            /person · {formatCurrency(flight.currentPrice * paxCount, effectiveCurrency)} total
+          </div>
+        )}
         {flight.currency && isPointsCurrency(flight.currency) && (
           <div className="mt-0.5 flex flex-col items-start gap-0.5">
             <span className="bg-amber-950/60 text-amber-300 border border-amber-800/60 px-1.5 py-0.5 rounded text-[10px] font-semibold inline-flex items-center gap-1">

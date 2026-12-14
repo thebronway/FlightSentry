@@ -20,6 +20,7 @@ export interface UpdateFlightPatch
       | 'legs'
       | 'airline'
       | 'baselinePrice'
+      | 'estimateStandardWithBag'
       | 'disableNotifications'
       | 'isPaused'
       | 'noRedeye'
@@ -32,6 +33,7 @@ export interface UpdateFlightPatch
   airline?: string | null;
   baselinePrice?: number | null;
   legs?: TrackedFlightLeg[] | null;
+  estimateStandardWithBag?: number;
   disableNotifications?: number;
   isPaused?: number;
   noRedeye?: number;
@@ -225,6 +227,10 @@ export function updateFlight(
       wasBooked: nextWasBooked,
       isPaused: nextIsPaused,
       nextCheckAt,
+      estimateStandardWithBag:
+        patch.estimateStandardWithBag !== undefined
+          ? (patch.estimateStandardWithBag ? 1 : 0)
+          : (existing.estimateStandardWithBag ?? 1),
       disableNotifications:
         patch.disableNotifications !== undefined
           ? (patch.disableNotifications ? 1 : 0)

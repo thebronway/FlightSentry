@@ -36,6 +36,9 @@ export const devProviderTestSchema = z.object({
   fareTier: z
     .enum(['Basic Economy', 'Standard'])
     .default('Standard'),
+  passengers: z.number().int().min(1).max(9).default(1),
+  carryOnBags: z.number().int().min(0).max(1).default(0),
+  checkedBags: z.number().int().min(0).max(2).default(0),
   airline: z
     .string()
     .trim()

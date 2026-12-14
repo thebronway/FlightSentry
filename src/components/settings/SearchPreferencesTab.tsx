@@ -3,6 +3,7 @@
 import { Settings, CabinClass, FareTier } from '@/types';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import CabinFareDefaultsCard from './searchPreferences/CabinFareDefaultsCard';
+import TravelersBaggageDefaultsCard from './searchPreferences/TravelersBaggageDefaultsCard';
 import StopsRedeyeDefaultsCard from './searchPreferences/StopsRedeyeDefaultsCard';
 import LayoverDurationDefaultsCard from './searchPreferences/LayoverDurationDefaultsCard';
 import AirlineFiltersDefaultsCard from './searchPreferences/AirlineFiltersDefaultsCard';
@@ -46,6 +47,28 @@ export default function SearchPreferencesTab({
         }
         onFareTierChange={(val: FareTier) =>
           savePref({ ...settings, defaultFareTier: val }, 'Default fare tier updated')
+        }
+      />
+
+      <TravelersBaggageDefaultsCard
+        passengers={settings.defaultPassengers ?? 1}
+        carryOnBags={settings.defaultCarryOnBags ?? 0}
+        checkedBags={settings.defaultCheckedBags ?? 0}
+        estimateStandardWithBag={(settings.defaultEstimateStandardWithBag ?? 1) === 1}
+        onPassengersChange={(val) =>
+          savePref({ ...settings, defaultPassengers: val }, 'Default adult passengers updated')
+        }
+        onCarryOnBagsChange={(val) =>
+          savePref({ ...settings, defaultCarryOnBags: val }, 'Default carry-on bags updated')
+        }
+        onCheckedBagsChange={(val) =>
+          savePref({ ...settings, defaultCheckedBags: val }, 'Default checked bags updated')
+        }
+        onEstimateStandardWithBagToggle={(checked) =>
+          savePref(
+            { ...settings, defaultEstimateStandardWithBag: checked ? 1 : 0 },
+            `Standard-fare checked bag estimation ${checked ? 'enabled' : 'disabled'}`
+          )
         }
       />
 

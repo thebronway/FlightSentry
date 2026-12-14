@@ -36,6 +36,7 @@ export interface GoogleFlightsJsonResponse {
 export interface MapGoogleFlightsOptions {
   combineAirportDateAndTime?: boolean;
   fallbackDepartureDate?: string;
+  passengers?: number;
 }
 
 export function extractGoogleFlightsPrice(raw: number | string | undefined): number {
@@ -73,6 +74,10 @@ export function mapGoogleFlightsOptions(
 ): RouteItinerary[] {
   const combineDateAndTime = Boolean(options.combineAirportDateAndTime);
   const fallbackDate = options.fallbackDepartureDate;
+  const paxCount =
+    typeof options.passengers === 'number' && Number.isInteger(options.passengers)
+      ? Math.min(9, Math.max(1, options.passengers))
+      : 1;
 
   return allFlights
     .filter((f) => extractGoogleFlightsPrice(f.price) > 0)
@@ -131,13 +136,18 @@ export function mapGoogleFlightsOptions(
           })
         : undefined;
 
+      const rawTotalPrice = extractGoogleFlightsPrice(f.price);
+      const perPersonPrice =
+        paxCount > 1 ? Math.round((rawTotalPrice / paxCount) * 100) / 100 : rawTotalPrice;
+
       return {
         airline: code,
         airlineName: firstLeg.airline || getAirlineName(code),
         flightNumber: flightNum,
         origin: legOrigin,
         destination: legDestination,
-        price: extractGoogleFlightsPrice(f.price),
+        price: perPersonPrice,
+        ...(paxCount > 1 ? { totalPrice: rawTotalPrice } : {}),
         departureTime: formatAirportDateTime(firstLeg.departure_airport, combineDateAndTime, fallbackDate),
         arrivalTime: formatAirportDateTime(lastLeg.arrival_airport, combineDateAndTime),
         duration: f.total_duration

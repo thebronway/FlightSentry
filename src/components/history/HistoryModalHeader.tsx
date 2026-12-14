@@ -9,6 +9,7 @@ import GoogleIcon from '../common/GoogleIcon';
 import FlightRouteDisplay from '../flightCardShared/FlightRouteDisplay';
 import FlightStatusBadges from '../flightCardShared/FlightStatusBadges';
 import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';
+import FlightTravelerBadges from '../flightCardShared/FlightTravelerBadges';
 import FlightTargetAlertChip from '../flightCardShared/FlightTargetAlertChip';
 import { getGoogleFlightsUrl, getOperatingAirlines } from '@/utils/airline';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
@@ -112,6 +113,8 @@ export default function HistoryModalHeader({
           )}
           <FlightTargetAlertChip flight={flight} settings={settings} size="sm" />
         </div>
+
+        <FlightTravelerBadges flight={flight} size="sm" align="left" />
 
         <DegradedFilterBadge
           degradedFilters={flight.latestDegradedFilters}

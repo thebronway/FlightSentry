@@ -28,6 +28,14 @@ export function formatPriceDropAlert(
   const alertType = isPurchased ? 'Rebooking Savings Drop Alert' : 'Price Drop Alert';
   const savingsAmount = benchmarkPrice - newPrice;
   const savingsPercent = benchmarkPrice > 0 ? (savingsAmount / benchmarkPrice) * 100 : 0;
+  const paxCount = typeof flight.passengers === 'number' && flight.passengers > 1 ? flight.passengers : 1;
+  const carryOnCount = flight.carryOnBags ?? 0;
+  const checkedCount = flight.checkedBags ?? 0;
+  const travelerParts: string[] = [];
+  if (paxCount > 1) travelerParts.push(`${paxCount} Adults`);
+  if (carryOnCount > 0) travelerParts.push(`${carryOnCount} Carry-On`);
+  if (checkedCount > 0) travelerParts.push(`${checkedCount} Checked`);
+  const travelerSummary = travelerParts.join(' · ');
 
   // Resolve leading carrier and flight identification
   const leadingAirlineCode = (details?.airline || flight.airline || '').toUpperCase();
@@ -68,12 +76,13 @@ export function formatPriceDropAlert(
   body += `**${isFlightNumMode ? 'Tracked Flight' : 'Leading Flight'}:** ${flightIdentifier} (${leadingAirlineName})\n`;
   body += `**Departure Date:** ${flight.departureDate}\n`;
   body += `**Cabin / Fare Tier:** ${flight.cabinClass.replace('_', ' ')} (${flight.fareTier})\n`;
+  if (travelerSummary) body += `**Travelers & Bags:** ${travelerSummary}\n`;
   if (flight.pnr) body += `**Booking Confirmation (PNR):** ${flight.pnr}\n`;
   if (details?.sourceUsed) body += `**Data Provider:** ${details.sourceUsed}\n`;
   body += `\n`;
-  body += `**${benchmarkLabel}:** ${formatCurrency(benchmarkPrice, currency)}\n`;
-  body += `**New Lowest Fare:** ${formatCurrency(newPrice, currency)}\n`;
-  body += `**Total Savings:** ${formatCurrency(savingsAmount, currency)} (${formatPercent(savingsPercent)})\n\n`;
+  body += `**${benchmarkLabel}:** ${formatCurrency(benchmarkPrice, currency)}${paxCount > 1 ? '/person' : ''}\n`;
+  body += `**New Lowest Fare:** ${formatCurrency(newPrice, currency)}${paxCount > 1 ? `/person (${formatCurrency(newPrice * paxCount, currency)} total for ${paxCount} adults)` : ''}\n`;
+  body += `**Total Savings:** ${formatCurrency(savingsAmount * paxCount, currency)} (${formatPercent(savingsPercent)})\n\n`;
 
   if (includeAlternatives && alternativeFlights.length > 0) {
     body += renderCompetitorsMarkdown(alternativeFlights, currency, alternativesHeading, {
@@ -91,14 +100,15 @@ export function formatPriceDropAlert(
   htmlBody += `<div style="background-color: #f1f5f9; padding: 14px 18px; border-radius: 8px; margin-bottom: 20px;">`;
   htmlBody += `<p style="margin: 4px 0;"><strong>${isFlightNumMode ? 'Tracked Flight' : 'Winning Flight'}:</strong> ${escapeHtml(flightIdentifier)} (${escapeHtml(leadingAirlineName)})</p>`;
   htmlBody += `<p style="margin: 4px 0;"><strong>Cabin Class:</strong> ${escapeHtml(flight.cabinClass.replace('_', ' '))} &middot; <strong>Tier:</strong> ${escapeHtml(flight.fareTier)}</p>`;
+  if (travelerSummary) htmlBody += `<p style="margin: 4px 0;"><strong>Travelers &amp; Bags:</strong> ${escapeHtml(travelerSummary)}</p>`;
   if (flight.pnr) htmlBody += `<p style="margin: 4px 0;"><strong>PNR:</strong> ${escapeHtml(flight.pnr)}</p>`;
   if (details?.sourceUsed) htmlBody += `<p style="margin: 4px 0; font-size: 12px; color: #64748b;">Verified via ${escapeHtml(details.sourceUsed)}</p>`;
   htmlBody += `</div>`;
   htmlBody += `<div style="border-top: 2px solid #e2e8f0; border-bottom: 2px solid #e2e8f0; padding: 14px 0; margin-bottom: 20px;">`;
   htmlBody += `<table style="width: 100%; border-collapse: collapse;">`;
-  htmlBody += `<tr><td style="color: #64748b; padding: 4px 0;">${escapeHtml(benchmarkLabel)}:</td><td style="text-align: right; font-weight: 600;">${escapeHtml(formatCurrency(benchmarkPrice, currency))}</td></tr>`;
-  htmlBody += `<tr><td style="color: #0f172a; font-size: 18px; font-weight: bold; padding: 4px 0;">New Lowest Price:</td><td style="text-align: right; font-size: 20px; font-weight: 800; color: #16a34a;">${escapeHtml(formatCurrency(newPrice, currency))}</td></tr>`;
-  htmlBody += `<tr><td style="color: #16a34a; font-weight: 600; padding: 4px 0;">Total Savings:</td><td style="text-align: right; font-weight: 700; color: #16a34a;">${escapeHtml(formatCurrency(savingsAmount, currency))} (${escapeHtml(formatPercent(savingsPercent))})</td></tr>`;
+  htmlBody += `<tr><td style="color: #64748b; padding: 4px 0;">${escapeHtml(benchmarkLabel)}:</td><td style="text-align: right; font-weight: 600;">${escapeHtml(formatCurrency(benchmarkPrice, currency))}${paxCount > 1 ? '/person' : ''}</td></tr>`;
+  htmlBody += `<tr><td style="color: #0f172a; font-size: 18px; font-weight: bold; padding: 4px 0;">New Lowest Price:</td><td style="text-align: right; font-size: 20px; font-weight: 800; color: #16a34a;">${escapeHtml(formatCurrency(newPrice, currency))}${paxCount > 1 ? `<span style="display:block;font-size:12px;font-weight:500;color:#64748b;">${escapeHtml(formatCurrency(newPrice * paxCount, currency))} total (${paxCount} adults)</span>` : ''}</td></tr>`;
+  htmlBody += `<tr><td style="color: #16a34a; font-weight: 600; padding: 4px 0;">Total Savings:</td><td style="text-align: right; font-weight: 700; color: #16a34a;">${escapeHtml(formatCurrency(savingsAmount * paxCount, currency))} (${escapeHtml(formatPercent(savingsPercent))})</td></tr>`;
   htmlBody += `</table>`;
   htmlBody += `</div>`;
 

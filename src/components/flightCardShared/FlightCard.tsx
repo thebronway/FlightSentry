@@ -10,6 +10,7 @@ import DegradedFilterBadge from '../common/DegradedFilterBadge';
 import FlightStatusBadges from './FlightStatusBadges';
 import FlightRouteDisplay from './FlightRouteDisplay';
 import FlightCabinBadges from './FlightCabinBadges';
+import FlightTravelerBadges from './FlightTravelerBadges';
 import FlightTargetAlertChip from './FlightTargetAlertChip';
 import FlightActionBar from './FlightActionBar';
 import { Coins } from 'lucide-react';
@@ -55,6 +56,7 @@ function FlightCard({
 
   const isFlightNumMode = flight.searchMode === 'FlightNumber' && Boolean(flight.flightNumber);
   const isManualMode = flight.isManual === 1 || isPointsCurrency(flight.currency);
+  const paxCount = typeof flight.passengers === 'number' && flight.passengers > 1 ? flight.passengers : 1;
   const operatingAirlines = useMemo(() => getOperatingAirlines(flight), [flight]);
   const currentPriceAirline = useMemo(() => getCurrentPriceAirline(flight), [flight]);
   const handleOpenHistory = useCallback(() => {
@@ -106,6 +108,7 @@ function FlightCard({
 
           <div className="my-2.5 space-y-1.5">
             <FlightCabinBadges flight={flight} size="sm" showRebookSavings showPnr />
+            <FlightTravelerBadges flight={flight} size="sm" align="left" />
             <DegradedFilterBadge
               degradedFilters={flight.latestDegradedFilters}
               size="sm"
@@ -142,6 +145,11 @@ function FlightCard({
                   />
                 )}
               </div>
+              {paxCount > 1 && flight.currentPrice > 0 && (
+                <p className="text-[11px] font-mono text-gunmetal-muted mt-0.5">
+                  per person · {formatCurrency(flight.currentPrice * paxCount, effectiveCurrency)} total ({paxCount} adults)
+                </p>
+              )}
             </div>
 
             <div className="text-right flex-shrink-0">

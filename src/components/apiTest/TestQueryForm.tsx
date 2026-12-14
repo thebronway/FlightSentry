@@ -160,7 +160,68 @@ export default function TestQueryForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end pt-1">
+      <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-12 gap-3.5 items-end pt-1">
+        {/* Passengers */}
+        <div className="lg:col-span-2">
+          <label
+            htmlFor="api-test-passengers"
+            className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+          >
+            Adults
+          </label>
+          <SettingsSelect
+            id="api-test-passengers"
+            compactDesktop
+            value={String(form.passengers)}
+            onChange={(e) => onChange('passengers', parseInt(e.target.value, 10))}
+          >
+            {Array.from({ length: 9 }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={String(n)}>
+                {n} {n === 1 ? 'Adult' : 'Adults'}
+              </option>
+            ))}
+          </SettingsSelect>
+        </div>
+
+        {/* Carry-On Bags */}
+        <div className="lg:col-span-2">
+          <label
+            htmlFor="api-test-carryon"
+            className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+          >
+            Carry-On
+          </label>
+          <SettingsSelect
+            id="api-test-carryon"
+            compactDesktop
+            value={String(form.carryOnBags)}
+            onChange={(e) => onChange('carryOnBags', parseInt(e.target.value, 10))}
+          >
+            <option value="0">0 Bags</option>
+            <option value="1">1 Bag</option>
+          </SettingsSelect>
+        </div>
+
+        {/* Checked Bags */}
+        <div className="lg:col-span-2">
+          <label
+            htmlFor="api-test-checked"
+            className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+          >
+            Checked Bags
+          </label>
+          <SettingsSelect
+            id="api-test-checked"
+            compactDesktop
+            value={String(form.checkedBags)}
+            onChange={(e) => onChange('checkedBags', parseInt(e.target.value, 10))}
+          >
+            <option value="0">0 Bags</option>
+            <option value="1">1 Bag</option>
+            <option value="2">2 Bags</option>
+          </SettingsSelect>
+        </div>
+
         {/* Optional Carrier */}
         <div className="lg:col-span-3">
           <label
@@ -199,8 +260,10 @@ export default function TestQueryForm({
             className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-100 font-mono uppercase focus:outline-none focus:border-slate-500 text-sm"
           />
         </div>
+      </div>
 
-        <div className="lg:col-span-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gunmetal-canvas/60 border border-gunmetal-border/80 rounded-md px-3.5 py-2.5">
+      <div className="pt-1">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gunmetal-canvas/60 border border-gunmetal-border/80 rounded-md px-3.5 py-2.5">
           <p className="text-[11px] text-gunmetal-muted leading-relaxed">
             Leave Carrier &amp; Flight Number blank to compare all route itineraries, or specify a flight number to inspect single-flight parity.
           </p>

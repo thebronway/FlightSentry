@@ -1,6 +1,7 @@
 'use client';
 
 import CabinFareDefaultsCard from '@/components/settings/searchPreferences/CabinFareDefaultsCard';
+import TravelersBaggageDefaultsCard from '@/components/settings/searchPreferences/TravelersBaggageDefaultsCard';
 import StopsRedeyeDefaultsCard from '@/components/settings/searchPreferences/StopsRedeyeDefaultsCard';
 import LayoverDurationDefaultsCard from '@/components/settings/searchPreferences/LayoverDurationDefaultsCard';
 import AirlineFiltersDefaultsCard from '@/components/settings/searchPreferences/AirlineFiltersDefaultsCard';
@@ -15,6 +16,19 @@ export default function SearchPreferencesStep({ settings, onChange }: Onboarding
         fareTier={settings.defaultFareTier || 'Standard'}
         onCabinClassChange={async (val) => onChange({ ...settings, defaultCabinClass: val })}
         onFareTierChange={async (val) => onChange({ ...settings, defaultFareTier: val })}
+      />
+
+      <TravelersBaggageDefaultsCard
+        passengers={settings.defaultPassengers ?? 1}
+        carryOnBags={settings.defaultCarryOnBags ?? 0}
+        checkedBags={settings.defaultCheckedBags ?? 0}
+        estimateStandardWithBag={(settings.defaultEstimateStandardWithBag ?? 1) === 1}
+        onPassengersChange={async (val) => onChange({ ...settings, defaultPassengers: val })}
+        onCarryOnBagsChange={async (val) => onChange({ ...settings, defaultCarryOnBags: val })}
+        onCheckedBagsChange={async (val) => onChange({ ...settings, defaultCheckedBags: val })}
+        onEstimateStandardWithBagToggle={async (checked) =>
+          onChange({ ...settings, defaultEstimateStandardWithBag: checked ? 1 : 0 })
+        }
       />
 
       <StopsRedeyeDefaultsCard

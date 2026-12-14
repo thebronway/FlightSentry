@@ -88,6 +88,7 @@ const normalizeSettingsRow: RowNormalizer = (row) => {
     'genericWebhookEnabled',
     'smtpEnabled',
     'globalPause',
+    'defaultEstimateStandardWithBag',
     'defaultNoRedeye',
     'carrierDiversityEnabled',
     'githubSyncEnabled',
@@ -183,6 +184,15 @@ const normalizeSettingsRow: RowNormalizer = (row) => {
       'Standard'
     );
   }
+  if ('defaultPassengers' in out && out.defaultPassengers !== undefined) {
+    out.defaultPassengers = clampIntRange(out.defaultPassengers, 1, 9, 1);
+  }
+  if ('defaultCarryOnBags' in out && out.defaultCarryOnBags !== undefined) {
+    out.defaultCarryOnBags = clampIntRange(out.defaultCarryOnBags, 0, 1, 0);
+  }
+  if ('defaultCheckedBags' in out && out.defaultCheckedBags !== undefined) {
+    out.defaultCheckedBags = clampIntRange(out.defaultCheckedBags, 0, 2, 0);
+  }
   if ('defaultMaxStops' in out) {
     const s = out.defaultMaxStops;
     if (s === null || s === undefined || s === '') {
@@ -240,6 +250,18 @@ const normalizeFlightRow: RowNormalizer = (row) => {
     ['economy', 'premium_economy', 'business', 'first'] as const,
     'economy'
   );
+  if ('passengers' in out && out.passengers !== undefined) {
+    out.passengers = clampIntRange(out.passengers, 1, 9, 1);
+  }
+  if ('carryOnBags' in out && out.carryOnBags !== undefined) {
+    out.carryOnBags = clampIntRange(out.carryOnBags, 0, 1, 0);
+  }
+  if ('checkedBags' in out && out.checkedBags !== undefined) {
+    out.checkedBags = clampIntRange(out.checkedBags, 0, 2, 0);
+  }
+  if ('estimateStandardWithBag' in out && out.estimateStandardWithBag !== undefined) {
+    out.estimateStandardWithBag = toSqlBool(out.estimateStandardWithBag, 1);
+  }
   out.status = normalizeEnum(out.status, ['Watching', 'Booked', 'Past'] as const, 'Watching');
   out.priceTrackingDirection = normalizeEnum(
     out.priceTrackingDirection,
@@ -348,6 +370,9 @@ const normalizePriceHistoryRow: RowNormalizer = (row) => {
   out.metadata = ensureValidJsonOrNull(out.metadata);
   if ('degradedFilters' in out) {
     out.degradedFilters = ensureValidJsonOrNull(out.degradedFilters);
+  }
+  if ('standardFareEstimated' in out && out.standardFareEstimated !== undefined) {
+    out.standardFareEstimated = toSqlBool(out.standardFareEstimated, 0);
   }
   if (!out.checkedAt || typeof out.checkedAt !== 'string') {
     out.checkedAt = new Date().toISOString();

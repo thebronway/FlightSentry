@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-14*  
-*Current Version: v1.1.0*
+*Current Version: v1.1.1*
 
 ## Changelog
+
+### Release v1.1.1
+- Added configurable adult passengers (`1–9`), per-person carry-on bags (`0–1`), per-person checked bags (`0–2`), and `estimateStandardWithBag` across SQLite schema/shadow-DB migrations, Zod validation, backup defaults, `createFlight` / `updateFlight` / `finalizeFlightCheck`, and `/api/v1/flights`.
+- Added `standardFareEstimation.ts` to estimate Standard Economy fares with `+1` checked bag when native Basic Economy exclusion is unavailable (such as international routes or KAYAK failback), superseding the proxy automatically when `checkedBags >= 1`.
+- Normalized Google Flights (`SerpAPI` and `SearchApi.io`) fares to per-person pricing alongside group `totalPrice`, encoded adult counts in Google Flights `tfs` URLs, and added capability-aware routing so checked-bag queries prioritize checked-bag-capable providers ahead of `SerpAPI`.
+- Added the `Travelers & Baggage` form card in `FlightModal` and defaults in `Settings → Search Preferences` and `Onboarding`, plus `FlightTravelerBadges`, `Est. Standard (+1 Bag)` badges, stacked per-person/group-total lines, and `/api-test` passenger/bag controls.
+- Added unit tests in `tests/utils/standardFareEstimation.test.ts` and `tests/publicApi/flightSerializer.test.ts`, and expanded schema, migration, validation, backup, URL, mapper, and check tests.
 
 ### Release v1.1.0
 - Aligned the `OpenFareScraper` integration (`src/services/providers/openFareScraper.ts`) to the canonical `v1` request/response contract, removed deprecated legacy response field fallbacks, and raised the recommended version threshold to `v0.6.6+`.

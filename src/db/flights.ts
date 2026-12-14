@@ -57,11 +57,12 @@ const FLIGHT_WITH_STATS_CTE = `
     WHERE rn = 1
   ),
   latest_degraded AS (
-    SELECT flightId, degradedFilters
+    SELECT flightId, degradedFilters, standardFareEstimated
     FROM (
       SELECT
         flightId,
         degradedFilters,
+        standardFareEstimated,
         ROW_NUMBER() OVER (PARTITION BY flightId ORDER BY checkedAt DESC, id DESC) AS rn
       FROM price_history
       WHERE status IN ('Success', 'Booked')
@@ -95,6 +96,10 @@ const WRITABLE_FLIGHT_COLUMNS = new Set<string>([
   'pnr',
   'fareTier',
   'cabinClass',
+  'passengers',
+  'carryOnBags',
+  'checkedBags',
+  'estimateStandardWithBag',
   'baselinePrice',
   'purchasePrice',
   'originalPurchasePrice',
@@ -158,7 +163,8 @@ export const flightDb = {
         hs.allTimeLow,
         hs.allTimeHigh,
         lm.metadata AS latestMetadata,
-        ld.degradedFilters AS latestDegradedFilters
+        ld.degradedFilters AS latestDegradedFilters,
+        ld.standardFareEstimated AS latestStandardFareEstimated
       FROM flights f
       LEFT JOIN history_stats hs ON hs.flightId = f.id
       LEFT JOIN latest_meta lm ON lm.flightId = f.id
@@ -176,7 +182,8 @@ export const flightDb = {
         hs.allTimeLow,
         hs.allTimeHigh,
         lm.metadata AS latestMetadata,
-        ld.degradedFilters AS latestDegradedFilters
+        ld.degradedFilters AS latestDegradedFilters,
+        ld.standardFareEstimated AS latestStandardFareEstimated
       FROM flights f
       LEFT JOIN (
         SELECT flightId, MIN(price) AS allTimeLow, MAX(price) AS allTimeHigh
@@ -192,7 +199,7 @@ export const flightDb = {
         LIMIT 1
       ) lm ON lm.flightId = f.id
       LEFT JOIN (
-        SELECT flightId, degradedFilters
+        SELECT flightId, degradedFilters, standardFareEstimated
         FROM price_history
         WHERE flightId = @id AND status IN ('Success', 'Booked')
         ORDER BY checkedAt DESC, id DESC
@@ -281,7 +288,8 @@ export const flightDb = {
     const stmt = db.prepare(`
       INSERT INTO flights (
         searchMode, origin, destination, departureDate, departureTime, arrivalTime, arrivalDayOffset, airline, bookingAirline, flightNumber, legs,
-        ignoredItineraries, includedAirlines, excludedAirlines, pnr, fareTier, cabinClass, baselinePrice,
+        ignoredItineraries, includedAirlines, excludedAirlines, pnr, fareTier, cabinClass,
+        passengers, carryOnBags, checkedBags, estimateStandardWithBag, baselinePrice,
         purchasePrice, originalPurchasePrice, targetPrice, currentPrice, minDropDollar, minDropPercent,
         notes, scheduleOverride, disableNotifications, nextCheckAt, status, wasBooked, isPaused,
         earliestDeparture, latestDeparture, noRedeye, priceTrackingDirection,
@@ -292,7 +300,8 @@ export const flightDb = {
         createdAt, updatedAt
       ) VALUES (
         @searchMode, @origin, @destination, @departureDate, @departureTime, @arrivalTime, @arrivalDayOffset, @airline, @bookingAirline, @flightNumber, @legs,
-        @ignoredItineraries, @includedAirlines, @excludedAirlines, @pnr, @fareTier, @cabinClass, @baselinePrice,
+        @ignoredItineraries, @includedAirlines, @excludedAirlines, @pnr, @fareTier, @cabinClass,
+        @passengers, @carryOnBags, @checkedBags, @estimateStandardWithBag, @baselinePrice,
         @purchasePrice, @originalPurchasePrice, @targetPrice, @currentPrice, @minDropDollar, @minDropPercent,
         @notes, @scheduleOverride, @disableNotifications, @nextCheckAt, @status, @wasBooked, @isPaused,
         @earliestDeparture, @latestDeparture, @noRedeye, @priceTrackingDirection,
@@ -312,6 +321,24 @@ export const flightDb = {
     const minDropDollar = flight.minDropDollar ?? null;
     const minDropPercent = flight.minDropPercent ?? null;
     const cabinClass = flight.cabinClass || 'economy';
+    const passengers =
+      typeof flight.passengers === 'number' && Number.isInteger(flight.passengers)
+        ? Math.min(9, Math.max(1, flight.passengers))
+        : 1;
+    const carryOnBags =
+      typeof flight.carryOnBags === 'number' && Number.isInteger(flight.carryOnBags)
+        ? Math.min(1, Math.max(0, flight.carryOnBags))
+        : 0;
+    const checkedBags =
+      typeof flight.checkedBags === 'number' && Number.isInteger(flight.checkedBags)
+        ? Math.min(2, Math.max(0, flight.checkedBags))
+        : 0;
+    const estimateStandardWithBag =
+      flight.estimateStandardWithBag !== undefined
+        ? flight.estimateStandardWithBag
+          ? 1
+          : 0
+        : 1;
     const earliestDeparture = flight.earliestDeparture || null;
     const latestDeparture = flight.latestDeparture || null;
     const noRedeye = flight.noRedeye ? 1 : 0;
@@ -376,6 +403,10 @@ export const flightDb = {
       minDropDollar,
       minDropPercent,
       cabinClass,
+      passengers,
+      carryOnBags,
+      checkedBags,
+      estimateStandardWithBag,
       earliestDeparture,
       latestDeparture,
       noRedeye,

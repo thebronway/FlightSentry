@@ -139,7 +139,11 @@ export default function DashboardClient({
               a.isPaused !== b.isPaused ||
               a.searchMode !== b.searchMode ||
               a.ignoredItineraries !== b.ignoredItineraries ||
-              a.latestDegradedFilters !== b.latestDegradedFilters
+              a.latestDegradedFilters !== b.latestDegradedFilters ||
+              a.latestStandardFareEstimated !== b.latestStandardFareEstimated ||
+              a.passengers !== b.passengers ||
+              a.carryOnBags !== b.carryOnBags ||
+              a.checkedBags !== b.checkedBags
             ) {
               return nextFlights;
             }

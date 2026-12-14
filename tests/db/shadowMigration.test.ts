@@ -372,6 +372,10 @@ describe('Shadow-DB Rebuild & Atomic Swap Engine (ensureDatabaseMigrated)', () =
       expect(settingsRow.timeFormat).toBe('12h'); // Default applied for new column
       expect(settingsRow.autoOpenHistoryOnAddAutomated).toBe(1);
       expect(settingsRow.autoOpenHistoryOnAddManual).toBe(1);
+      expect(settingsRow.defaultPassengers).toBe(1);
+      expect(settingsRow.defaultCarryOnBags).toBe(0);
+      expect(settingsRow.defaultCheckedBags).toBe(0);
+      expect(settingsRow.defaultEstimateStandardWithBag).toBe(1);
       expect('legacyAppriseUrl' in settingsRow).toBe(false); // Retired column dropped
 
       const flightRow = migratedConn.prepare('SELECT * FROM flights WHERE id = 10').get() as Record<
@@ -384,6 +388,10 @@ describe('Shadow-DB Rebuild & Atomic Swap Engine (ensureDatabaseMigrated)', () =
       expect(flightRow.nextCheckAt).toBeNull(); // Normalized for CHECK (paused -> nextCheckAt IS NULL)
       expect(flightRow.wasBooked).toBe(1); // Backfilled from status = 'Booked'
       expect(flightRow.ignoredItineraries).toBe('[]'); // Default applied for new NOT NULL column
+      expect(flightRow.passengers).toBe(1);
+      expect(flightRow.carryOnBags).toBe(0);
+      expect(flightRow.checkedBags).toBe(0);
+      expect(flightRow.estimateStandardWithBag).toBe(1);
       expect('retiredCol' in flightRow).toBe(false);
 
       const historyRow = migratedConn.prepare('SELECT * FROM price_history WHERE id = 55').get() as Record<

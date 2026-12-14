@@ -298,6 +298,7 @@ export default function HistoryModal({
             <RouteCorridorSummary
               metrics={corridorMetrics}
               currency={flight.currency}
+              passengers={flight.passengers}
               baselinePrice={flight.baselinePrice}
               purchasePrice={flight.purchasePrice}
               stopComparison={stopComparison}
@@ -317,6 +318,7 @@ export default function HistoryModal({
             <RouteCorridorSummary
               metrics={corridorMetrics}
               currency={flight.currency}
+              passengers={flight.passengers}
               baselinePrice={flight.baselinePrice}
               purchasePrice={flight.purchasePrice}
               stopComparison={stopComparison}

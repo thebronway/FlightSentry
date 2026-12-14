@@ -60,6 +60,10 @@ export interface Settings {
   globalPause: SqlBool;
   defaultCabinClass: CabinClass;
   defaultFareTier: FareTier;
+  defaultPassengers?: number;
+  defaultCarryOnBags?: number;
+  defaultCheckedBags?: number;
+  defaultEstimateStandardWithBag?: SqlBool;
   defaultNoRedeye: SqlBool;
   defaultMaxStops?: number | null;
   defaultIncludedAirlines?: string | null;

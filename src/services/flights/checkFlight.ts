@@ -17,6 +17,7 @@ export interface CheckFlightResult {
   providerUsed: string | null;
   nextCheckAt: string | null;
   degradedFilters: DegradedFilterType[];
+  standardFareEstimated: boolean;
   flight: Flight;
 }
 
@@ -98,6 +99,7 @@ export async function runLiveFlightCheck(
       providerUsed: result.sourceUsed || null,
       nextCheckAt: finalized.nextCheckAt,
       degradedFilters: finalized.degradedFilters,
+      standardFareEstimated: finalized.standardFareEstimated,
       flight: flightDb.getById(flight.id)!,
     };
   } finally {

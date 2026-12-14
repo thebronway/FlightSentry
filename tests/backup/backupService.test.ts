@@ -71,6 +71,10 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
       flightNumber: '452',
       fareTier: 'Standard',
       cabinClass: 'economy',
+      passengers: 3,
+      carryOnBags: 1,
+      checkedBags: 2,
+      estimateStandardWithBag: 0,
       baselinePrice: 320,
       currentPrice: 295,
       disableNotifications: 0,
@@ -98,6 +102,12 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
     expect(full.imapAccounts).toHaveLength(1);
     expect(full.imapAccounts?.[0].password).toBe('imap-secret-789');
     expect(full.flights).toHaveLength(1);
+    expect(full.flights?.[0]).toMatchObject({
+      passengers: 3,
+      carryOnBags: 1,
+      checkedBags: 2,
+      estimateStandardWithBag: 0,
+    });
     expect(full.priceHistory).toHaveLength(1);
 
     // Export without secrets or flights

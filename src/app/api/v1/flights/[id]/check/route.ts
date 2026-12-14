@@ -31,6 +31,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
           providerUsed: result.providerUsed,
           nextCheckAt: result.nextCheckAt,
           degradedFilters: result.degradedFilters,
+          standardFareEstimated: result.standardFareEstimated,
           flight: serializePublicFlightSummary(result.flight, defaultCurrency),
         },
         { rateLimit: authCheck.rateLimit }

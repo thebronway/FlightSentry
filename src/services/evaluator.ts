@@ -11,6 +11,7 @@ export interface EvaluationDetails {
   metadata?: string | null;
   degradedFilters?: DegradedFilterType[] | null;
   baselineDegradedFilters?: DegradedFilterType[] | null;
+  standardFareEstimated?: boolean;
   sourceUsed?: string | null;
   itineraries?: RouteItinerary[];
 }
@@ -32,6 +33,7 @@ export const evaluatePrice = async (
       flightNumber: details?.flightNumber,
       metadata: details?.metadata,
       degradedFilters: serializedDegraded,
+      standardFareEstimated: details?.standardFareEstimated ? 1 : 0,
       sourceUsed: details?.sourceUsed,
     });
   });

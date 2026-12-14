@@ -32,6 +32,10 @@ export interface FlightFormState {
   pnr: string;
   fareTier: FareTier;
   cabinClass: CabinClass;
+  passengers: number;
+  carryOnBags: number;
+  checkedBags: number;
+  estimateStandardWithBag: boolean;
   baselinePrice: string;
   purchasePrice: string;
   currency: string;
@@ -78,6 +82,10 @@ export const DEFAULT_FORM_STATE: FlightFormState = {
   pnr: '',
   fareTier: 'Standard',
   cabinClass: 'economy',
+  passengers: 1,
+  carryOnBags: 0,
+  checkedBags: 0,
+  estimateStandardWithBag: true,
   baselinePrice: '',
   purchasePrice: '',
   currency: '',
@@ -117,6 +125,10 @@ export function buildInitialFormState(
       currency: defaultSettings?.currency || 'USD',
       fareTier: defaultSettings?.defaultFareTier || 'Standard',
       cabinClass: defaultSettings?.defaultCabinClass || 'economy',
+      passengers: defaultSettings?.defaultPassengers ?? 1,
+      carryOnBags: defaultSettings?.defaultCarryOnBags ?? 0,
+      checkedBags: defaultSettings?.defaultCheckedBags ?? 0,
+      estimateStandardWithBag: (defaultSettings?.defaultEstimateStandardWithBag ?? 1) === 1,
       noRedeye: defaultSettings?.defaultNoRedeye === 1,
       maxStops:
         defaultSettings?.defaultMaxStops !== undefined && defaultSettings?.defaultMaxStops !== null
@@ -195,6 +207,10 @@ export function buildInitialFormState(
     pnr: initialFlight.pnr || '',
     fareTier: initialFlight.fareTier || 'Standard',
     cabinClass: initialFlight.cabinClass || 'economy',
+    passengers: initialFlight.passengers ?? 1,
+    carryOnBags: initialFlight.carryOnBags ?? 0,
+    checkedBags: initialFlight.checkedBags ?? 0,
+    estimateStandardWithBag: (initialFlight.estimateStandardWithBag ?? 1) === 1,
     baselinePrice: initialFlight.baselinePrice ? String(initialFlight.baselinePrice) : '',
     purchasePrice: initialFlight.purchasePrice ? String(initialFlight.purchasePrice) : '',
     currency: initialFlight.currency || defaultSettings?.currency || 'USD',
