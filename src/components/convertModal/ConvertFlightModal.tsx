@@ -50,6 +50,10 @@ export default function ConvertFlightModal({
     itineraryType,
     purchasePrice,
     setPurchasePrice,
+    nonFareExtrasAmount,
+    setNonFareExtrasAmount,
+    purchaseInputScale,
+    setPurchaseInputScale,
     bookingDate,
     setBookingDate,
     airline,
@@ -370,16 +374,26 @@ export default function ConvertFlightModal({
               fiatCurrency={fiatCurrency}
               pointsCurrencies={pointsCurrencies}
               purchasePrice={purchasePrice}
+              nonFareExtrasAmount={nonFareExtrasAmount}
+              purchaseInputScale={purchaseInputScale}
+              passengers={flight.passengers ?? 1}
               currentPrice={flight.currentPrice}
               bookingDate={bookingDate}
               todayStr={todayStr}
               pnr={pnr}
               taxesAmount={taxesAmount}
-              onCurrencyChange={setCurrency}
+              onCurrencyChange={(val) => {
+                setCurrency(val);
+                if (isPointsCurrency(val) || pointsCurrencies.includes(val)) {
+                  setNonFareExtrasAmount('');
+                }
+              }}
               onPurchasePriceChange={(val) => {
                 setPurchasePrice(val);
                 setSelectedCandidateKey('custom');
               }}
+              onNonFareExtrasAmountChange={setNonFareExtrasAmount}
+              onPurchaseInputScaleChange={setPurchaseInputScale}
               onBookingDateChange={setBookingDate}
               onPnrChange={setPnr}
               onTaxesAmountChange={setTaxesAmount}

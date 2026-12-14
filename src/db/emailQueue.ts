@@ -59,14 +59,14 @@ export const emailQueueDb = {
         accountId, accountLabel, messageId, emailSubject, emailFrom, emailDate,
         eventType, dedupeKey, pnr, airline, flightNumber, origin, destination,
         departureDate, departureTime, arrivalTime, cabinClass, fareTier,
-        price, currency, isPoints, taxesAmount, taxesCurrency, transactionDate,
+        price, nonFareExtrasAmount, currency, isPoints, taxesAmount, taxesCurrency, transactionDate,
         matchedFlightId, confidence, parserSource,
         status, createdAt, resolvedAt
       ) VALUES (
         @accountId, @accountLabel, @messageId, @emailSubject, @emailFrom, @emailDate,
         @eventType, @dedupeKey, @pnr, @airline, @flightNumber, @origin, @destination,
         @departureDate, @departureTime, @arrivalTime, @cabinClass, @fareTier,
-        @price, @currency, @isPoints, @taxesAmount, @taxesCurrency, @transactionDate,
+        @price, @nonFareExtrasAmount, @currency, @isPoints, @taxesAmount, @taxesCurrency, @transactionDate,
         @matchedFlightId, @confidence, @parserSource,
         'pending', @now, NULL
       )
@@ -91,6 +91,10 @@ export const emailQueueDb = {
       cabinClass: item.cabinClass ?? null,
       fareTier: item.fareTier ?? null,
       price: item.price ?? null,
+      nonFareExtrasAmount:
+        typeof item.nonFareExtrasAmount === 'number' && item.nonFareExtrasAmount > 0
+          ? item.nonFareExtrasAmount
+          : null,
       currency: item.currency ?? null,
       isPoints: item.isPoints ? 1 : 0,
       taxesAmount: item.taxesAmount ?? null,
@@ -121,6 +125,7 @@ export const emailQueueDb = {
         | 'cabinClass'
         | 'fareTier'
         | 'price'
+        | 'nonFareExtrasAmount'
         | 'currency'
         | 'isPoints'
         | 'taxesAmount'
@@ -147,6 +152,10 @@ export const emailQueueDb = {
       cabinClass: fields.cabinClass !== undefined ? fields.cabinClass : existing.cabinClass,
       fareTier: fields.fareTier !== undefined ? fields.fareTier : existing.fareTier,
       price: fields.price !== undefined ? fields.price : existing.price,
+      nonFareExtrasAmount:
+        fields.nonFareExtrasAmount !== undefined
+          ? fields.nonFareExtrasAmount
+          : existing.nonFareExtrasAmount ?? null,
       currency: fields.currency !== undefined ? fields.currency : existing.currency,
       isPoints: fields.isPoints !== undefined ? (fields.isPoints ? 1 : 0) : existing.isPoints,
       taxesAmount: fields.taxesAmount !== undefined ? fields.taxesAmount : existing.taxesAmount,
@@ -171,6 +180,7 @@ export const emailQueueDb = {
         cabinClass = @cabinClass,
         fareTier = @fareTier,
         price = @price,
+        nonFareExtrasAmount = @nonFareExtrasAmount,
         currency = @currency,
         isPoints = @isPoints,
         taxesAmount = @taxesAmount,

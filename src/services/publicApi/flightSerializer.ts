@@ -2,6 +2,7 @@ import { CabinClass, DegradedFilterType, FareTier, Flight, FlightStatus, Ignored
 import { parseDegradedFilters } from '@/utils/degradedFilters';
 import { getLayoverAirports, parseFlightLegs } from '@/utils/flightLegs';
 import { isBookedFlight, parseItineraryMetadata } from '@/utils/flightHelpers';
+import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { filterOutIgnoredItineraries, parseIgnoredItineraries } from '@/utils/ignoredItineraries';
 import { CoLocationInfo, getActiveCoLocationBadge, getCoLocationInfo } from '@/utils/coLocations';
 import { resolveAllianceKey } from '@/utils/airlineThemes';
@@ -48,6 +49,9 @@ export interface PublicFlightSummary {
   baselinePrice: number;
   purchasePrice: number | null;
   originalPurchasePrice: number | null;
+  nonFareExtrasAmount: number | null;
+  totalPaidPrice: number | null;
+  totalGroupPaidPrice: number | null;
   targetPrice: number | null;
   allTimeLow: number | null;
   allTimeHigh: number | null;
@@ -175,6 +179,7 @@ export function serializePublicFlightSummary(
 
   const paxCount =
     typeof flight.passengers === 'number' && flight.passengers > 1 ? flight.passengers : 1;
+  const purchaseBreakdown = resolveFlightPurchaseBreakdown(flight);
 
   let priceDelta: number | null = null;
   let priceDeltaPercent: number | null = null;
@@ -219,6 +224,9 @@ export function serializePublicFlightSummary(
     baselinePrice: flight.baselinePrice,
     purchasePrice: flight.purchasePrice ?? null,
     originalPurchasePrice: flight.originalPurchasePrice ?? null,
+    nonFareExtrasAmount: purchaseBreakdown.hasExtras ? purchaseBreakdown.perPersonExtras : null,
+    totalPaidPrice: purchaseBreakdown.hasPurchasePrice ? purchaseBreakdown.perPersonTotalPaid : null,
+    totalGroupPaidPrice: purchaseBreakdown.hasPurchasePrice ? purchaseBreakdown.groupTotalPaid : null,
     targetPrice: flight.targetPrice ?? null,
     allTimeLow: flight.allTimeLow ?? null,
     allTimeHigh: flight.allTimeHigh ?? null,

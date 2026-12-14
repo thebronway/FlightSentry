@@ -1,7 +1,8 @@
 'use client';
 
 import { RouteCorridorMetrics, StopComparisonMetrics } from '@/utils/routeIntelligence';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency, isPointsCurrency } from '@/utils/format';
+import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { ArrowDown, ArrowUp, Gauge, Bookmark } from 'lucide-react';
 import StopPriceComparisonNote from './StopPriceComparisonNote';
 
@@ -11,6 +12,7 @@ interface Props {
   passengers?: number | null;
   baselinePrice?: number;
   purchasePrice?: number | null;
+  nonFareExtrasAmount?: number | null;
   stopComparison?: StopComparisonMetrics | null;
   showStopComparison?: boolean;
 }
@@ -21,6 +23,7 @@ export default function RouteCorridorSummary({
   passengers,
   baselinePrice,
   purchasePrice,
+  nonFareExtrasAmount,
   stopComparison,
   showStopComparison = false,
 }: Props) {
@@ -44,6 +47,13 @@ export default function RouteCorridorSummary({
   const pinPositionPercent = hasSpread ? Math.min(97, Math.max(3, spreadPercent)) : 50;
 
   const isBooked = Boolean(purchasePrice && purchasePrice > 0);
+  const purchaseBreakdown = resolveFlightPurchaseBreakdown({
+    purchasePrice: purchasePrice ?? null,
+    nonFareExtrasAmount: nonFareExtrasAmount ?? null,
+    passengers: paxCount,
+  });
+  const showExtrasBreakdown =
+    isBooked && purchaseBreakdown.hasExtras && !isPointsCurrency(currency);
   const benchmarkPrice = isBooked ? purchasePrice! : (baselinePrice ?? 0);
   const hasBenchmark = benchmarkPrice > 0 || Boolean(showStopComparison && stopComparison);
 
@@ -72,11 +82,32 @@ export default function RouteCorridorSummary({
           <div className="p-2 sm:p-2.5 rounded-md bg-gunmetal-card/80 border border-gunmetal-border min-w-0">
             <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-300 flex items-center justify-center gap-0.5 sm:gap-1">
               <Bookmark className="w-3 h-3 flex-shrink-0" />{' '}
-              <span className="truncate">{isBooked ? 'Price Paid' : 'Initial Baseline'}</span>
+              <span className="truncate">
+                {isBooked ? (showExtrasBreakdown ? 'Base Fare Paid' : 'Price Paid') : 'Initial Baseline'}
+              </span>
             </span>
             <span className="text-base sm:text-lg font-black text-slate-100 block mt-0.5 truncate">
               {benchmarkPrice > 0 ? formatCurrency(benchmarkPrice, currency) : '—'}
             </span>
+            {showExtrasBreakdown && (
+              <span className="text-[10px] font-mono text-gunmetal-muted block mt-0.5 truncate">
+                Paid:{' '}
+                {formatCurrency(
+                  paxCount > 1
+                    ? purchaseBreakdown.groupTotalPaid
+                    : purchaseBreakdown.perPersonTotalPaid,
+                  currency
+                )}
+                {paxCount > 1 ? ' total' : ''} (
+                {formatCurrency(
+                  paxCount > 1
+                    ? purchaseBreakdown.groupExtras
+                    : purchaseBreakdown.perPersonExtras,
+                  currency
+                )}{' '}
+                extras)
+              </span>
+            )}
             {showStopComparison && stopComparison && !isBooked && (
               <StopPriceComparisonNote breakdown={stopComparison.baseline} currency={currency} align="center" />
             )}

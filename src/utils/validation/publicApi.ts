@@ -72,6 +72,9 @@ export const publicFlightConvertSchema = z
   .object({
     targetMode: z.enum(['booked', 'flight_watch', 'route_watch']).optional().default('booked'),
     purchasePrice: z.number().positive('Purchase price must be greater than zero').optional().nullable(),
+    totalPaid: z.number().positive('Total amount paid must be greater than zero').optional().nullable(),
+    nonFareExtrasAmount: z.number().nonnegative('Non-fare extras cannot be negative').optional().nullable(),
+    purchaseInputScale: z.enum(['per_person', 'group_total']).optional(),
     observedPrice: z.number().positive('Observed price must be greater than zero').optional().nullable(),
     keepOriginalBaseline: z.boolean().optional().default(false),
     airline: z.string().trim().toUpperCase().optional().nullable(),
@@ -131,11 +134,27 @@ export const publicFlightConvertSchema = z
   .superRefine((data, ctx) => {
     const mode = data.targetMode || 'booked';
 
-    if (mode === 'booked' && (!data.purchasePrice || data.purchasePrice <= 0)) {
+    const hasPurchasePrice = Boolean(data.purchasePrice && data.purchasePrice > 0);
+    const hasTotalPaid = Boolean(data.totalPaid && data.totalPaid > 0);
+
+    if (mode === 'booked' && !hasPurchasePrice && !hasTotalPaid) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['purchasePrice'],
-        message: 'Purchase price must be greater than zero',
+        message: 'Purchase price or totalPaid must be greater than zero',
+      });
+    }
+
+    if (
+      mode === 'booked' &&
+      hasTotalPaid &&
+      typeof data.nonFareExtrasAmount === 'number' &&
+      data.nonFareExtrasAmount >= data.totalPaid!
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['nonFareExtrasAmount'],
+        message: 'Non-fare extras must be less than total amount paid',
       });
     }
 
@@ -161,42 +180,68 @@ export const publicFlightConvertSchema = z
     }
   });
 
-export const publicFlightRebookSchema = z.object({
-  newPrice: z.number().positive('New rebooked price must be greater than zero'),
-  airline: airlineCodeSchema.optional().nullable(),
-  flightNumber: z
-    .string()
-    .trim()
-    .regex(/^\d+$/, 'Flight number must be numeric')
-    .optional()
-    .nullable()
-    .or(z.literal('')),
-  origin: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{3}$/, 'Origin must be a 3-letter IATA airport code')
-    .optional()
-    .nullable()
-    .or(z.literal('')),
-  destination: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{3}$/, 'Destination must be a 3-letter IATA airport code')
-    .optional()
-    .nullable()
-    .or(z.literal('')),
-  pnr: z.string().trim().max(10).optional().nullable().or(z.literal('')),
-  notes: z.string().max(2000, 'Notes must be 2000 characters or fewer').optional().nullable(),
-  checkedAt: z
-    .string()
-    .refine((val) => {
-      const time = new Date(val).getTime();
-      return !Number.isNaN(time) && time <= Date.now() + 60000;
-    }, 'Timestamp cannot be in the future')
-    .optional(),
-});
+export const publicFlightRebookSchema = z
+  .object({
+    newPrice: z.number().positive('New rebooked price must be greater than zero').optional(),
+    totalPaid: z.number().positive('Total amount paid must be greater than zero').optional().nullable(),
+    nonFareExtrasAmount: z.number().nonnegative('Non-fare extras cannot be negative').optional().nullable(),
+    purchaseInputScale: z.enum(['per_person', 'group_total']).optional(),
+    airline: airlineCodeSchema.optional().nullable(),
+    flightNumber: z
+      .string()
+      .trim()
+      .regex(/^\d+$/, 'Flight number must be numeric')
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    origin: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{3}$/, 'Origin must be a 3-letter IATA airport code')
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    destination: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{3}$/, 'Destination must be a 3-letter IATA airport code')
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    pnr: z.string().trim().max(10).optional().nullable().or(z.literal('')),
+    notes: z.string().max(2000, 'Notes must be 2000 characters or fewer').optional().nullable(),
+    checkedAt: z
+      .string()
+      .refine((val) => {
+        const time = new Date(val).getTime();
+        return !Number.isNaN(time) && time <= Date.now() + 60000;
+      }, 'Timestamp cannot be in the future')
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    const hasNewPrice = typeof data.newPrice === 'number' && data.newPrice > 0;
+    const hasTotalPaid = typeof data.totalPaid === 'number' && data.totalPaid > 0;
+    if (!hasNewPrice && !hasTotalPaid) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['newPrice'],
+        message: 'newPrice or totalPaid must be greater than zero',
+      });
+    }
+    if (
+      hasTotalPaid &&
+      typeof data.nonFareExtrasAmount === 'number' &&
+      data.nonFareExtrasAmount >= data.totalPaid!
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['nonFareExtrasAmount'],
+        message: 'Non-fare extras must be less than total amount paid',
+      });
+    }
+  });
 
 export const publicRouteLookupSchema = z.object({
   airline: airlineCodeSchema,

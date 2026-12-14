@@ -11,14 +11,18 @@ import { projectHistoryExcludingIgnored } from '@/utils/ignoredItineraries';
 import { calculateNextCheck } from '@/utils/queue';
 import { computeArrivalDayOffset, normalizeScheduleTime } from '@/utils/scheduleTime';
 import { Flight, RouteItinerary, TrackedFlightLeg } from '@/types';
+import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { FlightServiceError } from './errors';
-import { isFlightPointsCurrency, normalizePointsTaxes } from './helpers';
+import { isFlightPointsCurrency, normalizePointsTaxes, resolveServiceBookingAmounts } from './helpers';
 
 export type ConvertTargetMode = 'booked' | 'flight_watch' | 'route_watch';
 
 export interface ConvertFlightInput {
   targetMode?: ConvertTargetMode;
   purchasePrice?: number | null;
+  totalPaid?: number | null;
+  nonFareExtrasAmount?: number | null;
+  purchaseInputScale?: PurchaseInputScale;
   observedPrice?: number | null;
   keepOriginalBaseline?: boolean;
   airline?: string | null;
@@ -379,9 +383,14 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
   }
 
   // --- MODE 3: CONVERT TO BOOKED ---
-  if (typeof input.purchasePrice !== 'number' || Number.isNaN(input.purchasePrice) || input.purchasePrice <= 0) {
-    throw new FlightServiceError(400, 'bad_request', 'Purchase price must be greater than zero.');
-  }
+  const normalizedBooking = resolveServiceBookingAmounts({
+    isPoints,
+    passengers: existing.passengers ?? 1,
+    inputScale: input.purchaseInputScale,
+    totalPaid: input.totalPaid,
+    purchasePrice: input.purchasePrice,
+    nonFareExtrasAmount: input.nonFareExtrasAmount,
+  });
 
   const todayStr = getTodayDateString(settings.timezone);
   const effectiveBookingDate =
@@ -404,7 +413,8 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
     defaultCurrency,
   });
 
-  const bookedPrice = input.purchasePrice;
+  const bookedPrice = normalizedBooking.perPersonBaseFare;
+  const bookedNonFareExtras = normalizedBooking.perPersonExtras;
 
   db.transaction(() => {
     flightDb.update(id, {
@@ -415,6 +425,8 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
       disableNotifications: effectiveIsManual === 1 ? 1 : existing.disableNotifications,
       purchasePrice: bookedPrice,
       originalPurchasePrice: existing.originalPurchasePrice ?? bookedPrice,
+      nonFareExtrasAmount: bookedNonFareExtras,
+      ...(effectiveIsManual === 1 ? { currentPrice: bookedPrice } : {}),
       bookingDate: effectiveBookingDate,
       priceTrackingDirection: 'drop',
       airline: cleanAirline,
@@ -453,6 +465,7 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
         milestone: isPoints ? 'Purchased Flight (Points)' : 'Purchased Flight',
         pnr: cleanPnr,
         legs: normalizedLegs || undefined,
+        nonFareExtrasAmount: bookedNonFareExtras,
         taxesAmount,
         taxesCurrency,
       }),

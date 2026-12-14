@@ -4,6 +4,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { isBookedFlight } from '@/utils/flightHelpers';
+import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { getCurrentPriceAirline, getOperatingAirlines } from '@/utils/airline';
 import AirlineBadge from '../common/AirlineBadge';
 import DegradedFilterBadge from '../common/DegradedFilterBadge';
@@ -47,10 +48,12 @@ function FlightCard({
 
   const isPast = flight.status === 'Past';
   const isBooked = isBookedFlight(flight);
-  const hasPurchasePrice =
-    flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
+  const purchaseBreakdown = resolveFlightPurchaseBreakdown(flight);
+  const hasPurchasePrice = purchaseBreakdown.hasPurchasePrice;
+  const showExtrasBreakdown =
+    isBooked && purchaseBreakdown.hasExtras && !isPointsCurrency(flight.currency);
   const benchmarkPrice = isBooked && hasPurchasePrice ? flight.purchasePrice! : flight.baselinePrice;
-  const benchmarkLabel = isBooked ? 'Paid' : 'Initial';
+  const benchmarkLabel = isBooked ? (showExtrasBreakdown ? 'Base' : 'Paid') : 'Initial';
   const isDrop = flight.currentPrice < benchmarkPrice;
   const delta = benchmarkPrice - flight.currentPrice;
 
@@ -157,6 +160,25 @@ function FlightCard({
                 <span className="text-gunmetal-muted font-semibold">{benchmarkLabel}:</span>{' '}
                 {formatCurrency(benchmarkPrice, effectiveCurrency)}
               </p>
+              {showExtrasBreakdown && (
+                <p className="text-[11px] font-mono text-gunmetal-muted whitespace-nowrap mt-0.5">
+                  Paid:{' '}
+                  {formatCurrency(
+                    paxCount > 1
+                      ? purchaseBreakdown.groupTotalPaid
+                      : purchaseBreakdown.perPersonTotalPaid,
+                    effectiveCurrency
+                  )}
+                  {paxCount > 1 ? ' total' : ''} (
+                  {formatCurrency(
+                    paxCount > 1
+                      ? purchaseBreakdown.groupExtras
+                      : purchaseBreakdown.perPersonExtras,
+                    effectiveCurrency
+                  )}{' '}
+                  extras)
+                </p>
+              )}
               {delta !== 0 && (
                 <div className={`text-sm font-bold flex items-center justify-end whitespace-nowrap ${isDrop ? 'text-emerald-400' : 'text-rose-400'}`}>
                   {isDrop ? '▼' : '▲'} {formatCurrency(Math.abs(delta), effectiveCurrency)}

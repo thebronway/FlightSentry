@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-14*  
-*Current Version: v1.1.1*
+*Current Version: v1.1.2*
 
 ## Changelog
+
+### Release v1.1.2
+- Added optional `nonFareExtrasAmount` across `flights` and `email_queue` SQLite schema/shadow-DB migrations, Zod validation, `purchaseMath.ts`, booked flight creation/updates, watch-to-booked conversion, rebook logging, Email Scanner review queue editing, backups, and `/api/v1/flights`.
+- Normalized booked `purchasePrice` to net per-person base airfare (`Total Paid − Non-Fare Extras`, scaled by adult passenger count) so automated price-drop thresholds, rebooking savings, and deltas evaluate strictly against base airfare.
+- Updated `BookingDetailsSection`, `ConvertPurchaseInfoCard`, `RebookFlightModal`, and `EmailQueuePaymentSection` to a multi-line layout with a `Receipt Total` / `Per Person` toggle for multi-adult bookings and a live `PurchaseBenchmarkSummaryBar`.
+- Added muted secondary total-paid and extras breakdown lines across `FlightCard`, `CondensedFlightRow`, `FlightStatBadges`, `RouteCorridorSummary`, `HistoryCheckBadges`, `EmailQueueItemCard`, and price-drop/queue notifications whenever extras are recorded.
+- Added unit tests in `tests/utils/purchaseMath.test.ts` and expanded schema, migration, validation, flight services, evaluator, backup, and Public API serializer tests.
 
 ### Release v1.1.1
 - Added configurable adult passengers (`1–9`), per-person carry-on bags (`0–1`), per-person checked bags (`0–2`), and `estimateStandardWithBag` across SQLite schema/shadow-DB migrations, Zod validation, backup defaults, `createFlight` / `updateFlight` / `finalizeFlightCheck`, and `/api/v1/flights`.

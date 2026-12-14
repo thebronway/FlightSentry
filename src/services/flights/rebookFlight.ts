@@ -1,9 +1,15 @@
 import { flightDb } from '@/db/flights';
+import { settingsDb } from '@/db/settings';
 import { Flight } from '@/types';
+import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { FlightServiceError } from './errors';
+import { isFlightPointsCurrency, resolveServiceBookingAmounts } from './helpers';
 
 export interface RebookFlightInput {
-  newPrice: number;
+  newPrice?: number;
+  totalPaid?: number | null;
+  nonFareExtrasAmount?: number | null;
+  purchaseInputScale?: PurchaseInputScale;
   airline?: string | null;
   flightNumber?: string | null;
   origin?: string | null;
@@ -17,6 +23,7 @@ export interface RebookFlightInput {
 export interface RebookFlightResult {
   previousPurchasePrice: number;
   newPurchasePrice: number;
+  nonFareExtrasAmount: number | null;
   creditClaimed: number;
   flight: Flight;
 }
@@ -39,8 +46,27 @@ export function rebookFlight(id: number, input: RebookFlightInput): RebookFlight
     );
   }
 
+  const settings = settingsDb.get();
+  const isPoints = isFlightPointsCurrency(existing.currency, settings);
+  const normalized = resolveServiceBookingAmounts({
+    isPoints,
+    passengers: existing.passengers ?? 1,
+    inputScale: input.purchaseInputScale,
+    totalPaid: input.totalPaid,
+    purchasePrice: input.newPrice,
+    nonFareExtrasAmount: input.nonFareExtrasAmount,
+  });
+
+  const resolvedNewBasePrice = normalized.perPersonBaseFare;
+  const resolvedExtrasUpdate =
+    isPoints
+      ? null
+      : input.totalPaid !== undefined || input.nonFareExtrasAmount !== undefined
+      ? normalized.perPersonExtras
+      : undefined;
+
   const previousPurchasePrice = existing.purchasePrice || existing.baselinePrice;
-  const creditClaimed = Math.max(0, previousPurchasePrice - input.newPrice);
+  const creditClaimed = Math.max(0, previousPurchasePrice - resolvedNewBasePrice);
 
   let checkedAt: string | null = null;
   if (input.checkedAt) {
@@ -48,7 +74,8 @@ export function rebookFlight(id: number, input: RebookFlightInput): RebookFlight
     checkedAt = Number.isNaN(dt.getTime()) ? new Date().toISOString() : dt.toISOString();
   }
 
-  const updated = flightDb.rebook(id, input.newPrice, {
+  const updated = flightDb.rebook(id, resolvedNewBasePrice, {
+    ...(resolvedExtrasUpdate !== undefined ? { nonFareExtrasAmount: resolvedExtrasUpdate } : {}),
     airline: input.airline || undefined,
     flightNumber: input.flightNumber || undefined,
     origin: input.origin || undefined,
@@ -64,7 +91,8 @@ export function rebookFlight(id: number, input: RebookFlightInput): RebookFlight
 
   return {
     previousPurchasePrice,
-    newPurchasePrice: input.newPrice,
+    newPurchasePrice: resolvedNewBasePrice,
+    nonFareExtrasAmount: updated.nonFareExtrasAmount ?? null,
     creditClaimed: Math.round(creditClaimed * 100) / 100,
     flight: updated,
   };

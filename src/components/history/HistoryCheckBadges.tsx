@@ -15,20 +15,37 @@ const SOURCE_LABEL_MAP: Record<string, string> = {
 interface Props {
   record: PriceHistory;
   currency?: string | null;
+  passengers?: number | null;
 }
 
-export default function HistoryCheckBadges({ record, currency }: Props) {
+export default function HistoryCheckBadges({ record, currency, passengers }: Props) {
   const isManualCheck = record.sourceUsed === 'manual';
+  const paxCount = typeof passengers === 'number' && passengers > 1 ? passengers : 1;
   let isRebooked = false;
   let creditClaimed = 0;
+  let recordedExtras = 0;
 
   if (record.status === 'Booked' && record.metadata) {
     const meta = parseMetadataObject(record.metadata);
-    if (meta && meta.milestone === 'Rebooked Flight') {
-      isRebooked = true;
-      creditClaimed = Number(meta.creditClaimed || 0);
+    if (meta) {
+      if (meta.milestone === 'Rebooked Flight') {
+        isRebooked = true;
+        creditClaimed = Number(meta.creditClaimed || 0);
+      }
+      const rawExtras = Number(meta.nonFareExtrasAmount || 0);
+      if (Number.isFinite(rawExtras) && rawExtras > 0) {
+        recordedExtras = rawExtras;
+      }
     }
   }
+
+  const extrasPill =
+    recordedExtras > 0 ? (
+      <span className="text-[10px] px-2 py-0.5 rounded font-mono font-medium border bg-gunmetal-canvas text-gunmetal-muted border-gunmetal-border">
+        Paid {formatCurrency((record.price + recordedExtras) * paxCount, currency)}
+        {paxCount > 1 ? ' total' : ''} ({formatCurrency(recordedExtras * paxCount, currency)} extras)
+      </span>
+    ) : null;
 
   // 1. Rebooked booking milestone
   if (isRebooked) {
@@ -40,8 +57,9 @@ export default function HistoryCheckBadges({ record, currency }: Props) {
             : 'Rebooked Fare'}
         </span>
         <span className="text-[10px] px-2 py-0.5 rounded font-semibold border bg-emerald-950/60 text-emerald-300 border-emerald-700/70 shadow-sm">
-          Price Paid
+          {recordedExtras > 0 ? 'Base Fare Paid' : 'Price Paid'}
         </span>
+        {extrasPill}
       </>
     );
   }
@@ -54,8 +72,9 @@ export default function HistoryCheckBadges({ record, currency }: Props) {
           Initial Booking
         </span>
         <span className="text-[10px] px-2 py-0.5 rounded font-semibold border bg-emerald-950/60 text-emerald-300 border-emerald-700/70 shadow-sm">
-          Price Paid
+          {recordedExtras > 0 ? 'Base Fare Paid' : 'Price Paid'}
         </span>
+        {extrasPill}
       </>
     );
   }

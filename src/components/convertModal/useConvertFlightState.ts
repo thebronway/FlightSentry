@@ -8,6 +8,7 @@ import { isValidAirlineCode, resolveCarrierInput } from '@/utils/airline';
 import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
+import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { parseMonitoredCandidates, ConvertCandidateFlight } from './MonitoredFlightCandidates';
 import type { ConvertPreselectedCandidate } from './ConvertFlightModal';
@@ -35,6 +36,8 @@ export function useConvertFlightState({
   const [keepOriginalBaseline, setKeepOriginalBaseline] = useState(false);
   const [itineraryType, setItineraryType] = useState<'nonstop' | 'layover'>('nonstop');
   const [purchasePrice, setPurchasePrice] = useState('');
+  const [nonFareExtrasAmount, setNonFareExtrasAmount] = useState('');
+  const [purchaseInputScale, setPurchaseInputScale] = useState<PurchaseInputScale>('per_person');
   const [bookingDate, setBookingDate] = useState('');
   const [airline, setAirline] = useState('');
   const [draftAirline, setDraftAirline] = useState('');
@@ -76,7 +79,13 @@ export function useConvertFlightState({
   const handleSelectCandidate = (c: ConvertCandidateFlight) => {
     setError(null);
     setDraftAirline('');
-    setPurchasePrice(String(c.price));
+    const pax = Math.max(1, flight?.passengers ?? 1);
+    setPurchasePrice(
+      targetMode === 'booked' && pax > 1 && purchaseInputScale === 'group_total'
+        ? String(Math.round(c.price * pax * 100) / 100)
+        : String(c.price)
+    );
+    setNonFareExtrasAmount('');
     setSelectedCandidateKey(c.key);
     if (c.legs && c.legs.length >= 2) {
       setItineraryType('layover');
@@ -100,6 +109,7 @@ export function useConvertFlightState({
     setDraftAirline('');
     setFlightNumber('');
     setPurchasePrice('');
+    setNonFareExtrasAmount('');
   };
 
   const handleItineraryTypeChange = (nextType: 'nonstop' | 'layover') => {
@@ -175,6 +185,13 @@ export function useConvertFlightState({
         setTargetMode(resolvedMode);
         setKeepOriginalBaseline(false);
 
+        const pax = Math.max(1, flight.passengers ?? 1);
+        const defaultScale: PurchaseInputScale =
+          !isPointsCurrency(flight.currency) && pax > 1 ? 'group_total' : 'per_person';
+        setPurchaseInputScale(defaultScale);
+        setNonFareExtrasAmount('');
+        const scaleMultiplier = resolvedMode === 'booked' && defaultScale === 'group_total' ? pax : 1;
+
         const existingLegs = parseFlightLegs(flight.legs);
         const isWatchedSpecificFlight =
           flight.searchMode === 'FlightNumber' &&
@@ -189,7 +206,7 @@ export function useConvertFlightState({
           setFlightNumber(cleanCandNum);
           setPurchasePrice(
             initialCandidate.price && initialCandidate.price > 0
-              ? String(initialCandidate.price)
+              ? String(Math.round(initialCandidate.price * scaleMultiplier * 100) / 100)
               : ''
           );
           const matchedCand = candidateFlights.find(
@@ -202,7 +219,9 @@ export function useConvertFlightState({
           setAirline(existingLegs[0].airline);
           setFlightNumber(existingLegs[0].flightNumber);
           setPurchasePrice(
-            isWatchedSpecificFlight && flight.currentPrice > 0 ? String(flight.currentPrice) : ''
+            isWatchedSpecificFlight && flight.currentPrice > 0
+              ? String(Math.round(flight.currentPrice * scaleMultiplier * 100) / 100)
+              : ''
           );
           setSelectedCandidateKey(null);
         } else if (isWatchedSpecificFlight) {
@@ -211,7 +230,9 @@ export function useConvertFlightState({
           setAirline((flight.airline || '').trim().toUpperCase());
           setFlightNumber((flight.flightNumber || '').trim());
           setPurchasePrice(
-            isWatchedSpecificFlight && flight.currentPrice > 0 ? String(flight.currentPrice) : ''
+            isWatchedSpecificFlight && flight.currentPrice > 0
+              ? String(Math.round(flight.currentPrice * scaleMultiplier * 100) / 100)
+              : ''
           );
           setSelectedCandidateKey(null);
         } else {
@@ -304,6 +325,23 @@ export function useConvertFlightState({
       setError('Please enter a valid purchase price.');
       setLoading(false);
       return;
+    }
+
+    const rawExtrasNum =
+      isBookedMode && !isPoints && nonFareExtrasAmount.trim() !== ''
+        ? parseFloat(nonFareExtrasAmount)
+        : null;
+    if (rawExtrasNum !== null) {
+      if (isNaN(rawExtrasNum) || rawExtrasNum < 0) {
+        setError('Non-fare extras must be zero or a positive amount.');
+        setLoading(false);
+        return;
+      }
+      if (rawExtrasNum >= rawPriceNum) {
+        setError('Non-fare extras must be less than total amount paid so tracked base airfare remains greater than zero.');
+        setLoading(false);
+        return;
+      }
     }
 
     if (!isBookedMode && purchasePrice.trim() !== '' && (isNaN(rawPriceNum) || rawPriceNum <= 0)) {
@@ -403,7 +441,15 @@ export function useConvertFlightState({
           targetMode,
           ...(isBookedMode
             ? {
-                purchasePrice: rawPriceNum,
+                ...(isPoints
+                  ? { purchasePrice: rawPriceNum }
+                  : {
+                      totalPaid: rawPriceNum,
+                      nonFareExtrasAmount:
+                        rawExtrasNum !== null && rawExtrasNum > 0 ? rawExtrasNum : null,
+                      purchaseInputScale:
+                        (flight.passengers ?? 1) > 1 ? purchaseInputScale : 'per_person',
+                    }),
                 bookingDate: bookingDate || todayStr,
                 pnr: pnr.trim().toUpperCase() || null,
                 taxesAmount: normalizedTaxesAmount,
@@ -462,6 +508,10 @@ export function useConvertFlightState({
     itineraryType,
     purchasePrice,
     setPurchasePrice,
+    nonFareExtrasAmount,
+    setNonFareExtrasAmount,
+    purchaseInputScale,
+    setPurchaseInputScale,
     bookingDate,
     setBookingDate,
     airline,

@@ -35,6 +35,7 @@ export function useEmailQueueEditState({
   const [pnr, setPnr] = useState('');
   const [isPoints, setIsPoints] = useState(false);
   const [price, setPrice] = useState('');
+  const [nonFareExtrasAmount, setNonFareExtrasAmount] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [taxesAmount, setTaxesAmount] = useState('');
   const [cabinClass, setCabinClass] = useState<CabinClass>('economy');
@@ -65,6 +66,11 @@ export function useEmailQueueEditState({
     );
     setIsPoints(itemIsPoints);
     setPrice(item.price !== null && item.price !== undefined ? String(item.price) : '');
+    setNonFareExtrasAmount(
+      !itemIsPoints && item.nonFareExtrasAmount !== null && item.nonFareExtrasAmount !== undefined && item.nonFareExtrasAmount > 0
+        ? String(item.nonFareExtrasAmount)
+        : ''
+    );
     setCurrency(
       itemIsPoints
         ? item.currency || 'PTS'
@@ -80,6 +86,7 @@ export function useEmailQueueEditState({
   const handlePaymentModeSwitch = (nextIsPoints: boolean) => {
     setIsPoints(nextIsPoints);
     if (nextIsPoints) {
+      setNonFareExtrasAmount('');
       const nextCurr =
         isPointsCurrency(currency) || pointsCurrencies.includes(currency)
           ? currency
@@ -147,6 +154,20 @@ export function useEmailQueueEditState({
 
     try {
       const parsedPrice = price.trim() !== '' ? Number(price) : null;
+      const parsedExtras =
+        !isPoints && nonFareExtrasAmount.trim() !== '' ? Number(nonFareExtrasAmount) : null;
+      if (parsedExtras !== null) {
+        if (Number.isNaN(parsedExtras) || parsedExtras < 0) {
+          setError('Non-fare extras must be zero or a positive amount.');
+          setSubmitting(false);
+          return;
+        }
+        if (parsedPrice !== null && parsedExtras >= parsedPrice) {
+          setError('Non-fare extras must be less than total amount paid so tracked base airfare stays greater than zero.');
+          setSubmitting(false);
+          return;
+        }
+      }
       const parsedTaxes = taxesAmount.trim() !== '' ? Number(taxesAmount) : null;
       const parsedFlightId = matchedFlightId.trim() !== '' ? Number(matchedFlightId) : null;
       const normalizedCurrency = isPoints
@@ -169,6 +190,8 @@ export function useEmailQueueEditState({
           pnr: pnr.trim().toUpperCase(),
           isPoints: isPoints ? 1 : 0,
           price: parsedPrice,
+          nonFareExtrasAmount:
+            !isPoints && parsedExtras !== null && parsedExtras > 0 ? parsedExtras : null,
           currency: normalizedCurrency,
           taxesAmount: isPoints ? parsedTaxes : null,
           taxesCurrency: isPoints && parsedTaxes ? defaultFiatCurrency || 'USD' : null,
@@ -216,6 +239,8 @@ export function useEmailQueueEditState({
     isPoints,
     price,
     setPrice,
+    nonFareExtrasAmount,
+    setNonFareExtrasAmount,
     currency,
     setCurrency,
     taxesAmount,

@@ -143,7 +143,9 @@ export default function DashboardClient({
               a.latestStandardFareEstimated !== b.latestStandardFareEstimated ||
               a.passengers !== b.passengers ||
               a.carryOnBags !== b.carryOnBags ||
-              a.checkedBags !== b.checkedBags
+              a.checkedBags !== b.checkedBags ||
+              a.purchasePrice !== b.purchasePrice ||
+              a.nonFareExtrasAmount !== b.nonFareExtrasAmount
             ) {
               return nextFlights;
             }

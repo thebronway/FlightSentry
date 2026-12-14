@@ -107,6 +107,18 @@ export const FAQ_ITEMS: FaqItem[] = [
     keywords: ['ignore', 'ignored', 'hide', 'restore', 'unignore', 'watch flight', 'pin', 'revert to route', 'co-location'],
   },
   {
+    id: 'non-fare-extras-base-benchmark',
+    category: 'tracking-pricing',
+    question: 'How does "Non-Fare Extras Included" prevent false price-drop alerts on booked flights?',
+    answer:
+      'Flight search providers only return standard base airfare without optional checkout add-ons such as extra-legroom seats, advance seat selection, priority boarding, or fare bundles. Recording optional Non-Fare Extras deducts those add-ons from your receipt total (`Total Receipt − Extras`) so automated rebooking drop alerts compare live base fares strictly against the base airfare you actually paid.',
+    details: [
+      'When tracking 2+ adult passengers, you can enter your full group receipt total and total extras directly; FlightSentry normalizes the tracked base-fare benchmark per person automatically.',
+      'Your full receipt total and extras deduction remain visible on a muted secondary line across flight cards, condensed table rows, and Price History.',
+    ],
+    keywords: ['extras', 'seat', 'ancillary', 'base fare', 'receipt', 'bundle', 'priority boarding', 'benchmark', 'paid'],
+  },
+  {
     id: 'currency-switch-no-fx',
     category: 'tracking-pricing',
     question: 'Why does switching Display Currency not convert historical prices?',

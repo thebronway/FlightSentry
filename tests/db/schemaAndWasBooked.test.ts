@@ -201,5 +201,30 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
         .prepare('UPDATE flights SET checkedBags = 3 WHERE id = ?')
         .run(validInfo.lastInsertRowid)
     ).toThrow(/CHECK constraint failed/i);
+
+    // Enforces non-negative nonFareExtrasAmount CHECK constraints on flights and email_queue
+    conn
+      .prepare('UPDATE flights SET nonFareExtrasAmount = 45.5 WHERE id = ?')
+      .run(validInfo.lastInsertRowid);
+    const extrasRow = conn
+      .prepare('SELECT nonFareExtrasAmount FROM flights WHERE id = ?')
+      .get(validInfo.lastInsertRowid) as { nonFareExtrasAmount: number | null };
+    expect(extrasRow.nonFareExtrasAmount).toBe(45.5);
+
+    expect(() =>
+      conn
+        .prepare('UPDATE flights SET nonFareExtrasAmount = -5 WHERE id = ?')
+        .run(validInfo.lastInsertRowid)
+    ).toThrow(/CHECK constraint failed/i);
+
+    expect(() =>
+      conn
+        .prepare(`
+          INSERT INTO email_queue (
+            accountLabel, eventType, dedupeKey, price, nonFareExtrasAmount, createdAt
+          ) VALUES ('Fastmail', 'new_booking', 'pnr:TEST01', 300, -10, ?)
+        `)
+        .run(now)
+    ).toThrow(/CHECK constraint failed/i);
   });
 });

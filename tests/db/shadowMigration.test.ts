@@ -392,6 +392,7 @@ describe('Shadow-DB Rebuild & Atomic Swap Engine (ensureDatabaseMigrated)', () =
       expect(flightRow.carryOnBags).toBe(0);
       expect(flightRow.checkedBags).toBe(0);
       expect(flightRow.estimateStandardWithBag).toBe(1);
+      expect(flightRow.nonFareExtrasAmount).toBeNull();
       expect('retiredCol' in flightRow).toBe(false);
 
       const historyRow = migratedConn.prepare('SELECT * FROM price_history WHERE id = 55').get() as Record<

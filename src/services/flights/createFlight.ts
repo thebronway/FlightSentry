@@ -10,8 +10,9 @@ import { getTodayDateString } from '@/utils/date';
 import { serializeFlightLegs } from '@/utils/flightLegs';
 import { normalizeDegradedFilters, serializeDegradedFilters } from '@/utils/degradedFilters';
 import { DegradedFilterType, Flight, FlightStatus, TrackedFlightLeg } from '@/types';
+import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { FlightServiceError } from './errors';
-import { isFlightPointsCurrency, normalizePointsTaxes } from './helpers';
+import { isFlightPointsCurrency, normalizePointsTaxes, resolveServiceBookingAmounts } from './helpers';
 
 export interface CreateFlightInput {
   searchMode: 'Route' | 'FlightNumber';
@@ -37,7 +38,10 @@ export interface CreateFlightInput {
   estimateStandardWithBag?: number;
   baselinePrice?: number | null;
   purchasePrice?: number | null;
+  totalPaid?: number | null;
+  purchaseInputScale?: PurchaseInputScale;
   originalPurchasePrice?: number | null;
+  nonFareExtrasAmount?: number | null;
   targetPrice?: number | null;
   minDropDollar?: number | null;
   minDropPercent?: number | null;
@@ -86,11 +90,6 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     ? (input.bookingAirline || normalizedLegs[0].bookingAirline || effectiveAirline || null)
     : (input.bookingAirline || effectiveAirline || null);
 
-  let baselinePrice = input.baselinePrice ?? null;
-  if ((!baselinePrice || baselinePrice <= 0) && input.purchasePrice && input.purchasePrice > 0) {
-    baselinePrice = input.purchasePrice;
-  }
-
   const passengers =
     typeof input.passengers === 'number' && Number.isInteger(input.passengers)
       ? Math.min(9, Math.max(1, input.passengers))
@@ -117,7 +116,29 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     throw new FlightServiceError(400, 'bad_request', 'Departure date cannot be in the past.');
   }
 
-  const isBooked = Boolean((input.purchasePrice && input.purchasePrice > 0) || input.pnr);
+  const isPointsFlight = isFlightPointsCurrency(input.currency, settings);
+  const hasPaidInput = Boolean(
+    (input.purchasePrice && input.purchasePrice > 0) || (input.totalPaid && input.totalPaid > 0)
+  );
+  const normalizedBooking = hasPaidInput
+    ? resolveServiceBookingAmounts({
+        isPoints: isPointsFlight,
+        passengers,
+        inputScale: input.purchaseInputScale,
+        totalPaid: input.totalPaid,
+        purchasePrice: input.purchasePrice,
+        nonFareExtrasAmount: input.nonFareExtrasAmount,
+      })
+    : null;
+  const resolvedPurchasePrice = normalizedBooking?.perPersonBaseFare ?? null;
+  const resolvedNonFareExtras = normalizedBooking?.perPersonExtras ?? null;
+
+  let baselinePrice = input.baselinePrice ?? null;
+  if ((!baselinePrice || baselinePrice <= 0) && resolvedPurchasePrice && resolvedPurchasePrice > 0) {
+    baselinePrice = resolvedPurchasePrice;
+  }
+
+  const isBooked = Boolean((resolvedPurchasePrice && resolvedPurchasePrice > 0) || input.pnr);
   const initialStatus: FlightStatus =
     input.status === 'Booked'
       ? 'Booked'
@@ -127,8 +148,6 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       ? 'Booked'
       : 'Watching';
   const initialIsPaused: 0 | 1 = input.isPaused === 1 ? 1 : 0;
-
-  const isPointsFlight = isFlightPointsCurrency(input.currency, settings);
 
   // 1. Manual or Points flights bypass automated searches
   if (isPointsFlight || input.isManual === 1) {
@@ -150,7 +169,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       );
     }
 
-    const initialAmount = isBooked ? (input.purchasePrice || 0) : (baselinePrice || 0);
+    const initialAmount = isBooked ? (resolvedPurchasePrice || 0) : (baselinePrice || 0);
     const { taxesAmount, taxesCurrency } = normalizePointsTaxes({
       isPoints: isPointsFlight,
       isBooked,
@@ -175,7 +194,8 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         checkedBags,
         estimateStandardWithBag,
         baselinePrice: initialAmount,
-        purchasePrice: input.purchasePrice ?? null,
+        purchasePrice: resolvedPurchasePrice,
+        nonFareExtrasAmount: isBooked ? resolvedNonFareExtras : null,
         minDropDollar: input.minDropDollar ?? null,
         minDropPercent: input.minDropPercent ?? null,
         maxStops: input.maxStops ?? null,
@@ -193,13 +213,14 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         nextCheckAt: null,
       });
 
-      if (isBooked && input.purchasePrice && input.purchasePrice > 0) {
-        historyDb.insert(id, input.purchasePrice, 'Booked', {
+      if (isBooked && resolvedPurchasePrice && resolvedPurchasePrice > 0) {
+        historyDb.insert(id, resolvedPurchasePrice, 'Booked', {
           airline: effectiveAirline || null,
           flightNumber: effectiveFlightNumber || null,
           metadata: JSON.stringify({
             milestone: isPointsFlight ? 'Purchased Flight (Points)' : 'Purchased Flight (Manual)',
             pnr: input.pnr || null,
+            nonFareExtrasAmount: resolvedNonFareExtras,
             taxesAmount,
             taxesCurrency,
           }),
@@ -259,7 +280,8 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         checkedBags,
         estimateStandardWithBag,
         baselinePrice: resolvedBaseline,
-        purchasePrice: input.purchasePrice ?? null,
+        purchasePrice: resolvedPurchasePrice,
+        nonFareExtrasAmount: isBooked ? resolvedNonFareExtras : null,
         minDropDollar: input.minDropDollar ?? null,
         minDropPercent: input.minDropPercent ?? null,
         maxStops: input.maxStops ?? null,
@@ -279,13 +301,14 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         nextCheckAt: initialIsPaused === 1 ? null : new Date().toISOString(),
       });
 
-      if (isBooked && input.purchasePrice && input.purchasePrice > 0) {
-        historyDb.insert(id, input.purchasePrice, 'Booked', {
+      if (isBooked && resolvedPurchasePrice && resolvedPurchasePrice > 0) {
+        historyDb.insert(id, resolvedPurchasePrice, 'Booked', {
           airline: finalAirline || null,
           flightNumber: finalFlightNumber,
           metadata: JSON.stringify({
             milestone: 'Purchased Flight',
             pnr: input.pnr || null,
+            nonFareExtrasAmount: resolvedNonFareExtras,
           }),
           sourceUsed: 'Price Paid',
         });
@@ -342,7 +365,8 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     checkedBags,
     estimateStandardWithBag,
     baselinePrice: 0,
-    purchasePrice: input.purchasePrice ?? null,
+    purchasePrice: resolvedPurchasePrice,
+    nonFareExtrasAmount: isBooked ? resolvedNonFareExtras : null,
     targetPrice: input.targetPrice ?? null,
     currentPrice: 0,
     minDropDollar: input.minDropDollar ?? null,
@@ -375,7 +399,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
   if (searchResult.status === 'Success' && searchResult.price !== null) {
     liveSearchResultPrice = searchResult.price;
     if (!baselinePrice || baselinePrice <= 0) {
-      baselinePrice = isBooked ? input.purchasePrice! : searchResult.price;
+      baselinePrice = isBooked && resolvedPurchasePrice ? resolvedPurchasePrice : searchResult.price;
     }
     initialAirline = searchResult.leadingAirline || initialAirline;
     initialFlightNumber = searchResult.leadingFlightNumber || initialFlightNumber;
@@ -400,7 +424,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
 
     throw new FlightServiceError(400, 'bad_request', errorMsg);
   } else if (!baselinePrice || baselinePrice <= 0) {
-    baselinePrice = input.purchasePrice!;
+    baselinePrice = resolvedPurchasePrice!;
   }
 
   const resolvedBaseline = baselinePrice!;
@@ -442,7 +466,8 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       checkedBags,
       estimateStandardWithBag,
       baselinePrice: resolvedBaseline,
-      purchasePrice: input.purchasePrice ?? null,
+      purchasePrice: resolvedPurchasePrice,
+      nonFareExtrasAmount: isBooked ? resolvedNonFareExtras : null,
       minDropDollar: input.minDropDollar ?? null,
       minDropPercent: input.minDropPercent ?? null,
       maxStops: input.maxStops ?? null,
@@ -462,11 +487,15 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       nextCheckAt: initialIsPaused === 1 ? null : nextCheckAt,
     });
 
-    if (isBooked && input.purchasePrice && input.purchasePrice > 0) {
-      historyDb.insert(id, input.purchasePrice, 'Booked', {
+    if (isBooked && resolvedPurchasePrice && resolvedPurchasePrice > 0) {
+      historyDb.insert(id, resolvedPurchasePrice, 'Booked', {
         airline: effectiveAirline || initialAirline,
         flightNumber: effectiveFlightNumber || initialFlightNumber,
-        metadata: JSON.stringify({ milestone: 'Purchased Flight', pnr: input.pnr || null }),
+        metadata: JSON.stringify({
+          milestone: 'Purchased Flight',
+          pnr: input.pnr || null,
+          nonFareExtrasAmount: resolvedNonFareExtras,
+        }),
         sourceUsed: 'Price Paid',
       });
     }

@@ -76,6 +76,8 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
       checkedBags: 2,
       estimateStandardWithBag: 0,
       baselinePrice: 320,
+      purchasePrice: 320,
+      nonFareExtrasAmount: 45,
       currentPrice: 295,
       disableNotifications: 0,
       nextCheckAt: '2026-12-10T12:00:00.000Z',
@@ -107,6 +109,8 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
       carryOnBags: 1,
       checkedBags: 2,
       estimateStandardWithBag: 0,
+      purchasePrice: 320,
+      nonFareExtrasAmount: 45,
     });
     expect(full.priceHistory).toHaveLength(1);
 

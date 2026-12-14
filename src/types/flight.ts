@@ -48,6 +48,7 @@ export interface Flight {
   baselinePrice: number;
   purchasePrice?: number | null;
   originalPurchasePrice?: number | null;
+  nonFareExtrasAmount?: number | null;
   targetPrice?: number | null;
   currentPrice: number;
   minDropDollar?: number | null;

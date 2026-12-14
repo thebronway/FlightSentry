@@ -9,8 +9,9 @@ import { serializeFlightLegs } from '@/utils/flightLegs';
 import { isPointsCurrency } from '@/utils/format';
 import { calculateNextCheck } from '@/utils/queue';
 import { Flight, FlightStatus, TrackedFlightLeg } from '@/types';
+import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { FlightServiceError } from './errors';
-import { isFlightPointsCurrency, normalizePointsTaxes } from './helpers';
+import { isFlightPointsCurrency, normalizePointsTaxes, resolveServiceBookingAmounts } from './helpers';
 
 export interface UpdateFlightPatch
   extends Partial<
@@ -32,6 +33,8 @@ export interface UpdateFlightPatch
   > {
   airline?: string | null;
   baselinePrice?: number | null;
+  totalPaid?: number | null;
+  purchaseInputScale?: PurchaseInputScale;
   legs?: TrackedFlightLeg[] | null;
   estimateStandardWithBag?: number;
   disableNotifications?: number;
@@ -145,8 +148,42 @@ export function updateFlight(
     );
   }
 
-  const newPurchasePrice = patch.purchasePrice !== undefined ? patch.purchasePrice : existing.purchasePrice;
+  const effectivePassengers =
+    patch.passengers !== undefined ? patch.passengers : existing.passengers ?? 1;
+  const hasIncomingPaid = Boolean(
+    (patch.totalPaid !== undefined && patch.totalPaid !== null && patch.totalPaid > 0) ||
+      (patch.purchasePrice !== undefined && patch.purchasePrice !== null && patch.purchasePrice > 0)
+  );
+  const normalizedBooking = hasIncomingPaid
+    ? resolveServiceBookingAmounts({
+        isPoints: isPointsFlight,
+        passengers: effectivePassengers,
+        inputScale: patch.purchaseInputScale,
+        totalPaid: patch.totalPaid,
+        purchasePrice: patch.purchasePrice,
+        nonFareExtrasAmount:
+          patch.nonFareExtrasAmount !== undefined
+            ? patch.nonFareExtrasAmount
+            : existing.nonFareExtrasAmount,
+      })
+    : null;
+
+  const newPurchasePrice = normalizedBooking
+    ? normalizedBooking.perPersonBaseFare
+    : patch.purchasePrice !== undefined
+    ? patch.purchasePrice
+    : existing.purchasePrice;
   const isBooked = Boolean((newPurchasePrice && newPurchasePrice > 0) || patch.pnr || existing.pnr);
+  const nextNonFareExtrasAmount =
+    isPointsFlight || !isBooked
+      ? null
+      : normalizedBooking
+      ? normalizedBooking.perPersonExtras
+      : patch.nonFareExtrasAmount !== undefined
+      ? patch.nonFareExtrasAmount && patch.nonFareExtrasAmount > 0
+        ? patch.nonFareExtrasAmount
+        : null
+      : existing.nonFareExtrasAmount ?? null;
 
   const { taxesAmount, taxesCurrency } = normalizePointsTaxes({
     isPoints: isPointsFlight,
@@ -200,16 +237,21 @@ export function updateFlight(
           previousPrice: existing.purchasePrice,
           newPrice: newPurchasePrice,
           creditClaimed,
+          nonFareExtrasAmount: nextNonFareExtrasAmount,
         }),
         sourceUsed: 'Price Paid',
       });
       flightDb.updatePrice(id, newPurchasePrice);
     }
 
+    const { totalPaid: _ignoredTotalPaid, purchaseInputScale: _ignoredScale, ...writablePatch } =
+      patch;
+
     flightDb.update(id, {
-      ...patch,
+      ...writablePatch,
       baselinePrice: resolvedBaseline,
       purchasePrice: newPurchasePrice,
+      nonFareExtrasAmount: nextNonFareExtrasAmount,
       origin: effectiveOrigin ?? null,
       destination: effectiveDestination ?? null,
       airline: effectiveAirline ?? '',

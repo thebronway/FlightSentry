@@ -3,6 +3,7 @@ import { isValidAirlineCode } from '@/utils/airline';
 import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { serializeFlightLegs } from '@/utils/flightLegs';
+import { normalizeBookingAmounts } from '@/utils/purchaseMath';
 import type { DataSourceStatusResult } from '@/utils/dataSourceStatus';
 import type { DetectedRouteCandidate } from '@/hooks/useRouteLookup';
 import { FlightFormState, resolveCarrierInput } from './formDefaults';
@@ -186,8 +187,18 @@ export function validateFlightForm(params: {
     if (resolvedPrimaryBookingAirline && !isValidAirlineCode(resolvedPrimaryBookingAirline)) {
       return "Booking Carrier must be a valid 2-character IATA airline code (e.g. DL, B6, 9W) and cannot be 'XX' or 'UN'.";
     }
-    if (!formData.purchasePrice.trim() || parseFloat(formData.purchasePrice) <= 0) {
+    const parsedGrossPaid = parseFloat(formData.purchasePrice);
+    if (!formData.purchasePrice.trim() || Number.isNaN(parsedGrossPaid) || parsedGrossPaid <= 0) {
       return 'Please enter the purchase price or points paid for this flight.';
+    }
+    if (!isPointsFlight && formData.nonFareExtrasAmount.trim() !== '') {
+      const parsedExtras = parseFloat(formData.nonFareExtrasAmount);
+      if (Number.isNaN(parsedExtras) || parsedExtras < 0) {
+        return 'Non-fare extras must be zero or a positive amount.';
+      }
+      if (parsedExtras >= parsedGrossPaid) {
+        return 'Non-fare extras must be less than total amount paid so tracked base airfare remains greater than zero.';
+      }
     }
     if (!formData.bookingDate) {
       return 'Booking date is required.';
@@ -254,9 +265,35 @@ export function buildFlightPayload(params: {
         })
       : null;
 
-  const parsedPurchase = formData.purchasePrice ? parseFloat(formData.purchasePrice) : null;
+  const isBookedMode = formData.trackingType === 'flight_booked';
+  const rawGrossPaid =
+    isBookedMode && formData.purchasePrice.trim() !== '' ? parseFloat(formData.purchasePrice) : null;
+  const rawExtrasInput =
+    isBookedMode && !isPointsFlight && formData.nonFareExtrasAmount.trim() !== ''
+      ? parseFloat(formData.nonFareExtrasAmount)
+      : null;
+
+  const normalizedBooking =
+    rawGrossPaid !== null && !Number.isNaN(rawGrossPaid) && rawGrossPaid > 0
+      ? normalizeBookingAmounts({
+          isPoints: isPointsFlight,
+          passengers: formData.passengers,
+          inputScale: isPointsFlight
+            ? 'per_person'
+            : formData.passengers > 1
+            ? formData.purchaseInputScale
+            : 'per_person',
+          totalPaid: rawGrossPaid,
+          nonFareExtras:
+            rawExtrasInput !== null && !Number.isNaN(rawExtrasInput) ? rawExtrasInput : null,
+        })
+      : null;
+
+  const parsedPurchase = normalizedBooking ? normalizedBooking.perPersonBaseFare : null;
+  const parsedNonFareExtras = normalizedBooking ? normalizedBooking.perPersonExtras : null;
+
   const rawTaxes =
-    isPointsFlight && formData.trackingType === 'flight_booked' && formData.taxesAmount.trim() !== ''
+    isPointsFlight && isBookedMode && formData.taxesAmount.trim() !== ''
       ? parseFloat(formData.taxesAmount)
       : null;
   const normalizedTaxesAmount = rawTaxes !== null && !Number.isNaN(rawTaxes) && rawTaxes > 0 ? rawTaxes : null;
@@ -325,6 +362,7 @@ export function buildFlightPayload(params: {
       estimateStandardWithBag: formData.estimateStandardWithBag ? 1 : 0,
       baselinePrice: parsedBaseline,
       purchasePrice: parsedPurchase,
+      nonFareExtrasAmount: parsedNonFareExtras,
       currency: formData.currency || defaultSettings?.currency || 'USD',
       taxesAmount: normalizedTaxesAmount,
       taxesCurrency: normalizedTaxesCurrency,

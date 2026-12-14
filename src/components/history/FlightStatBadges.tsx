@@ -5,6 +5,7 @@ import { Flight } from '@/types';
 import { StopComparisonMetrics } from '@/utils/routeIntelligence';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { isBookedFlight } from '@/utils/flightHelpers';
+import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { getCurrentPriceAirline } from '@/utils/airline';
 import AirlineBadge from '../common/AirlineBadge';
 import StopPriceComparisonNote from './StopPriceComparisonNote';
@@ -26,8 +27,10 @@ export default function FlightStatBadges({
   showStopComparison = false,
 }: Props) {
   const isBooked = isBookedFlight(flight);
-  const hasPurchasePrice =
-    flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
+  const purchaseBreakdown = resolveFlightPurchaseBreakdown(flight);
+  const hasPurchasePrice = purchaseBreakdown.hasPurchasePrice;
+  const showExtrasBreakdown =
+    isBooked && purchaseBreakdown.hasExtras && !isPointsCurrency(flight.currency);
   const benchmarkPrice = isBooked && hasPurchasePrice ? flight.purchasePrice! : flight.baselinePrice;
   const originalPaid =
     flight.originalPurchasePrice !== null &&
@@ -87,14 +90,41 @@ export default function FlightStatBadges({
       </div>
       <div className="bg-gunmetal-canvas/60 border border-gunmetal-border p-3 rounded-lg">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-gunmetal-muted block">
-          {isRebooked ? 'Active Benchmark' : isBooked ? 'Price Paid' : 'Initial Baseline'}
+          {isRebooked
+            ? showExtrasBreakdown
+              ? 'Active Base Benchmark'
+              : 'Active Benchmark'
+            : isBooked
+            ? showExtrasBreakdown
+              ? 'Base Fare Paid'
+              : 'Price Paid'
+            : 'Initial Baseline'}
         </span>
         <span className="text-xl font-bold text-slate-200 block mt-0.5">
           {formatCurrency(benchmarkPrice, flight.currency)}
         </span>
+        {showExtrasBreakdown && (
+          <span className="text-[10px] font-mono text-gunmetal-muted block mt-0.5">
+            Paid:{' '}
+            {formatCurrency(
+              paxCount > 1
+                ? purchaseBreakdown.groupTotalPaid
+                : purchaseBreakdown.perPersonTotalPaid,
+              flight.currency
+            )}
+            {paxCount > 1 ? ' total' : ''} (
+            {formatCurrency(
+              paxCount > 1
+                ? purchaseBreakdown.groupExtras
+                : purchaseBreakdown.perPersonExtras,
+              flight.currency
+            )}{' '}
+            extras)
+          </span>
+        )}
         {isRebooked && (
           <span className="text-[10px] text-gunmetal-muted block mt-0.5">
-            Original: {formatCurrency(originalPaid, flight.currency)}
+            Original Base: {formatCurrency(originalPaid, flight.currency)}
           </span>
         )}
         {showStopComparison && stopComparison && !isBooked && (

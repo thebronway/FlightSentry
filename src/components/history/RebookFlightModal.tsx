@@ -5,10 +5,12 @@ import { Flight } from '@/types';
 import { X, Calendar, RotateCcw, AlertCircle } from 'lucide-react';
 import { getCurrencySymbol, isPointsCurrency, formatCurrency } from '@/utils/format';
 import { getCurrentPriceAirline, expandAlliancesToAirlines, isValidAirlineCode } from '@/utils/airline';
+import { PurchaseInputScale, resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import ModalShell from '../common/ModalShell';
 import RoutePairPills from '../common/RoutePairPills';
 import AirlineBadge from '../common/AirlineBadge';
 import AirlineTagInput from '../common/AirlineTagInput';
+import PurchaseBenchmarkSummaryBar from '../flightModal/PurchaseBenchmarkSummaryBar';
 
 interface Props {
   isOpen: boolean;
@@ -24,6 +26,8 @@ export default function RebookFlightModal({
   onSuccess,
 }: Props) {
   const [price, setPrice] = useState('');
+  const [nonFareExtrasAmount, setNonFareExtrasAmount] = useState('');
+  const [purchaseInputScale, setPurchaseInputScale] = useState<PurchaseInputScale>('per_person');
   const [entryDate, setEntryDate] = useState('');
   const [airline, setAirline] = useState('');
   const [flightNumber, setFlightNumber] = useState('');
@@ -60,12 +64,18 @@ export default function RebookFlightModal({
       setPnr(flight.pnr || '');
       setNotes(flight.notes || '');
       setPrice('');
+      setNonFareExtrasAmount('');
+      const pax = Math.max(1, flight.passengers ?? 1);
+      setPurchaseInputScale(!isPointsCurrency(flight.currency) && pax > 1 ? 'group_total' : 'per_person');
       setError(null);
     }
   }, [isOpen, flight]);
 
   if (!isOpen || !flight) return null;
 
+  const paxCount = Math.max(1, flight.passengers ?? 1);
+  const activeScale: PurchaseInputScale = !isPoints && paxCount > 1 ? purchaseInputScale : 'per_person';
+  const priorBreakdown = resolveFlightPurchaseBreakdown(flight);
   const currentPurchasePrice = flight.purchasePrice || flight.baselinePrice;
   const originalPurchasePrice = flight.originalPurchasePrice || currentPurchasePrice;
 
@@ -79,6 +89,21 @@ export default function RebookFlightModal({
       setError('Please enter a valid purchase price or points cost.');
       setLoading(false);
       return;
+    }
+
+    const extrasNum =
+      !isPoints && nonFareExtrasAmount.trim() !== '' ? parseFloat(nonFareExtrasAmount) : null;
+    if (extrasNum !== null) {
+      if (isNaN(extrasNum) || extrasNum < 0) {
+        setError('Non-fare extras must be zero or a positive amount.');
+        setLoading(false);
+        return;
+      }
+      if (extrasNum >= priceNum) {
+        setError('Non-fare extras must be less than total amount paid so tracked base airfare remains greater than zero.');
+        setLoading(false);
+        return;
+      }
     }
 
     if (!airline.trim()) {
@@ -112,7 +137,13 @@ export default function RebookFlightModal({
 
     try {
       const payload = {
-        price: priceNum,
+        ...(isPoints
+          ? { price: priceNum }
+          : {
+              totalPaid: priceNum,
+              nonFareExtrasAmount: extrasNum !== null && extrasNum > 0 ? extrasNum : null,
+              purchaseInputScale: activeScale,
+            }),
         date: new Date(entryDate).toISOString(),
         airline: airline.trim().toUpperCase(),
         flightNumber: flightNumber.trim() || null,
@@ -213,65 +244,209 @@ export default function RebookFlightModal({
                   <span>•</span>
                 </>
               )}
-              <span>Original Paid: <strong>{formatCurrency(originalPurchasePrice, flight.currency)}</strong></span>
+              <span>Original Base: <strong>{formatCurrency(originalPurchasePrice, flight.currency)}</strong></span>
               <span>•</span>
-              <span>Active Prior Benchmark: <strong>{formatCurrency(currentPurchasePrice, flight.currency)}</strong></span>
+              <span>Prior Base Benchmark: <strong>{formatCurrency(currentPurchasePrice, flight.currency)}</strong></span>
+              {!isPoints && priorBreakdown.hasExtras && (
+                <>
+                  <span>•</span>
+                  <span className="text-gunmetal-muted">
+                    Prior Receipt:{' '}
+                    {formatCurrency(
+                      paxCount > 1 ? priorBreakdown.groupTotalPaid : priorBreakdown.perPersonTotalPaid,
+                      flight.currency
+                    )}
+                    {paxCount > 1 ? ' total' : ''} (incl.{' '}
+                    {formatCurrency(
+                      paxCount > 1 ? priorBreakdown.groupExtras : priorBreakdown.perPersonExtras,
+                      flight.currency
+                    )}{' '}
+                    extras)
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
-          {/* New Price & Date */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-                New Purchase Price / Points Paid *
-              </label>
-              <div className="flex items-center gap-2">
-                <span className="text-gunmetal-muted font-mono text-sm">
-                  {isPoints ? 'pts' : getCurrencySymbol(flight.currency)}
+          {isPoints ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                  New Points Paid *
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-gunmetal-muted font-mono text-sm">pts</span>
+                  <input
+                    required
+                    type="number"
+                    step="1"
+                    min="1"
+                    placeholder={flight.currentPrice ? String(flight.currentPrice) : '35000'}
+                    value={price}
+                    onChange={e => setPrice(e.target.value)}
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Rebooked Date &amp; Time
+                </label>
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-gunmetal-muted flex-shrink-0" />
+                  <input
+                    required
+                    type="datetime-local"
+                    max={getNowLocalDatetime()}
+                    value={entryDate}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setEntryDate(val);
+                      if (val && new Date(val).getTime() > Date.now()) {
+                        const isSameDate = new Date(val).toDateString() === new Date().toDateString();
+                        setError(
+                          isSameDate
+                            ? "For today's date, time cannot be in the future."
+                            : "Date and time cannot be in the future."
+                        );
+                      } else if (error && error.includes('in the future')) {
+                        setError(null);
+                      }
+                    }}
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark] font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-gunmetal-canvas/60 border border-gunmetal-border rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                  Rebooked Purchase &amp; Extras Details
                 </span>
-                <input
-                  required
-                  type="number"
-                  step={isPoints ? "1" : "0.01"}
-                  min="1"
-                  placeholder={flight.currentPrice ? String(flight.currentPrice) : (isPoints ? '35000' : '249.00')}
-                  value={price}
-                  onChange={e => setPrice(e.target.value)}
-                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
-                />
+                {paxCount > 1 && (
+                  <div
+                    role="group"
+                    aria-label="Rebook amount input scale"
+                    className="inline-flex items-center p-0.5 rounded-lg bg-gunmetal-canvas border border-gunmetal-border"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPurchaseInputScale('group_total')}
+                      className={`min-h-[44px] sm:min-h-[30px] px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                        activeScale === 'group_total'
+                          ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
+                          : 'border border-transparent text-gunmetal-muted hover:text-slate-100'
+                      }`}
+                    >
+                      Receipt Total ({paxCount} Adults)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPurchaseInputScale('per_person')}
+                      className={`min-h-[44px] sm:min-h-[30px] px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                        activeScale === 'per_person'
+                          ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm'
+                          : 'border border-transparent text-gunmetal-muted hover:text-slate-100'
+                      }`}
+                    >
+                      Per Person
+                    </button>
+                  </div>
+                )}
               </div>
-            </div>
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-                Rebooked Date & Time
-              </label>
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-gunmetal-muted flex-shrink-0" />
-                <input
-                  required
-                  type="datetime-local"
-                  max={getNowLocalDatetime()}
-                  value={entryDate}
-                  onChange={e => {
-                    const val = e.target.value;
-                    setEntryDate(val);
-                    if (val && new Date(val).getTime() > Date.now()) {
-                      const isSameDate = new Date(val).toDateString() === new Date().toDateString();
-                      setError(
-                        isSameDate
-                          ? "For today's date, time cannot be in the future."
-                          : "Date and time cannot be in the future."
-                      );
-                    } else if (error && error.includes('in the future')) {
-                      setError(null);
-                    }
-                  }}
-                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark] font-mono"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                    {activeScale === 'group_total' && paxCount > 1
+                      ? `New Total Receipt Paid (${paxCount} Adults) *`
+                      : 'New Total Amount Paid (Receipt) *'}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <span className="text-gunmetal-muted font-mono text-sm">
+                      {getCurrencySymbol(flight.currency)}
+                    </span>
+                    <input
+                      required
+                      type="number"
+                      step="0.01"
+                      min="1"
+                      placeholder={
+                        flight.currentPrice
+                          ? String(activeScale === 'group_total' ? flight.currentPrice * paxCount : flight.currentPrice)
+                          : '249.00'
+                      }
+                      value={price}
+                      onChange={e => setPrice(e.target.value)}
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                    {activeScale === 'group_total' && paxCount > 1
+                      ? `Non-Fare Extras Included (${paxCount} Adults)`
+                      : 'Non-Fare Extras Included (Optional)'}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <span className="text-gunmetal-muted font-mono text-sm">
+                      {getCurrencySymbol(flight.currency)}
+                    </span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00 (seats, priority boarding, bundles)"
+                      value={nonFareExtrasAmount}
+                      onChange={e => setNonFareExtrasAmount(e.target.value)}
+                      className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <PurchaseBenchmarkSummaryBar
+                totalPaidRaw={price}
+                nonFareExtrasRaw={nonFareExtrasAmount}
+                currency={flight.currency || 'USD'}
+                passengers={paxCount}
+                inputScale={activeScale}
+              />
+
+              <div className="pt-1 border-t border-gunmetal-border/70 max-w-sm">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Rebooked Date &amp; Time
+                </label>
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-gunmetal-muted flex-shrink-0" />
+                  <input
+                    required
+                    type="datetime-local"
+                    max={getNowLocalDatetime()}
+                    value={entryDate}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setEntryDate(val);
+                      if (val && new Date(val).getTime() > Date.now()) {
+                        const isSameDate = new Date(val).toDateString() === new Date().toDateString();
+                        setError(
+                          isSameDate
+                            ? "For today's date, time cannot be in the future."
+                            : "Date and time cannot be in the future."
+                        );
+                      } else if (error && error.includes('in the future')) {
+                        setError(null);
+                      }
+                    }}
+                    className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark] font-mono"
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Carrier & Flight Number (Editable if changed during rebook) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -1,6 +1,7 @@
 import { Flight, RouteItinerary } from '@/types';
 import { formatCurrency, formatPercent } from '@/utils/format';
 import { getAirlineName, getGoogleFlightsUrl } from '@/utils/airline';
+import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { escapeHtml, resolveBaseUrl, extractCompetitorSummaries, renderCompetitorsMarkdown, renderCompetitorsHtml } from './shared';
 
 export interface PriceDropAlertPayload {
@@ -23,8 +24,13 @@ export function formatPriceDropAlert(
   appBaseUrl?: string | null
 ): PriceDropAlertPayload {
   const isPurchased = flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
+  const purchaseBreakdown = resolveFlightPurchaseBreakdown(flight);
   const benchmarkPrice = isPurchased ? flight.purchasePrice! : flight.baselinePrice;
-  const benchmarkLabel = isPurchased ? 'Purchase Price' : 'Initial Baseline';
+  const benchmarkLabel = isPurchased
+    ? purchaseBreakdown.hasExtras
+      ? 'Tracked Base Fare'
+      : 'Purchase Price'
+    : 'Initial Baseline';
   const alertType = isPurchased ? 'Rebooking Savings Drop Alert' : 'Price Drop Alert';
   const savingsAmount = benchmarkPrice - newPrice;
   const savingsPercent = benchmarkPrice > 0 ? (savingsAmount / benchmarkPrice) * 100 : 0;
@@ -81,6 +87,12 @@ export function formatPriceDropAlert(
   if (details?.sourceUsed) body += `**Data Provider:** ${details.sourceUsed}\n`;
   body += `\n`;
   body += `**${benchmarkLabel}:** ${formatCurrency(benchmarkPrice, currency)}${paxCount > 1 ? '/person' : ''}\n`;
+  if (isPurchased && purchaseBreakdown.hasExtras) {
+    body +=
+      paxCount > 1
+        ? `**Receipt Paid:** ${formatCurrency(purchaseBreakdown.groupTotalPaid, currency)} total (incl. ${formatCurrency(purchaseBreakdown.groupExtras, currency)} non-fare extras)\n`
+        : `**Receipt Paid:** ${formatCurrency(purchaseBreakdown.perPersonTotalPaid, currency)} (incl. ${formatCurrency(purchaseBreakdown.perPersonExtras, currency)} non-fare extras)\n`;
+  }
   body += `**New Lowest Fare:** ${formatCurrency(newPrice, currency)}${paxCount > 1 ? `/person (${formatCurrency(newPrice * paxCount, currency)} total for ${paxCount} adults)` : ''}\n`;
   body += `**Total Savings:** ${formatCurrency(savingsAmount * paxCount, currency)} (${formatPercent(savingsPercent)})\n\n`;
 
@@ -106,7 +118,21 @@ export function formatPriceDropAlert(
   htmlBody += `</div>`;
   htmlBody += `<div style="border-top: 2px solid #e2e8f0; border-bottom: 2px solid #e2e8f0; padding: 14px 0; margin-bottom: 20px;">`;
   htmlBody += `<table style="width: 100%; border-collapse: collapse;">`;
-  htmlBody += `<tr><td style="color: #64748b; padding: 4px 0;">${escapeHtml(benchmarkLabel)}:</td><td style="text-align: right; font-weight: 600;">${escapeHtml(formatCurrency(benchmarkPrice, currency))}${paxCount > 1 ? '/person' : ''}</td></tr>`;
+  htmlBody += `<tr><td style="color: #64748b; padding: 4px 0;">${escapeHtml(benchmarkLabel)}:</td><td style="text-align: right; font-weight: 600;">${escapeHtml(formatCurrency(benchmarkPrice, currency))}${paxCount > 1 ? '/person' : ''}${
+    isPurchased && purchaseBreakdown.hasExtras
+      ? `<span style="display:block;font-size:11px;font-weight:500;color:#64748b;">Receipt: ${escapeHtml(
+          formatCurrency(
+            paxCount > 1 ? purchaseBreakdown.groupTotalPaid : purchaseBreakdown.perPersonTotalPaid,
+            currency
+          )
+        )}${paxCount > 1 ? ' total' : ''} (incl. ${escapeHtml(
+          formatCurrency(
+            paxCount > 1 ? purchaseBreakdown.groupExtras : purchaseBreakdown.perPersonExtras,
+            currency
+          )
+        )} extras)</span>`
+      : ''
+  }</td></tr>`;
   htmlBody += `<tr><td style="color: #0f172a; font-size: 18px; font-weight: bold; padding: 4px 0;">New Lowest Price:</td><td style="text-align: right; font-size: 20px; font-weight: 800; color: #16a34a;">${escapeHtml(formatCurrency(newPrice, currency))}${paxCount > 1 ? `<span style="display:block;font-size:12px;font-weight:500;color:#64748b;">${escapeHtml(formatCurrency(newPrice * paxCount, currency))} total (${paxCount} adults)</span>` : ''}</td></tr>`;
   htmlBody += `<tr><td style="color: #16a34a; font-weight: 600; padding: 4px 0;">Total Savings:</td><td style="text-align: right; font-weight: 700; color: #16a34a;">${escapeHtml(formatCurrency(savingsAmount * paxCount, currency))} (${escapeHtml(formatPercent(savingsPercent))})</td></tr>`;
   htmlBody += `</table>`;

@@ -64,9 +64,9 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
     accent: 'emerald',
     highlights: [
       {
-        title: 'Preserve Full Price History',
+        title: 'Preserve History & Separate Non-Fare Extras',
         detail:
-          'Converting a watched route or flight to Booked keeps every historical check intact, records your Price Paid and PNR confirmation, and switches alert tracking strictly to price drops.',
+          'Converting to Booked keeps every historical check intact, records your total receipt paid alongside optional non-fare extras (seats, priority boarding, bundles) so drop alerts benchmark strictly against net base airfare.',
       },
       {
         title: 'Rebooking Credit Alerts',

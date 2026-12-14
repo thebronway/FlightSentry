@@ -59,6 +59,32 @@ describe('serializePublicFlightSummary', () => {
     expect(summary.checkedBags).toBe(0);
     expect(summary.estimateStandardWithBag).toBe(true);
     expect(summary.totalCurrentPrice).toBe(450);
+    expect(summary.nonFareExtrasAmount).toBeNull();
+    expect(summary.totalPaidPrice).toBeNull();
+    expect(summary.totalGroupPaidPrice).toBeNull();
     expect(summary.standardFareEstimated).toBe(false);
+  });
+
+  it('serializes booked nonFareExtrasAmount, totalPaidPrice, totalGroupPaidPrice, and net base-fare priceDelta', () => {
+    const bookedWithExtras: Flight = {
+      ...baseFlight,
+      status: 'Booked',
+      wasBooked: 1,
+      passengers: 2,
+      baselinePrice: 350,
+      purchasePrice: 350,
+      originalPurchasePrice: 350,
+      nonFareExtrasAmount: 60,
+      currentPrice: 315,
+    };
+
+    const summary = serializePublicFlightSummary(bookedWithExtras, 'USD');
+    expect(summary.purchasePrice).toBe(350);
+    expect(summary.nonFareExtrasAmount).toBe(60);
+    expect(summary.totalPaidPrice).toBe(410);
+    expect(summary.totalGroupPaidPrice).toBe(820);
+    // Delta evaluated strictly against net base airfare ($315 - $350 = -$35 / -10%)
+    expect(summary.priceDelta).toBe(-35);
+    expect(summary.priceDeltaPercent).toBe(-10);
   });
 });

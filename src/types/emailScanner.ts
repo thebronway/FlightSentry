@@ -43,6 +43,7 @@ export interface ParsedFlightEmailEvent {
   cabinClass?: CabinClass | null;
   fareTier?: FareTier | null;
   price?: number | null;
+  nonFareExtrasAmount?: number | null;
   currency?: string | null;
   isPoints?: SqlBool;
   taxesAmount?: number | null;
@@ -73,6 +74,7 @@ export interface EmailQueueItem {
   cabinClass?: CabinClass | null;
   fareTier?: FareTier | null;
   price?: number | null;
+  nonFareExtrasAmount?: number | null;
   currency?: string | null;
   isPoints: SqlBool;
   taxesAmount?: number | null;

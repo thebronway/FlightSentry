@@ -3,11 +3,15 @@ import { flightDb } from '@/db/flights';
 import { historyDb } from '@/db/history';
 import { expandAlliancesToAirlines } from '@/utils/airlineThemes';
 import { Flight, PriceHistory } from '@/types';
+import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { FlightServiceError } from './errors';
 import { rebookFlight } from './rebookFlight';
 
 export interface LogManualHistoryInput {
-  price: number;
+  price?: number;
+  totalPaid?: number | null;
+  nonFareExtrasAmount?: number | null;
+  purchaseInputScale?: PurchaseInputScale;
   date?: string;
   airline: string;
   flightNumber?: string | null;
@@ -50,6 +54,9 @@ export function logManualHistoryEntry(
   if (input.isRebook) {
     const rebookResult = rebookFlight(flightId, {
       newPrice: input.price,
+      totalPaid: input.totalPaid,
+      nonFareExtrasAmount: input.nonFareExtrasAmount,
+      purchaseInputScale: input.purchaseInputScale,
       airline: cleanAirline,
       flightNumber: cleanFlightNumber,
       origin: input.origin ? input.origin.trim().toUpperCase() : null,
@@ -67,6 +74,11 @@ export function logManualHistoryEntry(
       history: historyDb.getByFlightId(flightId),
     };
   }
+
+  if (typeof input.price !== 'number' || Number.isNaN(input.price) || input.price <= 0) {
+    throw new FlightServiceError(400, 'bad_request', 'Observed price or points must be greater than zero.');
+  }
+  const observedPrice = input.price;
 
   const flightAirline = (flight.airline || '').trim().toUpperCase();
   const flightNum = (flight.flightNumber || '').trim();
@@ -92,13 +104,13 @@ export function logManualHistoryEntry(
       destination: input.destination
         ? input.destination.trim().toUpperCase()
         : flight.destination || undefined,
-      price: input.price,
+      price: observedPrice,
     },
   ];
 
   db.transaction(() => {
     if (isDirectMatch) {
-      historyDb.insert(flightId, input.price, 'Success', {
+      historyDb.insert(flightId, observedPrice, 'Success', {
         airline: cleanAirline,
         flightNumber: cleanFlightNumber || flight.flightNumber,
         metadata: flight.searchMode === 'Route' ? JSON.stringify(itineraryPayload) : null,
@@ -108,10 +120,10 @@ export function logManualHistoryEntry(
 
       const currentLatestTime = flight.updatedAt ? new Date(flight.updatedAt).getTime() : 0;
       if (new Date(checkedAt).getTime() >= currentLatestTime) {
-        flightDb.updatePrice(flightId, input.price);
+        flightDb.updatePrice(flightId, observedPrice);
       }
     } else {
-      historyDb.insert(flightId, input.price, 'Success', {
+      historyDb.insert(flightId, observedPrice, 'Success', {
         airline: cleanAirline,
         flightNumber: cleanFlightNumber,
         metadata: JSON.stringify(itineraryPayload),

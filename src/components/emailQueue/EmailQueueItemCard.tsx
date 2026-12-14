@@ -16,6 +16,7 @@ export interface ActiveFlightSummary {
   status: string;
   purchasePrice?: number | null;
   baselinePrice?: number;
+  passengers?: number;
   currency?: string | null;
 }
 
@@ -87,6 +88,21 @@ export default function EmailQueueItemCard({
     item.eventType === 'new_booking' &&
     (typeof item.price !== 'number' || Number.isNaN(item.price) || item.price <= 0);
   const isConvertingWatched = item.eventType === 'new_booking' && Boolean(matchedFlight);
+  const matchedPax = Math.max(1, matchedFlight?.passengers ?? 1);
+  const itemExtras =
+    !isPointsItem &&
+    typeof item.nonFareExtrasAmount === 'number' &&
+    item.nonFareExtrasAmount > 0 &&
+    typeof item.price === 'number' &&
+    item.nonFareExtrasAmount < item.price
+      ? item.nonFareExtrasAmount
+      : 0;
+  const effectiveNetItemPerPerson =
+    typeof item.price === 'number' && item.price > 0
+      ? isPointsItem
+        ? item.price
+        : Math.round(((item.price - itemExtras) / matchedPax) * 100) / 100
+      : null;
   const priorBookedPrice =
     isRebook && matchedFlight
       ? matchedFlight.purchasePrice ?? matchedFlight.baselinePrice ?? null
@@ -95,10 +111,9 @@ export default function EmailQueueItemCard({
     isRebook &&
     priorBookedPrice !== null &&
     priorBookedPrice > 0 &&
-    item.price !== null &&
-    item.price !== undefined &&
-    item.price > 0
-      ? Math.max(0, priorBookedPrice - item.price)
+    effectiveNetItemPerPerson !== null &&
+    effectiveNetItemPerPerson > 0
+      ? Math.max(0, priorBookedPrice - effectiveNetItemPerPerson)
       : null;
   const applyButtonLabel = isConvertingWatched
     ? isPointsItem
@@ -205,7 +220,12 @@ export default function EmailQueueItemCard({
           <span className="font-mono text-slate-100 block mt-0.5">
             {item.pnr ? `PNR ${item.pnr}` : 'No PNR'}
             {item.price && item.price > 0
-              ? ` · ${formatCurrency(item.price, isPointsItem ? (item.currency || 'PTS') : (item.currency || 'USD'))}`
+              ? ` · ${formatCurrency(
+                  itemExtras > 0 && effectiveNetItemPerPerson !== null
+                    ? effectiveNetItemPerPerson
+                    : item.price,
+                  isPointsItem ? (item.currency || 'PTS') : (item.currency || 'USD')
+                )}${itemExtras > 0 && matchedPax > 1 ? '/person' : ''}`
               : isMissingNewBookingPrice
               ? ' · Price missing'
               : ''}
@@ -213,6 +233,11 @@ export default function EmailQueueItemCard({
               ? ` (+${formatCurrency(item.taxesAmount, item.taxesCurrency || 'USD')})`
               : ''}
           </span>
+          {itemExtras > 0 && item.price && (
+            <span className="text-[10px] font-mono text-gunmetal-muted block mt-0.5">
+              Receipt: {formatCurrency(item.price, item.currency || 'USD')} ({formatCurrency(itemExtras, item.currency || 'USD')} extras)
+            </span>
+          )}
         </div>
       </div>
 
@@ -256,8 +281,8 @@ export default function EmailQueueItemCard({
                 {matchedFlight.departureDate})
               </strong>{' '}
               [{matchedFlight.status}]
-              {isRebook && priorBookedPrice !== null && item.price && item.price > 0
-                ? ` — ${formatCurrency(priorBookedPrice, matchedFlight.currency || item.currency || 'USD')} → ${formatCurrency(item.price, item.currency || matchedFlight.currency || 'USD')}${
+              {isRebook && priorBookedPrice !== null && effectiveNetItemPerPerson !== null && effectiveNetItemPerPerson > 0
+                ? ` — ${formatCurrency(priorBookedPrice, matchedFlight.currency || item.currency || 'USD')} → ${formatCurrency(effectiveNetItemPerPerson, item.currency || matchedFlight.currency || 'USD')}${
                     rebookSavings && rebookSavings > 0
                       ? ` (+${formatCurrency(rebookSavings, item.currency || matchedFlight.currency || 'USD')} Savings)`
                       : ''

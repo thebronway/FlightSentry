@@ -1,8 +1,36 @@
 import { Settings } from '@/types';
 import { isPointsCurrency } from '@/utils/format';
 import { parsePointsCurrencies } from '@/utils/flightHelpers';
+import { normalizeBookingAmounts, NormalizedBookingAmounts, PurchaseInputScale } from '@/utils/purchaseMath';
+import { FlightServiceError } from './errors';
 
 export { parsePointsCurrencies };
+
+export function resolveServiceBookingAmounts(params: {
+  isPoints: boolean;
+  passengers?: number | null;
+  inputScale?: PurchaseInputScale;
+  totalPaid?: number | null;
+  purchasePrice?: number | null;
+  nonFareExtrasAmount?: number | null;
+}): NormalizedBookingAmounts {
+  try {
+    return normalizeBookingAmounts({
+      isPoints: params.isPoints,
+      passengers: params.passengers,
+      inputScale: params.inputScale,
+      totalPaid: params.totalPaid,
+      netBasePrice: params.purchasePrice,
+      nonFareExtras: params.nonFareExtrasAmount,
+    });
+  } catch (err: any) {
+    throw new FlightServiceError(
+      400,
+      'bad_request',
+      err?.message || 'Invalid booking purchase or extras amount.'
+    );
+  }
+}
 
 export function isFlightPointsCurrency(currency: string | null | undefined, settings: Settings): boolean {
   if (!currency) return false;

@@ -4,6 +4,7 @@ import { getTodayDateString } from '@/utils/date';
 import { isPointsCurrency } from '@/utils/format';
 import { parseFlightLegs } from '@/utils/flightLegs';
 import { isBookedFlight } from '@/utils/flightHelpers';
+import { PurchaseInputScale, resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 
 export { resolveCarrierInput };
 
@@ -38,6 +39,8 @@ export interface FlightFormState {
   estimateStandardWithBag: boolean;
   baselinePrice: string;
   purchasePrice: string;
+  nonFareExtrasAmount: string;
+  purchaseInputScale: PurchaseInputScale;
   currency: string;
   taxesAmount: string;
   minDropDollar: string;
@@ -88,6 +91,8 @@ export const DEFAULT_FORM_STATE: FlightFormState = {
   estimateStandardWithBag: true,
   baselinePrice: '',
   purchasePrice: '',
+  nonFareExtrasAmount: '',
+  purchaseInputScale: 'per_person',
   currency: '',
   taxesAmount: '',
   minDropDollar: '',
@@ -119,13 +124,15 @@ export function buildInitialFormState(
   const todayStr = getTodayDateString(defaultSettings?.timezone);
 
   if (!initialFlight) {
+    const defaultPax = defaultSettings?.defaultPassengers ?? 1;
     return {
       ...DEFAULT_FORM_STATE,
       bookingDate: todayStr,
       currency: defaultSettings?.currency || 'USD',
       fareTier: defaultSettings?.defaultFareTier || 'Standard',
       cabinClass: defaultSettings?.defaultCabinClass || 'economy',
-      passengers: defaultSettings?.defaultPassengers ?? 1,
+      passengers: defaultPax,
+      purchaseInputScale: defaultPax > 1 ? 'group_total' : 'per_person',
       carryOnBags: defaultSettings?.defaultCarryOnBags ?? 0,
       checkedBags: defaultSettings?.defaultCheckedBags ?? 0,
       estimateStandardWithBag: (defaultSettings?.defaultEstimateStandardWithBag ?? 1) === 1,
@@ -181,6 +188,23 @@ export function buildInitialFormState(
   const paymentType: PaymentType = isPoints ? 'points' : 'cash';
   const isManual = initialFlight.isManual === 1;
   const parsedInitialLegs = parseFlightLegs(initialFlight.legs);
+  const initialPax = initialFlight.passengers ?? 1;
+  const initialPurchaseScale: PurchaseInputScale =
+    !isPoints && initialPax > 1 ? 'group_total' : 'per_person';
+  const breakdown = resolveFlightPurchaseBreakdown(initialFlight);
+  const hydratedPurchasePrice = !breakdown.hasPurchasePrice
+    ? ''
+    : isPoints
+    ? String(initialFlight.purchasePrice)
+    : initialPurchaseScale === 'group_total'
+    ? String(breakdown.groupTotalPaid)
+    : String(breakdown.perPersonTotalPaid);
+  const hydratedExtras =
+    !isPoints && breakdown.hasExtras
+      ? initialPurchaseScale === 'group_total'
+        ? String(breakdown.groupExtras)
+        : String(breakdown.perPersonExtras)
+      : '';
 
   return {
     trackingType,
@@ -207,12 +231,14 @@ export function buildInitialFormState(
     pnr: initialFlight.pnr || '',
     fareTier: initialFlight.fareTier || 'Standard',
     cabinClass: initialFlight.cabinClass || 'economy',
-    passengers: initialFlight.passengers ?? 1,
+    passengers: initialPax,
     carryOnBags: initialFlight.carryOnBags ?? 0,
     checkedBags: initialFlight.checkedBags ?? 0,
     estimateStandardWithBag: (initialFlight.estimateStandardWithBag ?? 1) === 1,
     baselinePrice: initialFlight.baselinePrice ? String(initialFlight.baselinePrice) : '',
-    purchasePrice: initialFlight.purchasePrice ? String(initialFlight.purchasePrice) : '',
+    purchasePrice: hydratedPurchasePrice,
+    nonFareExtrasAmount: hydratedExtras,
+    purchaseInputScale: initialPurchaseScale,
     currency: initialFlight.currency || defaultSettings?.currency || 'USD',
     taxesAmount:
       initialFlight.taxesAmount !== null &&

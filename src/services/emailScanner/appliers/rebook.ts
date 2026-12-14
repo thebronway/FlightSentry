@@ -3,6 +3,8 @@ import { emailQueueDb } from '../../../db/emailQueue';
 import { flightDb } from '../../../db/flights';
 import { isValidAirlineCode } from '../../../utils/airline';
 import { extractIsoDatePrefix } from '../../../utils/date';
+import { isPointsCurrency } from '../../../utils/format';
+import { normalizeBookingAmounts } from '../../../utils/purchaseMath';
 import type { ApplyQueueItemResult } from '../queueApplier';
 
 export function applyRebookEvent(
@@ -52,7 +54,21 @@ export function applyRebookEvent(
     ? new Date(item.emailDate).toISOString()
     : new Date().toISOString();
 
-  flightDb.rebook(targetFlight.id, item.price, {
+  const isPoints =
+    item.isPoints === 1 ||
+    isPointsCurrency(item.currency) ||
+    isPointsCurrency(targetFlight.currency);
+  const targetPax = targetFlight.passengers ?? 1;
+  const normalized = normalizeBookingAmounts({
+    isPoints,
+    passengers: targetPax,
+    inputScale: targetPax > 1 ? 'group_total' : 'per_person',
+    totalPaid: item.price,
+    nonFareExtras: item.nonFareExtrasAmount,
+  });
+
+  flightDb.rebook(targetFlight.id, normalized.perPersonBaseFare, {
+    nonFareExtrasAmount: normalized.perPersonExtras,
     airline: updatedCarrier,
     flightNumber: updatedFlightNum || null,
     origin: updatedOrigin,

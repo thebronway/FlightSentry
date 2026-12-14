@@ -5,6 +5,7 @@ import { historyDb } from '../../../db/history';
 import { isValidAirlineCode } from '../../../utils/airline';
 import { extractIsoDatePrefix, getTodayDateString } from '../../../utils/date';
 import { isPointsCurrency } from '../../../utils/format';
+import { normalizeBookingAmounts } from '../../../utils/purchaseMath';
 import { calculateNextCheck } from '../../../utils/queue';
 import { parseConfiguredPointsCurrencies, resolvePointsCurrencyLabel } from '../pointsMatcher';
 import type { ApplyQueueItemResult } from '../queueApplier';
@@ -58,9 +59,6 @@ export function applyNewBookingEvent(
     );
   }
 
-  const paidPrice = item.price;
-  const initialBaseline = paidPrice;
-
   const cabinClass = item.cabinClass || settings.defaultCabinClass || 'economy';
   const fareTier = item.fareTier || settings.defaultFareTier || 'Standard';
 
@@ -91,6 +89,17 @@ export function applyNewBookingEvent(
   if (item.matchedFlightId) {
     const watchedTarget = flightDb.getById(item.matchedFlightId);
     if (watchedTarget && watchedTarget.status !== 'Past') {
+      const targetPax = watchedTarget.passengers ?? 1;
+      const normalizedWatchedAmounts = normalizeBookingAmounts({
+        isPoints: isPointsBooking,
+        passengers: targetPax,
+        inputScale: targetPax > 1 ? 'group_total' : 'per_person',
+        totalPaid: item.price,
+        nonFareExtras: item.nonFareExtrasAmount,
+      });
+      const watchedPaidBase = normalizedWatchedAmounts.perPersonBaseFare;
+      const watchedExtras = normalizedWatchedAmounts.perPersonExtras;
+
       const effectiveAirline = validCarrier || watchedTarget.airline || 'MANUAL';
       const effectiveFlightNumber = hasSpecificFlight
         ? rawFlightNum
@@ -114,10 +123,11 @@ export function applyNewBookingEvent(
         fareTier,
         cabinClass,
         baselinePrice:
-          watchedTarget.baselinePrice > 0 ? watchedTarget.baselinePrice : initialBaseline,
-        purchasePrice: paidPrice,
-        originalPurchasePrice: paidPrice,
-        currentPrice: paidPrice ?? watchedTarget.currentPrice,
+          watchedTarget.baselinePrice > 0 ? watchedTarget.baselinePrice : watchedPaidBase,
+        purchasePrice: watchedPaidBase,
+        originalPurchasePrice: watchedPaidBase,
+        nonFareExtrasAmount: watchedExtras,
+        currentPrice: watchedPaidBase ?? watchedTarget.currentPrice,
         currency,
         taxesAmount: normalizedTaxesAmount,
         taxesCurrency: normalizedTaxesCurrency,
@@ -136,7 +146,7 @@ export function applyNewBookingEvent(
             : watchedTarget.monitorRouteAlternatives,
       });
 
-      historyDb.insert(watchedTarget.id, initialBaseline, 'Booked', {
+      historyDb.insert(watchedTarget.id, watchedPaidBase, 'Booked', {
         airline: validCarrier,
         flightNumber: effectiveFlightNumber,
         metadata: JSON.stringify({
@@ -149,6 +159,7 @@ export function applyNewBookingEvent(
           departureTime: item.departureTime || null,
           arrivalTime: item.arrivalTime || null,
           pointsCurrency: isPointsBooking ? currency : null,
+          nonFareExtrasAmount: watchedExtras,
           taxesAmount: normalizedTaxesAmount,
           taxesCurrency: normalizedTaxesCurrency,
         }),
@@ -173,6 +184,18 @@ export function applyNewBookingEvent(
     }
   }
 
+  const defaultPax = settings.defaultPassengers ?? 1;
+  const normalizedNewAmounts = normalizeBookingAmounts({
+    isPoints: isPointsBooking,
+    passengers: defaultPax,
+    inputScale: defaultPax > 1 ? 'group_total' : 'per_person',
+    totalPaid: item.price,
+    nonFareExtras: item.nonFareExtrasAmount,
+  });
+  const paidPrice = normalizedNewAmounts.perPersonBaseFare;
+  const nonFareExtrasAmount = normalizedNewAmounts.perPersonExtras;
+  const initialBaseline = paidPrice;
+
   const newFlightId = flightDb.create({
     searchMode,
     origin,
@@ -188,9 +211,14 @@ export function applyNewBookingEvent(
     pnr: item.pnr ? item.pnr.trim().toUpperCase() : null,
     fareTier,
     cabinClass,
+    passengers: defaultPax,
+    carryOnBags: settings.defaultCarryOnBags ?? 0,
+    checkedBags: settings.defaultCheckedBags ?? 0,
+    estimateStandardWithBag: settings.defaultEstimateStandardWithBag ?? 1,
     baselinePrice: initialBaseline,
     purchasePrice: paidPrice,
     originalPurchasePrice: paidPrice,
+    nonFareExtrasAmount,
     targetPrice: null,
     currentPrice: initialBaseline,
     minDropDollar: null,
@@ -232,6 +260,7 @@ export function applyNewBookingEvent(
       departureTime: item.departureTime || null,
       arrivalTime: item.arrivalTime || null,
       pointsCurrency: isPointsBooking ? currency : null,
+      nonFareExtrasAmount,
       taxesAmount: normalizedTaxesAmount,
       taxesCurrency: normalizedTaxesCurrency,
     }),

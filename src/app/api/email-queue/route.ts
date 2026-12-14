@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
         status: f.status,
         purchasePrice: f.purchasePrice ?? null,
         baselinePrice: f.baselinePrice,
+        passengers: f.passengers ?? 1,
         currency: f.currency || null,
       }));
 

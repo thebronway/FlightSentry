@@ -63,7 +63,11 @@ export function formatEmailQueueAlert(
             : '';
         body += `• **Points Redeemed:** ${formatCurrency(item.price, item.currency || 'PTS')}${programLabel}${taxesSuffix}\n`;
       } else {
-        body += `• **Paid Fare:** ${formatCurrency(item.price, item.currency || defaultCurrency)}\n`;
+        const extrasSuffix =
+          item.nonFareExtrasAmount && item.nonFareExtrasAmount > 0 && item.nonFareExtrasAmount < item.price
+            ? ` (incl. ${formatCurrency(item.nonFareExtrasAmount, item.currency || defaultCurrency)} extras → ${formatCurrency(item.price - item.nonFareExtrasAmount, item.currency || defaultCurrency)} base)`
+            : '';
+        body += `• **Paid Fare:** ${formatCurrency(item.price, item.currency || defaultCurrency)}${extrasSuffix}\n`;
       }
     }
     if (item.emailSubject) {
@@ -114,8 +118,12 @@ export function formatEmailQueueAlert(
           formatCurrency(item.price, item.currency || 'PTS')
         )}${programLabel}${taxesSuffix}</p>`;
       } else {
+        const htmlExtrasSuffix =
+          item.nonFareExtrasAmount && item.nonFareExtrasAmount > 0 && item.nonFareExtrasAmount < item.price
+            ? ` (incl. ${formatCurrency(item.nonFareExtrasAmount, item.currency || defaultCurrency)} extras → ${formatCurrency(item.price - item.nonFareExtrasAmount, item.currency || defaultCurrency)} base)`
+            : '';
         htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>Paid Fare:</strong> ${escapeHtml(
-          formatCurrency(item.price, item.currency || defaultCurrency)
+          `${formatCurrency(item.price, item.currency || defaultCurrency)}${htmlExtrasSuffix}`
         )}</p>`;
       }
     }

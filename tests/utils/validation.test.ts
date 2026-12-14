@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { flightSchema, settingsPatchSchema } from '@/utils/validation';
+import { emailQueueItemEditSchema, flightSchema, manualPriceEntrySchema, publicFlightConvertSchema, publicFlightRebookSchema, settingsPatchSchema } from '@/utils/validation';
 
 describe('Zod validation schemas', () => {
   describe('flightSchema', () => {
@@ -162,6 +162,97 @@ describe('Zod validation schemas', () => {
           destination: 'LHR',
           departureDate: '2026-12-20',
           checkedBags: 3,
+        }).success
+      ).toBe(false);
+    });
+
+    it('validates totalPaid and nonFareExtrasAmount across booked flight, convert, rebook, and email queue schemas', () => {
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'FlightNumber',
+          origin: 'DCA',
+          destination: 'LAX',
+          departureDate: '2026-12-20',
+          airline: 'DL',
+          flightNumber: '452',
+          totalPaid: 410,
+          nonFareExtrasAmount: 60,
+          purchaseInputScale: 'per_person',
+        }).success
+      ).toBe(true);
+
+      // Rejects nonFareExtrasAmount >= totalPaid
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'FlightNumber',
+          origin: 'DCA',
+          destination: 'LAX',
+          departureDate: '2026-12-20',
+          airline: 'DL',
+          flightNumber: '452',
+          totalPaid: 350,
+          nonFareExtrasAmount: 350,
+        }).success
+      ).toBe(false);
+
+      expect(
+        publicFlightConvertSchema.safeParse({
+          targetMode: 'booked',
+          airline: 'DL',
+          flightNumber: '452',
+          totalPaid: 820,
+          nonFareExtrasAmount: 120,
+          purchaseInputScale: 'group_total',
+        }).success
+      ).toBe(true);
+
+      expect(
+        publicFlightConvertSchema.safeParse({
+          targetMode: 'booked',
+          airline: 'DL',
+          flightNumber: '452',
+          totalPaid: 300,
+          nonFareExtrasAmount: 320,
+        }).success
+      ).toBe(false);
+
+      expect(
+        publicFlightRebookSchema.safeParse({
+          totalPaid: 330,
+          nonFareExtrasAmount: 40,
+        }).success
+      ).toBe(true);
+
+      expect(
+        publicFlightRebookSchema.safeParse({
+          totalPaid: 300,
+          nonFareExtrasAmount: 300,
+        }).success
+      ).toBe(false);
+
+      expect(
+        manualPriceEntrySchema.safeParse({
+          totalPaid: 340,
+          nonFareExtrasAmount: 50,
+          date: new Date().toISOString(),
+          airline: 'DL',
+          isRebook: true,
+        }).success
+      ).toBe(true);
+
+      expect(
+        emailQueueItemEditSchema.safeParse({
+          price: 420,
+          nonFareExtrasAmount: 70,
+          isPoints: 0,
+        }).success
+      ).toBe(true);
+
+      expect(
+        emailQueueItemEditSchema.safeParse({
+          price: 420,
+          nonFareExtrasAmount: 420,
+          isPoints: 0,
         }).success
       ).toBe(false);
     });

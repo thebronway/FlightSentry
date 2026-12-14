@@ -101,6 +101,22 @@ export default function FlightModal({
       (initialFlight.purchasePrice !== null && initialFlight.purchasePrice !== undefined && initialFlight.purchasePrice > 0))
   );
 
+  const previewCurrentPrice = (() => {
+    if (initialFlight?.currentPrice) return initialFlight.currentPrice;
+    if (!isBooked || !formData.purchasePrice.trim()) return null;
+    const gross = parseFloat(formData.purchasePrice);
+    if (Number.isNaN(gross) || gross <= 0) return null;
+    if (isPointsFlight) return gross;
+    const extras = formData.nonFareExtrasAmount.trim() !== '' ? parseFloat(formData.nonFareExtrasAmount) : 0;
+    const safeExtras = !Number.isNaN(extras) && extras > 0 ? extras : 0;
+    if (safeExtras >= gross) return null;
+    const divisor =
+      formData.passengers > 1 && formData.purchaseInputScale === 'group_total'
+        ? formData.passengers
+        : 1;
+    return Math.round(((gross - safeExtras) / divisor) * 100) / 100;
+  })();
+
   return (
     <>
       <ModalShell
@@ -224,10 +240,13 @@ export default function FlightModal({
             />
           )}
 
-          {/* 3. Booking Details (Amount Paid, Booking Date, PNR) for Booked Flight */}
+          {/* 3. Booking Details (Amount Paid, Extras, Booking Date, PNR) for Booked Flight */}
           {isBooked && (
             <BookingDetailsSection
               purchasePrice={formData.purchasePrice}
+              nonFareExtrasAmount={formData.nonFareExtrasAmount}
+              purchaseInputScale={formData.purchaseInputScale}
+              passengers={formData.passengers}
               bookingDate={formData.bookingDate}
               maxBookingDate={todayStr}
               pnr={formData.pnr}
@@ -237,6 +256,8 @@ export default function FlightModal({
               taxesAmount={formData.taxesAmount}
               isPurchasePriceLocked={isPurchasePriceLocked}
               onPurchasePriceChange={val => handleFieldChange({ purchasePrice: val })}
+              onNonFareExtrasAmountChange={val => handleFieldChange({ nonFareExtrasAmount: val })}
+              onPurchaseInputScaleChange={scale => handleFieldChange({ purchaseInputScale: scale })}
               onTaxesAmountChange={val => handleFieldChange({ taxesAmount: val })}
               onBookingDateChange={val => handleFieldChange({ bookingDate: val })}
               onPnrChange={val => handleFieldChange({ pnr: val })}
@@ -328,7 +349,21 @@ export default function FlightModal({
             estimateStandardWithBag={formData.estimateStandardWithBag}
             cabinClass={formData.cabinClass}
             fareTier={formData.fareTier}
-            onPassengersChange={val => handleFieldChange({ passengers: val })}
+            onPassengersChange={val =>
+              handleFieldChange({
+                passengers: val,
+                ...(!isPurchasePriceLocked && !isPointsFlight
+                  ? {
+                      purchaseInputScale:
+                        val > 1 && formData.passengers === 1
+                          ? 'group_total'
+                          : val === 1
+                          ? 'per_person'
+                          : formData.purchaseInputScale,
+                    }
+                  : {}),
+              })
+            }
             onCarryOnBagsChange={val => handleFieldChange({ carryOnBags: val })}
             onCheckedBagsChange={val => handleFieldChange({ checkedBags: val })}
             onEstimateStandardWithBagChange={checked =>
@@ -370,7 +405,7 @@ export default function FlightModal({
             pauseTracking={formData.pauseTracking}
             disableNotifications={formData.disableNotifications}
             defaultSettings={defaultSettings}
-            currentPrice={initialFlight?.currentPrice || (formData.purchasePrice ? parseFloat(formData.purchasePrice) : null)}
+            currentPrice={previewCurrentPrice}
             currency={formData.currency || defaultSettings?.currency || 'USD'}
             onBaselinePriceChange={val => handleFieldChange({ baselinePrice: val })}
             onDollarChange={val => handleFieldChange({ minDropDollar: val })}

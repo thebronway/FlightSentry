@@ -35,6 +35,7 @@ export function applyEmailQueueItem(
       | 'cabinClass'
       | 'fareTier'
       | 'price'
+      | 'nonFareExtrasAmount'
       | 'currency'
       | 'isPoints'
       | 'taxesAmount'

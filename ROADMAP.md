@@ -1,18 +1,11 @@
 # FlightSentry Roadmap
 *Last updated: 2026-12-14*  
-*Current Version: v1.1.1*
+*Current Version: v1.1.2*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.2: Net Base Fare Benchmark ("Price Paid Minus Extras")
-- **Base Airfare vs. Optional Seat & Ancillary Add-On Separation on Booked Flights**
-  - *Problem:* Travelers frequently pay extra at checkout for optional ancillaries such as extra-legroom seats, advance seat assignments, priority boarding, or fare bundles. Because automated flight search providers only return standard base airfare without seat or add-on upgrades, storing the full receipt total as the active price-drop benchmark inflates the comparison baseline—triggering premature drop alerts when live base fares have not actually fallen below the base airfare originally paid.
-  - *Proposed Solution:*
-    1. Add an optional **Non-Fare Extras Included** deduction alongside total amount paid across booked flight creation, watch-to-booked conversion, rebook logging, Email Scanner review queue editing, backups, and the Public REST API, deriving the active tracked base-fare benchmark (`Total Paid − Extras`, normalized cleanly with multi-passenger counts).
-    2. Present purchase math in a multi-line **Booking & Purchase Details** layout featuring a live computed summary bar (`Total Receipt − Extras = Tracked Base Fare Benchmark`), evaluate all automated rebooking drop thresholds and deltas strictly against net base airfare, and display a muted total-paid breakdown on a separate secondary line across flight cards, condensed table cells, and price history views whenever extras are recorded.
 
 ### Release v1.1.3: Exact Round-Trip Itinerary & Paired Return-Leg Fare Tracking
 - **Combined Outbound + Return Pricing for International & Legacy Carrier Trips**
@@ -29,6 +22,10 @@ This document tracks planned security hardening, stability fixes, component dedu
     1. Add configurable departure date flexibility (`Exact Date`, `±1 Day`, `±2 Days`, `±3 Days` — up to 7 calendar dates) for one-way route watches across flight creation/editing, database storage, backups, and the Public REST API.
     2. Query the full date window in a single self-hosted scraper request while defaulting metered API failovers to check only the primary anchor date (`1` credit) unless the user explicitly enables an opt-in multi-credit flex setting in Data Sources settings, and enrich the live search progress popup with clear sub-status copy explaining per-date anti-bot pacing delays during multi-date runs.
     3. Format multi-date UI across dedicated lines and comparative views: show the monitored date span plus an emerald-highlighted winning departure date line on flight cards and condensed rows, and add a **Departure Date Pill Bar** above the Price History chart defaulting to an **All Dates (Compare)** daily-floor trend chart with a Date Comparison Matrix and 1-click **Pin This Date** action—while clicking any individual date pill scopes the chart, carrier breakdown, and check logs to that specific departure day.
+
+### Release v1.1.X
+- v1.1.x new feature audit.
+- Convert to booked, doesnt have is dirty, so you can exit without saving, audit all modals
 
 ### Release v1.1.X
 - Look for hacks
@@ -60,6 +57,10 @@ This document tracks planned security hardening, stability fixes, component dedu
   - Capture updated product screenshots (no public demo or hosted version at launch)
 
 ### Release v1.2.X: Auto-forward to flighty?
+
+### Release v1.2.X: Oneway / RT intelligence
+- if two one-way flights are detected to and from the same destination or co-location, the user should be prompted to be like, would you also like to track this as a round fare to see if it's cheaper that way? With the note that this will use more tokens.
+- and when setting up a round-tripped airfare, you should also be given the option to track it as two separate one-way fares to see if that's cheaper. With the note that this will use more tokens.
 
 ### Release v1.2.X: Optional AI / LLM Integration & Tier 4 Email Extraction
 - **Global Self-Hosted & Cloud LLM Provider Configuration + Opt-In Email Scanner Tier 4**

@@ -301,6 +301,7 @@ export default function HistoryModal({
               passengers={flight.passengers}
               baselinePrice={flight.baselinePrice}
               purchasePrice={flight.purchasePrice}
+              nonFareExtrasAmount={flight.nonFareExtrasAmount}
               stopComparison={stopComparison}
               showStopComparison={previewOppositeStops}
             />
@@ -321,6 +322,7 @@ export default function HistoryModal({
               passengers={flight.passengers}
               baselinePrice={flight.baselinePrice}
               purchasePrice={flight.purchasePrice}
+              nonFareExtrasAmount={flight.nonFareExtrasAmount}
               stopComparison={stopComparison}
               showStopComparison={previewOppositeStops}
             />

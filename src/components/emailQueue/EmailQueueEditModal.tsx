@@ -52,6 +52,8 @@ export default function EmailQueueEditModal({
     isPoints,
     price,
     setPrice,
+    nonFareExtrasAmount,
+    setNonFareExtrasAmount,
     currency,
     setCurrency,
     taxesAmount,
@@ -296,6 +298,12 @@ export default function EmailQueueEditModal({
               isPoints={isPoints}
               pnr={pnr}
               price={price}
+              nonFareExtrasAmount={nonFareExtrasAmount}
+              passengers={
+                matchedFlightId
+                  ? flights.find((f) => String(f.id) === matchedFlightId)?.passengers ?? 1
+                  : 1
+              }
               currency={currency}
               taxesAmount={taxesAmount}
               pointsCurrencies={pointsCurrencies}
@@ -303,6 +311,7 @@ export default function EmailQueueEditModal({
               onPaymentModeSwitch={handlePaymentModeSwitch}
               onPnrChange={setPnr}
               onPriceChange={setPrice}
+              onNonFareExtrasAmountChange={setNonFareExtrasAmount}
               onCurrencyChange={setCurrency}
               onTaxesAmountChange={setTaxesAmount}
             />

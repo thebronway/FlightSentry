@@ -313,4 +313,132 @@ describe('flights service: createFlight, convertFlightToBooked & rebookFlight', 
     mockGetById.mockReturnValueOnce({ ...bookedFlight, status: 'Watching', purchasePrice: null });
     expect(() => rebookFlight(22, { newPrice: 250 })).toThrow(/only be logged on Booked flights/i);
   });
+
+  it('derives net base-fare benchmark (Total Paid minus Non-Fare Extras, normalized by passengers) across createFlight, convertFlight, and rebookFlight', async () => {
+    // 1. createFlight with 2 adults, $820 group total receipt minus $120 seat extras -> $350/person base benchmark, $60/person extras
+    mockCreate.mockReturnValue(101);
+    mockGetById.mockReturnValueOnce({
+      id: 101,
+      status: 'Booked',
+      passengers: 2,
+      purchasePrice: 350,
+      nonFareExtrasAmount: 60,
+      currentPrice: 350,
+    } as Flight);
+
+    await createFlight({
+      searchMode: 'FlightNumber',
+      origin: 'DCA',
+      destination: 'LAX',
+      departureDate: '2026-12-20',
+      airline: 'DL',
+      flightNumber: '452',
+      fareTier: 'Standard',
+      cabinClass: 'economy',
+      passengers: 2,
+      totalPaid: 820,
+      nonFareExtrasAmount: 120,
+      purchaseInputScale: 'group_total',
+      runInitialCheck: false,
+    });
+
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'Booked',
+        passengers: 2,
+        baselinePrice: 350,
+        purchasePrice: 350,
+        nonFareExtrasAmount: 60,
+        currentPrice: 350,
+      })
+    );
+    expect(mockInsertHistory).toHaveBeenCalledWith(
+      101,
+      350,
+      'Booked',
+      expect.objectContaining({
+        metadata: expect.stringContaining('"nonFareExtrasAmount":60'),
+        sourceUsed: 'Price Paid',
+      })
+    );
+
+    // 2. convertFlight to Booked with 2 adults ($760 group receipt - $100 extras = $330/person base, $50/person extras)
+    vi.clearAllMocks();
+    mockGetSettings.mockReturnValue(baseSettings);
+    const watching2Pax = {
+      id: 45,
+      searchMode: 'Route',
+      origin: 'DCA',
+      destination: 'LAX',
+      departureDate: '2026-12-20',
+      airline: 'ALL',
+      passengers: 2,
+      status: 'Watching',
+      isPaused: 0,
+      isManual: 0,
+      baselinePrice: 340,
+      currentPrice: 330,
+      currency: 'USD',
+      disableNotifications: 0,
+      noRedeye: 0,
+    } as Flight;
+
+    const convertedBooked = {
+      ...watching2Pax,
+      status: 'Booked' as const,
+      wasBooked: 1 as const,
+      purchasePrice: 330,
+      nonFareExtrasAmount: 50,
+    };
+    mockGetById
+      .mockReturnValueOnce(watching2Pax)
+      .mockReturnValueOnce(convertedBooked)
+      .mockReturnValueOnce(convertedBooked);
+
+    convertFlight(45, {
+      targetMode: 'booked',
+      totalPaid: 760,
+      nonFareExtrasAmount: 100,
+      purchaseInputScale: 'group_total',
+      airline: 'DL',
+      flightNumber: '452',
+      bookingDate: '2026-12-03',
+    });
+
+    expect(mockUpdate).toHaveBeenCalledWith(
+      45,
+      expect.objectContaining({
+        status: 'Booked',
+        purchasePrice: 330,
+        originalPurchasePrice: 330,
+        nonFareExtrasAmount: 50,
+      })
+    );
+
+    // 3. rebookFlight with 2 adults ($680 group receipt - $100 extras = $290/person new base -> $40/person credit claimed)
+    vi.clearAllMocks();
+    mockGetSettings.mockReturnValue(baseSettings);
+    mockGetById.mockReturnValueOnce(convertedBooked);
+    mockRebook.mockReturnValueOnce({
+      ...convertedBooked,
+      purchasePrice: 290,
+      nonFareExtrasAmount: 50,
+      currentPrice: 290,
+    });
+
+    const rebooked = rebookFlight(45, {
+      totalPaid: 680,
+      nonFareExtrasAmount: 100,
+      purchaseInputScale: 'group_total',
+    });
+
+    expect(mockRebook).toHaveBeenCalledWith(
+      45,
+      290,
+      expect.objectContaining({ nonFareExtrasAmount: 50 })
+    );
+    expect(rebooked.previousPurchasePrice).toBe(330);
+    expect(rebooked.newPurchasePrice).toBe(290);
+    expect(rebooked.creditClaimed).toBe(40);
+  });
 });

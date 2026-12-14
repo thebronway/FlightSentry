@@ -3,6 +3,7 @@
 import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { isBookedFlight } from '@/utils/flightHelpers';
+import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { getCurrentPriceAirline } from '@/utils/airline';
 import { formatScheduleTime } from '@/utils/scheduleTime';
 import AirlineBadge from '../common/AirlineBadge';
@@ -49,8 +50,10 @@ export default function CondensedFlightRow({
   const effectiveCurrency = flight.currency || settings?.currency || 'USD';
   const isPast = flight.status === 'Past';
   const isBooked = isBookedFlight(flight);
-  const hasPurchasePrice =
-    flight.purchasePrice !== null && flight.purchasePrice !== undefined && flight.purchasePrice > 0;
+  const purchaseBreakdown = resolveFlightPurchaseBreakdown(flight);
+  const hasPurchasePrice = purchaseBreakdown.hasPurchasePrice;
+  const showExtrasBreakdown =
+    isBooked && purchaseBreakdown.hasExtras && !isPointsCurrency(flight.currency);
   const benchmarkPrice = isBooked && hasPurchasePrice ? flight.purchasePrice! : flight.baselinePrice;
   const isDrop = flight.currentPrice < benchmarkPrice;
   const delta = benchmarkPrice - flight.currentPrice;
@@ -177,9 +180,30 @@ export default function CondensedFlightRow({
       <td className="py-3 px-3 text-gunmetal-muted whitespace-nowrap">
         <div className="space-y-1">
           <span className="text-slate-200 font-medium block text-xs">
-            <span className="text-[11px] text-gunmetal-muted font-normal mr-1">{isBooked ? 'Paid:' : 'Initial:'}</span>
+            <span className="text-[11px] text-gunmetal-muted font-normal mr-1">
+              {isBooked ? (showExtrasBreakdown ? 'Base:' : 'Paid:') : 'Initial:'}
+            </span>
             {formatCurrency(benchmarkPrice, effectiveCurrency)}
           </span>
+          {showExtrasBreakdown && (
+            <span className="text-[10px] font-mono text-gunmetal-muted block">
+              Paid:{' '}
+              {formatCurrency(
+                paxCount > 1
+                  ? purchaseBreakdown.groupTotalPaid
+                  : purchaseBreakdown.perPersonTotalPaid,
+                effectiveCurrency
+              )}
+              {paxCount > 1 ? ' total' : ''} (
+              {formatCurrency(
+                paxCount > 1
+                  ? purchaseBreakdown.groupExtras
+                  : purchaseBreakdown.perPersonExtras,
+                effectiveCurrency
+              )}{' '}
+              extras)
+            </span>
+          )}
           <FlightTargetAlertChip flight={flight} settings={settings} size="xs" />
         </div>
       </td>

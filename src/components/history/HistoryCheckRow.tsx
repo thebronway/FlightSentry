@@ -209,7 +209,11 @@ export default function HistoryCheckRow({
 
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <HistoryCheckBadges record={sourceRecord} currency={flight.currency} />
+            <HistoryCheckBadges
+              record={sourceRecord}
+              currency={flight.currency}
+              passengers={flight.passengers}
+            />
             {sourceRecord.standardFareEstimated === 1 && (
               <Tooltip
                 align="right"

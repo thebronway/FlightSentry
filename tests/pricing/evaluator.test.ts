@@ -175,4 +175,27 @@ describe('evaluatePrice', () => {
     );
     expect(mockSendDropAlert).not.toHaveBeenCalled();
   });
+
+  it('evaluates booked rebooking drop thresholds strictly against net base airfare (not inflated by nonFareExtrasAmount)', async () => {
+    // Receipt was $410 ($350 base airfare + $60 seat upgrade); stored purchasePrice is 350, minDropDollar = 20
+    const bookedWithExtras: Flight = {
+      ...baseFlight,
+      status: 'Booked',
+      wasBooked: 1,
+      baselinePrice: 350,
+      purchasePrice: 350,
+      nonFareExtrasAmount: 60,
+      currentPrice: 350,
+      minDropDollar: 20,
+      minDropPercent: 0,
+    };
+
+    // Live base fare of $340 is $70 below the $410 gross receipt, but only $10 below the $350 net base airfare -> NO alert
+    await evaluatePrice(bookedWithExtras, 340, baseSettings);
+    expect(mockSendDropAlert).not.toHaveBeenCalled();
+
+    // Live base fare of $325 is $25 below the $350 net base airfare (>= $20 threshold) -> triggers drop alert
+    await evaluatePrice({ ...bookedWithExtras, currentPrice: 340 }, 325, baseSettings);
+    expect(mockSendDropAlert).toHaveBeenCalledTimes(1);
+  });
 });

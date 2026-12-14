@@ -121,6 +121,7 @@ export const emailQueueItemEditSchema = z.object({
   cabinClass: z.enum(['economy', 'premium_economy', 'business', 'first']).optional().nullable(),
   fareTier: z.enum(['Basic Economy', 'Standard']).optional().nullable(),
   price: z.number().nonnegative().optional().nullable(),
+  nonFareExtrasAmount: z.number().nonnegative('Non-fare extras cannot be negative').optional().nullable(),
   currency: z.string().trim().max(50).optional().nullable().or(z.literal('')),
   isPoints: z.number().int().min(0).max(1).optional(),
   taxesAmount: z.number().nonnegative().optional().nullable(),
@@ -133,6 +134,20 @@ export const emailQueueItemEditSchema = z.object({
     .nullable()
     .or(z.literal('')),
   matchedFlightId: z.number().int().positive().optional().nullable(),
+}).superRefine((data, ctx) => {
+  if (
+    data.isPoints !== 1 &&
+    typeof data.price === 'number' &&
+    data.price > 0 &&
+    typeof data.nonFareExtrasAmount === 'number' &&
+    data.nonFareExtrasAmount >= data.price
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['nonFareExtrasAmount'],
+      message: 'Non-fare extras must be less than total price paid',
+    });
+  }
 });
 
 export const emailQueueBulkSchema = z.object({

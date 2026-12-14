@@ -277,6 +277,10 @@ const normalizeFlightRow: RowNormalizer = (row) => {
   out.currentPrice = clampNonNegativeNumber(out.currentPrice, out.baselinePrice as number);
   out.purchasePrice = clampOptionalNonNegativeNumber(out.purchasePrice);
   out.originalPurchasePrice = clampOptionalNonNegativeNumber(out.originalPurchasePrice);
+  if ('nonFareExtrasAmount' in out) {
+    const extras = clampOptionalNonNegativeNumber(out.nonFareExtrasAmount);
+    out.nonFareExtrasAmount = extras !== null && extras > 0 ? extras : null;
+  }
   out.targetPrice = clampOptionalNonNegativeNumber(out.targetPrice);
   out.minDropDollar = clampOptionalNonNegativeNumber(out.minDropDollar);
 
@@ -417,6 +421,10 @@ const normalizeEmailQueueRow: RowNormalizer = (row) => {
   ] as const);
   out.fareTier = normalizeOptionalEnum(out.fareTier, ['Basic Economy', 'Standard'] as const);
   out.price = clampOptionalNonNegativeNumber(out.price);
+  if ('nonFareExtrasAmount' in out) {
+    const extras = clampOptionalNonNegativeNumber(out.nonFareExtrasAmount);
+    out.nonFareExtrasAmount = extras !== null && extras > 0 ? extras : null;
+  }
   out.isPoints = toSqlBool(out.isPoints, 0);
   out.taxesAmount = clampOptionalNonNegativeNumber(out.taxesAmount);
   out.confidence = normalizeEnum(out.confidence, ['high', 'medium', 'low'] as const, 'medium');

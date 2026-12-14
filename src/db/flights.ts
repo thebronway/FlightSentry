@@ -103,6 +103,7 @@ const WRITABLE_FLIGHT_COLUMNS = new Set<string>([
   'baselinePrice',
   'purchasePrice',
   'originalPurchasePrice',
+  'nonFareExtrasAmount',
   'targetPrice',
   'currentPrice',
   'minDropDollar',
@@ -290,7 +291,7 @@ export const flightDb = {
         searchMode, origin, destination, departureDate, departureTime, arrivalTime, arrivalDayOffset, airline, bookingAirline, flightNumber, legs,
         ignoredItineraries, includedAirlines, excludedAirlines, pnr, fareTier, cabinClass,
         passengers, carryOnBags, checkedBags, estimateStandardWithBag, baselinePrice,
-        purchasePrice, originalPurchasePrice, targetPrice, currentPrice, minDropDollar, minDropPercent,
+        purchasePrice, originalPurchasePrice, nonFareExtrasAmount, targetPrice, currentPrice, minDropDollar, minDropPercent,
         notes, scheduleOverride, disableNotifications, nextCheckAt, status, wasBooked, isPaused,
         earliestDeparture, latestDeparture, noRedeye, priceTrackingDirection,
         minIncreaseDollar, minIncreasePercent, maxStops, currency,
@@ -302,7 +303,7 @@ export const flightDb = {
         @searchMode, @origin, @destination, @departureDate, @departureTime, @arrivalTime, @arrivalDayOffset, @airline, @bookingAirline, @flightNumber, @legs,
         @ignoredItineraries, @includedAirlines, @excludedAirlines, @pnr, @fareTier, @cabinClass,
         @passengers, @carryOnBags, @checkedBags, @estimateStandardWithBag, @baselinePrice,
-        @purchasePrice, @originalPurchasePrice, @targetPrice, @currentPrice, @minDropDollar, @minDropPercent,
+        @purchasePrice, @originalPurchasePrice, @nonFareExtrasAmount, @targetPrice, @currentPrice, @minDropDollar, @minDropPercent,
         @notes, @scheduleOverride, @disableNotifications, @nextCheckAt, @status, @wasBooked, @isPaused,
         @earliestDeparture, @latestDeparture, @noRedeye, @priceTrackingDirection,
         @minIncreaseDollar, @minIncreasePercent, @maxStops, @currency,
@@ -317,6 +318,10 @@ export const flightDb = {
     const currentPrice = flight.currentPrice !== undefined ? flight.currentPrice : flight.baselinePrice;
     const purchasePrice = flight.purchasePrice ?? null;
     const originalPurchasePrice = flight.originalPurchasePrice ?? purchasePrice;
+    const nonFareExtrasAmount =
+      typeof flight.nonFareExtrasAmount === 'number' && flight.nonFareExtrasAmount > 0
+        ? flight.nonFareExtrasAmount
+        : null;
     const targetPrice = flight.targetPrice ?? null;
     const minDropDollar = flight.minDropDollar ?? null;
     const minDropPercent = flight.minDropPercent ?? null;
@@ -399,6 +404,7 @@ export const flightDb = {
       currentPrice,
       purchasePrice,
       originalPurchasePrice,
+      nonFareExtrasAmount,
       targetPrice,
       minDropDollar,
       minDropPercent,
@@ -515,6 +521,7 @@ export const flightDb = {
     id: number,
     newPrice: number,
     details?: {
+      nonFareExtrasAmount?: number | null;
       airline?: string | null;
       flightNumber?: string | null;
       origin?: string | null;
@@ -529,6 +536,12 @@ export const flightDb = {
 
     const oldPurchasePrice = flight.purchasePrice || flight.baselinePrice;
     const originalPurchasePrice = flight.originalPurchasePrice || oldPurchasePrice;
+    const nextNonFareExtras =
+      details?.nonFareExtrasAmount !== undefined
+        ? typeof details.nonFareExtrasAmount === 'number' && details.nonFareExtrasAmount > 0
+          ? details.nonFareExtrasAmount
+          : null
+        : flight.nonFareExtrasAmount ?? null;
     const now = new Date().toISOString();
     const checkedAt = details?.checkedAt || now;
     const creditClaimed = Math.max(0, oldPurchasePrice - newPrice);
@@ -538,6 +551,7 @@ export const flightDb = {
         UPDATE flights SET
           originalPurchasePrice = @originalPurchasePrice,
           purchasePrice = @newPrice,
+          nonFareExtrasAmount = @nonFareExtrasAmount,
           currentPrice = @newPrice,
           airline = COALESCE(@airline, airline),
           flightNumber = COALESCE(@flightNumber, flightNumber),
@@ -552,6 +566,7 @@ export const flightDb = {
         id,
         originalPurchasePrice,
         newPrice,
+        nonFareExtrasAmount: nextNonFareExtras,
         airline: details?.airline ? details.airline.trim().toUpperCase() : null,
         flightNumber: details?.flightNumber ? details.flightNumber.trim() : null,
         origin: details?.origin ? details.origin.trim().toUpperCase() : null,
@@ -568,6 +583,7 @@ export const flightDb = {
           milestone: 'Rebooked Flight',
           previousPrice: oldPurchasePrice,
           creditClaimed,
+          nonFareExtrasAmount: nextNonFareExtras,
           pnr: details?.pnr || flight.pnr || null,
         }),
         sourceUsed: 'Price Paid',
