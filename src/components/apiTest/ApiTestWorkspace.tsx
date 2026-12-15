@@ -40,6 +40,8 @@ export default function ApiTestWorkspace({
     origin: 'JFK',
     destination: 'LAX',
     departureDate: defaultDepartureDate,
+    departureFlexDays: 0,
+    departureFlexDirection: 'both',
     returnDate: '',
     cabinClass: 'economy',
     fareTier: 'Standard',
@@ -131,6 +133,12 @@ export default function ApiTestWorkspace({
         origin: form.origin.trim().toUpperCase(),
         destination: form.destination.trim().toUpperCase(),
         departureDate: form.departureDate.trim(),
+        ...(form.tripType === 'one_way' && form.departureFlexDays > 0
+          ? {
+              departureFlexDays: form.departureFlexDays,
+              departureFlexDirection: form.departureFlexDirection,
+            }
+          : {}),
         ...(form.tripType === 'round_trip' && form.returnDate.trim()
           ? { returnDate: form.returnDate.trim() }
           : {}),

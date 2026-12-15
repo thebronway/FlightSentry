@@ -20,6 +20,17 @@ export const flightBaseObjectSchema = z.object({
     .optional()
     .nullable(),
   departureDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'),
+  departureFlexDays: z
+    .number()
+    .int('Date flexibility must be a whole number of days (0–3)')
+    .min(0, 'Date flexibility must be between 0 and 3 days')
+    .max(3, 'Date flexibility must be between 0 and 3 days')
+    .optional()
+    .default(0),
+  departureFlexDirection: z
+    .enum(['both', 'before', 'after'])
+    .optional()
+    .default('both'),
   departureTime: z.string().regex(HHMM_TIME_REGEX, 'Must be HH:MM format').optional().nullable().or(z.literal('')),
   arrivalTime: z.string().regex(HHMM_TIME_REGEX, 'Must be HH:MM format').optional().nullable().or(z.literal('')),
   arrivalDayOffset: z.number().int().min(0).max(5).optional().nullable(),
@@ -106,6 +117,15 @@ export const flightSchema = flightBaseObjectSchema.superRefine((data, ctx) => {
       code: z.ZodIssueCode.custom,
       path: ['returnLegs'],
       message: 'Multi-leg return tracking requires round_trip and searchMode FlightNumber',
+    });
+  }
+
+  const flexDays = data.departureFlexDays ?? 0;
+  if (flexDays > 0 && (isRoundTrip || data.searchMode !== 'Route')) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['departureFlexDays'],
+      message: 'Flexible departure date windows (±1 to ±3 days) are only supported for one-way Route watches',
     });
   }
 

@@ -1,8 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CalendarRange } from 'lucide-react';
+import { DepartureFlexDays, DepartureFlexDirection } from '@/types';
 import { getCoLocationInfo } from '@/utils/coLocations';
+import { expandFlexDateWindow, formatFlexOptionValue, formatShortFlexDate, parseFlexOptionValue } from '@/utils/flexDates';
+import SettingsSelect from '../settings/shared/SettingsSelect';
 import { expandAlliancesToAirlines, resolveAllianceKey } from '@/utils/airlineThemes';
 import { resolveLoyaltyProgram } from '@/utils/loyaltyPrograms';
 import { normalizeAirlineCode, isValidAirlineCode } from '@/utils/airline';
@@ -18,6 +21,8 @@ interface Props {
   origin: string;
   destination: string;
   departureDate: string;
+  departureFlexDays?: DepartureFlexDays;
+  departureFlexDirection?: DepartureFlexDirection;
   returnDate?: string;
   minDepartureDate: string;
   includedAirlines: string;
@@ -27,6 +32,7 @@ interface Props {
   onOriginChange: (val: string) => void;
   onDestinationChange: (val: string) => void;
   onDepartureDateChange: (val: string) => void;
+  onDepartureFlexChange?: (days: DepartureFlexDays, direction: DepartureFlexDirection) => void;
   onReturnDateChange?: (val: string) => void;
   onIncludedAirlinesChange: (val: string) => void;
   onExcludedAirlinesChange: (val: string) => void;
@@ -41,6 +47,8 @@ export default function RouteSection({
   origin,
   destination,
   departureDate,
+  departureFlexDays = 0,
+  departureFlexDirection = 'both',
   returnDate = '',
   minDepartureDate,
   includedAirlines,
@@ -50,6 +58,7 @@ export default function RouteSection({
   onOriginChange,
   onDestinationChange,
   onDepartureDateChange,
+  onDepartureFlexChange,
   onReturnDateChange,
   onIncludedAirlinesChange,
   onExcludedAirlinesChange,
@@ -224,6 +233,99 @@ export default function RouteSection({
           )}
         </div>
       </div>
+
+      {/* One-Way Departure Date Flexibility (± / + / - 1 to 3 Days) */}
+      {isRouteWatch && tripType === 'one_way' && onDepartureFlexChange && (() => {
+        const hasAnchorDate = Boolean(departureDate && departureDate.trim());
+        const calculatedDates =
+          hasAnchorDate && departureFlexDays > 0
+            ? expandFlexDateWindow(departureDate, departureFlexDays, {
+                minDate: minDepartureDate,
+                direction: departureFlexDirection,
+              })
+            : [];
+
+        return (
+          <div className="pt-3 border-t border-gunmetal-border/70 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <div className="w-full sm:w-56 flex-shrink-0">
+                <label
+                  htmlFor="departure-flex-days"
+                  className={`block text-xs font-semibold uppercase tracking-wider mb-1.5 flex items-center gap-1.5 ${
+                    hasAnchorDate ? 'text-slate-300' : 'text-gunmetal-muted'
+                  }`}
+                >
+                  <CalendarRange className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Departure Date Flexibility</span>
+                </label>
+                <SettingsSelect
+                  id="departure-flex-days"
+                  compactDesktop
+                  disabled={!hasAnchorDate}
+                  value={formatFlexOptionValue(departureFlexDays, departureFlexDirection)}
+                  onChange={(e) => {
+                    const parsed = parseFlexOptionValue(e.target.value);
+                    onDepartureFlexChange(parsed.days, parsed.direction);
+                  }}
+                >
+                  <option value="0">Exact Date</option>
+                  <option value="both:1">±1 Day</option>
+                  <option value="after:1">+1 Day</option>
+                  <option value="before:1">-1 Day</option>
+                  <option value="both:2">±2 Days</option>
+                  <option value="after:2">+2 Days</option>
+                  <option value="before:2">-2 Days</option>
+                  <option value="both:3">±3 Days</option>
+                  <option value="after:3">+3 Days</option>
+                  <option value="before:3">-3 Days</option>
+                </SettingsSelect>
+              </div>
+
+              {(!hasAnchorDate || departureFlexDays === 0) && (
+                <p className="text-[11px] text-gunmetal-muted leading-relaxed sm:pb-2">
+                  {!hasAnchorDate
+                    ? 'Select a departure date above to enable flexible multi-date tracking.'
+                    : 'Compare nearby departure dates on a single watch instead of creating separate route cards.'}
+                </p>
+              )}
+            </div>
+
+            {calculatedDates.length > 0 && (
+              <div className="p-3.5 rounded-lg bg-sky-950/25 border border-sky-800/50 space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-sky-200 mr-1">
+                    Searching {calculatedDates.length} {calculatedDates.length === 1 ? 'Date' : 'Dates'}:
+                  </span>
+                  {calculatedDates.map((d) => {
+                    const isAnchor = d === departureDate;
+                    return (
+                      <span
+                        key={d}
+                        className={`px-2 py-0.5 rounded border font-mono text-[11px] font-semibold ${
+                          isAnchor
+                            ? 'bg-sky-950/80 border-sky-500/70 text-sky-100'
+                            : 'bg-gunmetal-card border-gunmetal-border text-slate-200'
+                        }`}
+                      >
+                        {formatShortFlexDate(d, { includeWeekday: true })}
+                      </span>
+                    );
+                  })}
+                </div>
+
+                <div className="space-y-1 text-[11px] text-slate-300 leading-relaxed">
+                  <p>
+                    <strong className="text-slate-100">OpenFareScraper:</strong> Sweeps all {calculatedDates.length} dates in a single request. Expect slightly longer search times due to ~3–6s of anti-bot pacing between dates on Google Flights.
+                  </p>
+                  <p>
+                    <strong className="text-slate-100">Metered APIs:</strong> Failovers check only your primary date (1 credit) by default to conserve quota, or use {calculatedDates.length} credits per check if multi-credit flex failover is enabled in Settings.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Non-blocking Miles / Alliance Warning for Route Watch */}
       {routeLoyaltyWarning && (

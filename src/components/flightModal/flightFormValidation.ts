@@ -50,6 +50,9 @@ export function hasPriceRelevantFlightChanges(
     normalizeAirportSpec(initialState.origin) !== normalizeAirportSpec(currentState.origin) ||
     normalizeAirportSpec(initialState.destination) !== normalizeAirportSpec(currentState.destination) ||
     (initialState.departureDate || '').trim() !== (currentState.departureDate || '').trim() ||
+    initialState.departureFlexDays !== currentState.departureFlexDays ||
+    (currentState.departureFlexDays > 0 &&
+      initialState.departureFlexDirection !== currentState.departureFlexDirection) ||
     (initialState.returnDate || '').trim() !== (currentState.returnDate || '').trim() ||
     (initialState.airline || '').trim().toUpperCase() !== (currentState.airline || '').trim().toUpperCase() ||
     (initialState.flightNumber || '').trim() !== (currentState.flightNumber || '').trim() ||
@@ -428,6 +431,12 @@ export function buildFlightPayload(params: {
       includedAirlines: formData.includedAirlines ? formData.includedAirlines.trim().toUpperCase() : null,
       excludedAirlines: formData.excludedAirlines ? formData.excludedAirlines.trim().toUpperCase() : null,
       departureDate: formData.departureDate,
+      departureFlexDays:
+        !isRoundTrip && effectiveSearchModeVal === 'Route' ? formData.departureFlexDays : 0,
+      departureFlexDirection:
+        !isRoundTrip && effectiveSearchModeVal === 'Route' && formData.departureFlexDays > 0
+          ? formData.departureFlexDirection
+          : ('both' as const),
       departureTime: formData.departureTime ? formData.departureTime.trim() : null,
       arrivalTime: formData.arrivalTime ? formData.arrivalTime.trim() : null,
       arrivalDayOffset: formData.arrivalTime ? (formData.arrivalDayOffset || 0) : 0,

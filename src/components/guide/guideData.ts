@@ -32,9 +32,9 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
     accent: 'sky',
     highlights: [
       {
-        title: 'Watching a Route & Ignoring Outlier Flights',
+        title: 'Watching a Route, Flexible Dates & Ignoring Outliers',
         detail:
-          'Monitors all eligible carriers across city pairs, Metro Area Codes (WAS, NYC, CHI), and Regional Clusters (LAX+, DFW+). Ignore individual flights in Price History to exclude them from alerts, charts, and metrics while keeping them in Recorded Price Checks.',
+          'Monitors all eligible carriers across city pairs, Metro Area Codes (WAS, NYC, CHI), Regional Clusters (LAX+, DFW+), and optional one-way flexible date windows (±, +, or - 1 to 3 days) with side-by-side date comparison and 1-click date pinning. Ignore outlier flights in Price History to exclude them from alerts and charts.',
       },
       {
         title: 'Watching a Specific Flight or Pinning from a Route',

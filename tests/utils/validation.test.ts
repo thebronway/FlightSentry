@@ -321,6 +321,58 @@ describe('Zod validation schemas', () => {
         }).success
       ).toBe(false);
     });
+
+    it('validates departureFlexDays (0–3) strictly for one-way Route watches', () => {
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'Route',
+          tripType: 'one_way',
+          origin: 'DCA',
+          destination: 'LAX',
+          departureDate: '2026-12-20',
+          departureFlexDays: 3,
+        }).success
+      ).toBe(true);
+
+      // Out of range (> 3)
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'Route',
+          tripType: 'one_way',
+          origin: 'DCA',
+          destination: 'LAX',
+          departureDate: '2026-12-20',
+          departureFlexDays: 4,
+        }).success
+      ).toBe(false);
+
+      // Rejected on round_trip
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'Route',
+          tripType: 'round_trip',
+          origin: 'DCA',
+          destination: 'LAX',
+          departureDate: '2026-12-20',
+          returnDate: '2026-12-27',
+          departureFlexDays: 2,
+        }).success
+      ).toBe(false);
+
+      // Rejected on FlightNumber mode
+      expect(
+        flightSchema.safeParse({
+          searchMode: 'FlightNumber',
+          tripType: 'one_way',
+          origin: 'DCA',
+          destination: 'LAX',
+          departureDate: '2026-12-20',
+          airline: 'DL',
+          flightNumber: '452',
+          departureFlexDays: 1,
+        }).success
+      ).toBe(false);
+    });
   });
 
   describe('settingsPatchSchema', () => {
@@ -381,6 +433,8 @@ describe('Zod validation schemas', () => {
       expect(settingsPatchSchema.safeParse({ defaultPassengers: 0 }).success).toBe(false);
       expect(settingsPatchSchema.safeParse({ defaultCarryOnBags: 2 }).success).toBe(false);
       expect(settingsPatchSchema.safeParse({ defaultCheckedBags: 3 }).success).toBe(false);
+      expect(settingsPatchSchema.safeParse({ meteredFlexMultiCreditEnabled: 1 }).success).toBe(true);
+      expect(settingsPatchSchema.safeParse({ meteredFlexMultiCreditEnabled: 2 }).success).toBe(false);
     });
   });
 });

@@ -6,6 +6,7 @@ import { isBookedFlight } from '@/utils/flightHelpers';
 import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { getCurrentPriceAirline } from '@/utils/airline';
 import { formatScheduleTime } from '@/utils/scheduleTime';
+import { formatFlexDateSpan, formatShortFlexDate, normalizeDepartureFlexDays, resolveWinningFlexDate } from '@/utils/flexDates';
 import AirlineBadge from '../common/AirlineBadge';
 import DegradedFilterBadge from '../common/DegradedFilterBadge';
 import FlightRouteDisplay from '../flightCardShared/FlightRouteDisplay';
@@ -92,6 +93,28 @@ export default function CondensedFlightRow({
       <td className="py-3 px-3 text-slate-200 font-medium whitespace-nowrap">
         {(() => {
           const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
+          const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
+            tripType: isRoundTrip ? 'round_trip' : 'one_way',
+            searchMode: flight.searchMode,
+          });
+          const winningFlex = flexDays > 0 ? resolveWinningFlexDate(flight) : null;
+          if (!isRoundTrip && flexDays > 0) {
+            return (
+              <div className="space-y-0.5 font-mono">
+                <div className="text-xs text-slate-200 font-semibold">
+                  {formatFlexDateSpan(flight.departureDate, flexDays, {
+                    direction: flight.departureFlexDirection,
+                  })}
+                </div>
+                {winningFlex && (
+                  <div className="text-[11px] text-emerald-400 font-semibold">
+                    Best: {formatShortFlexDate(winningFlex.date, { includeWeekday: true })}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
           const fmt = settings?.timeFormat || '12h';
           const dep = formatScheduleTime(flight.departureTime, fmt);
           const arr = formatScheduleTime(flight.arrivalTime, fmt);

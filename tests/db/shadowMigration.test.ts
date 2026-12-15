@@ -376,6 +376,7 @@ describe('Shadow-DB Rebuild & Atomic Swap Engine (ensureDatabaseMigrated)', () =
       expect(settingsRow.defaultCarryOnBags).toBe(0);
       expect(settingsRow.defaultCheckedBags).toBe(0);
       expect(settingsRow.defaultEstimateStandardWithBag).toBe(1);
+      expect(settingsRow.meteredFlexMultiCreditEnabled).toBe(0);
       expect('legacyAppriseUrl' in settingsRow).toBe(false); // Retired column dropped
 
       const flightRow = migratedConn.prepare('SELECT * FROM flights WHERE id = 10').get() as Record<
@@ -395,6 +396,7 @@ describe('Shadow-DB Rebuild & Atomic Swap Engine (ensureDatabaseMigrated)', () =
       expect(flightRow.nonFareExtrasAmount).toBeNull();
       expect(flightRow.tripType).toBe('one_way');
       expect(flightRow.returnDate).toBeNull();
+      expect(flightRow.departureFlexDays).toBe(0);
       expect('retiredCol' in flightRow).toBe(false);
 
       const historyRow = migratedConn.prepare('SELECT * FROM price_history WHERE id = 55').get() as Record<

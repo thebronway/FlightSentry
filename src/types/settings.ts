@@ -28,6 +28,7 @@ export interface Settings {
   minIncreaseDollar: number;
   minIncreasePercent: number;
   fallbackStrategyMode: FallbackStrategyMode | string;
+  meteredFlexMultiCreditEnabled?: SqlBool;
   serpApiEnabled: SqlBool;
   searchApiEnabled: SqlBool;
   openfareScraperEnabled: SqlBool;

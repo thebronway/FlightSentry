@@ -1,6 +1,7 @@
 import { Flight, RouteItinerary } from '@/types';
 import { formatCurrency, formatPercent } from '@/utils/format';
 import { getAirlineName, getGoogleFlightsUrl } from '@/utils/airline';
+import { formatFlexDateSpan, formatShortFlexDate, normalizeDepartureFlexDays, resolveWinningFlexDate } from '@/utils/flexDates';
 import { escapeHtml, resolveBaseUrl, extractCompetitorSummaries, renderCompetitorsMarkdown, renderCompetitorsHtml } from './shared';
 
 export interface PriceIncreaseAlertPayload {
@@ -41,7 +42,23 @@ export function formatPriceIncreaseAlert(
     ? `${leadingAirlineCode} ${leadingFlightNum}`
     : leadingAirlineName || leadingAirlineCode || 'Route Flight';
 
-  const googleFlightsUrl = getGoogleFlightsUrl(flight, currency);
+  const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
+    tripType: flight.tripType,
+    searchMode: flight.searchMode,
+  });
+  const winningFlex =
+    flexDays > 0
+      ? resolveWinningFlexDate({
+          ...flight,
+          latestMetadata: details?.itineraries
+            ? JSON.stringify(details.itineraries)
+            : details?.metadata ?? flight.latestMetadata,
+        })
+      : null;
+  const googleFlightsUrl = getGoogleFlightsUrl(
+    winningFlex ? { ...flight, departureDate: winningFlex.date } : flight,
+    currency
+  );
   const flightHistoryUrl = `${resolveBaseUrl(appBaseUrl)}/dashboard/flights/${flight.id}`;
 
   const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
@@ -81,7 +98,14 @@ export function formatPriceIncreaseAlert(
     body += `**RET:** ${flight.returnDate}${retIdent}\n`;
   } else {
     body += `**${isFlightNumMode ? 'Tracked Flight' : 'Current Lowest'}:** ${flightIdentifier} (${leadingAirlineName})\n`;
-    body += `**Departure Date:** ${flight.departureDate}\n`;
+    if (flexDays > 0) {
+      body += `**Monitored Window:** ${formatFlexDateSpan(flight.departureDate, flexDays, { direction: flight.departureFlexDirection })}\n`;
+      if (winningFlex) {
+        body += `**Best Departure Date:** ${formatShortFlexDate(winningFlex.date, { includeWeekday: true })} (${winningFlex.date})\n`;
+      }
+    } else {
+      body += `**Departure Date:** ${flight.departureDate}\n`;
+    }
   }
   body += `**Cabin / Fare Tier:** ${flight.cabinClass.replace('_', ' ')} (${flight.fareTier})\n`;
   if (travelerSummary) body += `**Travelers & Bags:** ${travelerSummary}\n`;

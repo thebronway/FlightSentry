@@ -5,6 +5,7 @@ import { executeSearchStrategy } from '@/services/providers/datasource';
 import { checkAndResetQuota, canMakeApiCall } from '@/services/quota';
 import { isPointsCurrency } from '@/utils/format';
 import { getTodayDateString } from '@/utils/date';
+import { getFlexWindowEndDate, normalizeDepartureFlexDays } from '@/utils/flexDates';
 import { CheckResultStatus, DegradedFilterType, Flight } from '@/types';
 import { FlightServiceError } from './errors';
 import { finalizeFlightCheck } from './finalizeFlightCheck';
@@ -41,9 +42,15 @@ export async function runLiveFlightCheck(
 
   let settings = settingsDb.get();
   const todayStr = getTodayDateString(settings.timezone);
+  const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
+    tripType: flight.tripType,
+    searchMode: flight.searchMode,
+  });
   const effectiveEndDate =
     flight.tripType === 'round_trip' && flight.returnDate
       ? flight.returnDate
+      : flexDays > 0
+      ? getFlexWindowEndDate(flight.departureDate, flexDays, flight.departureFlexDirection)
       : flight.departureDate;
   if (flight.status === 'Past' || effectiveEndDate < todayStr) {
     throw new FlightServiceError(

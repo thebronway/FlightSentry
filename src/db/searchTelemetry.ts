@@ -6,12 +6,12 @@ export const searchTelemetryDb = {
     db.prepare(`
       INSERT INTO search_telemetry (
         id, flightId, searchKind, context, route, flightNumber, departureDate,
-        activeProvider, providerLabel, status, failoverReason,
+        activeProvider, providerLabel, status, subStatus, failoverReason,
         previousProvider, previousProviderLabel, attemptNumber, totalProviders,
         startedAt, updatedAt, completedAt
       ) VALUES (
         @id, @flightId, @searchKind, @context, @route, @flightNumber, @departureDate,
-        @activeProvider, @providerLabel, @status, @failoverReason,
+        @activeProvider, @providerLabel, @status, @subStatus, @failoverReason,
         @previousProvider, @previousProviderLabel, @attemptNumber, @totalProviders,
         @startedAt, @updatedAt, @completedAt
       )
@@ -19,6 +19,7 @@ export const searchTelemetryDb = {
         activeProvider = excluded.activeProvider,
         providerLabel = excluded.providerLabel,
         status = excluded.status,
+        subStatus = excluded.subStatus,
         failoverReason = excluded.failoverReason,
         previousProvider = excluded.previousProvider,
         previousProviderLabel = excluded.previousProviderLabel,
@@ -37,6 +38,7 @@ export const searchTelemetryDb = {
       activeProvider: item.activeProvider,
       providerLabel: item.providerLabel,
       status: item.status,
+      subStatus: item.subStatus ?? null,
       failoverReason: item.failoverReason ?? null,
       previousProvider: item.previousProvider ?? null,
       previousProviderLabel: item.previousProviderLabel ?? null,
@@ -56,6 +58,7 @@ export const searchTelemetryDb = {
       'activeProvider',
       'providerLabel',
       'status',
+      'subStatus',
       'failoverReason',
       'previousProvider',
       'previousProviderLabel',
@@ -78,7 +81,7 @@ export const searchTelemetryDb = {
 
   getActiveAndRecent: (recentWindowMs: number = 8000): SearchTelemetryItem[] => {
     const nowMs = Date.now();
-    const staleInFlightCutoff = new Date(nowMs - 270_000).toISOString();
+    const staleInFlightCutoff = new Date(nowMs - 330_000).toISOString();
     const recentCompletedCutoff = new Date(nowMs - recentWindowMs).toISOString();
 
     return db
@@ -94,8 +97,8 @@ export const searchTelemetryDb = {
   pruneStale: (): void => {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    const staleInFlightCutoff = new Date(nowMs - 270_000).toISOString();
-    const pruneCutoff = new Date(nowMs - 360_000).toISOString();
+    const staleInFlightCutoff = new Date(nowMs - 330_000).toISOString();
+    const pruneCutoff = new Date(nowMs - 420_000).toISOString();
 
     const tx = db.transaction(() => {
       db.prepare(`

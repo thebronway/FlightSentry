@@ -278,4 +278,65 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
         .run(now, now, now)
     ).toThrow(/CHECK constraint failed/i);
   });
+
+  it('persists departureFlexDays on one-way Route watches and enforces CHECK bounds and meteredFlexMultiCreditEnabled', () => {
+    const now = new Date().toISOString();
+
+    const defaultFlag = conn
+      .prepare('SELECT meteredFlexMultiCreditEnabled FROM settings WHERE id = 1')
+      .get() as { meteredFlexMultiCreditEnabled: number };
+    expect(defaultFlag.meteredFlexMultiCreditEnabled).toBe(0);
+
+    expect(() =>
+      conn.prepare('UPDATE settings SET meteredFlexMultiCreditEnabled = 2 WHERE id = 1').run()
+    ).toThrow(/CHECK constraint failed/i);
+
+    const flexInfo = conn
+      .prepare(`
+        INSERT INTO flights (
+          searchMode, tripType, origin, destination, departureDate, departureFlexDays, airline,
+          baselinePrice, currentPrice, status, wasBooked, isPaused, isManual, nextCheckAt,
+          createdAt, updatedAt
+        ) VALUES ('Route', 'one_way', 'DCA', 'LAX', '2026-12-20', 3, 'ALL', 300, 300, 'Watching', 0, 0, 0, ?, ?, ?)
+      `)
+      .run(now, now, now);
+
+    const row = conn
+      .prepare('SELECT departureFlexDays FROM flights WHERE id = ?')
+      .get(flexInfo.lastInsertRowid) as { departureFlexDays: number };
+    expect(row.departureFlexDays).toBe(3);
+
+    // Rejects departureFlexDays > 3
+    expect(() =>
+      conn
+        .prepare('UPDATE flights SET departureFlexDays = 4 WHERE id = ?')
+        .run(flexInfo.lastInsertRowid)
+    ).toThrow(/CHECK constraint failed/i);
+
+    // Rejects departureFlexDays > 0 on FlightNumber mode
+    expect(() =>
+      conn
+        .prepare(`
+          INSERT INTO flights (
+            searchMode, tripType, origin, destination, departureDate, departureFlexDays, airline, flightNumber,
+            baselinePrice, currentPrice, status, wasBooked, isPaused, isManual, nextCheckAt,
+            createdAt, updatedAt
+          ) VALUES ('FlightNumber', 'one_way', 'DCA', 'LAX', '2026-12-20', 2, 'DL', '452', 300, 300, 'Watching', 0, 0, 0, ?, ?, ?)
+        `)
+        .run(now, now, now)
+    ).toThrow(/CHECK constraint failed/i);
+
+    // Rejects departureFlexDays > 0 on round_trip
+    expect(() =>
+      conn
+        .prepare(`
+          INSERT INTO flights (
+            searchMode, tripType, origin, destination, departureDate, returnDate, departureFlexDays, airline,
+            baselinePrice, currentPrice, status, wasBooked, isPaused, isManual, nextCheckAt,
+            createdAt, updatedAt
+          ) VALUES ('Route', 'round_trip', 'DCA', 'LAX', '2026-12-20', '2026-12-28', 1, 'ALL', 500, 500, 'Watching', 0, 0, 0, ?, ?, ?)
+        `)
+        .run(now, now, now)
+    ).toThrow(/CHECK constraint failed/i);
+  });
 });

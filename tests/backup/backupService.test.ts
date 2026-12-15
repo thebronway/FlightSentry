@@ -43,6 +43,7 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
   it('exports scoped JSON with plaintext secrets when requested and omits secrets when unchecked', () => {
     settingsDb.update({
       currency: 'EUR',
+      meteredFlexMultiCreditEnabled: 1,
       serpApiKey: 'serp-secret-123',
       discordWebhookUrl: 'https://discord.com/api/webhooks/111/tok',
       smtpPass: 'smtp-pass-456',
@@ -102,6 +103,7 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
     const full = exportBackupJson({ settings: true, secrets: true, flights: true });
     expect(full.format).toBe('flightsentry-backup');
     expect(full.settings?.currency).toBe('EUR');
+    expect(full.settings?.meteredFlexMultiCreditEnabled).toBe(1);
     expect(full.settings?.serpApiKey).toBe('serp-secret-123');
     expect(full.settings?.discordWebhookUrl).toBe('https://discord.com/api/webhooks/111/tok');
     expect(full.settings?.smtpPass).toBe('smtp-pass-456');

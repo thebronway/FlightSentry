@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
-import { Loader2, AlertTriangle, CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { Loader2, AlertTriangle, CheckCircle2, AlertCircle, Clock, X } from 'lucide-react';
 import { useSearchProgress } from '@/hooks/useSearchProgress';
 
 export default function SearchProgressPopup() {
@@ -120,6 +120,13 @@ export default function SearchProgressPopup() {
                       </span>
                     )}
                   </div>
+
+                  {isInFlight && item.subStatus && (
+                    <div className="flex items-start gap-1.5 text-[11px] text-sky-300/90 leading-snug pt-0.5">
+                      <Clock className="w-3.5 h-3.5 text-sky-400 flex-shrink-0 mt-0.5" />
+                      <span className="break-words">{item.subStatus}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 

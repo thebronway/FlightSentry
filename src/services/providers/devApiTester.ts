@@ -8,6 +8,8 @@ import { checkSearchApiPrice as querySearchApi } from './searchapi';
 import { checkOpenFareScraperPrice as queryOpenFareScraper } from './openFareScraper';
 import { redactProviderSecrets } from './secretRedaction';
 import { DevProviderTestInput } from '@/utils/validation';
+import { getTodayDateString } from '@/utils/date';
+import { normalizeDepartureFlexDays, normalizeDepartureFlexDirection } from '@/utils/flexDates';
 import { normalizeAirlineCode, cleanFlightNumber } from '@/utils/airline';
 import { matchesCodeshareDesignator } from '@/utils/flightLegs';
 import { evaluateProviderParity, ProviderParityReport } from './providerParity';
@@ -35,6 +37,8 @@ export interface DevProviderTestResponse {
     origin: string;
     destination: string;
     departureDate: string;
+    departureFlexDays: number;
+    departureFlexDirection: 'both' | 'before' | 'after';
     cabinClass: Flight['cabinClass'];
     fareTier: Flight['fareTier'];
     passengers: number;
@@ -153,12 +157,22 @@ function buildSyntheticFlight(
   currency: string
 ): Flight {
   const nowIso = new Date().toISOString();
+  const effectiveFlex = normalizeDepartureFlexDays(input.departureFlexDays, {
+    tripType: input.tripType,
+    searchMode: normalizedQuery.searchMode,
+  });
+  const effectiveFlexDir =
+    effectiveFlex > 0 ? normalizeDepartureFlexDirection(input.departureFlexDirection) : 'both';
   return {
     id: 0,
     searchMode: normalizedQuery.searchMode,
+    tripType: input.tripType,
     origin: input.origin,
     destination: input.destination,
     departureDate: input.departureDate,
+    departureFlexDays: effectiveFlex,
+    departureFlexDirection: effectiveFlexDir,
+    returnDate: input.tripType === 'round_trip' ? input.returnDate || null : null,
     airline: normalizedQuery.airline || 'ALL',
     flightNumber:
       normalizedQuery.searchMode === 'FlightNumber' ? normalizedQuery.flightNumber : null,
@@ -318,6 +332,8 @@ export async function runDevProviderComparison(
 
       let capturedRaw: unknown = null;
       const adapterOptions = {
+        minDepartureDate: getTodayDateString(settings.timezone),
+        meteredFlexMultiCreditEnabled: settings.meteredFlexMultiCreditEnabled === 1,
         onRawPayload: (raw: unknown) => {
           capturedRaw = raw;
         },
@@ -508,6 +524,8 @@ export async function runDevProviderComparison(
       origin: input.origin,
       destination: input.destination,
       departureDate: input.departureDate,
+      departureFlexDays: syntheticFlight.departureFlexDays ?? 0,
+      departureFlexDirection: syntheticFlight.departureFlexDirection ?? 'both',
       cabinClass: input.cabinClass,
       fareTier: input.fareTier,
       passengers: input.passengers ?? 1,

@@ -4,6 +4,7 @@ import { useState, useCallback } from 'react';
 import { Flight } from '@/types';
 import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import { formatDegradedFiltersSummary, parseDegradedFilters } from '@/utils/degradedFilters';
+import { expandFlexDateWindow, formatFlexDateSpan, normalizeDepartureFlexDays } from '@/utils/flexDates';
 
 export const CABIN_LABEL_MAP: Record<string, string> = {
   economy: 'Economy',
@@ -82,12 +83,34 @@ export function useFlightActions(
         ? buildFlightContextLabel(flightObj)
         : { context: `Flight #${flightId}`, route: null, flightNumber: null };
 
+      const flexDays = flightObj
+        ? normalizeDepartureFlexDays(flightObj.departureFlexDays, {
+            tripType: flightObj.tripType,
+            searchMode: flightObj.searchMode,
+          })
+        : 0;
+      const flexDateCount =
+        flightObj && flexDays > 0
+          ? expandFlexDateWindow(flightObj.departureDate, flexDays, {
+              direction: flightObj.departureFlexDirection,
+            }).length
+          : 0;
+      const flexSubStatus =
+        flightObj && flexDateCount > 1
+          ? `Checking ${flexDateCount} dates (${formatFlexDateSpan(
+              flightObj.departureDate,
+              flexDays,
+              { direction: flightObj.departureFlexDirection }
+            )}) — anti-bot pacing adds ~3–6s between dates`
+          : null;
+
       const searchToken = notifySearchStarted({
         flightId,
         searchKind: 'fare_search',
         context: ctx.context,
         route: ctx.route,
         flightNumber: ctx.flightNumber,
+        subStatus: flexSubStatus,
       });
 
       let checkOk = false;

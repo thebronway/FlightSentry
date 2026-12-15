@@ -4,6 +4,7 @@ import { Flight, TimeFormat } from '@/types';
 import { ArrowRight } from 'lucide-react';
 import { getAirlineTheme, getOperatingAirlines } from '@/utils/airline';
 import { formatScheduleTime } from '@/utils/scheduleTime';
+import { formatFlexDateSpan, formatShortFlexDate, normalizeDepartureFlexDays, resolveWinningFlexDate } from '@/utils/flexDates';
 import { parseFlightLegs } from '@/utils/flightLegs';
 import AirlineBadge from '../common/AirlineBadge';
 import RoutePairPills from '../common/RoutePairPills';
@@ -293,6 +294,12 @@ export default function FlightRouteDisplay({
   }
 
   // Route Mode
+  const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
+    tripType: isRoundTrip ? 'round_trip' : 'one_way',
+    searchMode: flight.searchMode,
+  });
+  const winningFlex = flexDays > 0 ? resolveWinningFlexDate(flight) : null;
+
   return (
     <div>
       <RoutePairPills
@@ -313,6 +320,19 @@ export default function FlightRouteDisplay({
               <span className="text-[10px] font-bold text-sky-400/90 mr-1.5">RET</span>
               <span className="text-slate-200 font-medium">{flight.returnDate}</span>
             </div>
+          </div>
+        ) : flexDays > 0 ? (
+          <div className="mt-1.5 space-y-0.5 font-mono">
+            <p className="text-xs text-slate-200 font-semibold">
+              {formatFlexDateSpan(flight.departureDate, flexDays, {
+                direction: flight.departureFlexDirection,
+              })}
+            </p>
+            {winningFlex && (
+              <p className="text-xs text-emerald-400 font-semibold">
+                Best: {formatShortFlexDate(winningFlex.date, { includeWeekday: true })}
+              </p>
+            )}
           </div>
         ) : (
           <p className="text-xs text-gunmetal-muted font-medium mt-1.5">

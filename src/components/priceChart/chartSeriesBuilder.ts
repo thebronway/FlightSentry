@@ -1,7 +1,8 @@
 import { PriceHistory } from '@/types';
 import { parseHistoryItineraries } from '@/utils/routeIntelligence';
 import { getAirlineColor } from '@/utils/airline';
-import { AirlineSeries, CarrierCheckSummary, PlottedDot } from './types';
+import { extractItineraryDepartureDate, getFlexDateColor } from '@/utils/flexDates';
+import { AirlineSeries, CarrierCheckSummary, FlexDateCheckSummary, FlexDateSeries, PlottedDot } from './types';
 
 export function buildCheckCarrierSummaries(
   sorted: PriceHistory[]
@@ -204,4 +205,73 @@ export function buildPlottedDots(params: {
   });
 
   return plottedDots;
+}
+
+export function buildCheckFlexDateSummaries(
+  sorted: PriceHistory[],
+  flexDates: string[],
+  anchorDate?: string
+): Array<Record<string, FlexDateCheckSummary>> {
+  const dateColorMap: Record<string, string> = {};
+  flexDates.forEach((d, idx) => {
+    dateColorMap[d] = getFlexDateColor(idx);
+  });
+
+  return sorted.map((h) => {
+    const map: Record<string, FlexDateCheckSummary> = {};
+    const itineraries = parseHistoryItineraries(h);
+
+    for (const it of itineraries) {
+      if (typeof it.price !== 'number' || it.price <= 0) continue;
+      const depDate = extractItineraryDepartureDate(it, anchorDate);
+      if (!depDate || !dateColorMap[depDate]) continue;
+
+      if (!map[depDate] || it.price < map[depDate].price) {
+        map[depDate] = {
+          date: depDate,
+          price: it.price,
+          airline: it.airline ? it.airline.toUpperCase() : undefined,
+          flightNumber: it.flightNumber || undefined,
+          color: dateColorMap[depDate],
+        };
+      }
+    }
+
+    return map;
+  });
+}
+
+export function buildFlexDateSeries(params: {
+  flexDates: string[];
+  sorted: PriceHistory[];
+  checkFlexSummaries: Array<Record<string, FlexDateCheckSummary>>;
+  xCoords: number[];
+  getY: (price: number) => number;
+}): FlexDateSeries[] {
+  const { flexDates, sorted, checkFlexSummaries, xCoords, getY } = params;
+  return flexDates.map((date, idx) => {
+    const points: { x: number; y: number; price: number; checkIdx: number }[] = [];
+    sorted.forEach((_, checkIdx) => {
+      const summary = checkFlexSummaries[checkIdx]?.[date];
+      if (summary) {
+        points.push({
+          x: xCoords[checkIdx],
+          y: getY(summary.price),
+          price: summary.price,
+          checkIdx,
+        });
+      }
+    });
+
+    const pathString = points
+      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+      .join(' ');
+
+    return {
+      date,
+      color: getFlexDateColor(idx),
+      points,
+      pathString,
+    };
+  });
 }

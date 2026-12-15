@@ -51,8 +51,12 @@ export default function DataSourcesStep({
 
       <QueryRoutingStrategyCard
         fallbackStrategyMode={settings.fallbackStrategyMode}
+        meteredFlexMultiCreditEnabled={settings.meteredFlexMultiCreditEnabled === 1}
         onSelectStrategy={async (newMode) =>
           onChange({ ...settings, fallbackStrategyMode: newMode })
+        }
+        onToggleMeteredFlexMultiCredit={async (enabled) =>
+          onChange({ ...settings, meteredFlexMultiCreditEnabled: enabled ? 1 : 0 })
         }
       />
 

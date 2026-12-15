@@ -107,6 +107,19 @@ export const FAQ_ITEMS: FaqItem[] = [
     keywords: ['ignore', 'ignored', 'hide', 'restore', 'unignore', 'watch flight', 'pin', 'revert to route', 'co-location'],
   },
   {
+    id: 'flexible-multi-date-windows',
+    category: 'tracking-pricing',
+    question: 'How do flexible multi-date departure windows work with OpenFareScraper vs. metered APIs?',
+    answer:
+      'One-way Route watches support flexible departure windows (±, +, or - 1 to 3 days — up to 7 dates) on a single card. OpenFareScraper sweeps all dates in one request (with ~3–6s anti-bot pacing between dates on Google Flights), while metered API failovers (SerpAPI and SearchApi.io) default to checking only your primary anchor date (1 credit) to protect your quota.',
+    details: [
+      'If you want SerpAPI or SearchApi.io failovers to sweep every date in the window (1 credit per date), enable "Allow Multi-Credit Flexible Date Failover on Metered APIs" under Settings → Data Sources.',
+      'Open Price History to compare daily floor trends in "All Dates (Compare)", click any date pill to inspect that day\'s carriers and logs, or click "Pin This Date" to lock the watch to a single exact date.',
+    ],
+    keywords: ['flexible', 'flex', 'multi-date', 'dates', 'pin', 'window', 'credits', 'failover', 'jitter'],
+    link: { label: 'Data Sources Settings', href: '/settings/data-sources' },
+  },
+  {
     id: 'non-fare-extras-base-benchmark',
     category: 'tracking-pricing',
     question: 'How does "Non-Fare Extras Included" prevent false price-drop alerts on booked flights?',

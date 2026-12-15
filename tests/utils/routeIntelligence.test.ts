@@ -43,6 +43,19 @@ describe('routeIntelligence: carrierDiversity, stopDiversity & stopMetrics', () 
     expect(connecting.map((i) => i.airline)).toContain('B6');
   });
 
+  it('preserves itineraries across every departure date in a multi-date flexible window', () => {
+    const multiDateItins: RouteItinerary[] = [
+      { airline: 'NK', flightNumber: '101', price: 120, departureDate: '2026-12-19', departureTime: '2026-12-19 07:00', stops: 0, isNonstop: true },
+      { airline: 'NK', flightNumber: '102', price: 125, departureDate: '2026-12-19', departureTime: '2026-12-19 09:00', stops: 0, isNonstop: true },
+      { airline: 'DL', flightNumber: '201', price: 240, departureDate: '2026-12-20', departureTime: '2026-12-20 08:00', stops: 0, isNonstop: true },
+      { airline: 'UA', flightNumber: '301', price: 280, departureDate: '2026-12-21', departureTime: '2026-12-21 10:00', stops: 0, isNonstop: true },
+    ];
+
+    const selected = ensureStopCategoryRepresentation(multiDateItins, 6, true);
+    const datesRepresented = Array.from(new Set(selected.map((i) => i.departureDate))).sort();
+    expect(datesRepresented).toEqual(['2026-12-19', '2026-12-20', '2026-12-21']);
+  });
+
   it('computes per-check and historical nonstop vs with-stops breakdowns', () => {
     const history: PriceHistory[] = [
       {

@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { PriceHistory, TimeFormat } from '@/types';
-import { CarrierCheckSummary, StopPriceBreakdown } from './types';
+import { CarrierCheckSummary, FlexDateCheckSummary, StopPriceBreakdown } from './types';
 import { formatCurrency } from '@/utils/format';
+import { formatShortFlexDate } from '@/utils/flexDates';
 import { formatShortDateInTimezone, formatTimeInTimezone } from '@/utils/date';
 import { getAirlineColor, getAirlineName } from '@/utils/airline';
 import { formatScheduleTime } from '@/utils/scheduleTime';
@@ -16,7 +17,9 @@ interface Props {
   activeDelta: number;
   benchmarkLabel: string;
   isMultiAirlineMode: boolean;
+  isFlexDateCompareMode?: boolean;
   activeSummaries: CarrierCheckSummary[];
+  activeFlexSummaries?: FlexDateCheckSummary[];
   chartWidth: number;
   chartHeight: number;
   currency?: string | null;
@@ -35,7 +38,9 @@ export default function ChartScrubberTooltip({
   activeDelta,
   benchmarkLabel,
   isMultiAirlineMode,
+  isFlexDateCompareMode = false,
   activeSummaries,
+  activeFlexSummaries = [],
   chartWidth,
   chartHeight,
   currency,
@@ -153,7 +158,51 @@ export default function ChartScrubberTooltip({
         </div>
       )}
 
-      {isMultiAirlineMode && activeSummaries.length > 0 ? (
+      {isFlexDateCompareMode && activeFlexSummaries.length > 0 ? (
+        <div className="space-y-1.5">
+          {[...activeFlexSummaries]
+            .sort((a, b) => a.price - b.price || a.date.localeCompare(b.date))
+            .map((s, idx) => {
+              const isFloor = idx === 0;
+              return (
+                <div
+                  key={s.date}
+                  className={`flex items-center justify-between gap-2.5 text-xs px-2 py-1.5 rounded ${
+                    isFloor
+                      ? 'bg-emerald-950/50 border border-emerald-800/50 font-bold'
+                      : 'hover:bg-gunmetal-canvas'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: s.color }}
+                    />
+                    <span className="text-slate-100 font-semibold">
+                      {formatShortFlexDate(s.date, { includeWeekday: true })}
+                    </span>
+                    {s.airline && (
+                      <span className="text-[11px] text-slate-300 font-mono">
+                        {s.airline}
+                        {s.flightNumber ? ` #${s.flightNumber}` : ''}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 font-mono flex-shrink-0">
+                    <span className={isFloor ? 'text-emerald-300' : 'text-slate-200'}>
+                      {formatCurrency(s.price, currency)}
+                    </span>
+                    {isFloor && (
+                      <span className="text-[9px] uppercase px-1 py-0.5 rounded bg-emerald-900/70 text-emerald-300 font-bold">
+                        Best
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      ) : isMultiAirlineMode && activeSummaries.length > 0 ? (
         <div className="space-y-1.5">
           {activeSummaries
             .sort((a, b) => a.price - b.price)

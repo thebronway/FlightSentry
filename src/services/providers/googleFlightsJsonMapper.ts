@@ -1,5 +1,6 @@
 import { RouteItinerary, RouteSegment } from '../../types';
 import { cleanFlightNumber, getAirlineName, normalizeAirlineCode } from '../../utils/airline';
+import { extractIsoDatePrefix } from '../../utils/date';
 
 export interface GoogleFlightsAirportPoint {
   id?: string;
@@ -140,6 +141,16 @@ export function mapGoogleFlightsOptions(
       const rawTotalPrice = extractGoogleFlightsPrice(f.price);
       const perPersonPrice =
         paxCount > 1 ? Math.round((rawTotalPrice / paxCount) * 100) / 100 : rawTotalPrice;
+      const formattedDepTime = formatAirportDateTime(
+        firstLeg.departure_airport,
+        combineDateAndTime,
+        fallbackDate
+      );
+      const resolvedDepDate =
+        extractIsoDatePrefix(firstLeg.departure_airport?.date) ||
+        extractIsoDatePrefix(formattedDepTime) ||
+        extractIsoDatePrefix(fallbackDate) ||
+        undefined;
 
       return {
         airline: code,
@@ -149,7 +160,8 @@ export function mapGoogleFlightsOptions(
         destination: legDestination,
         price: perPersonPrice,
         ...(paxCount > 1 ? { totalPrice: rawTotalPrice } : {}),
-        departureTime: formatAirportDateTime(firstLeg.departure_airport, combineDateAndTime, fallbackDate),
+        ...(resolvedDepDate ? { departureDate: resolvedDepDate } : {}),
+        departureTime: formattedDepTime,
         arrivalTime: formatAirportDateTime(lastLeg.arrival_airport, combineDateAndTime),
         duration: f.total_duration
           ? `${Math.floor(f.total_duration / 60)}h ${f.total_duration % 60}m`

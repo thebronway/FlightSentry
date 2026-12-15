@@ -63,7 +63,7 @@ export interface ScraperReadinessEvaluation {
 }
 
 export const MIN_SCRAPER_TIMEOUT_MS = 90_000;
-export const MAX_SCRAPER_TIMEOUT_MS = 240_000;
+export const MAX_SCRAPER_TIMEOUT_MS = 300_000;
 
 export function isUsageQuotaExhausted(usage?: UsageQuotaStats | null): boolean {
   if (!usage) return false;

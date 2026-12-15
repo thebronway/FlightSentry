@@ -31,6 +31,8 @@ export const devProviderTestSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Departure date must be YYYY-MM-DD'),
+  departureFlexDays: z.number().int().min(0).max(3).default(0),
+  departureFlexDirection: z.enum(['both', 'before', 'after']).default('both'),
   returnDate: z
     .string()
     .trim()

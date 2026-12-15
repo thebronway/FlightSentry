@@ -9,6 +9,8 @@ import { parsePointsCurrencies } from '@/utils/flightHelpers';
 import { sanitizeSingleAirportCode, normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import { formatDegradedFiltersSummary, parseDegradedFilters } from '@/utils/degradedFilters';
+import { expandFlexDateWindow, formatFlexDateSpan } from '@/utils/flexDates';
+import { getTodayDateString } from '@/utils/date';
 import { buildInitialFormState, DEFAULT_FORM_STATE, FlightFormState, ItineraryType, PaymentType, resolveCarrierInput, TrackingOption } from './formDefaults';
 import { buildFlightPayload, hasPriceRelevantFlightChanges, validateFlightForm } from './flightFormValidation';
 
@@ -296,6 +298,9 @@ export function useFlightModalState({
       setFormData((prev) => ({
         ...prev,
         tripType: nextTripType,
+        ...(nextTripType === 'round_trip'
+          ? { departureFlexDays: 0 as const, departureFlexDirection: 'both' as const }
+          : {}),
         ...(nextTripType === 'one_way'
           ? {
               returnDate: '',
@@ -391,6 +396,8 @@ export function useFlightModalState({
       return {
         ...prev,
         trackingType: newType,
+        departureFlexDays: newType === 'route_watch' ? prev.departureFlexDays : 0,
+        departureFlexDirection: newType === 'route_watch' ? prev.departureFlexDirection : 'both',
         legs: newType === 'route_watch' ? [] : prev.legs,
         showRouteDetails: newType === 'route_watch' ? true : prev.showRouteDetails,
         origin: restrictSingle ? sanitizeSingleAirportCode(prev.origin) : prev.origin,
@@ -415,6 +422,9 @@ export function useFlightModalState({
         return {
           ...prev,
           trackingType: nextTrackingType,
+          departureFlexDays: nextTrackingType === 'route_watch' ? prev.departureFlexDays : 0,
+          departureFlexDirection:
+            nextTrackingType === 'route_watch' ? prev.departureFlexDirection : 'both',
           paymentType: newPaymentType,
           currency: nextCurrency,
           nonFareExtrasAmount: isPoints ? '' : prev.nonFareExtrasAmount,
@@ -449,6 +459,9 @@ export function useFlightModalState({
         return {
           ...prev,
           trackingType: nextTrackingType,
+          departureFlexDays: nextTrackingType === 'route_watch' ? prev.departureFlexDays : 0,
+          departureFlexDirection:
+            nextTrackingType === 'route_watch' ? prev.departureFlexDirection : 'both',
           currency: newCurrency,
           nonFareExtrasAmount: isPoints ? '' : prev.nonFareExtrasAmount,
           purchaseInputScale: isPoints ? 'per_person' : prev.passengers > 1 ? 'group_total' : 'per_person',
@@ -540,6 +553,25 @@ export function useFlightModalState({
       airline: cleanAirline,
       flightNumber: cleanFlightNum,
     });
+    const flexDatesForSearch =
+      payload.departureFlexDays > 0
+        ? expandFlexDateWindow(payload.departureDate, payload.departureFlexDays, {
+            minDate: getTodayDateString(defaultSettings?.timezone),
+            direction: payload.departureFlexDirection,
+          })
+        : [];
+    const flexSubStatus =
+      flexDatesForSearch.length > 1
+        ? `Checking ${flexDatesForSearch.length} dates (${formatFlexDateSpan(
+            payload.departureDate,
+            payload.departureFlexDays,
+            {
+              minDate: getTodayDateString(defaultSettings?.timezone),
+              direction: payload.departureFlexDirection,
+            }
+          )}) — anti-bot pacing adds ~3–6s between dates`
+        : null;
+
     const searchToken = shouldRunFareSearch
       ? notifySearchStarted({
           flightId: initialFlight?.id ?? null,
@@ -547,6 +579,7 @@ export function useFlightModalState({
           context: modalContext.context,
           route: modalContext.route,
           flightNumber: modalContext.flightNumber,
+          subStatus: flexSubStatus,
         })
       : '';
     let searchOk = false;

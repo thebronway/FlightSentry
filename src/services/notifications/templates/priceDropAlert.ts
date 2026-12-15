@@ -1,6 +1,7 @@
 import { Flight, RouteItinerary } from '@/types';
 import { formatCurrency, formatPercent } from '@/utils/format';
 import { getAirlineName, getGoogleFlightsUrl } from '@/utils/airline';
+import { formatFlexDateSpan, formatShortFlexDate, normalizeDepartureFlexDays, resolveWinningFlexDate } from '@/utils/flexDates';
 import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { escapeHtml, resolveBaseUrl, extractCompetitorSummaries, renderCompetitorsMarkdown, renderCompetitorsHtml } from './shared';
 
@@ -51,7 +52,23 @@ export function formatPriceDropAlert(
     ? `${leadingAirlineCode} ${leadingFlightNum}`
     : leadingAirlineName || leadingAirlineCode || 'Route Flight';
 
-  const googleFlightsUrl = getGoogleFlightsUrl(flight, currency);
+  const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
+    tripType: flight.tripType,
+    searchMode: flight.searchMode,
+  });
+  const winningFlex =
+    flexDays > 0
+      ? resolveWinningFlexDate({
+          ...flight,
+          latestMetadata: details?.itineraries
+            ? JSON.stringify(details.itineraries)
+            : details?.metadata ?? flight.latestMetadata,
+        })
+      : null;
+  const googleFlightsUrl = getGoogleFlightsUrl(
+    winningFlex ? { ...flight, departureDate: winningFlex.date } : flight,
+    currency
+  );
   const flightHistoryUrl = `${resolveBaseUrl(appBaseUrl)}/dashboard/flights/${flight.id}`;
 
   const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
@@ -90,7 +107,14 @@ export function formatPriceDropAlert(
     body += `**RET:** ${flight.returnDate}${retIdent}\n`;
   } else {
     body += `**${isFlightNumMode ? 'Tracked Flight' : 'Leading Flight'}:** ${flightIdentifier} (${leadingAirlineName})\n`;
-    body += `**Departure Date:** ${flight.departureDate}\n`;
+    if (flexDays > 0) {
+      body += `**Monitored Window:** ${formatFlexDateSpan(flight.departureDate, flexDays, { direction: flight.departureFlexDirection })}\n`;
+      if (winningFlex) {
+        body += `**Best Departure Date:** ${formatShortFlexDate(winningFlex.date, { includeWeekday: true })} (${winningFlex.date})\n`;
+      }
+    } else {
+      body += `**Departure Date:** ${flight.departureDate}\n`;
+    }
   }
   body += `**Cabin / Fare Tier:** ${flight.cabinClass.replace('_', ' ')} (${flight.fareTier})\n`;
   if (travelerSummary) body += `**Travelers & Bags:** ${travelerSummary}\n`;
@@ -130,7 +154,14 @@ export function formatPriceDropAlert(
     htmlBody += `<p style="margin: 4px 0;"><strong>RET:</strong> ${escapeHtml(flight.returnDate || '')}${retIdent}</p>`;
   } else {
     htmlBody += `<p style="margin: 4px 0;"><strong>${isFlightNumMode ? 'Tracked Flight' : 'Winning Flight'}:</strong> ${escapeHtml(flightIdentifier)} (${escapeHtml(leadingAirlineName)})</p>`;
-    htmlBody += `<p style="margin: 4px 0;"><strong>Departure Date:</strong> ${escapeHtml(flight.departureDate)}</p>`;
+    if (flexDays > 0) {
+      htmlBody += `<p style="margin: 4px 0;"><strong>Monitored Window:</strong> ${escapeHtml(formatFlexDateSpan(flight.departureDate, flexDays, { direction: flight.departureFlexDirection }))}</p>`;
+      if (winningFlex) {
+        htmlBody += `<p style="margin: 4px 0; color: #16a34a;"><strong>Best Departure Date:</strong> ${escapeHtml(formatShortFlexDate(winningFlex.date, { includeWeekday: true }))} (${escapeHtml(winningFlex.date)})</p>`;
+      }
+    } else {
+      htmlBody += `<p style="margin: 4px 0;"><strong>Departure Date:</strong> ${escapeHtml(flight.departureDate)}</p>`;
+    }
   }
   htmlBody += `<p style="margin: 4px 0;"><strong>Cabin Class:</strong> ${escapeHtml(flight.cabinClass.replace('_', ' '))} &middot; <strong>Tier:</strong> ${escapeHtml(flight.fareTier)}</p>`;
   if (travelerSummary) htmlBody += `<p style="margin: 4px 0;"><strong>Travelers &amp; Bags:</strong> ${escapeHtml(travelerSummary)}</p>`;

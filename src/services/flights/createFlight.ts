@@ -7,6 +7,7 @@ import { checkAndResetQuota } from '@/services/quota';
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
 import { calculateNextCheck } from '@/utils/queue';
 import { getTodayDateString } from '@/utils/date';
+import { normalizeDepartureFlexDays, normalizeDepartureFlexDirection } from '@/utils/flexDates';
 import { serializeFlightLegs } from '@/utils/flightLegs';
 import { normalizeDegradedFilters, serializeDegradedFilters } from '@/utils/degradedFilters';
 import { DegradedFilterType, Flight, FlightStatus, TrackedFlightLeg } from '@/types';
@@ -20,6 +21,8 @@ export interface CreateFlightInput {
   origin?: string | null;
   destination?: string | null;
   departureDate: string;
+  departureFlexDays?: number;
+  departureFlexDirection?: 'both' | 'before' | 'after';
   departureTime?: string | null;
   arrivalTime?: string | null;
   arrivalDayOffset?: number | null;
@@ -90,6 +93,14 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
   const runInitialCheck = input.runInitialCheck !== false;
   const isRoundTrip = input.tripType === 'round_trip';
   const effectiveTripType: 'one_way' | 'round_trip' = isRoundTrip ? 'round_trip' : 'one_way';
+  const effectiveDepartureFlexDays = normalizeDepartureFlexDays(input.departureFlexDays, {
+    tripType: effectiveTripType,
+    searchMode: input.searchMode,
+  });
+  const effectiveDepartureFlexDirection =
+    effectiveDepartureFlexDays > 0
+      ? normalizeDepartureFlexDirection(input.departureFlexDirection)
+      : 'both';
   const effectiveReturnDate = isRoundTrip && input.returnDate ? input.returnDate.trim() : null;
   if (isRoundTrip && (!effectiveReturnDate || effectiveReturnDate < input.departureDate)) {
     throw new FlightServiceError(
@@ -216,6 +227,8 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       const id = flightDb.create({
         ...input,
         tripType: effectiveTripType,
+        departureFlexDays: 0,
+        departureFlexDirection: 'both',
         returnDate: effectiveReturnDate,
         origin: effectiveOrigin,
         destination: effectiveDestination,
@@ -307,6 +320,8 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       const id = flightDb.create({
         ...input,
         tripType: effectiveTripType,
+        departureFlexDays: effectiveDepartureFlexDays,
+        departureFlexDirection: effectiveDepartureFlexDirection,
         returnDate: effectiveReturnDate,
         origin: effectiveOrigin,
         destination: effectiveDestination,
@@ -401,6 +416,8 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     origin: effectiveOrigin,
     destination: effectiveDestination,
     departureDate: input.departureDate,
+    departureFlexDays: effectiveDepartureFlexDays,
+    departureFlexDirection: effectiveDepartureFlexDirection,
     returnDate: effectiveReturnDate,
     airline: effectiveAirline || '',
     flightNumber: effectiveFlightNumber || null,
@@ -511,6 +528,8 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     const id = flightDb.create({
       ...input,
       tripType: effectiveTripType,
+      departureFlexDays: effectiveDepartureFlexDays,
+      departureFlexDirection: effectiveDepartureFlexDirection,
       returnDate: effectiveReturnDate,
       origin: effectiveOrigin,
       destination: effectiveDestination,

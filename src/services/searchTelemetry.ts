@@ -39,6 +39,7 @@ export interface BeginSearchTelemetryParams {
   departureDate?: string | null;
   activeProvider: string;
   totalProviders: number;
+  subStatus?: string | null;
 }
 
 export function beginSearchTelemetry(params: BeginSearchTelemetryParams): string {
@@ -61,6 +62,7 @@ export function beginSearchTelemetry(params: BeginSearchTelemetryParams): string
       activeProvider: params.activeProvider,
       providerLabel: formatProviderLabel(params.activeProvider),
       status: 'searching',
+      subStatus: sanitizeTelemetryMessage(params.subStatus),
       failoverReason: null,
       previousProvider: null,
       previousProviderLabel: null,
@@ -83,6 +85,7 @@ export function recordSearchAttempt(
     activeProvider: string;
     attemptNumber: number;
     totalProviders: number;
+    subStatus?: string | null;
   }
 ): void {
   try {
@@ -90,6 +93,9 @@ export function recordSearchAttempt(
       activeProvider: params.activeProvider,
       providerLabel: formatProviderLabel(params.activeProvider),
       status: 'searching',
+      ...(params.subStatus !== undefined
+        ? { subStatus: sanitizeTelemetryMessage(params.subStatus) }
+        : {}),
       attemptNumber: params.attemptNumber,
       totalProviders: Math.max(1, params.totalProviders),
       updatedAt: new Date().toISOString(),
@@ -107,6 +113,7 @@ export function recordSearchFailover(
     failoverReason: string;
     attemptNumber: number;
     totalProviders: number;
+    subStatus?: string | null;
   }
 ): void {
   try {
@@ -114,6 +121,9 @@ export function recordSearchFailover(
       activeProvider: params.nextProvider,
       providerLabel: formatProviderLabel(params.nextProvider),
       status: 'failover',
+      ...(params.subStatus !== undefined
+        ? { subStatus: sanitizeTelemetryMessage(params.subStatus) }
+        : {}),
       failoverReason: sanitizeTelemetryMessage(params.failoverReason),
       previousProvider: params.previousProvider,
       previousProviderLabel: formatProviderLabel(params.previousProvider),

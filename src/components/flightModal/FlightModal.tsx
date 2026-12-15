@@ -168,6 +168,8 @@ export default function FlightModal({
                 onClick={() =>
                   handleFieldChange({
                     trackingType: isRouteWatch ? 'flight_watch' : formData.trackingType,
+                    departureFlexDays: 0,
+                    departureFlexDirection: 'both',
                     isManual: true,
                     pauseTracking: true,
                     monitorRouteAlternatives: false,
@@ -199,6 +201,8 @@ export default function FlightModal({
             onManualChange={val =>
               handleFieldChange({
                 trackingType: val && isRouteWatch ? 'flight_watch' : formData.trackingType,
+                departureFlexDays: val ? 0 : formData.departureFlexDays,
+                departureFlexDirection: val ? 'both' : formData.departureFlexDirection,
                 isManual: val,
                 pauseTracking: val ? true : formData.pauseTracking,
                 monitorRouteAlternatives: val ? false : formData.monitorRouteAlternatives,
@@ -312,6 +316,8 @@ export default function FlightModal({
             origin={formData.origin}
             destination={formData.destination}
             departureDate={formData.departureDate}
+            departureFlexDays={formData.departureFlexDays}
+            departureFlexDirection={formData.departureFlexDirection}
             returnDate={formData.returnDate}
             minDepartureDate={todayStr}
             includedAirlines={formData.includedAirlines}
@@ -321,6 +327,9 @@ export default function FlightModal({
             onOriginChange={val => handleFieldChange({ origin: val })}
             onDestinationChange={val => handleFieldChange({ destination: val })}
             onDepartureDateChange={val => handleFieldChange({ departureDate: val })}
+            onDepartureFlexChange={(days, direction) =>
+              handleFieldChange({ departureFlexDays: days, departureFlexDirection: direction })
+            }
             onReturnDateChange={val => handleFieldChange({ returnDate: val })}
             onIncludedAirlinesChange={val => handleFieldChange({ includedAirlines: val })}
             onExcludedAirlinesChange={val => handleFieldChange({ excludedAirlines: val })}

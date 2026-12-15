@@ -7,6 +7,7 @@ import { redactProviderSecrets } from './secretRedaction';
 import { matchAndFilterItineraries, matchesSingleDirectionItinerary } from './itineraryMatcher';
 import { synthesizeMeteredDegradedFilters } from '../../utils/degradedFilters';
 import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
+import { expandFlexDateWindow, normalizeDepartureFlexDays } from '../../utils/flexDates';
 import { computeArrivalDayOffset, normalizeScheduleTime } from '../../utils/scheduleTime';
 import { GoogleFlightsJsonResponse, mapGoogleFlightsOptions } from './googleFlightsJsonMapper';
 
@@ -24,6 +25,97 @@ export const checkFlightPrice = async (
   if (!flight.origin || !flight.destination) {
     console.error(`SerpApi validation failed: Origin and Destination are required. (Flight ID: ${flight.id})`);
     return { price: null, status: 'Error' };
+  }
+
+  const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
+    tripType: flight.tripType,
+    searchMode: flight.searchMode,
+  });
+
+  if (
+    flexDays > 0 &&
+    options?.meteredFlexMultiCreditEnabled === true &&
+    flight.tripType !== 'round_trip' &&
+    flight.searchMode === 'Route'
+  ) {
+    const targetDates = expandFlexDateWindow(flight.departureDate, flexDays, {
+      minDate: options?.minDepartureDate,
+      direction: flight.departureFlexDirection,
+    });
+    if (targetDates.length > 1) {
+      const combinedItineraries = [];
+      const rawByDate: Record<string, unknown> = {};
+      let totalCredits = 0;
+      let lastError: string | null = null;
+      let degradedFilters: DataSourceResult['degradedFilters'] = undefined;
+
+      for (const dateStr of targetDates) {
+        let capturedRaw: unknown = null;
+        const singleFlight: Flight = {
+          ...flight,
+          departureDate: dateStr,
+          departureFlexDays: 0,
+          departureFlexDirection: 'both',
+        };
+        const res = await checkFlightPrice(singleFlight, apiKey, currency, {
+          minDepartureDate: options?.minDepartureDate,
+          meteredFlexMultiCreditEnabled: false,
+          onRawPayload: (raw) => {
+            capturedRaw = raw;
+          },
+        });
+        if (capturedRaw !== null) rawByDate[dateStr] = capturedRaw;
+        if (res.status === 'RateLimited') {
+          if (Object.keys(rawByDate).length > 0) options?.onRawPayload?.(rawByDate);
+          return {
+            price: null,
+            status: 'RateLimited',
+            creditsUsed: totalCredits,
+            errorMessage: res.errorMessage || `SerpAPI rate limit (HTTP 429) on ${dateStr}`,
+          };
+        }
+        if (res.status !== 'Error') {
+          totalCredits += res.creditsUsed ?? 1;
+        } else if (res.errorMessage) {
+          lastError = res.errorMessage;
+        }
+        if (res.degradedFilters && res.degradedFilters.length > 0) {
+          degradedFilters = res.degradedFilters;
+        }
+        if (res.status === 'Success' && Array.isArray(res.itineraries)) {
+          combinedItineraries.push(
+            ...res.itineraries.map((it) => ({
+              ...it,
+              departureDate: it.departureDate || dateStr,
+            }))
+          );
+        }
+      }
+
+      if (Object.keys(rawByDate).length > 0) {
+        options?.onRawPayload?.(rawByDate);
+      }
+      if (combinedItineraries.length === 0) {
+        return {
+          price: null,
+          status: totalCredits > 0 ? 'SoldOut' : 'Error',
+          creditsUsed: totalCredits || 1,
+          errorMessage:
+            lastError || `SerpAPI returned 0 matching itineraries across ${targetDates.length} flexible dates`,
+          ...(degradedFilters ? { degradedFilters } : {}),
+        };
+      }
+
+      const matched = matchAndFilterItineraries(flight, combinedItineraries, {
+        providerLabel: 'SerpAPI',
+        rawItineraryCount: combinedItineraries.length,
+      });
+      return {
+        ...matched,
+        creditsUsed: totalCredits || targetDates.length,
+        ...(degradedFilters ? { degradedFilters } : {}),
+      };
+    }
   }
 
   try {
@@ -162,6 +254,7 @@ export const checkFlightPrice = async (
 
     const parsedItineraries = mapGoogleFlightsOptions(allFlights, {
       combineAirportDateAndTime: false,
+      fallbackDepartureDate: flight.departureDate,
       passengers: baggage.passengers,
     });
 

@@ -22,7 +22,7 @@ export const settingsDb = {
   ): void => {
     const WRITABLE_COLUMNS = new Set([
       'serpApiKey', 'searchApiKey', 'dataSourceStrategy', 'fallbackStrategyMode',
-      'roundRobinIndex', 'serpApiEnabled', 'searchApiEnabled', 'openfareScraperEnabled',
+      'meteredFlexMultiCreditEnabled', 'roundRobinIndex', 'serpApiEnabled', 'searchApiEnabled', 'openfareScraperEnabled',
       'openfareScraperPrioritizeFirst', 'openfareScraperUrl', 'openfareScraperApiKey',
       'serpApiQuota', 'searchApiQuota', 'serpApiQuotaMode', 'searchApiQuotaMode',
       'serpApiResetDate', 'searchApiResetDate', 'serpApiResetDay', 'searchApiResetDay',

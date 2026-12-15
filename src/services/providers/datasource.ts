@@ -6,6 +6,8 @@ import { checkSearchApiPrice as querySearchApi } from './searchapi';
 import { checkOpenFareScraperPrice as queryOpenFareScraper, checkScraperHealth } from './openFareScraper';
 import { computeScraperBalancedUsageRatio } from '../../utils/openFareScraperHealth';
 import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
+import { getTodayDateString } from '../../utils/date';
+import { expandFlexDateWindow, formatFlexDateSpan, normalizeDepartureFlexDays } from '../../utils/flexDates';
 import { redactProviderSecrets } from './secretRedaction';
 import { ensureStopCategoryRepresentation } from '../../utils/routeIntelligence';
 import { beginSearchTelemetry, finishSearchTelemetry, formatProviderLabel, recordSearchAttempt, recordSearchFailover } from '../searchTelemetry';
@@ -82,6 +84,40 @@ export const executeSearchStrategy = async (
     console.log(`[Router] Metered breakdown: SerpAPI(enabled=${isEnabled(settings.serpApiEnabled)}, paused=${isPaused(settings.serpApiPaused)}, hasKey=${Boolean(serpKey)}, used=${settings.serpApiUsed}/${settings.serpApiQuota}), SearchApi(enabled=${isEnabled(settings.searchApiEnabled)}, paused=${isPaused(settings.searchApiPaused)}, hasKey=${Boolean(searchKey)}, used=${settings.searchApiUsed}/${settings.searchApiQuota})`);
   }
 
+  const minDepartureDate = getTodayDateString(settings.timezone);
+  const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
+    tripType: flight.tripType,
+    searchMode: flight.searchMode,
+  });
+  const flexDates =
+    flexDays > 0
+      ? expandFlexDateWindow(flight.departureDate, flexDays, {
+          minDate: minDepartureDate,
+          direction: flight.departureFlexDirection,
+        })
+      : [flight.departureDate];
+  const meteredFlexMultiCreditEnabled = settings.meteredFlexMultiCreditEnabled === 1;
+
+  const buildProviderSubStatus = (strategy: DataSourceProvider): string | null => {
+    if (flexDates.length <= 1) return null;
+    const spanLabel = formatFlexDateSpan(flight.departureDate, flexDays, {
+      minDate: minDepartureDate,
+      direction: flight.departureFlexDirection,
+    });
+    if (strategy === 'openfarescraper') {
+      return `Checking ${flexDates.length} dates (${spanLabel}) — anti-bot pacing adds ~3–6s between dates`;
+    }
+    if (meteredFlexMultiCreditEnabled) {
+      return `Checking ${flexDates.length} dates (${spanLabel}) — multi-credit failover (${flexDates.length} credits)`;
+    }
+    return `Quota-safe failover: checking anchor date ${flight.departureDate} only (1 credit)`;
+  };
+
+  const adapterExecOptions = {
+    minDepartureDate,
+    meteredFlexMultiCreditEnabled,
+  };
+
   const executeProvider = async (strategy: DataSourceProvider): Promise<DataSourceResult> => {
     console.log(`[Router] -> Executing: ${strategy}`);
     let result: DataSourceResult = { price: null, status: 'Error', sourceUsed: strategy };
@@ -91,12 +127,24 @@ export const executeSearchStrategy = async (
     try {
       const activeCurrency = settings.currency || 'USD';
       if (strategy === 'serpapi' && serpKey) {
-        result = { ...(await querySerpApi(flight, serpKey, activeCurrency)), sourceUsed: strategy };
+        result = {
+          ...(await querySerpApi(flight, serpKey, activeCurrency, adapterExecOptions)),
+          sourceUsed: strategy,
+        };
       } else if (strategy === 'searchapi' && searchKey) {
-        result = { ...(await querySearchApi(flight, searchKey, activeCurrency)), sourceUsed: strategy };
+        result = {
+          ...(await querySearchApi(flight, searchKey, activeCurrency, adapterExecOptions)),
+          sourceUsed: strategy,
+        };
       } else if (strategy === 'openfarescraper' && scraperUrl && scraperKey) {
         result = {
-          ...(await queryOpenFareScraper(flight, scraperUrl, scraperKey, activeCurrency)),
+          ...(await queryOpenFareScraper(
+            flight,
+            scraperUrl,
+            scraperKey,
+            activeCurrency,
+            adapterExecOptions
+          )),
           sourceUsed: strategy,
         };
       }
@@ -271,6 +319,7 @@ export const executeSearchStrategy = async (
     searchKind: 'fare_search',
     activeProvider: executionQueue[0],
     totalProviders: executionQueue.length,
+    subStatus: buildProviderSubStatus(executionQueue[0]),
   });
 
   let lastResult: DataSourceResult | null = null;
@@ -287,6 +336,7 @@ export const executeSearchStrategy = async (
         activeProvider: strategy,
         attemptNumber: 1,
         totalProviders: executionQueue.length,
+        subStatus: buildProviderSubStatus(strategy),
       });
     } else if (previousStrategy) {
       recordSearchFailover(telemetryId, {
@@ -297,6 +347,7 @@ export const executeSearchStrategy = async (
           `${formatProviderLabel(previousStrategy)} unavailable — switched to ${providerLabel}`,
         attemptNumber: i + 1,
         totalProviders: executionQueue.length,
+        subStatus: buildProviderSubStatus(strategy),
       });
     }
 

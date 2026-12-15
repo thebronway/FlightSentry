@@ -84,6 +84,8 @@ const WRITABLE_FLIGHT_COLUMNS = new Set<string>([
   'origin',
   'destination',
   'departureDate',
+  'departureFlexDays',
+  'departureFlexDirection',
   'departureTime',
   'arrivalTime',
   'arrivalDayOffset',
@@ -296,7 +298,7 @@ export const flightDb = {
   create: (flight: Omit<Flight, 'id' | 'createdAt' | 'updatedAt' | 'currentPrice'> & { currentPrice?: number }): number => {
     const stmt = db.prepare(`
       INSERT INTO flights (
-        searchMode, tripType, origin, destination, departureDate, departureTime, arrivalTime, arrivalDayOffset,
+        searchMode, tripType, origin, destination, departureDate, departureFlexDays, departureFlexDirection, departureTime, arrivalTime, arrivalDayOffset,
         returnDate, returnDepartureTime, returnArrivalTime, returnArrivalDayOffset,
         airline, bookingAirline, flightNumber, legs, returnAirline, returnFlightNumber, returnLegs,
         ignoredItineraries, includedAirlines, excludedAirlines, pnr, fareTier, cabinClass,
@@ -310,7 +312,7 @@ export const flightDb = {
         maxLayoverMinutes, excludedConnectingAirports, maxTotalDurationMinutes,
         createdAt, updatedAt
       ) VALUES (
-        @searchMode, @tripType, @origin, @destination, @departureDate, @departureTime, @arrivalTime, @arrivalDayOffset,
+        @searchMode, @tripType, @origin, @destination, @departureDate, @departureFlexDays, @departureFlexDirection, @departureTime, @arrivalTime, @arrivalDayOffset,
         @returnDate, @returnDepartureTime, @returnArrivalTime, @returnArrivalDayOffset,
         @airline, @bookingAirline, @flightNumber, @legs, @returnAirline, @returnFlightNumber, @returnLegs,
         @ignoredItineraries, @includedAirlines, @excludedAirlines, @pnr, @fareTier, @cabinClass,
@@ -391,9 +393,22 @@ export const flightDb = {
       : (flight.airline ? flight.airline.trim().toUpperCase() : null);
 
     const tripType = flight.tripType === 'round_trip' && flight.returnDate ? 'round_trip' : 'one_way';
+    const rawFlexDays =
+      typeof flight.departureFlexDays === 'number' && Number.isInteger(flight.departureFlexDays)
+        ? Math.min(3, Math.max(0, flight.departureFlexDays))
+        : 0;
+    const departureFlexDays =
+      tripType === 'one_way' && (flight.searchMode || 'Route') === 'Route' ? rawFlexDays : 0;
+    const departureFlexDirection =
+      departureFlexDays > 0 &&
+      (flight.departureFlexDirection === 'before' || flight.departureFlexDirection === 'after')
+        ? flight.departureFlexDirection
+        : 'both';
     const result = stmt.run({
       ...flight,
       tripType,
+      departureFlexDays,
+      departureFlexDirection,
       origin: flight.origin ?? null,
       destination: flight.destination ?? null,
       departureTime: flight.departureTime ?? null,
@@ -549,7 +564,14 @@ export const flightDb = {
       .prepare(`
         UPDATE flights
         SET status = 'Past', nextCheckAt = NULL, updatedAt = @now
-        WHERE status != 'Past' AND COALESCE(returnDate, departureDate) < @today
+        WHERE status != 'Past'
+          AND COALESCE(
+            returnDate,
+            CASE
+              WHEN departureFlexDays > 0 AND departureFlexDirection != 'before' THEN date(departureDate, '+' || departureFlexDays || ' days')
+              ELSE departureDate
+            END
+          ) < @today
       `)
       .run({ today: todayDateStr, now });
     return info.changes;

@@ -90,6 +90,7 @@ export const settingsSchema = z.object({
   defaultExcludedConnectingAirports: z.string().optional().nullable(),
   defaultMaxTotalDurationMinutes: z.number().int().positive().optional().nullable(),
   fallbackStrategyMode: z.enum(['sequential-query', 'balanced-usage', 'exhaust-quota']).optional(),
+  meteredFlexMultiCreditEnabled: z.number().int().min(0).max(1).optional(),
   roundRobinIndex: z.number().int().nonnegative().optional(),
   serpApiEnabled: z.number().min(0).max(1).optional(),
   searchApiEnabled: z.number().min(0).max(1).optional(),

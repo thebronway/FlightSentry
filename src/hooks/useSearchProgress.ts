@@ -25,8 +25,9 @@ export interface LiveSearchDisplayItem {
   context: string;
   route: string | null;
   flightNumber: string | null;
-  providerLabel: string;
+ providerLabel: string;
   status: SearchTelemetryItem['status'];
+  subStatus: string | null;
   failoverReason: string | null;
   previousProviderLabel: string | null;
   attemptNumber: number;
@@ -105,6 +106,7 @@ export function useSearchProgress(disabled: boolean = false) {
         flightNumber: item.flightNumber ?? null,
         providerLabel: item.providerLabel,
         status: item.status,
+        subStatus: item.subStatus ?? null,
         failoverReason: item.failoverReason ?? null,
         previousProviderLabel: item.previousProviderLabel ?? null,
         attemptNumber: item.attemptNumber,
@@ -152,6 +154,7 @@ export function useSearchProgress(disabled: boolean = false) {
             : opt.failedMessage
             ? 'failed'
             : 'completed',
+        subStatus: opt.subStatus ?? null,
         failoverReason: opt.failedMessage,
         previousProviderLabel: null,
         attemptNumber: 1,
@@ -184,6 +187,7 @@ export function useSearchProgress(disabled: boolean = false) {
           a.id !== b.id ||
           a.status !== b.status ||
           a.providerLabel !== b.providerLabel ||
+          a.subStatus !== b.subStatus ||
           a.failoverReason !== b.failoverReason ||
           a.previousProviderLabel !== b.previousProviderLabel ||
           a.attemptNumber !== b.attemptNumber ||
@@ -201,8 +205,13 @@ export function useSearchProgress(disabled: boolean = false) {
     if (disabled || isFetchingRef.current) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 
+    const hasActiveBackendSearch = backendSearchesRef.current.some(
+      (s) => s.status === 'searching' || s.status === 'failover'
+    );
     const hasActiveClientSearch =
-      optimisticEntriesRef.current.size > 0 || Date.now() < fastPollUntilRef.current;
+      optimisticEntriesRef.current.size > 0 ||
+      hasActiveBackendSearch ||
+      Date.now() < fastPollUntilRef.current;
     if (isAnyModalOpen() && !hasActiveClientSearch) return;
 
     isFetchingRef.current = true;
@@ -252,6 +261,17 @@ export function useSearchProgress(disabled: boolean = false) {
       if (existing) {
         existing.completedAtMs = Date.now();
         existing.failedMessage = detail.ok ? null : detail.errorMessage || null;
+      }
+      const backendMatch = backendSearchesRef.current.find((item) => item.id === detail.token);
+      if (
+        backendMatch &&
+        (backendMatch.status === 'searching' || backendMatch.status === 'failover')
+      ) {
+        backendMatch.status = detail.ok ? 'completed' : 'failed';
+        backendMatch.completedAt = new Date().toISOString();
+        if (!detail.ok && detail.errorMessage) {
+          backendMatch.failoverReason = detail.errorMessage;
+        }
       }
       const hasOtherInFlight = Array.from(optimisticEntriesRef.current.values()).some(
         (entry) => entry.completedAtMs === null

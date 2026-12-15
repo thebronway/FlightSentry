@@ -5,6 +5,7 @@ import { settingsDb } from '@/db/settings';
 import { isValidAirlineCode } from '@/utils/airline';
 import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
+import { normalizeDepartureFlexDays, normalizeDepartureFlexDirection, projectHistoryForFlexDate } from '@/utils/flexDates';
 import { serializeFlightLegs } from '@/utils/flightLegs';
 import { isPointsCurrency } from '@/utils/format';
 import { calculateNextCheck } from '@/utils/queue';
@@ -99,6 +100,23 @@ export function updateFlight(
   }
 
   const effectiveSearchMode = patch.searchMode ?? existing.searchMode;
+  const effectiveDepartureFlexDays = normalizeDepartureFlexDays(
+    patch.departureFlexDays !== undefined
+      ? patch.departureFlexDays
+      : existing.departureFlexDays ?? 0,
+    {
+      tripType: effectiveTripType,
+      searchMode: effectiveSearchMode,
+    }
+  );
+  const effectiveDepartureFlexDirection =
+    effectiveDepartureFlexDays > 0
+      ? normalizeDepartureFlexDirection(
+          patch.departureFlexDirection !== undefined
+            ? patch.departureFlexDirection
+            : existing.departureFlexDirection
+        )
+      : 'both';
   const effectiveAirline = normalizedPatchLegs
     ? normalizedPatchLegs[0].airline
     : patch.airline !== undefined
@@ -273,8 +291,34 @@ export function updateFlight(
     const { totalPaid: _ignoredTotalPaid, purchaseInputScale: _ignoredScale, ...writablePatch } =
       patch;
 
+    // When pinning a flexible multi-date watch to a specific date (flex -> 0), recalculate
+    // currentPrice immediately from stored history for that date if available.
+    let pinnedCurrentPrice: number | undefined;
+    if (
+      (existing.departureFlexDays ?? 0) > 0 &&
+      effectiveDepartureFlexDays === 0 &&
+      effectiveSearchMode === 'Route'
+    ) {
+      const rawHistory = historyDb.getByFlightId(id);
+      const dateHistory = projectHistoryForFlexDate(
+        rawHistory,
+        effectiveDepartureDate,
+        existing.ignoredItineraries,
+        existing.departureDate
+      );
+      const latestForDate = dateHistory.find(
+        (h) => h.status === 'Success' && typeof h.price === 'number' && h.price > 0
+      );
+      if (latestForDate) {
+        pinnedCurrentPrice = latestForDate.price;
+      }
+    }
+
     flightDb.update(id, {
       ...writablePatch,
+      ...(pinnedCurrentPrice !== undefined ? { currentPrice: pinnedCurrentPrice } : {}),
+      departureFlexDays: effectiveDepartureFlexDays,
+      departureFlexDirection: effectiveDepartureFlexDirection,
       baselinePrice: resolvedBaseline,
       purchasePrice: newPurchasePrice,
       nonFareExtrasAmount: nextNonFareExtrasAmount,

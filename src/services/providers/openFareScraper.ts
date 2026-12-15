@@ -6,6 +6,7 @@ import { evaluateOpenFareScraperVersion } from '../../utils/openFareScraperVersi
 import { computeScraperTimeoutMs, evaluateScraperReadiness, ScraperHealthResponse } from '../../utils/openFareScraperHealth';
 import { normalizeDegradedFilters } from '../../utils/degradedFilters';
 import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
+import { expandFlexDateWindow, extractItineraryDepartureDate, normalizeDepartureFlexDays } from '../../utils/flexDates';
 import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
 import { pinnedFetch } from '../ssrfDnsGuard';
 import { redactProviderSecrets } from './secretRedaction';
@@ -25,6 +26,8 @@ export interface ScraperQueryRequest {
   origin: string | string[];
   destination: string | string[];
   departureDate: string;
+  departureDates?: string[];
+  departureFlexDays?: 0 | 1 | 2 | 3;
   returnDate?: string;
   cabinClass?: 'economy' | 'premium_economy' | 'business' | 'first';
   fareTier?: 'Basic' | 'Standard';
@@ -310,11 +313,23 @@ export const checkOpenFareScraperPrice = async (
   });
 
   const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
+  const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
+    tripType: flight.tripType,
+    searchMode: flight.searchMode,
+  });
+  const flexDates =
+    !isRoundTrip && flexDays > 0
+      ? expandFlexDateWindow(flight.departureDate, flexDays, {
+          minDate: options?.minDepartureDate,
+          direction: flight.departureFlexDirection,
+        })
+      : [];
   const activeCurrency = (currency || flight.currency || 'USD').trim().toUpperCase();
   const payload: ScraperQueryRequest = {
     origin: origins,
     destination: destinations,
     departureDate: flight.departureDate,
+    ...(flexDates.length > 1 ? { departureDates: flexDates } : {}),
     ...(isRoundTrip && flight.returnDate ? { returnDate: flight.returnDate } : {}),
     cabinClass: flight.cabinClass || 'economy',
     fareTier: flight.fareTier === 'Basic Economy' ? 'Basic' : 'Standard',
@@ -393,9 +408,19 @@ export const checkOpenFareScraperPrice = async (
   }
 
   // 3. Execute POST /api/v1/scrape with dynamic pacing-scaled timeout
-  const scrapeTimeoutMs = computeScraperTimeoutMs(health);
+  const expectedNavCount =
+    flexDates.length > 1
+      ? health.routingMode === 'kayak_only'
+        ? 1
+        : flexDates.length
+      : undefined;
+  const scrapeTimeoutMs = computeScraperTimeoutMs(health, {
+    ...(expectedNavCount !== undefined ? { navigationCount: expectedNavCount } : {}),
+  });
   console.log(
-    `[OpenFareScraper] Querying [${origins.join(',')}] -> [${destinations.join(',')}] on ${flight.departureDate} (timeout=${scrapeTimeoutMs}ms)`
+    `[OpenFareScraper] Querying [${origins.join(',')}] -> [${destinations.join(',')}] on ${
+      flexDates.length > 1 ? `${flexDates[0]}..${flexDates[flexDates.length - 1]} (${flexDates.length} dates)` : flight.departureDate
+    } (timeout=${scrapeTimeoutMs}ms)`
   );
 
   let res: Response;
@@ -522,6 +547,11 @@ export const checkOpenFareScraperPrice = async (
 
       const durationMins =
         typeof it.durationMinutes === 'number' ? it.durationMinutes : undefined;
+      const resolvedDepDate =
+        extractItineraryDepartureDate(
+          { departureTime: it.departureTime, legs: mappedLegs },
+          flight.departureDate
+        ) || undefined;
 
       return {
         airline: resolvedCode,
@@ -530,6 +560,7 @@ export const checkOpenFareScraperPrice = async (
         origin: it.origin ? it.origin.trim().toUpperCase() : undefined,
         destination: it.destination ? it.destination.trim().toUpperCase() : undefined,
         price: it.price,
+        ...(resolvedDepDate ? { departureDate: resolvedDepDate } : {}),
         departureTime: it.departureTime,
         arrivalTime: it.arrivalTime,
         duration:

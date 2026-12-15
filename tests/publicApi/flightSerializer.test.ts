@@ -117,4 +117,29 @@ describe('serializePublicFlightSummary', () => {
     expect(summary.returnLegs).toHaveLength(2);
     expect(summary.returnLayoverAirports).toEqual(['BOS']);
   });
+
+  it('serializes departureFlexDays, flexDateWindow, and winningDepartureDate for flexible route watches', () => {
+    const flexFlight: Flight = {
+      ...baseFlight,
+      searchMode: 'Route',
+      tripType: 'one_way',
+      departureDate: '2027-06-10',
+      departureFlexDays: 2,
+      latestMetadata: JSON.stringify([
+        { airline: 'DL', flightNumber: '452', price: 490, departureTime: '2027-06-10 08:15' },
+        { airline: 'UA', flightNumber: '880', price: 410, departureTime: '2027-06-09 07:30' },
+      ]),
+    };
+
+    const summary = serializePublicFlightSummary(flexFlight, 'USD');
+    expect(summary.departureFlexDays).toBe(2);
+    expect(summary.flexDateWindow).toEqual([
+      '2027-06-08',
+      '2027-06-09',
+      '2027-06-10',
+      '2027-06-11',
+      '2027-06-12',
+    ]);
+    expect(summary.winningDepartureDate).toBe('2027-06-09');
+  });
 });

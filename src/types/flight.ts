@@ -4,6 +4,8 @@ export type FareTier = 'Basic Economy' | 'Standard';
 export type CabinClass = 'economy' | 'premium_economy' | 'business' | 'first';
 export type SearchMode = 'Route' | 'FlightNumber';
 export type TripType = 'one_way' | 'round_trip';
+export type DepartureFlexDays = 0 | 1 | 2 | 3;
+export type DepartureFlexDirection = 'both' | 'before' | 'after';
 export type PriceTrackingDirection = 'drop' | 'increase' | 'both';
 export type DegradedFilterType = 'exclude_basic_economy' | 'carry_on_bags' | 'checked_bags';
 
@@ -30,6 +32,8 @@ export interface Flight {
   origin?: string | null;
   destination?: string | null;
   departureDate: string; // YYYY-MM-DD
+  departureFlexDays?: number; // 0 = exact date, 1..3 = ±/+/- 1..3 days (one-way Route only)
+  departureFlexDirection?: DepartureFlexDirection; // 'both' (±N), 'before' (-N), 'after' (+N)
   departureTime?: string | null; // HH:MM (24h)
   arrivalTime?: string | null; // HH:MM (24h)
   arrivalDayOffset?: number | null; // 0 = same day, 1 = next day (+1), etc.
@@ -110,6 +114,7 @@ export interface SearchTelemetryItem {
   activeProvider: string;
   providerLabel: string;
   status: SearchTelemetryStatus;
+  subStatus?: string | null;
   failoverReason?: string | null;
   previousProvider?: string | null;
   previousProviderLabel?: string | null;
@@ -122,6 +127,8 @@ export interface SearchTelemetryItem {
 
 export interface AdapterExecutionOptions {
   onRawPayload?: (raw: unknown) => void;
+  minDepartureDate?: string;
+  meteredFlexMultiCreditEnabled?: boolean;
 }
 
 export interface RouteSegment {
@@ -144,6 +151,7 @@ export interface RouteItinerary {
   destination?: string;
   price: number;
   totalPrice?: number;
+  departureDate?: string; // YYYY-MM-DD (populated for flexible multi-date windows)
   departureTime?: string;
   arrivalTime?: string;
   duration?: string;

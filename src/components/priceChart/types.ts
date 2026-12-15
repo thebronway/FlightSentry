@@ -13,6 +13,23 @@ export interface PriceChartProps {
   overlayRouteFloor?: boolean;
   showStopComparison?: boolean;
   flightMaxStops?: number | null;
+  flexCompareDates?: string[];
+  flexAnchorDate?: string;
+}
+
+export interface FlexDateCheckSummary {
+  date: string;
+  price: number;
+  airline?: string;
+  flightNumber?: string;
+  color: string;
+}
+
+export interface FlexDateSeries {
+  date: string;
+  color: string;
+  points: { x: number; y: number; price: number; checkIdx: number }[];
+  pathString: string;
 }
 
 export interface CarrierDeparture {

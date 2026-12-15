@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS flights (
     origin TEXT,
     destination TEXT,
     departureDate TEXT NOT NULL,
+    departureFlexDays INTEGER NOT NULL DEFAULT 0 CHECK (departureFlexDays BETWEEN 0 AND 3),
+    departureFlexDirection TEXT NOT NULL DEFAULT 'both' CHECK (departureFlexDirection IN ('both', 'before', 'after')),
     departureTime TEXT,
     arrivalTime TEXT,
     arrivalDayOffset INTEGER CHECK (arrivalDayOffset IS NULL OR (arrivalDayOffset >= 0 AND arrivalDayOffset <= 5)),
@@ -65,7 +67,8 @@ CREATE TABLE IF NOT EXISTS flights (
     updatedAt TEXT NOT NULL,
     CHECK (isManual = 0 OR isPaused = 1),
     CHECK ((isPaused = 0 AND status != 'Past') OR nextCheckAt IS NULL),
-    CHECK (tripType = 'one_way' OR (returnDate IS NOT NULL AND returnDate >= departureDate))
+    CHECK (tripType = 'one_way' OR (returnDate IS NOT NULL AND returnDate >= departureDate)),
+    CHECK (departureFlexDays = 0 OR (tripType = 'one_way' AND searchMode = 'Route'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_flights_due_queue
@@ -135,6 +138,7 @@ CREATE TABLE IF NOT EXISTS settings (
     minIncreaseDollar REAL NOT NULL DEFAULT 50.0 CHECK (minIncreaseDollar >= 0),
     minIncreasePercent REAL NOT NULL DEFAULT 10.0 CHECK (minIncreasePercent >= 0),
     fallbackStrategyMode TEXT NOT NULL DEFAULT 'sequential-query' CHECK (fallbackStrategyMode IN ('sequential-query', 'balanced-usage', 'exhaust-quota')),
+    meteredFlexMultiCreditEnabled INTEGER NOT NULL DEFAULT 0 CHECK (meteredFlexMultiCreditEnabled IN (0, 1)),
     roundRobinIndex INTEGER NOT NULL DEFAULT 0 CHECK (roundRobinIndex >= 0),
     serpApiEnabled INTEGER NOT NULL DEFAULT 0 CHECK (serpApiEnabled IN (0, 1)),
     searchApiEnabled INTEGER NOT NULL DEFAULT 0 CHECK (searchApiEnabled IN (0, 1)),
@@ -412,6 +416,7 @@ CREATE TABLE IF NOT EXISTS search_telemetry (
     activeProvider TEXT NOT NULL,
     providerLabel TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'searching' CHECK (status IN ('searching', 'failover', 'completed', 'failed')),
+    subStatus TEXT,
     failoverReason TEXT,
     previousProvider TEXT,
     previousProviderLabel TEXT,

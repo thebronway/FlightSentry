@@ -54,6 +54,13 @@ describe('hasPriceRelevantFlightChanges', () => {
     expect(hasPriceRelevantFlightChanges(base, { ...base, tripType: 'round_trip', returnDate: '2026-12-28' })).toBe(true);
     expect(hasPriceRelevantFlightChanges(base, { ...base, destination: 'SFO' })).toBe(true);
     expect(hasPriceRelevantFlightChanges(base, { ...base, departureDate: '2026-12-21' })).toBe(true);
+    expect(hasPriceRelevantFlightChanges(base, { ...base, departureFlexDays: 2 })).toBe(true);
+    expect(
+      hasPriceRelevantFlightChanges(
+        { ...base, departureFlexDays: 2, departureFlexDirection: 'both' },
+        { ...base, departureFlexDays: 2, departureFlexDirection: 'after' }
+      )
+    ).toBe(true);
     expect(hasPriceRelevantFlightChanges(base, { ...base, returnAirline: 'UA', returnFlightNumber: '453' })).toBe(true);
     expect(hasPriceRelevantFlightChanges(base, { ...base, flightNumber: '453' })).toBe(true);
     expect(hasPriceRelevantFlightChanges(base, { ...base, cabinClass: 'business' })).toBe(true);

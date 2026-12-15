@@ -11,6 +11,7 @@ export interface ClientSearchStartPayload {
   route?: string | null;
   flightNumber?: string | null;
   providerLabel?: string;
+  subStatus?: string | null;
   startedAtMs: number;
 }
 
@@ -59,6 +60,7 @@ export function notifySearchStarted(params: {
   route?: string | null;
   flightNumber?: string | null;
   providerLabel?: string;
+  subStatus?: string | null;
 }): string {
   const token = `client-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   if (typeof window !== 'undefined') {
@@ -70,6 +72,7 @@ export function notifySearchStarted(params: {
       route: params.route ?? null,
       flightNumber: params.flightNumber ?? null,
       providerLabel: params.providerLabel,
+      subStatus: params.subStatus ?? null,
       startedAtMs: Date.now(),
     };
     window.dispatchEvent(new CustomEvent<ClientSearchStartPayload>(SEARCH_STARTED_EVENT, { detail }));

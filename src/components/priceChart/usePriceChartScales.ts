@@ -3,7 +3,8 @@
 import { useState, useMemo } from 'react';
 import { PriceHistory, SearchMode } from '@/types';
 import { parseHistoryItineraries, computeCheckStopPrices, StopPriceBreakdown } from '@/utils/routeIntelligence';
-import { buildAirlineSeries, buildCheckCarrierSummaries, buildPlottedDots, computeTimeXCoords } from './chartSeriesBuilder';
+import { buildAirlineSeries, buildCheckCarrierSummaries, buildCheckFlexDateSummaries, buildFlexDateSeries, buildPlottedDots, computeTimeXCoords } from './chartSeriesBuilder';
+import { FlexDateCheckSummary } from './types';
 
 interface ScaleParams {
   history: PriceHistory[];
@@ -14,6 +15,8 @@ interface ScaleParams {
   overlayRouteFloor?: boolean;
   showStopComparison?: boolean;
   flightMaxStops?: number | null;
+  flexCompareDates?: string[];
+  flexAnchorDate?: string;
 }
 
 export function usePriceChartScales({
@@ -25,6 +28,8 @@ export function usePriceChartScales({
   overlayRouteFloor = false,
   showStopComparison = false,
   flightMaxStops,
+  flexCompareDates,
+  flexAnchorDate,
 }: ScaleParams) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [selectedAirlines, setSelectedAirlines] = useState<Record<string, boolean>>({});
@@ -88,8 +93,20 @@ export function usePriceChartScales({
     [sorted, rawRecordById, flightMaxStops]
   );
 
+  const isFlexDateCompareMode = Boolean(flexCompareDates && flexCompareDates.length > 1);
+  const checkFlexSummaries = useMemo(
+    () =>
+      isFlexDateCompareMode && flexCompareDates
+        ? buildCheckFlexDateSummaries(sorted, flexCompareDates, flexAnchorDate)
+        : [],
+    [isFlexDateCompareMode, sorted, flexCompareDates, flexAnchorDate]
+  );
+
   const showNonstopReferenceLine = Boolean(showStopComparison && flightMaxStops === 0);
-  const isMultiAirlineMode = (searchMode === 'Route' || overlayRouteFloor) && allOperatingAirlines.length > 1;
+  const isMultiAirlineMode =
+    !isFlexDateCompareMode &&
+    (searchMode === 'Route' || overlayRouteFloor) &&
+    allOperatingAirlines.length > 1;
 
   const width = 740;
   const height = 250;
@@ -107,7 +124,11 @@ export function usePriceChartScales({
       const nsPrice = checkStopBreakdowns[idx]?.nonstop;
       if (typeof nsPrice === 'number' && nsPrice > 0) allPlottedPrices.push(nsPrice);
     }
-    if (isMultiAirlineMode) {
+    if (isFlexDateCompareMode) {
+      Object.values(checkFlexSummaries[idx] || {}).forEach((s) => {
+        allPlottedPrices.push(s.price);
+      });
+    } else if (isMultiAirlineMode) {
       Object.values(checkCarrierSummaries[idx]).forEach((s) => {
         if (activeAirlines[s.airline]) allPlottedPrices.push(s.price);
       });
@@ -135,7 +156,7 @@ export function usePriceChartScales({
     .join(' ');
 
   const areaPath =
-    !isMultiAirlineMode && sorted.length > 1
+    !isMultiAirlineMode && !isFlexDateCompareMode && sorted.length > 1
       ? `${floorLinePath} L ${xCoords[xCoords.length - 1].toFixed(1)} ${padTop + plotHeight} L ${xCoords[0].toFixed(1)} ${padTop + plotHeight} Z`
       : '';
 
@@ -156,23 +177,56 @@ export function usePriceChartScales({
       ? nonstopOverlayPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
       : '';
 
-  const airlineSeries = buildAirlineSeries({
-    allOperatingAirlines,
-    activeAirlines,
-    sorted,
-    checkCarrierSummaries,
-    xCoords,
-    getY,
-  });
+  const flexDateSeries = isFlexDateCompareMode && flexCompareDates
+    ? buildFlexDateSeries({
+        flexDates: flexCompareDates,
+        sorted,
+        checkFlexSummaries,
+        xCoords,
+        getY,
+      })
+    : [];
 
-  const plottedDots = buildPlottedDots({
-    sorted,
-    xCoords,
-    checkCarrierSummaries,
-    isMultiAirlineMode,
-    activeAirlines,
-    getY,
-  });
+  const airlineSeries = isFlexDateCompareMode
+    ? []
+    : buildAirlineSeries({
+        allOperatingAirlines,
+        activeAirlines,
+        sorted,
+        checkCarrierSummaries,
+        xCoords,
+        getY,
+      });
+
+  const plottedDots = isFlexDateCompareMode
+    ? flexDateSeries.flatMap((series) =>
+        series.points.map((pt) => {
+          const summary = checkFlexSummaries[pt.checkIdx]?.[series.date];
+          return {
+            id: `${series.date}-${pt.checkIdx}`,
+            checkIdx: pt.checkIdx,
+            airline: summary?.airline || series.date,
+            price: pt.price,
+            flightNumber: summary?.flightNumber,
+            departureTime: undefined,
+            flightCount: 1,
+            nominalX: pt.x,
+            nominalY: pt.y,
+            x: pt.x,
+            y: pt.y,
+            color: series.color,
+            isFloor: pt.price === sorted[pt.checkIdx]?.price,
+          };
+        })
+      )
+    : buildPlottedDots({
+        sorted,
+        xCoords,
+        checkCarrierSummaries,
+        isMultiAirlineMode,
+        activeAirlines,
+        getY,
+      });
 
   const benchmarkY = benchmarkPrice > 0 ? getY(benchmarkPrice) : null;
   const yTicks = [0, 0.33, 0.66, 1].map((ratio) => yMin + yRange * ratio);
@@ -202,6 +256,10 @@ export function usePriceChartScales({
           (s) => !isMultiAirlineMode || activeAirlines[s.airline]
         )
       : [];
+  const activeFlexSummaries: FlexDateCheckSummary[] =
+    isFlexDateCompareMode && hoveredIndex !== null
+      ? Object.values(checkFlexSummaries[hoveredIndex] || {})
+      : [];
   const activeStopBreakdown: StopPriceBreakdown | null =
     hoveredIndex !== null ? checkStopBreakdowns[hoveredIndex] || null : null;
 
@@ -212,6 +270,9 @@ export function usePriceChartScales({
     toggleAirline,
     toggleAll,
     isMultiAirlineMode,
+    isFlexDateCompareMode,
+    flexDateSeries,
+    activeFlexSummaries,
     width,
     height,
     padLeft,

@@ -13,6 +13,8 @@ export interface ApiTestFormState {
   origin: string;
   destination: string;
   departureDate: string;
+  departureFlexDays: number;
+  departureFlexDirection: 'both' | 'before' | 'after';
   returnDate: string;
   cabinClass: CabinClass;
   fareTier: FareTier;

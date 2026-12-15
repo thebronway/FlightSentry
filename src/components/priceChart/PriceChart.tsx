@@ -20,6 +20,8 @@ export default function PriceChart({
   overlayRouteFloor = false,
   showStopComparison = false,
   flightMaxStops,
+  flexCompareDates,
+  flexAnchorDate,
 }: PriceChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -33,6 +35,9 @@ export default function PriceChart({
     toggleAirline,
     toggleAll,
     isMultiAirlineMode,
+    isFlexDateCompareMode,
+    flexDateSeries,
+    activeFlexSummaries,
     width,
     height,
     padLeft,
@@ -69,6 +74,8 @@ export default function PriceChart({
     overlayRouteFloor,
     showStopComparison,
     flightMaxStops,
+    flexCompareDates,
+    flexAnchorDate,
   });
 
   const scrubToClientX = useCallback(
@@ -240,14 +247,31 @@ export default function PriceChart({
             <path
               d={floorLinePath}
               fill="none"
-              stroke={isMultiAirlineMode ? '#64748b' : '#38bdf8'}
-              strokeWidth={isMultiAirlineMode ? '1.5' : '2.5'}
-              strokeDasharray={isMultiAirlineMode ? '3 3' : undefined}
+              stroke={isMultiAirlineMode || isFlexDateCompareMode ? '#64748b' : '#38bdf8'}
+              strokeWidth={isMultiAirlineMode || isFlexDateCompareMode ? '1.5' : '2.5'}
+              strokeDasharray={isMultiAirlineMode || isFlexDateCompareMode ? '3 3' : undefined}
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity={isMultiAirlineMode ? 0.6 : 1}
+              opacity={isMultiAirlineMode || isFlexDateCompareMode ? 0.6 : 1}
             />
           )}
+
+          {isFlexDateCompareMode &&
+            flexDateSeries.map(series => {
+              if (series.points.length <= 1) return null;
+              return (
+                <path
+                  key={series.date}
+                  d={series.pathString}
+                  fill="none"
+                  stroke={series.color}
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity={0.92}
+                />
+              );
+            })}
 
           {isMultiAirlineMode &&
             airlineSeries.map(series => {
@@ -314,7 +338,7 @@ export default function PriceChart({
                     cx={dot.x}
                     cy={dot.y}
                     r={12}
-                    fill={isMultiAirlineMode ? dot.color : '#38bdf8'}
+                    fill={isMultiAirlineMode || isFlexDateCompareMode ? dot.color : '#38bdf8'}
                     opacity={0.22}
                   />
                 )}
@@ -322,7 +346,15 @@ export default function PriceChart({
                   cx={dot.x}
                   cy={dot.y}
                   r={isHoveredCheck ? 7.5 : 5.5}
-                  fill={isMultiAirlineMode ? dot.color : (isHoveredCheck ? '#ffffff' : dot.isFloor ? '#34d399' : '#38bdf8')}
+                  fill={
+                    isMultiAirlineMode || isFlexDateCompareMode
+                      ? dot.color
+                      : isHoveredCheck
+                      ? '#ffffff'
+                      : dot.isFloor
+                      ? '#34d399'
+                      : '#38bdf8'
+                  }
                   stroke="#0f0f11"
                   strokeWidth={isHoveredCheck ? 2.5 : 1.5}
                   className="transition-all duration-150"
@@ -394,7 +426,9 @@ export default function PriceChart({
             activeDelta={activeDelta}
             benchmarkLabel={benchmarkLabel}
             isMultiAirlineMode={isMultiAirlineMode}
+            isFlexDateCompareMode={isFlexDateCompareMode}
             activeSummaries={activeSummaries}
+            activeFlexSummaries={activeFlexSummaries}
             chartWidth={width}
             chartHeight={height}
             currency={currency}

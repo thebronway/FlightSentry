@@ -24,6 +24,7 @@ const FACTORY_DEFAULT_PREFERENCES: Record<string, unknown> = {
   minIncreaseDollar: 50,
   minIncreasePercent: 10,
   fallbackStrategyMode: 'sequential-query',
+  meteredFlexMultiCreditEnabled: 0,
   serpApiEnabled: 0,
   searchApiEnabled: 0,
   openfareScraperEnabled: 0,

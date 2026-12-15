@@ -500,4 +500,77 @@ describe('flights service: createFlight, convertFlightToBooked & rebookFlight', 
       })
     ).rejects.toThrow(/Return date is required/i);
   });
+
+  it('persists departureFlexDays on one-way Route watches and resets flex to 0 when converting to flight_watch or booked', async () => {
+    mockCreate.mockReturnValue(303);
+    mockGetById.mockReturnValueOnce({
+      id: 303,
+      searchMode: 'Route',
+      tripType: 'one_way',
+      origin: 'DCA',
+      destination: 'LAX',
+      departureDate: '2026-12-20',
+      departureFlexDays: 3,
+      status: 'Watching',
+    } as Flight);
+
+    await createFlight({
+      searchMode: 'Route',
+      tripType: 'one_way',
+      origin: 'DCA',
+      destination: 'LAX',
+      departureDate: '2026-12-20',
+      departureFlexDays: 3,
+      fareTier: 'Standard',
+      cabinClass: 'economy',
+      baselinePrice: 280,
+      runInitialCheck: false,
+    });
+
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        departureFlexDays: 3,
+      })
+    );
+
+    const flexRoute = {
+      id: 303,
+      searchMode: 'Route',
+      tripType: 'one_way',
+      origin: 'DCA',
+      destination: 'LAX',
+      departureDate: '2026-12-20',
+      departureFlexDays: 3,
+      airline: 'ALL',
+      status: 'Watching',
+      isPaused: 0,
+      isManual: 0,
+      baselinePrice: 280,
+      currentPrice: 250,
+      currency: 'USD',
+      disableNotifications: 0,
+      noRedeye: 0,
+    } as Flight;
+
+    mockGetById
+      .mockReturnValueOnce(flexRoute)
+      .mockReturnValueOnce({ ...flexRoute, status: 'Booked', departureFlexDays: 0, purchasePrice: 250 })
+      .mockReturnValueOnce({ ...flexRoute, status: 'Booked', departureFlexDays: 0, purchasePrice: 250 });
+
+    convertFlight(303, {
+      targetMode: 'booked',
+      purchasePrice: 250,
+      airline: 'DL',
+      flightNumber: '452',
+      bookingDate: '2026-12-03',
+    });
+
+    expect(mockUpdate).toHaveBeenCalledWith(
+      303,
+      expect.objectContaining({
+        status: 'Booked',
+        departureFlexDays: 0,
+      })
+    );
+  });
 });

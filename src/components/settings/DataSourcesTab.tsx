@@ -144,8 +144,26 @@ export default function DataSourcesTab({
 
       <QueryRoutingStrategyCard
         fallbackStrategyMode={settings.fallbackStrategyMode}
+        meteredFlexMultiCreditEnabled={settings.meteredFlexMultiCreditEnabled === 1}
         status={providerStatus['strategy']}
         onSelectStrategy={handleSelectStrategy}
+        onToggleMeteredFlexMultiCredit={async (enabled) => {
+          const updated: Settings = {
+            ...settings,
+            meteredFlexMultiCreditEnabled: enabled ? 1 : 0,
+          };
+          onChange(updated);
+          if (onAutoSave) {
+            await onAutoSave(
+              updated,
+              'strategy',
+              'Saved!',
+              enabled
+                ? 'Multi-credit flexible date failover enabled for metered APIs'
+                : 'Metered API flexible date failover set to anchor-date only (1 credit)'
+            );
+          }
+        }}
       />
 
       {/* Reorderable Data Source Provider Stack */}

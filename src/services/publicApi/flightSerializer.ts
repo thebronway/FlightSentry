@@ -3,6 +3,7 @@ import { parseDegradedFilters } from '@/utils/degradedFilters';
 import { getLayoverAirports, parseFlightLegs } from '@/utils/flightLegs';
 import { isBookedFlight, parseItineraryMetadata } from '@/utils/flightHelpers';
 import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
+import { expandFlexDateWindow, normalizeDepartureFlexDays, normalizeDepartureFlexDirection, resolveWinningFlexDate } from '@/utils/flexDates';
 import { filterOutIgnoredItineraries, parseIgnoredItineraries } from '@/utils/ignoredItineraries';
 import { CoLocationInfo, getActiveCoLocationBadge, getCoLocationInfo } from '@/utils/coLocations';
 import { resolveAllianceKey } from '@/utils/airlineThemes';
@@ -21,7 +22,11 @@ export interface PublicFlightSummary {
   isPaused: boolean;
   origin: string | null;
   destination: string | null;
-  departureDate: string;
+ departureDate: string;
+  departureFlexDays: number;
+  departureFlexDirection: 'both' | 'before' | 'after';
+  flexDateWindow: string[] | null;
+  winningDepartureDate: string | null;
   departureTime: string | null;
   arrivalTime: string | null;
   arrivalDayOffset: number | null;
@@ -199,16 +204,32 @@ export function serializePublicFlightSummary(
 
   const parsedOutboundLegs = parseFlightLegs(flight.legs);
   const parsedReturnLegs = parseFlightLegs(flight.returnLegs);
+  const effectiveTripType =
+    flight.tripType === 'round_trip' && flight.returnDate ? 'round_trip' : 'one_way';
+  const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
+    tripType: effectiveTripType,
+    searchMode: flight.searchMode,
+  });
+  const flexDirection =
+    flexDays > 0 ? normalizeDepartureFlexDirection(flight.departureFlexDirection) : 'both';
+  const winningFlex = flexDays > 0 ? resolveWinningFlexDate(flight) : null;
 
   return {
     id: flight.id,
     searchMode: flight.searchMode,
-    tripType: flight.tripType === 'round_trip' && flight.returnDate ? 'round_trip' : 'one_way',
+    tripType: effectiveTripType,
     status: flight.status,
     isPaused: flight.isPaused === 1,
     origin: flight.origin ?? null,
     destination: flight.destination ?? null,
     departureDate: flight.departureDate,
+    departureFlexDays: flexDays,
+    departureFlexDirection: flexDirection,
+    flexDateWindow:
+      flexDays > 0
+        ? expandFlexDateWindow(flight.departureDate, flexDays, { direction: flexDirection })
+        : null,
+    winningDepartureDate: winningFlex?.date ?? null,
     departureTime: flight.departureTime ?? null,
     arrivalTime: flight.arrivalTime ?? null,
     arrivalDayOffset: flight.arrivalDayOffset ?? null,

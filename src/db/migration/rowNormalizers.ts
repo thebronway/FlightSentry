@@ -97,6 +97,7 @@ const normalizeSettingsRow: RowNormalizer = (row) => {
     'onboardingCompleted',
     'autoOpenHistoryOnAddAutomated',
     'autoOpenHistoryOnAddManual',
+    'meteredFlexMultiCreditEnabled',
   ]) {
     if (boolCol in out && out[boolCol] !== undefined && out[boolCol] !== null) {
       out[boolCol] = toSqlBool(out[boolCol], 0);
@@ -253,6 +254,18 @@ const normalizeFlightRow: RowNormalizer = (row) => {
   ) {
     out.tripType = 'one_way';
     out.returnDate = null;
+  }
+  if ('departureFlexDays' in out && out.departureFlexDays !== undefined) {
+    const clampedFlex = clampIntRange(out.departureFlexDays, 0, 3, 0);
+    out.departureFlexDays =
+      out.tripType === 'one_way' && out.searchMode === 'Route' ? clampedFlex : 0;
+  }
+  if ('departureFlexDirection' in out && out.departureFlexDirection !== undefined) {
+    out.departureFlexDirection = normalizeEnum(
+      out.departureFlexDirection,
+      ['both', 'before', 'after'] as const,
+      'both'
+    );
   }
   out.fareTier = normalizeEnum(out.fareTier, ['Basic Economy', 'Standard'] as const, 'Standard');
   out.cabinClass = normalizeEnum(

@@ -358,6 +358,8 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
     db.transaction(() => {
       flightDb.update(id, {
         searchMode: 'FlightNumber',
+        departureFlexDays: 0,
+        departureFlexDirection: 'both',
         status: 'Watching',
         wasBooked: 0,
         isPaused: nextIsPaused,
@@ -451,6 +453,8 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
   db.transaction(() => {
     flightDb.update(id, {
       status: 'Booked',
+      departureFlexDays: 0,
+      departureFlexDirection: 'both',
       wasBooked: 1,
       isPaused: nextIsPaused,
       isManual: effectiveIsManual,

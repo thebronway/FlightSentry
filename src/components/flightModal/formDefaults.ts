@@ -1,4 +1,5 @@
-import { FareTier, CabinClass, PriceTrackingDirection, Flight, Settings, TrackedFlightLeg, TripType } from '@/types';
+import { FareTier, CabinClass, DepartureFlexDays, DepartureFlexDirection, PriceTrackingDirection, Flight, Settings, TrackedFlightLeg, TripType } from '@/types';
+import { normalizeDepartureFlexDays, normalizeDepartureFlexDirection } from '@/utils/flexDates';
 import { resolveCarrierInput } from '@/utils/airline';
 import { getTodayDateString } from '@/utils/date';
 import { isPointsCurrency } from '@/utils/format';
@@ -21,6 +22,8 @@ export interface FlightFormState {
   origin: string;
   destination: string;
   departureDate: string;
+  departureFlexDays: DepartureFlexDays;
+  departureFlexDirection: DepartureFlexDirection;
   departureTime: string;
   arrivalTime: string;
   arrivalDayOffset: number;
@@ -81,6 +84,8 @@ export const DEFAULT_FORM_STATE: FlightFormState = {
   origin: '',
   destination: '',
   departureDate: '',
+  departureFlexDays: 0,
+  departureFlexDirection: 'both',
   departureTime: '',
   arrivalTime: '',
   arrivalDayOffset: 0,
@@ -234,6 +239,11 @@ export function buildInitialFormState(
     origin: parsedInitialLegs[0]?.origin || initialFlight.origin || '',
     destination: parsedInitialLegs[parsedInitialLegs.length - 1]?.destination || initialFlight.destination || '',
     departureDate: initialFlight.departureDate || '',
+    departureFlexDays: normalizeDepartureFlexDays(initialFlight.departureFlexDays, {
+      tripType: initialTripType,
+      searchMode: initialFlight.searchMode,
+    }),
+    departureFlexDirection: normalizeDepartureFlexDirection(initialFlight.departureFlexDirection),
     departureTime: initialFlight.departureTime || '',
     arrivalTime: initialFlight.arrivalTime || '',
     arrivalDayOffset: initialFlight.arrivalDayOffset ?? 0,

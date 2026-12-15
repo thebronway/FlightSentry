@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-14*  
-*Current Version: v1.1.3*
+*Current Version: v1.1.4*
 
 ## Changelog
+
+### Release v1.1.4
+- Added one-way flexible multi-date departure window tracking (`Exact Date`, `±1`/`+1`/`-1`, `±2`/`+2`/`-2`, `±3`/`+3`/`-3` days — up to 7 dates) for Route watches (`departureFlexDays`, `departureFlexDirection`) across SQLite schema/shadow-DB migrations, Zod validation, backups, expiration handling, flight lifecycle services, alerts, `/api-test`, and `/api/v1/flights`.
+- Added single-request multi-date scraping in `OpenFareScraper` (`departureDates[]`) with dynamic pacing-scaled timeouts, date-diverse itinerary storage in `stopDiversity.ts`, and quota-safe metered API failovers (`SerpAPI`, `SearchApi.io`) defaulting to the anchor date (`1` credit) unless `meteredFlexMultiCreditEnabled` is enabled in **Settings → Data Sources**.
+- Added `search_telemetry.subStatus` pacing feedback in `SearchProgressPopup` for multi-date runs, and fixed modal-open telemetry polling so completed searches auto-dismiss cleanly.
+- Added monitored date span and winning departure date lines to `FlightCard` and `CondensedFlightRow`, plus `HistoryFlexDatePillBar`, multi-date daily-floor comparison plotting in `PriceChart`, `FlexDateComparisonMatrix`, per-date history scoping, and 1-click **Pin This Date** in `HistoryModal`.
+- Added unit tests in `tests/utils/flexDates.test.ts` and expanded schema, shadow-migration, backup, validation, route-intelligence, flight-service, form-validation, and Public API serializer tests.
 
 ### Release v1.1.3
 - Added **One-Way** vs. **Round-Trip** trip type tracking (`tripType`, `returnDate`, `returnAirline`, `returnFlightNumber`, `returnLegs`, and return schedule times) across SQLite schema/shadow-DB migrations, Zod validation, backups, post-return-date archiving, Google Flights `tfs` URLs, flight lifecycle services, and `/api/v1/flights`.

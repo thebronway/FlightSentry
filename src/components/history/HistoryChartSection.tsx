@@ -13,6 +13,8 @@ interface Props {
   overlayRouteFloor: boolean;
   onToggleOverlay: () => void;
   showStopComparison?: boolean;
+  flexCompareDates?: string[];
+  flexAnchorDate?: string;
 }
 
 export default function HistoryChartSection({
@@ -24,6 +26,8 @@ export default function HistoryChartSection({
   overlayRouteFloor,
   onToggleOverlay,
   showStopComparison = false,
+  flexCompareDates,
+  flexAnchorDate,
 }: Props) {
   const canOverlayRouteFloor =
     isFlightNumMode && (flight.monitorRouteAlternatives === 1 || history.some(h => Boolean(h.metadata)));
@@ -68,6 +72,8 @@ export default function HistoryChartSection({
         timeFormat={settings?.timeFormat || '12h'}
         showStopComparison={showStopComparison}
         flightMaxStops={flight.maxStops}
+        flexCompareDates={flexCompareDates}
+        flexAnchorDate={flexAnchorDate}
       />
     </div>
   );

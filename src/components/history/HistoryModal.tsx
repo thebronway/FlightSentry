@@ -9,10 +9,13 @@ import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightM
 import { computeRouteCorridor, computeStopComparisonMetrics, filterHistoryForStopView, StopViewMode } from '@/utils/routeIntelligence';
 import { isBookedFlight } from '@/utils/flightHelpers';
 import { isPointsCurrency } from '@/utils/format';
+import { computeFlexDateMatrix, expandFlexDateWindow, formatShortFlexDate, normalizeDepartureFlexDays, projectHistoryForFlexDate } from '@/utils/flexDates';
 import { parseIgnoredItineraries } from '@/utils/ignoredItineraries';
 import { buildDayGroups, useFlightHistory } from './useFlightHistory';
 import HistoryModalHeader from './HistoryModalHeader';
 import HistoryStopFilterBar from './HistoryStopFilterBar';
+import HistoryFlexDatePillBar from './HistoryFlexDatePillBar';
+import FlexDateComparisonMatrix from './FlexDateComparisonMatrix';
 import HistoryIgnoredFlightsBar from './HistoryIgnoredFlightsBar';
 import FlightStatBadges from './FlightStatBadges';
 import HistoryChartSection from './HistoryChartSection';
@@ -53,6 +56,8 @@ export default function HistoryModal({
   const [isRebookOpen, setIsRebookOpen] = useState(false);
   const [isRevertingRoute, setIsRevertingRoute] = useState(false);
   const [isMutatingIgnore, setIsMutatingIgnore] = useState(false);
+  const [selectedFlexDate, setSelectedFlexDate] = useState<'all' | string>('all');
+  const [pinningDate, setPinningDate] = useState<string | null>(null);
 
   const ignoredRules = useMemo(
     () => parseIgnoredItineraries(flight?.ignoredItineraries),
@@ -172,7 +177,115 @@ export default function HistoryModal({
   useEffect(() => {
     setOverlayRouteFloor(false);
     setPreviewOppositeStops(false);
+    setSelectedFlexDate('all');
+    setPinningDate(null);
   }, [flight?.id]);
+
+  const activeFlexDays = useMemo(
+    () =>
+      flight
+        ? normalizeDepartureFlexDays(flight.departureFlexDays, {
+            tripType: flight.tripType,
+            searchMode: flight.searchMode,
+          })
+        : 0,
+    [flight]
+  );
+
+  const flexDates = useMemo(
+    () =>
+      flight && activeFlexDays > 0
+        ? expandFlexDateWindow(flight.departureDate, activeFlexDays, {
+            direction: flight.departureFlexDirection,
+          })
+        : [],
+    [flight, activeFlexDays]
+  );
+
+  useEffect(() => {
+    if (selectedFlexDate !== 'all' && !flexDates.includes(selectedFlexDate)) {
+      setSelectedFlexDate('all');
+    }
+  }, [selectedFlexDate, flexDates]);
+
+  const handlePinFlexDate = useCallback(
+    async (targetDate: string) => {
+      if (!flight || pinningDate) return;
+      setPinningDate(targetDate);
+      try {
+        const cleanAirline =
+          flight.airline && flight.airline.toUpperCase() !== 'ALL' ? flight.airline : '';
+        const res = await fetch(`/api/flights/${flight.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            searchMode: flight.searchMode,
+            tripType: 'one_way',
+            origin: flight.origin,
+            destination: flight.destination,
+            departureDate: targetDate,
+            departureFlexDays: 0,
+            departureFlexDirection: 'both',
+            airline: cleanAirline,
+            bookingAirline: flight.bookingAirline || null,
+            flightNumber: flight.flightNumber || null,
+            includedAirlines: flight.includedAirlines || null,
+            excludedAirlines: flight.excludedAirlines || null,
+            fareTier: flight.fareTier,
+            cabinClass: flight.cabinClass,
+            passengers: flight.passengers ?? 1,
+            carryOnBags: flight.carryOnBags ?? 0,
+            checkedBags: flight.checkedBags ?? 0,
+            estimateStandardWithBag: flight.estimateStandardWithBag ?? 1,
+            baselinePrice: flight.baselinePrice > 0 ? flight.baselinePrice : null,
+            purchasePrice: flight.purchasePrice ?? null,
+            nonFareExtrasAmount: flight.nonFareExtrasAmount ?? null,
+            targetPrice: flight.targetPrice ?? null,
+            minDropDollar: flight.minDropDollar ?? null,
+            minDropPercent: flight.minDropPercent ?? null,
+            minIncreaseDollar: flight.minIncreaseDollar ?? null,
+            minIncreasePercent: flight.minIncreasePercent ?? null,
+            priceTrackingDirection: flight.priceTrackingDirection || 'drop',
+            notes: flight.notes || null,
+            scheduleOverride: flight.scheduleOverride || null,
+            disableNotifications: flight.disableNotifications ?? 0,
+            earliestDeparture: flight.earliestDeparture || null,
+            latestDeparture: flight.latestDeparture || null,
+            noRedeye: flight.noRedeye ?? 0,
+            maxStops: flight.maxStops ?? null,
+            maxLayoverMinutes: flight.maxLayoverMinutes ?? null,
+            excludedConnectingAirports: flight.excludedConnectingAirports || null,
+            maxTotalDurationMinutes: flight.maxTotalDurationMinutes ?? null,
+            currency: flight.currency || settings?.currency || 'USD',
+            status: flight.status,
+            isPaused: flight.isPaused ?? 0,
+            isManual: flight.isManual ?? 0,
+            monitorRouteAlternatives: flight.monitorRouteAlternatives ?? 0,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          onNotify?.(
+            typeof data.error === 'string' ? data.error : 'Failed to pin departure date.',
+            'error'
+          );
+          return;
+        }
+        setSelectedFlexDate('all');
+        loadHistory(flight.id, true);
+        onUpdateFlight?.(data as Flight);
+        onNotify?.(
+          `Pinned departure date to ${formatShortFlexDate(targetDate, { includeWeekday: true })} (Exact Date)`,
+          'success'
+        );
+      } catch {
+        onNotify?.('Network error pinning departure date.', 'error');
+      } finally {
+        setPinningDate(null);
+      }
+    },
+    [flight, pinningDate, settings?.currency, loadHistory, onUpdateFlight, onNotify]
+  );
 
   const isNonstopSaved = flight?.maxStops === 0;
   const activeStopViewMode: StopViewMode = isNonstopSaved
@@ -198,18 +311,43 @@ export default function HistoryModal({
     );
   }, [history, activeStopViewMode, flight]);
 
+  const isFlexWindowActive = activeFlexDays > 0 && flexDates.length > 1;
+  const isScopedToSingleFlexDate = isFlexWindowActive && selectedFlexDate !== 'all';
+
+  const flexDateMatrixRows = useMemo(() => {
+    if (!flight || !isFlexWindowActive) return [];
+    return computeFlexDateMatrix(
+      filteredHistory,
+      flexDates,
+      flight.departureDate,
+      flight.ignoredItineraries
+    );
+  }, [flight, isFlexWindowActive, filteredHistory, flexDates]);
+
+  const activeScopedHistory = useMemo(() => {
+    if (!flight || !isScopedToSingleFlexDate) return filteredHistory;
+    return projectHistoryForFlexDate(
+      filteredHistory,
+      selectedFlexDate,
+      flight.ignoredItineraries,
+      flight.departureDate
+    );
+  }, [flight, isScopedToSingleFlexDate, filteredHistory, selectedFlexDate]);
+
   const projectedHistoryById = useMemo(() => {
     const map: Record<number, PriceHistory> = {};
-    filteredHistory.forEach(item => {
+    activeScopedHistory.forEach(item => {
       map[item.id] = item;
     });
     return map;
-  }, [filteredHistory]);
+  }, [activeScopedHistory]);
 
   const rawStopFilteredHistory = useMemo(() => {
     if (!flight) return [];
-    return filterHistoryForStopView(history, activeStopViewMode, flight.maxStops);
-  }, [history, activeStopViewMode, flight]);
+    const base = filterHistoryForStopView(history, activeStopViewMode, flight.maxStops);
+    if (!isScopedToSingleFlexDate) return base;
+    return projectHistoryForFlexDate(base, selectedFlexDate, null, flight.departureDate);
+  }, [history, activeStopViewMode, flight, isScopedToSingleFlexDate, selectedFlexDate]);
 
   const logDayGroups = useMemo(
     () => buildDayGroups(rawStopFilteredHistory, settings?.timezone, projectedHistoryById),
@@ -218,8 +356,8 @@ export default function HistoryModal({
 
   const stopComparison = useMemo(() => {
     if (!flight) return null;
-    return computeStopComparisonMetrics(history, flight);
-  }, [history, flight]);
+    return computeStopComparisonMetrics(isScopedToSingleFlexDate ? activeScopedHistory : history, flight);
+  }, [history, activeScopedHistory, isScopedToSingleFlexDate, flight]);
 
   if (!flight) return null;
 
@@ -241,13 +379,19 @@ export default function HistoryModal({
   const canToggleStops =
     isRouteMode || flight.monitorRouteAlternatives === 1 || history.some(h => Boolean(h.metadata));
 
-  const effectiveCurrentFloor = isNonstopSaved
+  const selectedFlexRow = isScopedToSingleFlexDate
+    ? flexDateMatrixRows.find((r) => r.date === selectedFlexDate) || null
+    : null;
+
+  const effectiveCurrentFloor = isScopedToSingleFlexDate
+    ? (selectedFlexRow?.currentLowestPrice ?? 0)
+    : isNonstopSaved
     ? flight.currentPrice
     : previewOppositeStops
     ? (stopComparison?.current.nonstop ?? 0)
     : flight.currentPrice;
 
-  const corridorMetrics = computeRouteCorridor(filteredHistory, effectiveCurrentFloor);
+  const corridorMetrics = computeRouteCorridor(activeScopedHistory, effectiveCurrentFloor);
 
   return (
     <>
@@ -328,27 +472,60 @@ export default function HistoryModal({
             />
           )}
 
+          {isFlexWindowActive && (
+            <HistoryFlexDatePillBar
+              rows={flexDateMatrixRows}
+              selectedDate={selectedFlexDate}
+              currency={flight.currency || settings?.currency}
+              pinningDate={pinningDate}
+              canPinDate={!isPast}
+              onSelectDate={setSelectedFlexDate}
+              onPinDate={(d) => void handlePinFlexDate(d)}
+            />
+          )}
+
           <HistoryChartSection
             flight={flight}
             settings={settings}
-            history={filteredHistory}
-            rawHistory={history}
+            history={activeScopedHistory}
+            rawHistory={isScopedToSingleFlexDate ? rawStopFilteredHistory : history}
             isFlightNumMode={isFlightNumMode}
             overlayRouteFloor={overlayRouteFloor}
             onToggleOverlay={() => setOverlayRouteFloor(prev => !prev)}
             showStopComparison={previewOppositeStops}
+            flexCompareDates={
+              isFlexWindowActive && selectedFlexDate === 'all' ? flexDates : undefined
+            }
+            flexAnchorDate={flight.departureDate}
           />
 
-          {(isRouteMode || overlayRouteFloor) && (
-            <CarrierBreakdownTable
-              history={filteredHistory}
+          {isFlexWindowActive && selectedFlexDate === 'all' && (
+            <FlexDateComparisonMatrix
+              rows={flexDateMatrixRows}
               flight={flight}
-              timeFormat={settings?.timeFormat || '12h'}
-              canWatchFlight={canWatchSpecificFlight}
-              onIgnoreFlight={handleIgnoreFlight}
-              onWatchFlight={canWatchSpecificFlight ? handleWatchCandidate : undefined}
+              fallbackCurrency={settings?.currency}
+              pinningDate={pinningDate}
+              canPinDate={!isPast}
+              onSelectDate={setSelectedFlexDate}
+              onPinDate={(d) => void handlePinFlexDate(d)}
             />
           )}
+
+          {(isRouteMode || overlayRouteFloor) &&
+            (!isFlexWindowActive || selectedFlexDate !== 'all') && (
+              <CarrierBreakdownTable
+                history={activeScopedHistory}
+                flight={
+                  isScopedToSingleFlexDate
+                    ? { ...flight, departureDate: selectedFlexDate }
+                    : flight
+                }
+                timeFormat={settings?.timeFormat || '12h'}
+                canWatchFlight={canWatchSpecificFlight}
+                onIgnoreFlight={handleIgnoreFlight}
+                onWatchFlight={canWatchSpecificFlight ? handleWatchCandidate : undefined}
+              />
+            )}
 
           <HistoryIgnoredFlightsBar
             rules={ignoredRules}

@@ -4,6 +4,7 @@ import React from 'react';
 import { PlaneTakeoff, PlaneLanding, Calendar, Hash, Play, Loader2, ArrowLeftRight } from 'lucide-react';
 import { CabinClass, FareTier } from '@/types';
 import SettingsSelect from '@/components/settings/shared/SettingsSelect';
+import { formatFlexOptionValue, parseFlexOptionValue } from '@/utils/flexDates';
 import { ApiTestFormState } from './types';
 
 interface TestQueryFormProps {
@@ -127,7 +128,7 @@ export default function TestQueryForm({
         </div>
 
         {/* Departure Date */}
-        <div className={form.tripType === 'round_trip' ? 'lg:col-span-2' : 'lg:col-span-3'}>
+        <div className="lg:col-span-2">
           <label
             htmlFor="api-test-date"
             className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
@@ -145,8 +146,8 @@ export default function TestQueryForm({
           />
         </div>
 
-        {/* Return Date (Round-Trip) */}
-        {form.tripType === 'round_trip' && (
+        {/* Return Date (Round-Trip) or Departure Flex (One-Way) */}
+        {form.tripType === 'round_trip' ? (
           <div className="lg:col-span-2">
             <label
               htmlFor="api-test-return-date"
@@ -164,6 +165,36 @@ export default function TestQueryForm({
               onChange={(e) => onChange('returnDate', e.target.value)}
               className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-100 font-mono focus:outline-none focus:border-slate-500 text-sm"
             />
+          </div>
+        ) : (
+          <div className="lg:col-span-1">
+            <label
+              htmlFor="api-test-flex"
+              className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1"
+            >
+              Flex
+            </label>
+            <SettingsSelect
+              id="api-test-flex"
+              compactDesktop
+              value={formatFlexOptionValue(form.departureFlexDays, form.departureFlexDirection)}
+              onChange={(e) => {
+                const parsed = parseFlexOptionValue(e.target.value);
+                onChange('departureFlexDays', parsed.days);
+                onChange('departureFlexDirection', parsed.direction);
+              }}
+            >
+              <option value="0">Exact</option>
+              <option value="both:1">±1d</option>
+              <option value="after:1">+1d</option>
+              <option value="before:1">-1d</option>
+              <option value="both:2">±2d</option>
+              <option value="after:2">+2d</option>
+              <option value="before:2">-2d</option>
+              <option value="both:3">±3d</option>
+              <option value="after:3">+3d</option>
+              <option value="before:3">-3d</option>
+            </SettingsSelect>
           </div>
         )}
 

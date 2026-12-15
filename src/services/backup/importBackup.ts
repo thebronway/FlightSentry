@@ -332,6 +332,19 @@ export function importBackupJson(rawPayload: unknown): BackupImportSummary {
           if (!cols.includes('returnDate')) cols.push('returnDate');
           params.returnDate = null;
         }
+        if (cols.includes('departureFlexDays')) {
+          const rawFlex = Number(params.departureFlexDays);
+          const clamped = Number.isInteger(rawFlex) ? Math.min(3, Math.max(0, rawFlex)) : 0;
+          const effectiveTripType = params.tripType || 'one_way';
+          const effectiveSearchMode = params.searchMode || 'Route';
+          params.departureFlexDays =
+            effectiveTripType === 'one_way' && effectiveSearchMode === 'Route' ? clamped : 0;
+        }
+        if (cols.includes('departureFlexDirection')) {
+          const rawDir = params.departureFlexDirection;
+          params.departureFlexDirection =
+            rawDir === 'before' || rawDir === 'after' || rawDir === 'both' ? rawDir : 'both';
+        }
 
         const uniqueCols = Array.from(new Set(cols));
         if (uniqueCols.length === 0) continue;
