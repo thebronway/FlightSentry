@@ -1,31 +1,11 @@
 # FlightSentry Roadmap
-*Last updated: 2026-12-14*  
-*Current Version: v1.1.4*
+*Last updated: 2026-12-16*  
+*Current Version: v1.1.5*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.5: Modal Compositor Stability, Universal Unsaved-Changes Guards & History-Edit Return Flow
-- **Eliminate Background React Re-Renders & Chromium Compositor Flashes While Modals Are Open**
-  - *Problem:* Opening, interacting with, or closing modals causes visible background flashes due to four compounding issues: (1) `ModalShell.tsx` acquires its body scroll lock inside `useEffect` (after initial paint) and adds `document.body.style.paddingRight` scrollbar compensation on top of `html { scrollbar-gutter: stable }` in `globals.css`, shifting the blurred background layout by ~15px one frame after open and back on close; (2) `ChartScrubberTooltip.tsx` still applies a nested `backdrop-blur-md` inside `HistoryModal`, invalidating `ModalShell`'s outer `backdrop-blur-sm` compositor layer on hover; (3) `DashboardClient.fetchFlights()` replaces all `Flight` object references whenever any single flight updates and passes the full `settings` object into `FlightCard`, `CondensedFlightRow`, and `DashboardToolbar`, breaking `React.memo` across every card in the background grid whenever a quota usage counter increments; and (4) `useFlightHistory` continues 30s/focus polling underneath `z-[60]` sub-modals, `Navbar` and `SystemBanners` process custom-event state updates while modals are open, and `useRouteLookup` fires an unsolicited lookup and `SearchProgressPopup` (`z-[70]`) 600ms after opening Edit on an existing flight.
-  - *Proposed Solution:*
-    1. Switch `ModalShell.tsx` scroll-lock acquisition to `useLayoutEffect` and skip duplicate `body.style.paddingRight` compensation in `modalState.ts` when `scrollbar-gutter: stable` already reserves the root gutter.
-    2. Remove nested `backdrop-blur-md` from `ChartScrubberTooltip.tsx` per `DESIGN_GUIDE.md` §5.2 single-blur-layer rules.
-    3. Preserve unchanged `Flight` object references per row in `DashboardClient.fetchFlights()` and scope `React.memo` comparators on `FlightCard`, `CondensedFlightRow`, and `DashboardToolbar` strictly to display- and alert-relevant `settings` fields so quota counter updates never re-render background cards.
-    4. Pause `useFlightHistory` focus/interval polling while a `z-[60]` sub-modal is open, defer `Navbar` and `SystemBanners` custom-event refreshes until `isAnyModalOpen()` becomes `false`, and seed `lastQueriedKeyRef` on mount in `useRouteLookup` when editing an existing flight that already has carrier, flight number, origin, and destination populated.
-- **Universal `isDirty` Unsaved-Changes Protection & Sticky Footers Across All Form Modals**
-  - *Problem:* Auditing all 18 modals revealed that 6 stateful form modals (`ConvertFlightModal`, `ManualPriceEntryModal`, `RebookFlightModal`, `EmailQueueEditModal`, `ImapAccountModal`, and `CreateApiKeyModal` prior to key generation) lack `isDirty` tracking and can be dismissed via `Escape`, `X`, or `Cancel` without warning; `useFlightModalState.isDirty` ignores uncommitted draft text typed into `AirlineTagInput` (`draftAirline`, `draftBookingAirline`, `draftReturnAirline`); and `ImapAccountModal` and `CreateApiKeyModal` render their action buttons inside scrolling `<form>` containers rather than sticky `ModalShell` footers.
-  - *Proposed Solution:*
-    1. Promote `UnsavedChangesPrompt` to `src/components/common/UnsavedChangesPrompt.tsx` with configurable `zIndexClass` (`z-[60]` over primary `z-50` modals; `z-[65]` over nested `z-[60]` sub-modals) and contextual copy.
-    2. Add initial-snapshot `isDirty` detection, `beforeunload` protection, and `UnsavedChangesPrompt` interception on close/cancel/`Escape` across `ConvertFlightModal`, `ManualPriceEntryModal`, `RebookFlightModal`, `EmailQueueEditModal`, `ImapAccountModal`, and `CreateApiKeyModal` (pre-generation view), and include uncommitted `AirlineTagInput` draft strings in `FlightModal` and `ConvertFlightModal` dirty checks.
-    3. Move `ImapAccountModal` and `CreateApiKeyModal` action bars outside their scrollable `<form>` bodies into sticky `ModalShell` footers (`DESIGN_GUIDE.md` §5.2).
-- **Return to Price History Modal After Editing or Refreshing From History**
-  - *Problem:* Clicking **Edit** inside `HistoryModal` navigates from `/dashboard/flights/[id]` to `/dashboard/flights/[id]/edit` (unmounting `HistoryModal` and tearing down its `z-50` backdrop), and clicking **Save & Refresh Results**, **Save Only**, or **Cancel** calls `handleCloseRouteModal()`, returning the user to `/dashboard` instead of back to `HistoryModal`.
-  - *Proposed Solution:*
-    1. Track history-originated edit sessions in `useDashboardRouteModal.ts` so `HistoryModal` remains mounted at `z-50` while `FlightModal` opens on top at `z-[60]`.
-    2. Navigate back to `/dashboard/flights/[id]` (instead of `/dashboard`) on **Save & Refresh Results**, **Save Only**, or **Cancel** when the edit was launched from `HistoryModal`, refreshing both the flight record and `useFlightHistory` data in place.
 
 ### Release v1.1.6: OpenFareScraper Engine Attribution Tags (`Google` / `KAYAK`) & Verify on KAYAK Deep Links
 - **OpenFareScraper Serving-Engine Attribution Tags (`Google` / `KAYAK`)**

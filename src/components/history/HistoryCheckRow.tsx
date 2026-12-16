@@ -57,22 +57,26 @@ export default function HistoryCheckRow({
       ? rawItineraries.filter((it) => isItineraryIgnored(it, ignoredRules)).length
       : 0;
 
+  const isSourceDirectlyIgnored =
+    ignoredRules.length > 0 &&
+    isHistoryRecordDirectlyIgnored(
+      sourceRecord,
+      ignoredRules,
+      flight.origin,
+      flight.destination
+    );
+
   const isFullyIgnoredCheck =
     sourceRecord.status === 'Success' &&
     ignoredRules.length > 0 &&
     !projectedRecord &&
-    (ignoredCountInCheck > 0 ||
-      isHistoryRecordDirectlyIgnored(
-        sourceRecord,
-        ignoredRules,
-        flight.origin,
-        flight.destination
-      ));
+    (ignoredCountInCheck > 0 || isSourceDirectlyIgnored);
 
   const displayRecord = projectedRecord || sourceRecord;
   const originalWinnerIgnored =
     sourceRecord.status === 'Success' &&
     Boolean(projectedRecord) &&
+    isSourceDirectlyIgnored &&
     (projectedRecord!.price !== sourceRecord.price ||
       projectedRecord!.airline !== sourceRecord.airline ||
       projectedRecord!.flightNumber !== sourceRecord.flightNumber);

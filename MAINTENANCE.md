@@ -1,6 +1,6 @@
 # FlightSentry Maintenance Runbook
 
-*Last updated: 2026-12-08*
+*Last updated: 2026-12-16*
 
 All commands run inside Docker (`node:20-alpine`) to match the production container runtime. Do not run local `npm` commands on the host.
 
@@ -45,7 +45,14 @@ All commands run inside Docker (`node:20-alpine`) to match the production contai
 ## Periodic Maintenance
 
 - **Base Image:** Periodically run `docker pull node:20-alpine` and `./scripts/build.sh` to pick up OS and OpenSSL security patches.
-- **OpenFareScraper Compatibility:** Update `OPENFARESCRAPER_MIN_VERSION` and `OPENFARESCRAPER_RECOMMENDED_VERSION` in `src/utils/openFareScraperVersion.ts` when `OpenFareScraper` ships API changes.
+- **OpenFareScraper Compatibility & OpenAPI Contract Sync:** Update `OPENFARESCRAPER_MIN_VERSION` and `OPENFARESCRAPER_RECOMMENDED_VERSION` in `src/utils/openFareScraperVersion.ts` when `OpenFareScraper` ships API changes. Sync the committed OpenAPI 3.1 contract fixture (`tests/fixtures/openfarescraper-openapi.json`) on demand via:
+  ```sh
+  ./scripts/sync-openfarescraper-openapi.sh
+  ```
+  Or sync and run the full test suite in one step:
+  ```sh
+  SYNC_OPENFARESCRAPER_SPEC=1 ./scripts/test.sh
+  ```
 - **Database Backups:** Export a portable JSON backup or SQLite `.db` snapshot from **Settings → Backup & Data** before major upgrades.
 
 ## Release Checklist

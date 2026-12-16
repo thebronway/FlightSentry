@@ -22,7 +22,7 @@ import { historyDb } from '@/db/history';
 import { updateFlightIgnoredItineraries } from '@/services/flights';
 import { matchAndFilterItineraries } from '@/services/providers/itineraryMatcher';
 import { getCurrentPriceAirline, getOperatingAirlines } from '@/utils/airline';
-import { isItineraryIgnored, projectHistoryExcludingIgnored } from '@/utils/ignoredItineraries';
+import { isHistoryRecordDirectlyIgnored, isItineraryIgnored, projectHistoryExcludingIgnored } from '@/utils/ignoredItineraries';
 import { computeCarrierMatrix, computeStopComparisonMetrics, ensureStopCategoryRepresentation } from '@/utils/routeIntelligence';
 
 describe('ignoredItineraries engine & retroactive recalculation', () => {
@@ -280,5 +280,28 @@ describe('ignoredItineraries engine & retroactive recalculation', () => {
     const matrix24h = computeCarrierMatrix(history, 'WAS → SEA', null, '24h', '2026-12-20');
     expect(matrix24h[0].scheduleDetail).toBe('Nonstop · 08:15 → 11:25');
     expect(matrix24h[1].scheduleDetail).toBe('1 Stop (MSP) · 21:30 → 05:40 (+1)');
+  });
+
+  it('only flags isHistoryRecordDirectlyIgnored when the stored record itself matches an ignore rule', () => {
+    const metadata = JSON.stringify([
+      { airline: 'AA', flightNumber: '49', origin: 'CDG', destination: 'LAS', price: 593, stops: 1, isNonstop: false },
+      { airline: 'WS', flightNumber: '9', origin: 'CDG', destination: 'LAS', price: 574, stops: 1, isNonstop: false },
+      { airline: 'F9', flightNumber: '100', origin: 'CDG', destination: 'LAS', price: 420, stops: 1, isNonstop: false },
+    ]);
+
+    const storedFlightModeCheck: Pick<PriceHistory, 'status' | 'airline' | 'flightNumber' | 'metadata'> = {
+      status: 'Success',
+      airline: 'AA',
+      flightNumber: '49',
+      metadata,
+    };
+
+    // Unrelated flight (F9 100) is ignored; AA 49 is NOT ignored
+    const unrelatedRules = [{ airline: 'F9', flightNumber: '100', origin: 'CDG', destination: 'LAS' }];
+    expect(isHistoryRecordDirectlyIgnored(storedFlightModeCheck, unrelatedRules, 'CDG', 'LAS')).toBe(false);
+
+    // AA 49 itself is ignored
+    const directRules = [{ airline: 'AA', flightNumber: '49', origin: 'CDG', destination: 'LAS' }];
+    expect(isHistoryRecordDirectlyIgnored(storedFlightModeCheck, directRules, 'CDG', 'LAS')).toBe(true);
   });
 });

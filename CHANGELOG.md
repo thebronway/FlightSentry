@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-14*  
-*Current Version: v1.1.4*
+*Last updated: 2026-12-16*  
+*Current Version: v1.1.5*
 
 ## Changelog
+
+### Release v1.1.5
+- Eliminated modal compositor flashes and background re-renders by switching `ModalShell` to `useLayoutEffect` scroll locking with `scrollbar-gutter: stable` detection, replacing primary scrim `backdrop-blur-sm` with solid `bg-black/80`, removing nested blur on `ChartScrubberTooltip`, reconciling unchanged `Flight` references (`flightMemoCompare.ts`), scoping `React.memo` comparators on `FlightCard`, `CondensedFlightRow`, `DashboardToolbar`, and `QuotaRibbon`, deferring `Navbar` / `SystemBanners` / `useFlightHistory` updates behind open modals, and seeding `useRouteLookup` on edit mount.
+- Added shared `useUnsavedChangesGuard` and `UnsavedChangesPrompt` (`z-[60]` / `z-[65]`) across `FlightModal`, `ConvertFlightModal`, `ManualPriceEntryModal`, `RebookFlightModal`, `EmailQueueEditModal`, `ImapAccountModal`, and `CreateApiKeyModal` (including uncommitted `AirlineTagInput` drafts), and moved `ImapAccountModal` and `CreateApiKeyModal` actions into sticky `ModalShell` footers.
+- Updated `HistoryModal` → **Edit** to stack `FlightModal` at `z-[60]` over mounted `HistoryModal` (`?from=history`), returning directly to `HistoryModal` and reloading history on save or cancel.
+- Portaled `Tooltip` to `document.body` at `z-[80]` with `position: fixed` viewport clamping, fixed false `ignored` badges on reverted Route watches in `HistoryCheckRow`, automatically un-ignored tracked flights on conversion in `convertFlight.ts`, added multi-segment delimited codeshare matching in `flightLegs.ts`, and added targeted OpenFareScraper carrier/leg follow-up lookups for dual-tracked flights.
+- Added an offline OpenFareScraper OpenAPI 3.1 contract fixture (`tests/fixtures/openfarescraper-openapi.json`), contract test suite (`tests/providers/openFareScraperContract.test.ts`), and Docker sync script (`scripts/sync-openfarescraper-openapi.sh` with `SYNC_OPENFARESCRAPER_SPEC=1` in `scripts/test.sh`).
 
 ### Release v1.1.4
 - Added one-way flexible multi-date departure window tracking (`Exact Date`, `±1`/`+1`/`-1`, `±2`/`+2`/`-2`, `±3`/`+3`/`-3` days — up to 7 dates) for Route watches (`departureFlexDays`, `departureFlexDirection`) across SQLite schema/shadow-DB migrations, Zod validation, backups, expiration handling, flight lifecycle services, alerts, `/api-test`, and `/api/v1/flights`.
