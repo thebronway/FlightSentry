@@ -122,7 +122,7 @@ export default function ChartScrubberTooltip({
         top: `${coords.top}px`,
         visibility: coords.ready ? 'visible' : 'hidden',
       }}
-      className="absolute pointer-events-none z-20 bg-gunmetal-card/95 border border-slate-600 p-2.5 sm:p-3 rounded-lg shadow-2xl text-xs backdrop-blur-md min-w-[195px] max-w-[calc(100vw-24px)]"
+      className="absolute pointer-events-none z-20 bg-gunmetal-card border border-slate-600 p-2.5 sm:p-3 rounded-lg shadow-2xl text-xs min-w-[195px] max-w-[calc(100vw-24px)]"
     >
       <div className="flex items-center justify-between gap-2 border-b border-gunmetal-border pb-1.5 mb-2 text-[11px] text-gunmetal-muted">
         <div className="flex items-center gap-2">

@@ -13,6 +13,8 @@ export type RouteAlertState = 'confirmed' | 'mismatch' | 'multiple' | null;
 interface UseRouteLookupParams {
   isOpen: boolean;
   enabled?: boolean;
+  skipInitialAutoLookup?: boolean;
+  initialLookupSeedId?: number | null;
   searchMode: SearchMode;
   airline: string;
   flightNumber: string;
@@ -29,6 +31,8 @@ function resolveLookupCarrier(rawAirline: string, rawFlightNum?: string): string
 export function useRouteLookup({
   isOpen,
   enabled = true,
+  skipInitialAutoLookup = false,
+  initialLookupSeedId = null,
   searchMode,
   airline,
   flightNumber,
@@ -45,6 +49,7 @@ export function useRouteLookup({
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const lastQueriedKeyRef = useRef<string>('');
+  const seededInitialLookupIdRef = useRef<number | null>(null);
   const lastAutoPopulatedRef = useRef<{ origin: string; destination: string } | null>(null);
 
   const latestOriginRef = useRef(origin);
@@ -222,6 +227,7 @@ export function useRouteLookup({
       setRouteAlert(null);
       setRouteLookupLoading(false);
       lastQueriedKeyRef.current = '';
+      seededInitialLookupIdRef.current = null;
       lastAutoPopulatedRef.current = null;
       return;
     }
@@ -242,6 +248,20 @@ export function useRouteLookup({
       return;
     }
 
+    // When opening Edit on an existing flight that already has airports populated,
+    // seed the queried key so we do not trigger an unsolicited lookup + progress toast on mount.
+    const seedToken = initialLookupSeedId ?? -1;
+    if (
+      skipInitialAutoLookup &&
+      seededInitialLookupIdRef.current !== seedToken &&
+      latestOriginRef.current.trim() &&
+      latestDestinationRef.current.trim()
+    ) {
+      seededInitialLookupIdRef.current = seedToken;
+      lastQueriedKeyRef.current = `${cleanAirline}:${cleanFlightNum}:${cleanDate}`;
+      return;
+    }
+
     if (cleanFlightNum.length < 2) {
       return;
     }
@@ -254,7 +274,18 @@ export function useRouteLookup({
     return () => {
       clearPendingTimers();
     };
-  }, [airline, flightNumber, departureDate, searchMode, isOpen, enabled, clearPendingTimers, performLookup]);
+  }, [
+    airline,
+    flightNumber,
+    departureDate,
+    searchMode,
+    isOpen,
+    enabled,
+    skipInitialAutoLookup,
+    initialLookupSeedId,
+    clearPendingTimers,
+    performLookup,
+  ]);
 
   // Immediate trigger when focus leaves Carrier Code or Flight Number input (supports 1-digit flight numbers too)
   const triggerBlurLookup = useCallback(() => {

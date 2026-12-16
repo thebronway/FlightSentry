@@ -271,6 +271,61 @@ describe('matchAndFilterItineraries', () => {
     });
     expect(multiMatch.status).toBe('Success');
     expect(multiMatch.price).toBe(610);
+
+    // Multi-segment slash-delimited codeshares match both legs cleanly
+    const slashCodeshareItinerary: RouteItinerary[] = [
+      {
+        airline: 'IB',
+        flightNumber: '4652',
+        origin: 'CDG',
+        destination: 'LAS',
+        price: 574,
+        departureTime: '2027-03-05 10:45',
+        arrivalTime: '2027-03-05 18:24',
+        stops: 1,
+        isNonstop: false,
+        codeshares: ['AA49/AA3080'],
+        legs: [
+          {
+            airline: 'IB',
+            flightNumber: '4652',
+            origin: 'CDG',
+            destination: 'DFW',
+            departureTime: '2027-03-05 10:45',
+            arrivalTime: '2027-03-05 14:30',
+            durationMinutes: 645,
+          },
+          {
+            airline: 'IB',
+            flightNumber: '7412',
+            origin: 'DFW',
+            destination: 'LAS',
+            departureTime: '2027-03-05 17:15',
+            arrivalTime: '2027-03-05 18:24',
+            durationMinutes: 189,
+          },
+        ],
+      },
+    ];
+
+    const aaMultiLegWatch: Flight = {
+      ...baseRouteFlight,
+      searchMode: 'FlightNumber',
+      origin: 'CDG',
+      destination: 'LAS',
+      airline: 'AA',
+      flightNumber: '49',
+      legs: JSON.stringify([
+        { airline: 'AA', flightNumber: '49', origin: 'CDG', destination: 'DFW' },
+        { airline: 'AA', flightNumber: '3080', origin: 'DFW', destination: 'LAS' },
+      ]),
+    };
+
+    const slashMatch = matchAndFilterItineraries(aaMultiLegWatch, slashCodeshareItinerary, {
+      providerLabel: 'OpenFareScraper',
+    });
+    expect(slashMatch.status).toBe('Success');
+    expect(slashMatch.price).toBe(574);
   });
 
   it('matches exact paired round-trip itineraries including return codeshares and schedule times', () => {

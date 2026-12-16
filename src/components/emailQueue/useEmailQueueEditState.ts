@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState, FormEvent } from 'react';
+import { useEffect, useState, useMemo, useRef, FormEvent } from 'react';
 import { CabinClass, EmailQueueEventType, EmailQueueItem, FareTier } from '@/types';
 import { isPointsCurrency } from '@/utils/format';
 import { isValidAirlineCode } from '@/utils/airline';
 import { notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
+import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 
 interface UseEmailQueueEditStateParams {
   isOpen: boolean;
@@ -50,50 +51,166 @@ export function useEmailQueueEditState({
   const [detectingRoute, setDetectingRoute] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialSnapshotRef = useRef('');
 
   useEffect(() => {
     if (!isOpen || !item) return;
     setError(null);
-    setEventType(item.eventType);
-    setMatchedFlightId(item.matchedFlightId ? String(item.matchedFlightId) : '');
-    setOrigin(item.origin || '');
-    setDestination(item.destination || '');
-    setAirline(item.airline || '');
-    setFlightNumber(item.flightNumber || '');
-    setTripType(item.tripType === 'round_trip' && item.returnDate ? 'round_trip' : 'one_way');
-    setDepartureDate(item.departureDate || '');
-    setDepartureTime(item.departureTime || '');
-    setArrivalTime(item.arrivalTime || '');
-    setReturnDate(item.returnDate || '');
-    setReturnDepartureTime(item.returnDepartureTime || '');
-    setReturnArrivalTime(item.returnArrivalTime || '');
-    setReturnAirline(item.returnAirline || '');
-    setReturnFlightNumber(item.returnFlightNumber || '');
-    setPnr(item.pnr || '');
 
+    const initMatchedFlightId = item.matchedFlightId ? String(item.matchedFlightId) : '';
+    const initOrigin = item.origin || '';
+    const initDestination = item.destination || '';
+    const initAirline = item.airline || '';
+    const initFlightNumber = item.flightNumber || '';
+    const initTripType: 'one_way' | 'round_trip' =
+      item.tripType === 'round_trip' && item.returnDate ? 'round_trip' : 'one_way';
+    const initDepartureDate = item.departureDate || '';
+    const initDepartureTime = item.departureTime || '';
+    const initArrivalTime = item.arrivalTime || '';
+    const initReturnDate = item.returnDate || '';
+    const initReturnDepartureTime = item.returnDepartureTime || '';
+    const initReturnArrivalTime = item.returnArrivalTime || '';
+    const initReturnAirline = item.returnAirline || '';
+    const initReturnFlightNumber = item.returnFlightNumber || '';
+    const initPnr = item.pnr || '';
     const itemIsPoints = Boolean(
       item.isPoints === 1 ||
         isPointsCurrency(item.currency) ||
         (item.currency && pointsCurrencies.includes(item.currency))
     );
-    setIsPoints(itemIsPoints);
-    setPrice(item.price !== null && item.price !== undefined ? String(item.price) : '');
-    setNonFareExtrasAmount(
+    const initPrice = item.price !== null && item.price !== undefined ? String(item.price) : '';
+    const initNonFareExtras =
       !itemIsPoints && item.nonFareExtrasAmount !== null && item.nonFareExtrasAmount !== undefined && item.nonFareExtrasAmount > 0
         ? String(item.nonFareExtrasAmount)
-        : ''
-    );
-    setCurrency(
-      itemIsPoints
-        ? item.currency || 'PTS'
-        : item.currency || defaultFiatCurrency || 'USD'
-    );
-    setTaxesAmount(
-      item.taxesAmount !== null && item.taxesAmount !== undefined ? String(item.taxesAmount) : ''
-    );
-    setCabinClass(item.cabinClass || 'economy');
-    setFareTier(item.fareTier || 'Standard');
+        : '';
+    const initCurrency = itemIsPoints
+      ? item.currency || 'PTS'
+      : item.currency || defaultFiatCurrency || 'USD';
+    const initTaxesAmount =
+      item.taxesAmount !== null && item.taxesAmount !== undefined ? String(item.taxesAmount) : '';
+    const initCabinClass: CabinClass = item.cabinClass || 'economy';
+    const initFareTier: FareTier = item.fareTier || 'Standard';
+
+    setEventType(item.eventType);
+    setMatchedFlightId(initMatchedFlightId);
+    setOrigin(initOrigin);
+    setDestination(initDestination);
+    setAirline(initAirline);
+    setFlightNumber(initFlightNumber);
+    setTripType(initTripType);
+    setDepartureDate(initDepartureDate);
+    setDepartureTime(initDepartureTime);
+    setArrivalTime(initArrivalTime);
+    setReturnDate(initReturnDate);
+    setReturnDepartureTime(initReturnDepartureTime);
+    setReturnArrivalTime(initReturnArrivalTime);
+    setReturnAirline(initReturnAirline);
+    setReturnFlightNumber(initReturnFlightNumber);
+    setPnr(initPnr);
+    setIsPoints(itemIsPoints);
+    setPrice(initPrice);
+    setNonFareExtrasAmount(initNonFareExtras);
+    setCurrency(initCurrency);
+    setTaxesAmount(initTaxesAmount);
+    setCabinClass(initCabinClass);
+    setFareTier(initFareTier);
+
+    initialSnapshotRef.current = JSON.stringify({
+      eventType: item.eventType,
+      matchedFlightId: initMatchedFlightId,
+      origin: initOrigin,
+      destination: initDestination,
+      airline: initAirline,
+      flightNumber: initFlightNumber,
+      tripType: initTripType,
+      departureDate: initDepartureDate,
+      departureTime: initDepartureTime,
+      arrivalTime: initArrivalTime,
+      returnDate: initReturnDate,
+      returnDepartureTime: initReturnDepartureTime,
+      returnArrivalTime: initReturnArrivalTime,
+      returnAirline: initReturnAirline,
+      returnFlightNumber: initReturnFlightNumber,
+      pnr: initPnr,
+      isPoints: itemIsPoints,
+      price: initPrice,
+      nonFareExtrasAmount: initNonFareExtras,
+      currency: initCurrency,
+      taxesAmount: initTaxesAmount,
+      cabinClass: initCabinClass,
+      fareTier: initFareTier,
+    });
   }, [isOpen, item, pointsCurrencies, defaultFiatCurrency]);
+
+  const currentSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        eventType,
+        matchedFlightId,
+        origin,
+        destination,
+        airline,
+        flightNumber,
+        tripType,
+        departureDate,
+        departureTime,
+        arrivalTime,
+        returnDate,
+        returnDepartureTime,
+        returnArrivalTime,
+        returnAirline,
+        returnFlightNumber,
+        pnr,
+        isPoints,
+        price,
+        nonFareExtrasAmount,
+        currency,
+        taxesAmount,
+        cabinClass,
+        fareTier,
+      }),
+    [
+      eventType,
+      matchedFlightId,
+      origin,
+      destination,
+      airline,
+      flightNumber,
+      tripType,
+      departureDate,
+      departureTime,
+      arrivalTime,
+      returnDate,
+      returnDepartureTime,
+      returnArrivalTime,
+      returnAirline,
+      returnFlightNumber,
+      pnr,
+      isPoints,
+      price,
+      nonFareExtrasAmount,
+      currency,
+      taxesAmount,
+      cabinClass,
+      fareTier,
+    ]
+  );
+
+  const isDirty = useMemo(
+    () => hasUnsavedSnapshotChanges(isOpen, initialSnapshotRef.current, currentSnapshot),
+    [isOpen, currentSnapshot]
+  );
+
+  const {
+    showUnsavedPrompt,
+    handleCloseRequest,
+    confirmDiscard,
+    cancelDiscard,
+  } = useUnsavedChangesGuard({
+    isOpen,
+    isDirty,
+    onClose,
+  });
 
   const handlePaymentModeSwitch = (nextIsPoints: boolean) => {
     setIsPoints(nextIsPoints);
@@ -284,6 +401,11 @@ export function useEmailQueueEditState({
     error,
     handlePaymentModeSwitch,
     handleAutoDetectRoute,
+    isDirty,
+    showUnsavedPrompt,
+    handleCloseRequest,
+    confirmDiscard,
+    cancelDiscard,
     handleSubmit,
   };
 }

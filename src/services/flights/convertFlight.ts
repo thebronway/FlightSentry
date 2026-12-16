@@ -7,7 +7,7 @@ import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { parseItineraryMetadata } from '@/utils/flightHelpers';
 import { matchesCodeshareDesignator, matchesTrackedFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
-import { projectHistoryExcludingIgnored } from '@/utils/ignoredItineraries';
+import { projectHistoryExcludingIgnored, removeIgnoredRule } from '@/utils/ignoredItineraries';
 import { calculateNextCheck } from '@/utils/queue';
 import { computeArrivalDayOffset, normalizeScheduleTime } from '@/utils/scheduleTime';
 import { Flight, RouteItinerary, TrackedFlightLeg } from '@/types';
@@ -324,6 +324,34 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
     effectiveDestination
   );
 
+  // Un-ignore any previously ignored flight rules that match the newly tracked flight or legs
+  let cleanedIgnoredRules = removeIgnoredRule(existing.ignoredItineraries, {
+    airline: cleanAirline,
+    flightNumber: cleanFlightNum || '',
+  });
+  if (normalizedLegs) {
+    for (const leg of normalizedLegs) {
+      cleanedIgnoredRules = removeIgnoredRule(cleanedIgnoredRules, {
+        airline: leg.airline,
+        flightNumber: leg.flightNumber,
+      });
+    }
+  }
+  if (normalizedReturnLegs) {
+    for (const leg of normalizedReturnLegs) {
+      cleanedIgnoredRules = removeIgnoredRule(cleanedIgnoredRules, {
+        airline: leg.airline,
+        flightNumber: leg.flightNumber,
+      });
+    }
+  } else if (cleanReturnAirline && cleanReturnFlightNum) {
+    cleanedIgnoredRules = removeIgnoredRule(cleanedIgnoredRules, {
+      airline: cleanReturnAirline,
+      flightNumber: cleanReturnFlightNum,
+    });
+  }
+  const serializedCleanedIgnored = JSON.stringify(cleanedIgnoredRules);
+
   // --- MODE 2: WATCH SPECIFIC FLIGHT (IN-PLACE NARROWING) ---
   if (targetMode === 'flight_watch') {
     if (existing.status === 'Booked') {
@@ -372,6 +400,7 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
         returnAirline: cleanReturnAirline,
         returnFlightNumber: cleanReturnFlightNum,
         returnLegs: serializedReturnLegs ?? (isRoundTrip ? existing.returnLegs ?? null : null),
+        ignoredItineraries: serializedCleanedIgnored,
         origin: effectiveOrigin,
         destination: effectiveDestination,
         departureTime: matchedDepTime ?? existing.departureTime ?? null,
@@ -472,6 +501,7 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
       returnAirline: cleanReturnAirline,
       returnFlightNumber: cleanReturnFlightNum,
       returnLegs: serializedReturnLegs ?? (isRoundTrip ? existing.returnLegs ?? null : null),
+      ignoredItineraries: serializedCleanedIgnored,
       pnr: cleanPnr,
       searchMode,
       currency: effectiveCurrency,

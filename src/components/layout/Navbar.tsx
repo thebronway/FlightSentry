@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Settings, LayoutDashboard, Mail, LogOut, HelpCircle } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { isAnyModalOpen } from '@/components/common/modalState';
+import { isAnyModalOpen, subscribeModalState } from '@/components/common/modalState';
 import { navigateDashboardModalUrl } from '@/components/dashboard/useDashboardRouteModal';
 
 interface NavbarProps {
@@ -19,6 +19,7 @@ export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
   const [pendingQueueCount, setPendingQueueCount] = useState(0);
   const [authEnabled, setAuthEnabled] = useState(initialAuthEnabled);
   const [signingOut, setSigningOut] = useState(false);
+  const deferredQueueRefreshRef = useRef(false);
 
   const fetchAuthStatus = useCallback(async () => {
     if (isLoginPage) return;
@@ -52,6 +53,11 @@ export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
     void fetchQueueCount();
 
     const handleQueueUpdated = () => {
+      if (isAnyModalOpen()) {
+        deferredQueueRefreshRef.current = true;
+        return;
+      }
+      deferredQueueRefreshRef.current = false;
       void fetchQueueCount();
     };
     const handleFocusSync = () => {
@@ -61,6 +67,12 @@ export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
     const handleAuthChanged = () => {
       void fetchAuthStatus();
     };
+    const unsubscribeModal = subscribeModalState((modalOpen) => {
+      if (!modalOpen && deferredQueueRefreshRef.current) {
+        deferredQueueRefreshRef.current = false;
+        void fetchQueueCount();
+      }
+    });
 
     window.addEventListener('flightsentry:email-queue-updated', handleQueueUpdated);
     window.addEventListener('flightsentry:auth-changed', handleAuthChanged);
@@ -72,6 +84,7 @@ export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
     }, 45000);
 
     return () => {
+      unsubscribeModal();
       window.removeEventListener('flightsentry:email-queue-updated', handleQueueUpdated);
       window.removeEventListener('flightsentry:auth-changed', handleAuthChanged);
       window.removeEventListener('focus', handleFocusSync);

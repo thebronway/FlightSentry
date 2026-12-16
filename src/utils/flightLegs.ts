@@ -101,10 +101,16 @@ export function matchesCodeshareDesignator(
 
   return codeshares.some((raw) => {
     if (typeof raw !== 'string' || !raw.trim()) return false;
-    const csCode = normalizeAirlineCode('', raw);
-    const csNum = cleanFlightNumber(raw, csCode !== 'UN' ? csCode : undefined);
-    if (!csNum || csNum !== cleanTargetNum) return false;
-    return hasTargetAirline ? csCode === targetAirline : true;
+    const tokens = raw
+      .split(/[/+,;|]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    return tokens.some((token) => {
+      const csCode = normalizeAirlineCode('', token);
+      const csNum = cleanFlightNumber(token, csCode !== 'UN' ? csCode : undefined);
+      if (!csNum || csNum !== cleanTargetNum) return false;
+      return hasTargetAirline ? csCode === targetAirline : true;
+    });
   });
 }
 

@@ -7,13 +7,22 @@ describe('parseDashboardRouteModal', () => {
     expect(parseDashboardRouteModal('/dashboard', '?wizard=welcome')).toEqual({ type: 'none' });
   });
 
-  it('parses /dashboard/flights/new, history, and edit routes', () => {
+  it('parses /dashboard/flights/new, history, and edit routes (including ?from=history)', () => {
     expect(parseDashboardRouteModal('/dashboard/flights/new')).toEqual({ type: 'new' });
     expect(parseDashboardRouteModal('/dashboard/flights/42')).toEqual({
       type: 'history',
       flightId: 42,
     });
     expect(parseDashboardRouteModal('/dashboard/flights/42/edit')).toEqual({
+      type: 'edit',
+      flightId: 42,
+    });
+    expect(parseDashboardRouteModal('/dashboard/flights/42/edit', '?from=history')).toEqual({
+      type: 'edit',
+      flightId: 42,
+      returnToHistory: true,
+    });
+    expect(parseDashboardRouteModal('/dashboard/flights/42/edit', '?foo=bar')).toEqual({
       type: 'edit',
       flightId: 42,
     });

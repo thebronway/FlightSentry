@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState, FormEvent } from 'react';
+import { useEffect, useState, useMemo, useRef, FormEvent } from 'react';
 import { X, Mail, Eye, EyeOff, RefreshCw, ShieldCheck, Info } from 'lucide-react';
 import { ImapAccountPublic } from '@/types';
+import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import ModalShell from '@/components/common/ModalShell';
+import UnsavedChangesPrompt from '@/components/common/UnsavedChangesPrompt';
 import ImapConnectionTestBanner, { ImapTestFeedback } from './ImapConnectionTestBanner';
 
 interface Props {
@@ -93,6 +95,7 @@ export default function ImapAccountModal({
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<ImapTestFeedback | null>(null);
+  const initialSnapshotRef = useRef('');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -100,26 +103,69 @@ export default function ImapAccountModal({
     setShowPassword(false);
     setActiveHint(null);
 
-    if (editingAccount) {
-      setLabel(editingAccount.label);
-      setHost(editingAccount.host);
-      setPort(editingAccount.port);
-      setTls(editingAccount.tls === 1);
-      setUsername(editingAccount.username);
-      setPassword('');
-      setFolder(editingAccount.folder || 'INBOX');
-      setEnabled(editingAccount.enabled === 1);
-    } else {
-      setLabel('');
-      setHost('');
-      setPort(993);
-      setTls(true);
-      setUsername('');
-      setPassword('');
-      setFolder('INBOX');
-      setEnabled(true);
-    }
+    const initState = editingAccount
+      ? {
+          label: editingAccount.label,
+          host: editingAccount.host,
+          port: editingAccount.port,
+          tls: editingAccount.tls === 1,
+          username: editingAccount.username,
+          password: '',
+          folder: editingAccount.folder || 'INBOX',
+          enabled: editingAccount.enabled === 1,
+        }
+      : {
+          label: '',
+          host: '',
+          port: 993,
+          tls: true,
+          username: '',
+          password: '',
+          folder: 'INBOX',
+          enabled: true,
+        };
+
+    setLabel(initState.label);
+    setHost(initState.host);
+    setPort(initState.port);
+    setTls(initState.tls);
+    setUsername(initState.username);
+    setPassword(initState.password);
+    setFolder(initState.folder);
+    setEnabled(initState.enabled);
+    initialSnapshotRef.current = JSON.stringify(initState);
   }, [isOpen, editingAccount]);
+
+  const currentSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        label,
+        host,
+        port,
+        tls,
+        username,
+        password,
+        folder,
+        enabled,
+      }),
+    [label, host, port, tls, username, password, folder, enabled]
+  );
+
+  const isDirty = useMemo(
+    () => hasUnsavedSnapshotChanges(isOpen, initialSnapshotRef.current, currentSnapshot),
+    [isOpen, currentSnapshot]
+  );
+
+  const {
+    showUnsavedPrompt,
+    handleCloseRequest,
+    confirmDiscard,
+    cancelDiscard,
+  } = useUnsavedChangesGuard({
+    isOpen,
+    isDirty,
+    onClose,
+  });
 
   if (!isOpen) return null;
 
@@ -222,13 +268,14 @@ export default function ImapAccountModal({
   };
 
   return (
+    <>
     <ModalShell
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleCloseRequest}
       tier="tier2"
-      disableEscape={saving}
+      disableEscape={saving || showUnsavedPrompt}
     >
-          <div className="px-4 sm:px-6 py-4 border-b border-gunmetal-border flex items-center justify-between bg-gunmetal-card">
+          <div className="px-4 sm:px-6 py-4 border-b border-gunmetal-border flex items-center justify-between bg-gunmetal-card flex-shrink-0">
             <div className="flex items-center gap-2.5">
               <Mail className="w-5 h-5 text-sky-400" />
               <h2 className="text-base sm:text-lg font-bold text-slate-100">
@@ -237,7 +284,7 @@ export default function ImapAccountModal({
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseRequest}
               aria-label="Close modal"
               className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas transition-colors cursor-pointer"
             >
@@ -245,7 +292,7 @@ export default function ImapAccountModal({
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-4 min-h-0">
+          <form id="imap-account-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-4 min-h-0">
             {/* Quick Provider Presets */}
             <div>
               <span className="block text-[11px] font-semibold uppercase tracking-wider text-gunmetal-muted mb-1.5">
@@ -399,36 +446,46 @@ export default function ImapAccountModal({
             </div>
 
             <ImapConnectionTestBanner feedback={feedback} />
+          </form>
 
-            <div className="pt-3 border-t border-gunmetal-border flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="px-4 sm:px-6 py-3.5 border-t border-gunmetal-border bg-gunmetal-card flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 flex-shrink-0">
+            <button
+              type="button"
+              onClick={handleTestConnection}
+              disabled={testing || saving || !host.trim() || !username.trim()}
+              className="min-h-[44px] sm:min-h-[38px] px-4 py-2 bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-200 border border-gunmetal-border rounded-md text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${testing ? 'animate-spin' : ''}`} />
+              <span>{testing ? 'Testing Connection...' : 'Test Connection'}</span>
+            </button>
+
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={handleTestConnection}
-                disabled={testing || saving || !host.trim() || !username.trim()}
-                className="min-h-[44px] sm:min-h-[38px] px-4 py-2 bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-200 border border-gunmetal-border rounded-md text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-40 cursor-pointer"
+                onClick={handleCloseRequest}
+                className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[38px] px-4 py-2 bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${testing ? 'animate-spin' : ''}`} />
-                <span>{testing ? 'Testing Connection...' : 'Test Connection'}</span>
+                Cancel
               </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[38px] px-4 py-2 bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving || testing}
-                  className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[38px] px-5 py-2 bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-slate-100 hover:text-white rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
-                >
-                  {saving ? 'Verifying & Saving...' : editingAccount ? 'Save Changes' : 'Verify & Add Account'}
-                </button>
-              </div>
+              <button
+                form="imap-account-form"
+                type="submit"
+                disabled={saving || testing}
+                className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[38px] px-5 py-2 bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-slate-100 hover:text-white rounded-lg text-xs sm:text-sm font-semibold shadow-sm transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+              >
+                {saving ? 'Verifying & Saving...' : editingAccount ? 'Save Changes' : 'Verify & Add Account'}
+              </button>
             </div>
-          </form>
+          </div>
         </ModalShell>
+
+      <UnsavedChangesPrompt
+        isOpen={showUnsavedPrompt}
+        zIndexClass="z-[65]"
+        message="You have unsaved changes in this IMAP account configuration. If you close now, your edits will be lost."
+        onConfirm={confirmDiscard}
+        onCancel={cancelDiscard}
+      />
+    </>
   );
 }

@@ -3,7 +3,9 @@
 import { Flight, Settings } from '@/types';
 import { X, ShoppingBag, Compass, Loader2, AlertCircle } from 'lucide-react';
 import { formatCurrency, getCurrencySymbol, isPointsCurrency } from '@/utils/format';
+import { resolveUnsavedPromptZIndex } from '@/hooks/useUnsavedChangesGuard';
 import ModalShell from '../common/ModalShell';
+import UnsavedChangesPrompt from '../common/UnsavedChangesPrompt';
 import AirlineTagInput from '../common/AirlineTagInput';
 import ItineraryStructureToggle from '../flightModal/ItineraryStructureToggle';
 import ConnectingLegsSection from '../flightModal/ConnectingLegsSection';
@@ -107,6 +109,10 @@ export default function ConvertFlightModal({
     handleUpdateLeg,
     handleAddLeg,
     handleRemoveLeg,
+    showUnsavedPrompt,
+    handleCloseRequest,
+    confirmDiscard,
+    cancelDiscard,
     handleSubmit,
   } = useConvertFlightState({
     isOpen,
@@ -125,12 +131,13 @@ export default function ConvertFlightModal({
     flight.isManual !== 1 && !isPointsCurrency(flight.currency);
 
   return (
+    <>
     <ModalShell
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleCloseRequest}
       tier="tier3"
       zIndexClass={zIndexClass}
-      disableEscape={loading}
+      disableEscape={loading || showUnsavedPrompt}
     >
         {/* Sticky Header */}
         <div className="px-4 sm:px-6 py-4 border-b border-gunmetal-border bg-gunmetal-card flex items-center justify-between flex-shrink-0">
@@ -160,7 +167,7 @@ export default function ConvertFlightModal({
           <button
             type="button"
             disabled={loading}
-            onClick={onClose}
+            onClick={handleCloseRequest}
             aria-label="Close modal"
             className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas transition-colors cursor-pointer flex-shrink-0"
           >
@@ -494,7 +501,7 @@ export default function ConvertFlightModal({
           <button
             type="button"
             disabled={loading}
-            onClick={onClose}
+            onClick={handleCloseRequest}
             className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-slate-300 hover:text-white font-semibold transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
           >
             Cancel
@@ -528,5 +535,14 @@ export default function ConvertFlightModal({
           </button>
         </div>
     </ModalShell>
+
+    <UnsavedChangesPrompt
+      isOpen={showUnsavedPrompt}
+      zIndexClass={resolveUnsavedPromptZIndex(zIndexClass)}
+      message="You have unsaved changes in this conversion form. If you close now, your edits will be lost."
+      onConfirm={confirmDiscard}
+      onCancel={cancelDiscard}
+    />
+    </>
   );
 }

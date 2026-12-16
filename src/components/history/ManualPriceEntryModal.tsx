@@ -1,11 +1,13 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Flight } from '@/types';
 import { X, Calendar, DollarSign, Coins, AlertCircle, CheckCircle2, Layers } from 'lucide-react';
 import { getCurrencySymbol, isPointsCurrency } from '@/utils/format';
 import { normalizeAirlineCode, getCurrentPriceAirline, expandAlliancesToAirlines, isValidAirlineCode } from '@/utils/airline';
+import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import ModalShell from '../common/ModalShell';
+import UnsavedChangesPrompt from '../common/UnsavedChangesPrompt';
 import RoutePairPills from '../common/RoutePairPills';
 import AirlineTagInput from '../common/AirlineTagInput';
 
@@ -25,6 +27,7 @@ export default function ManualPriceEntryModal({
   const [price, setPrice] = useState('');
   const [entryDate, setEntryDate] = useState('');
   const [airline, setAirline] = useState('');
+  const [draftAirline, setDraftAirline] = useState('');
   const [flightNumber, setFlightNumber] = useState('');
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
@@ -32,6 +35,7 @@ export default function ManualPriceEntryModal({
   const [entryScope, setEntryScope] = useState<'tracked' | 'alternative'>('tracked');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialSnapshotRef = useRef('');
 
   const isPoints = useMemo(() => {
     return isPointsCurrency(flight?.currency);
@@ -56,17 +60,64 @@ export default function ManualPriceEntryModal({
         getCurrentPriceAirline(flight)?.code ||
         (includedList.length === 1 ? includedList[0] : '');
 
-      setEntryDate(getNowLocalDatetime());
+      const initDate = getNowLocalDatetime();
+      const initFlightNum = flight.flightNumber || '';
+      const initNotes = flight.notes || '';
+
+      setEntryDate(initDate);
       setEntryScope('tracked');
       setAirline(resolvedCarrier);
-      setFlightNumber(flight.flightNumber || '');
+      setDraftAirline('');
+      setFlightNumber(initFlightNum);
       setOrigin(firstOrigin);
       setDestination(firstDest);
-      setNotes(flight.notes || '');
+      setNotes(initNotes);
       setPrice('');
       setError(null);
+
+      initialSnapshotRef.current = JSON.stringify({
+        price: '',
+        entryDate: initDate,
+        entryScope: 'tracked',
+        airline: resolvedCarrier,
+        flightNumber: initFlightNum,
+        origin: firstOrigin,
+        destination: firstDest,
+        notes: initNotes,
+      });
     }
   }, [isOpen, flight]);
+
+  const currentSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        price,
+        entryDate,
+        entryScope,
+        airline,
+        flightNumber,
+        origin,
+        destination,
+        notes,
+      }),
+    [price, entryDate, entryScope, airline, flightNumber, origin, destination, notes]
+  );
+
+  const isDirty = useMemo(
+    () => hasUnsavedSnapshotChanges(isOpen, initialSnapshotRef.current, currentSnapshot, [draftAirline]),
+    [isOpen, currentSnapshot, draftAirline]
+  );
+
+  const {
+    showUnsavedPrompt,
+    handleCloseRequest,
+    confirmDiscard,
+    cancelDiscard,
+  } = useUnsavedChangesGuard({
+    isOpen,
+    isDirty,
+    onClose,
+  });
 
   const handleEntryScopeChange = (nextScope: 'tracked' | 'alternative') => {
     setEntryScope(nextScope);
@@ -208,12 +259,13 @@ export default function ManualPriceEntryModal({
   };
 
   return (
+    <>
     <ModalShell
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleCloseRequest}
       tier="tier3"
       zIndexClass="z-[60]"
-      disableEscape={loading}
+      disableEscape={loading || showUnsavedPrompt}
     >
         {/* Header */}
         <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-gunmetal-border flex items-center justify-between bg-gunmetal-card flex-shrink-0">
@@ -239,7 +291,7 @@ export default function ManualPriceEntryModal({
           <button
             type="button"
             disabled={loading}
-            onClick={onClose}
+            onClick={handleCloseRequest}
             aria-label="Close manual price entry modal"
             className="min-h-[44px] min-w-[44px] flex items-center justify-center -mr-2 text-gunmetal-muted hover:text-slate-200 hover:bg-gunmetal-canvas rounded-full transition-colors cursor-pointer"
           >
@@ -368,6 +420,7 @@ export default function ManualPriceEntryModal({
               <AirlineTagInput
                 value={airline}
                 onChange={setAirline}
+                onDraftChange={setDraftAirline}
                 maxTags={1}
                 placeholder="e.g. DL, AA, or Delta"
               />
@@ -444,7 +497,7 @@ export default function ManualPriceEntryModal({
           <button
             type="button"
             disabled={loading}
-            onClick={onClose}
+            onClick={handleCloseRequest}
             className="min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs sm:text-sm font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border rounded-lg transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
           >
             Cancel
@@ -460,5 +513,14 @@ export default function ManualPriceEntryModal({
           </button>
         </div>
     </ModalShell>
+
+    <UnsavedChangesPrompt
+      isOpen={showUnsavedPrompt}
+      zIndexClass="z-[65]"
+      message="You have unsaved changes in this manual price check. If you close now, your entry will be lost."
+      onConfirm={confirmDiscard}
+      onCancel={cancelDiscard}
+    />
+    </>
   );
 }

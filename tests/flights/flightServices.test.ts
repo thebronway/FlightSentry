@@ -192,6 +192,10 @@ describe('flights service: createFlight, convertFlightToBooked & rebookFlight', 
       departureDate: '2026-12-20',
       airline: 'ALL',
       flightNumber: null,
+      ignoredItineraries: JSON.stringify([
+        { airline: 'DL', flightNumber: '452', origin: 'DCA' },
+        { airline: 'F9', flightNumber: '999', origin: 'IAD' },
+      ]),
       status: 'Watching',
       isPaused: 0,
       isManual: 0,
@@ -248,6 +252,7 @@ describe('flights service: createFlight, convertFlightToBooked & rebookFlight', 
         departureTime: '08:15',
         arrivalTime: '11:05',
         monitorRouteAlternatives: 1,
+        ignoredItineraries: JSON.stringify([{ airline: 'F9', flightNumber: '999', origin: 'IAD' }]),
       })
     );
     // Does not insert a fake 'Booked' milestone row when narrowing to flight_watch

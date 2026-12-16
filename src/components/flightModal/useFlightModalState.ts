@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { SearchMode, Flight, Settings, TrackedFlightLeg } from '@/types';
 import { useRouteLookup } from '@/hooks/useRouteLookup';
+import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
 import { isPointsCurrency } from '@/utils/format';
 import { parsePointsCurrencies } from '@/utils/flightHelpers';
@@ -38,7 +39,6 @@ export function useFlightModalState({
   const [loading, setLoading] = useState(false);
   const [lookupFailed, setLookupFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showUnsavedPrompt, setShowUnsavedPrompt] = useState(false);
   const [draftAirline, setDraftAirline] = useState('');
   const [draftBookingAirline, setDraftBookingAirline] = useState('');
   const [draftReturnAirline, setDraftReturnAirline] = useState('');
@@ -85,6 +85,8 @@ export function useFlightModalState({
   } = useRouteLookup({
     isOpen,
     enabled: isFlightMode && !isMultiLeg,
+    skipInitialAutoLookup: Boolean(initialFlight),
+    initialLookupSeedId: initialFlight?.id ?? null,
     searchMode: effectiveSearchMode,
     airline: effectiveAirlineInput,
     flightNumber: formData.flightNumber,
@@ -121,58 +123,48 @@ export function useFlightModalState({
       setDraftReturnAirline('');
       setError(null);
       setLookupFailed(false);
-      setShowUnsavedPrompt(false);
     }
 
     prevIsOpenRef.current = isOpen;
     prevInitialFlightIdRef.current = initialFlight?.id;
   }, [isOpen, initialFlight, defaultSettings, pointsList]);
 
-  const isDirty = useMemo(() => {
-    if (!isOpen) return false;
-    return JSON.stringify(formData) !== initialSnapshotRef.current;
-  }, [formData, isOpen]);
+  const isDirty = useMemo(
+    () =>
+      hasUnsavedSnapshotChanges(isOpen, initialSnapshotRef.current, JSON.stringify(formData), [
+        draftAirline,
+        draftBookingAirline,
+        draftReturnAirline,
+      ]),
+    [formData, draftAirline, draftBookingAirline, draftReturnAirline, isOpen]
+  );
 
   const hasPriceRelevantChanges = useMemo(() => {
     if (!isOpen || !initialFlight) return false;
     return hasPriceRelevantFlightChanges(initialFormStateRef.current, formData);
   }, [isOpen, initialFlight, formData]);
 
-  useEffect(() => {
-    if (!isOpen || !isDirty) return;
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-      return '';
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [isOpen, isDirty]);
-
-  const handleCloseRequest = useCallback(() => {
-    if (isDirty) {
-      setShowUnsavedPrompt(true);
-    } else {
-      setFormData(DEFAULT_FORM_STATE);
-      resetLookupState();
-      setError(null);
-      setLookupFailed(false);
-      onClose();
-    }
-  }, [isDirty, onClose, resetLookupState]);
-
-  const confirmDiscard = useCallback(() => {
-    setShowUnsavedPrompt(false);
+  const handleConfirmedClose = useCallback(() => {
     setFormData(DEFAULT_FORM_STATE);
+    setDraftAirline('');
+    setDraftBookingAirline('');
+    setDraftReturnAirline('');
     resetLookupState();
     setError(null);
     setLookupFailed(false);
     onClose();
   }, [onClose, resetLookupState]);
 
-  const cancelDiscard = useCallback(() => {
-    setShowUnsavedPrompt(false);
-  }, []);
+  const {
+    showUnsavedPrompt,
+    handleCloseRequest,
+    confirmDiscard,
+    cancelDiscard,
+  } = useUnsavedChangesGuard({
+    isOpen,
+    isDirty,
+    onClose: handleConfirmedClose,
+  });
 
   const handleFieldChange = useCallback(
     (updates: Partial<FlightFormState>) => {
@@ -661,7 +653,7 @@ export function useFlightModalState({
   const handleSaveAndRefresh = useCallback(async () => {
     if (loading) return;
     await executeSave(true);
-  }, [loading, formData, draftAirline, draftBookingAirline, initialFlight, defaultSettings, isPointsFlight, dsStatus, detectedRoute, onSuccess, onClose]);
+  }, [loading, formData, draftAirline, draftBookingAirline, draftReturnAirline, initialFlight, defaultSettings, isPointsFlight, dsStatus, detectedRoute, onSuccess, onWarning, onClose]);
 
   return {
     formData,

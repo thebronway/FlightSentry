@@ -1,12 +1,14 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Flight } from '@/types';
 import { X, Calendar, RotateCcw, AlertCircle } from 'lucide-react';
 import { getCurrencySymbol, isPointsCurrency, formatCurrency } from '@/utils/format';
 import { getCurrentPriceAirline, expandAlliancesToAirlines, isValidAirlineCode } from '@/utils/airline';
 import { PurchaseInputScale, resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
+import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import ModalShell from '../common/ModalShell';
+import UnsavedChangesPrompt from '../common/UnsavedChangesPrompt';
 import RoutePairPills from '../common/RoutePairPills';
 import AirlineBadge from '../common/AirlineBadge';
 import AirlineTagInput from '../common/AirlineTagInput';
@@ -30,6 +32,7 @@ export default function RebookFlightModal({
   const [purchaseInputScale, setPurchaseInputScale] = useState<PurchaseInputScale>('per_person');
   const [entryDate, setEntryDate] = useState('');
   const [airline, setAirline] = useState('');
+  const [draftAirline, setDraftAirline] = useState('');
   const [flightNumber, setFlightNumber] = useState('');
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
@@ -37,6 +40,7 @@ export default function RebookFlightModal({
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialSnapshotRef = useRef('');
 
   const isPoints = useMemo(() => {
     return isPointsCurrency(flight?.currency);
@@ -56,20 +60,87 @@ export default function RebookFlightModal({
         getCurrentPriceAirline(flight)?.code ||
         (includedList.length === 1 ? includedList[0] : '');
 
-      setEntryDate(getNowLocalDatetime());
+      const initDate = getNowLocalDatetime();
+      const initFlightNum = flight.flightNumber || '';
+      const initOrigin = flight.origin || '';
+      const initDestination = flight.destination || '';
+      const initPnr = flight.pnr || '';
+      const initNotes = flight.notes || '';
+      const pax = Math.max(1, flight.passengers ?? 1);
+      const initScale: PurchaseInputScale =
+        !isPointsCurrency(flight.currency) && pax > 1 ? 'group_total' : 'per_person';
+
+      setEntryDate(initDate);
       setAirline(resolvedAirline);
-      setFlightNumber(flight.flightNumber || '');
-      setOrigin(flight.origin || '');
-      setDestination(flight.destination || '');
-      setPnr(flight.pnr || '');
-      setNotes(flight.notes || '');
+      setDraftAirline('');
+      setFlightNumber(initFlightNum);
+      setOrigin(initOrigin);
+      setDestination(initDestination);
+      setPnr(initPnr);
+      setNotes(initNotes);
       setPrice('');
       setNonFareExtrasAmount('');
-      const pax = Math.max(1, flight.passengers ?? 1);
-      setPurchaseInputScale(!isPointsCurrency(flight.currency) && pax > 1 ? 'group_total' : 'per_person');
+      setPurchaseInputScale(initScale);
       setError(null);
+
+      initialSnapshotRef.current = JSON.stringify({
+        price: '',
+        nonFareExtrasAmount: '',
+        purchaseInputScale: initScale,
+        entryDate: initDate,
+        airline: resolvedAirline,
+        flightNumber: initFlightNum,
+        origin: initOrigin,
+        destination: initDestination,
+        pnr: initPnr,
+        notes: initNotes,
+      });
     }
   }, [isOpen, flight]);
+
+  const currentSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        price,
+        nonFareExtrasAmount,
+        purchaseInputScale,
+        entryDate,
+        airline,
+        flightNumber,
+        origin,
+        destination,
+        pnr,
+        notes,
+      }),
+    [
+      price,
+      nonFareExtrasAmount,
+      purchaseInputScale,
+      entryDate,
+      airline,
+      flightNumber,
+      origin,
+      destination,
+      pnr,
+      notes,
+    ]
+  );
+
+  const isDirty = useMemo(
+    () => hasUnsavedSnapshotChanges(isOpen, initialSnapshotRef.current, currentSnapshot, [draftAirline]),
+    [isOpen, currentSnapshot, draftAirline]
+  );
+
+  const {
+    showUnsavedPrompt,
+    handleCloseRequest,
+    confirmDiscard,
+    cancelDiscard,
+  } = useUnsavedChangesGuard({
+    isOpen,
+    isDirty,
+    onClose,
+  });
 
   if (!isOpen || !flight) return null;
 
@@ -176,12 +247,13 @@ export default function RebookFlightModal({
   };
 
   return (
+    <>
     <ModalShell
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleCloseRequest}
       tier="tier3"
       zIndexClass="z-[60]"
-      disableEscape={loading}
+      disableEscape={loading || showUnsavedPrompt}
     >
         {/* Header */}
         <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-gunmetal-border flex items-center justify-between bg-gunmetal-card flex-shrink-0">
@@ -207,7 +279,7 @@ export default function RebookFlightModal({
           <button
             type="button"
             disabled={loading}
-            onClick={onClose}
+            onClick={handleCloseRequest}
             aria-label="Close rebook modal"
             className="min-h-[44px] min-w-[44px] flex items-center justify-center -mr-2 text-gunmetal-muted hover:text-slate-200 hover:bg-gunmetal-canvas rounded-full transition-colors cursor-pointer"
           >
@@ -457,6 +529,7 @@ export default function RebookFlightModal({
               <AirlineTagInput
                 value={airline}
                 onChange={setAirline}
+                onDraftChange={setDraftAirline}
                 maxTags={1}
                 placeholder="e.g. DL, AA, or Delta"
               />
@@ -538,7 +611,7 @@ export default function RebookFlightModal({
           <button
             type="button"
             disabled={loading}
-            onClick={onClose}
+            onClick={handleCloseRequest}
             className="min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs sm:text-sm font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border rounded-lg transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
           >
             Cancel
@@ -554,5 +627,14 @@ export default function RebookFlightModal({
           </button>
         </div>
     </ModalShell>
+
+    <UnsavedChangesPrompt
+      isOpen={showUnsavedPrompt}
+      zIndexClass="z-[65]"
+      message="You have unsaved changes in this rebook form. If you close now, your edits will be lost."
+      onConfirm={confirmDiscard}
+      onCancel={cancelDiscard}
+    />
+    </>
   );
 }

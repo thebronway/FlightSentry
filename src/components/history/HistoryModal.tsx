@@ -28,6 +28,7 @@ interface Props {
   flight: Flight | null;
   settings?: Settings | null;
   isSubModalOpen?: boolean;
+  refreshTrigger?: number;
   onClose: () => void;
   onEditFlight?: (flight: Flight) => void;
   onOpenConvert?: (
@@ -43,17 +44,24 @@ export default function HistoryModal({
   flight,
   settings,
   isSubModalOpen = false,
+  refreshTrigger = 0,
   onClose,
   onEditFlight,
   onOpenConvert,
   onUpdateFlight,
   onNotify,
 }: Props) {
-  const { history, loading, loadHistory } = useFlightHistory(flight, settings?.timezone);
   const [overlayRouteFloor, setOverlayRouteFloor] = useState(false);
   const [previewOppositeStops, setPreviewOppositeStops] = useState(false);
   const [isManualEntryOpen, setIsManualEntryOpen] = useState(false);
   const [isRebookOpen, setIsRebookOpen] = useState(false);
+  const anySubModalOpen = isManualEntryOpen || isRebookOpen || isSubModalOpen;
+  const { history, loading, loadHistory } = useFlightHistory(
+    flight,
+    settings?.timezone,
+    anySubModalOpen,
+    refreshTrigger
+  );
   const [isRevertingRoute, setIsRevertingRoute] = useState(false);
   const [isMutatingIgnore, setIsMutatingIgnore] = useState(false);
   const [selectedFlexDate, setSelectedFlexDate] = useState<'all' | string>('all');
@@ -399,7 +407,7 @@ export default function HistoryModal({
         isOpen={Boolean(flight)}
         onClose={onClose}
         tier="tier3"
-        disableEscape={isManualEntryOpen || isRebookOpen || isSubModalOpen}
+        disableEscape={anySubModalOpen}
         panelClassName={
           isPast
             ? 'border-slate-800/80'

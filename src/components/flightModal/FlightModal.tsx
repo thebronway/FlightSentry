@@ -12,15 +12,17 @@ import PricingAndAlertsSection from './PricingAndAlertsSection';
 import TravelersBaggageSection from './TravelersBaggageSection';
 import SearchPreferencesSection from './SearchPreferencesSection';
 import CadenceOverridesSection from './CadenceOverridesSection';
-import UnsavedChangesPrompt from './UnsavedChangesPrompt';
+import UnsavedChangesPrompt from '../common/UnsavedChangesPrompt';
 import { Flight, Settings, FareTier, CabinClass } from '@/types';
 import { getTodayDateString } from '@/utils/date';
+import { resolveUnsavedPromptZIndex } from '@/hooks/useUnsavedChangesGuard';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import ModalShell from '../common/ModalShell';
 import SettingsSelect from '../settings/shared/SettingsSelect';
 
 interface Props {
   isOpen: boolean;
+  zIndexClass?: string;
   onClose: () => void;
   onSuccess: (savedFlight?: Flight, isNew?: boolean) => boolean | void;
   onWarning?: (message: string) => void;
@@ -30,6 +32,7 @@ interface Props {
 
 export default function FlightModal({
   isOpen,
+  zIndexClass = 'z-50',
   onClose,
   onSuccess,
   onWarning,
@@ -131,6 +134,7 @@ export default function FlightModal({
         isOpen={isOpen}
         onClose={handleCloseRequest}
         tier="tier3"
+        zIndexClass={zIndexClass}
         disableEscape={loading || showUnsavedPrompt}
       >
         {/* Sticky Header */}
@@ -560,6 +564,8 @@ export default function FlightModal({
       {/* Unsaved Changes In-App Confirmation Prompt */}
       <UnsavedChangesPrompt
         isOpen={showUnsavedPrompt}
+        zIndexClass={resolveUnsavedPromptZIndex(zIndexClass)}
+        message="You have unsaved changes in this flight form. If you close now, your updates will be lost."
         onConfirm={confirmDiscard}
         onCancel={cancelDiscard}
       />

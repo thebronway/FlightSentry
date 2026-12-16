@@ -4,6 +4,7 @@ import { X, Pencil, Check, Trash2, AlertCircle, Compass } from 'lucide-react';
 import { CabinClass, EmailQueueEventType, EmailQueueItem, FareTier } from '@/types';
 import { isValidAirlineCode } from '@/utils/airline';
 import ModalShell from '@/components/common/ModalShell';
+import UnsavedChangesPrompt from '@/components/common/UnsavedChangesPrompt';
 import SettingsSelect from '../settings/shared/SettingsSelect';
 import { ActiveFlightSummary } from './EmailQueueItemCard';
 import EmailQueuePaymentSection from './EmailQueuePaymentSection';
@@ -79,6 +80,10 @@ export default function EmailQueueEditModal({
     error,
     handlePaymentModeSwitch,
     handleAutoDetectRoute,
+    showUnsavedPrompt,
+    handleCloseRequest,
+    confirmDiscard,
+    cancelDiscard,
     handleSubmit,
   } = useEmailQueueEditState({
     isOpen,
@@ -92,12 +97,13 @@ export default function EmailQueueEditModal({
   if (!isOpen || !item) return null;
 
   return (
+    <>
     <ModalShell
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleCloseRequest}
       tier="tier2"
       zIndexClass="z-[60]"
-      disableEscape={submitting}
+      disableEscape={submitting || showUnsavedPrompt}
     >
           <div className="px-4 sm:px-6 py-4 border-b border-gunmetal-border flex items-center justify-between bg-gunmetal-card">
             <div className="flex items-center gap-2">
@@ -110,7 +116,7 @@ export default function EmailQueueEditModal({
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseRequest}
               aria-label="Close edit modal"
               className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-lg text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-canvas transition-colors cursor-pointer"
             >
@@ -480,7 +486,7 @@ export default function EmailQueueEditModal({
           <div className="px-4 sm:px-6 py-3.5 border-t border-gunmetal-border bg-gunmetal-card flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 flex-shrink-0">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCloseRequest}
               className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border text-slate-300 hover:text-white border border-gunmetal-border transition-colors cursor-pointer"
             >
               Cancel
@@ -512,5 +518,14 @@ export default function EmailQueueEditModal({
             </button>
           </div>
         </ModalShell>
+
+      <UnsavedChangesPrompt
+        isOpen={showUnsavedPrompt}
+        zIndexClass="z-[65]"
+        message="You have unsaved edits to this queued email event. If you close now, your changes will be lost."
+        onConfirm={confirmDiscard}
+        onCancel={cancelDiscard}
+      />
+    </>
   );
 }

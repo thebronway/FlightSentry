@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { ArrowUpCircle, BookOpen, Container, ExternalLink, Info, AlertTriangle, AlertCircle, X, Clock } from 'lucide-react';
 import { UpdateBannerStatus } from '@/types';
 import { getVersionUpdateSeverity } from '@/utils/semver';
 import { isSafeHttpUrl } from '@/utils/url';
-import { isAnyModalOpen } from '@/components/common/modalState';
+import { isAnyModalOpen, subscribeModalState } from '@/components/common/modalState';
 import SafeRichText from '../common/SafeRichText';
 
 export const UPDATES_CHANGED_EVENT = 'flightsentry:updates-changed';
@@ -60,6 +60,7 @@ export default function SystemBanners({ initialStatus = null }: SystemBannersPro
   const isLoginPage = pathname === '/login';
   const [status, setStatus] = useState<UpdateBannerStatus | null>(initialStatus);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const deferredRefreshRef = useRef(false);
 
   const loadStatus = useCallback(async () => {
     if (isLoginPage) return;
@@ -93,8 +94,20 @@ export default function SystemBanners({ initialStatus = null }: SystemBannersPro
     };
 
     const handleExternalUpdate = () => {
+      if (isAnyModalOpen()) {
+        deferredRefreshRef.current = true;
+        return;
+      }
+      deferredRefreshRef.current = false;
       void loadStatus();
     };
+
+    const unsubscribeModal = subscribeModalState((modalOpen) => {
+      if (!modalOpen && deferredRefreshRef.current) {
+        deferredRefreshRef.current = false;
+        void loadStatus();
+      }
+    });
 
     window.addEventListener('focus', handleFocusSync);
     document.addEventListener('visibilitychange', handleVisibility);
@@ -108,6 +121,7 @@ export default function SystemBanners({ initialStatus = null }: SystemBannersPro
     }, 5 * 60 * 1000);
 
     return () => {
+      unsubscribeModal();
       window.removeEventListener('focus', handleFocusSync);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener(UPDATES_CHANGED_EVENT, handleExternalUpdate);

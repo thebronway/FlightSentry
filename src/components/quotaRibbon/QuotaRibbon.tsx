@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Settings as SettingsType } from '@/types';
 import { QuotaPauseKey, QuotaSourceItem } from './types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
@@ -21,7 +21,7 @@ interface Props {
 const STORAGE_KEY = 'flightsentry_quota_ribbon_collapsed';
 const SCRAPER_HEALTH_CACHE_KEY = 'flightsentry_scraper_health_cache';
 
-export default function QuotaRibbon({
+function QuotaRibbon({
   refreshTrigger = 0,
   initialSettings = null,
   initialScraperHealth = null,
@@ -175,17 +175,20 @@ export default function QuotaRibbon({
   };
 
   useEffect(() => {
-    if (initialSettings) {
-      setSettings(prev => {
-        if (!prev) return initialSettings;
-        const keys = Object.keys(initialSettings) as Array<keyof SettingsType>;
-        for (const k of keys) {
-          if (prev[k] !== initialSettings[k]) return initialSettings;
-        }
-        return prev;
-      });
+    if (!initialSettings) return;
+    if (isModalOpen || isAnyModalOpen()) {
+      pendingModalRefreshRef.current = true;
+      return;
     }
-  }, [initialSettings]);
+    setSettings(prev => {
+      if (!prev) return initialSettings;
+      const keys = Object.keys(initialSettings) as Array<keyof SettingsType>;
+      for (const k of keys) {
+        if (prev[k] !== initialSettings[k]) return initialSettings;
+      }
+      return prev;
+    });
+  }, [initialSettings, isModalOpen]);
 
   useEffect(() => {
     if (refreshTrigger === 0) {
@@ -376,3 +379,5 @@ export default function QuotaRibbon({
     </div>
   );
 }
+
+export default memo(QuotaRibbon);

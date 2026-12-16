@@ -9,6 +9,7 @@ import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
 import { PurchaseInputScale } from '@/utils/purchaseMath';
+import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { parseMonitoredCandidates, ConvertCandidateFlight } from './MonitoredFlightCandidates';
 import type { ConvertPreselectedCandidate } from './ConvertFlightModal';
@@ -70,6 +71,7 @@ export function useConvertFlightState({
 
   const prevIsOpenRef = useRef(false);
   const prevFlightIdRef = useRef<number | undefined>(undefined);
+  const initialSnapshotRef = useRef('');
 
   const candidateFlights = useMemo(
     () => parseMonitoredCandidates(flight?.latestMetadata, flight?.ignoredItineraries),
@@ -197,84 +199,129 @@ export function useConvertFlightState({
           flight.searchMode === 'FlightNumber' &&
           (existingLegs.length >= 2 || Boolean(flight.airline && flight.flightNumber));
 
+        let initItineraryType: 'nonstop' | 'layover' = 'nonstop';
+        let initLegs: TrackedFlightLeg[] = [];
+        let initAirline = '';
+        let initFlightNumber = '';
+        let initPurchasePrice = '';
+
         if (initialCandidate && initialCandidate.airline && initialCandidate.flightNumber) {
           const cleanCandCarrier = initialCandidate.airline.trim().toUpperCase();
           const cleanCandNum = initialCandidate.flightNumber.trim().replace(/\D/g, '');
-          setItineraryType('nonstop');
-          setLegs([]);
-          setAirline(cleanCandCarrier);
-          setFlightNumber(cleanCandNum);
-          setPurchasePrice(
+          initItineraryType = 'nonstop';
+          initLegs = [];
+          initAirline = cleanCandCarrier;
+          initFlightNumber = cleanCandNum;
+          initPurchasePrice =
             initialCandidate.price && initialCandidate.price > 0
               ? String(Math.round(initialCandidate.price * scaleMultiplier * 100) / 100)
-              : ''
-          );
+              : '';
           const matchedCand = candidateFlights.find(
             (c) => !c.legs && c.airline === cleanCandCarrier && c.flightNumber === cleanCandNum
           );
           setSelectedCandidateKey(matchedCand ? matchedCand.key : 'custom');
         } else if (existingLegs.length >= 2) {
-          setItineraryType('layover');
-          setLegs(normalizeLegsChain(existingLegs));
-          setAirline(existingLegs[0].airline);
-          setFlightNumber(existingLegs[0].flightNumber);
-          setPurchasePrice(
+          initItineraryType = 'layover';
+          initLegs = normalizeLegsChain(existingLegs);
+          initAirline = existingLegs[0].airline;
+          initFlightNumber = existingLegs[0].flightNumber;
+          initPurchasePrice =
             isWatchedSpecificFlight && flight.currentPrice > 0
               ? String(Math.round(flight.currentPrice * scaleMultiplier * 100) / 100)
-              : ''
-          );
+              : '';
           setSelectedCandidateKey(null);
         } else if (isWatchedSpecificFlight) {
-          setItineraryType('nonstop');
-          setLegs([]);
-          setAirline((flight.airline || '').trim().toUpperCase());
-          setFlightNumber((flight.flightNumber || '').trim());
-          setPurchasePrice(
+          initItineraryType = 'nonstop';
+          initLegs = [];
+          initAirline = (flight.airline || '').trim().toUpperCase();
+          initFlightNumber = (flight.flightNumber || '').trim();
+          initPurchasePrice =
             isWatchedSpecificFlight && flight.currentPrice > 0
               ? String(Math.round(flight.currentPrice * scaleMultiplier * 100) / 100)
-              : ''
-          );
+              : '';
           setSelectedCandidateKey(null);
         } else {
-          setItineraryType('nonstop');
-          setLegs([]);
-          setAirline('');
-          setFlightNumber('');
-          setPurchasePrice('');
           setSelectedCandidateKey(null);
         }
 
-        setDraftAirline('');
-        setBookingDate(flight.bookingDate || todayStr);
-        setPnr(flight.pnr || '');
-        setCurrency(flight.currency || fiatCurrency || 'USD');
-        setTaxesAmount(
+        const initBookingDate = flight.bookingDate || todayStr;
+        const initPnr = flight.pnr || '';
+        const initCurrency = flight.currency || fiatCurrency || 'USD';
+        const initTaxesAmount =
           flight.taxesAmount !== null && flight.taxesAmount !== undefined && flight.taxesAmount > 0
             ? String(flight.taxesAmount)
-            : ''
-        );
-
-        setMonitorRouteAlternatives(true);
-        setOrigin(flight.origin || '');
-        setDestination(flight.destination || '');
-        setIncludedAirlines(flight.includedAirlines || '');
-        setExcludedAirlines(flight.excludedAirlines || '');
-        setMaxStops(flight.maxStops !== undefined && flight.maxStops !== null ? flight.maxStops : null);
-        setEarliestDeparture(flight.earliestDeparture || '');
-        setLatestDeparture(flight.latestDeparture || '');
-        setNoRedeye(flight.noRedeye === 1);
-        setMaxLayoverMinutes(
+            : '';
+        const initOrigin = flight.origin || '';
+        const initDestination = flight.destination || '';
+        const initIncludedAirlines = flight.includedAirlines || '';
+        const initExcludedAirlines = flight.excludedAirlines || '';
+        const initMaxStops =
+          flight.maxStops !== undefined && flight.maxStops !== null ? flight.maxStops : null;
+        const initEarliestDeparture = flight.earliestDeparture || '';
+        const initLatestDeparture = flight.latestDeparture || '';
+        const initNoRedeye = flight.noRedeye === 1;
+        const initMaxLayoverMinutes =
           flight.maxLayoverMinutes !== undefined && flight.maxLayoverMinutes !== null
             ? flight.maxLayoverMinutes
-            : null
-        );
-        setExcludedConnectingAirports(flight.excludedConnectingAirports || '');
-        setMaxTotalDurationMinutes(
+            : null;
+        const initExcludedConnectingAirports = flight.excludedConnectingAirports || '';
+        const initMaxTotalDurationMinutes =
           flight.maxTotalDurationMinutes !== undefined && flight.maxTotalDurationMinutes !== null
             ? flight.maxTotalDurationMinutes
-            : null
-        );
+            : null;
+
+        setItineraryType(initItineraryType);
+        setLegs(initLegs);
+        setAirline(initAirline);
+        setFlightNumber(initFlightNumber);
+        setPurchasePrice(initPurchasePrice);
+        setDraftAirline('');
+        setBookingDate(initBookingDate);
+        setPnr(initPnr);
+        setCurrency(initCurrency);
+        setTaxesAmount(initTaxesAmount);
+
+        setMonitorRouteAlternatives(true);
+        setOrigin(initOrigin);
+        setDestination(initDestination);
+        setIncludedAirlines(initIncludedAirlines);
+        setExcludedAirlines(initExcludedAirlines);
+        setMaxStops(initMaxStops);
+        setEarliestDeparture(initEarliestDeparture);
+        setLatestDeparture(initLatestDeparture);
+        setNoRedeye(initNoRedeye);
+        setMaxLayoverMinutes(initMaxLayoverMinutes);
+        setExcludedConnectingAirports(initExcludedConnectingAirports);
+        setMaxTotalDurationMinutes(initMaxTotalDurationMinutes);
         setError(null);
+
+        initialSnapshotRef.current = JSON.stringify({
+          targetMode: resolvedMode,
+          keepOriginalBaseline: false,
+          itineraryType: initItineraryType,
+          purchasePrice: initPurchasePrice,
+          nonFareExtrasAmount: '',
+          purchaseInputScale: defaultScale,
+          bookingDate: initBookingDate,
+          airline: initAirline,
+          flightNumber: initFlightNumber,
+          legs: initLegs,
+          pnr: initPnr,
+          currency: initCurrency,
+          taxesAmount: initTaxesAmount,
+          monitorRouteAlternatives: true,
+          origin: initOrigin,
+          destination: initDestination,
+          includedAirlines: initIncludedAirlines,
+          excludedAirlines: initExcludedAirlines,
+          maxStops: initMaxStops,
+          earliestDeparture: initEarliestDeparture,
+          latestDeparture: initLatestDeparture,
+          noRedeye: initNoRedeye,
+          maxLayoverMinutes: initMaxLayoverMinutes,
+          excludedConnectingAirports: initExcludedConnectingAirports,
+          maxTotalDurationMinutes: initMaxTotalDurationMinutes,
+        });
       }
     }
 
@@ -311,6 +358,80 @@ export function useConvertFlightState({
 
   const isPoints = pointsCurrencies.includes(currency) || isPointsCurrency(currency);
   const todayStr = getTodayDateString(timezone);
+
+  const currentSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        targetMode,
+        keepOriginalBaseline,
+        itineraryType,
+        purchasePrice,
+        nonFareExtrasAmount,
+        purchaseInputScale,
+        bookingDate,
+        airline,
+        flightNumber,
+        legs,
+        pnr,
+        currency,
+        taxesAmount,
+        monitorRouteAlternatives,
+        origin,
+        destination,
+        includedAirlines,
+        excludedAirlines,
+        maxStops,
+        earliestDeparture,
+        latestDeparture,
+        noRedeye,
+        maxLayoverMinutes,
+        excludedConnectingAirports,
+        maxTotalDurationMinutes,
+      }),
+    [
+      targetMode,
+      keepOriginalBaseline,
+      itineraryType,
+      purchasePrice,
+      nonFareExtrasAmount,
+      purchaseInputScale,
+      bookingDate,
+      airline,
+      flightNumber,
+      legs,
+      pnr,
+      currency,
+      taxesAmount,
+      monitorRouteAlternatives,
+      origin,
+      destination,
+      includedAirlines,
+      excludedAirlines,
+      maxStops,
+      earliestDeparture,
+      latestDeparture,
+      noRedeye,
+      maxLayoverMinutes,
+      excludedConnectingAirports,
+      maxTotalDurationMinutes,
+    ]
+  );
+
+  const isDirty = useMemo(
+    () => hasUnsavedSnapshotChanges(isOpen, initialSnapshotRef.current, currentSnapshot, [draftAirline]),
+    [isOpen, currentSnapshot, draftAirline]
+  );
+
+  const {
+    showUnsavedPrompt,
+    handleCloseRequest,
+    confirmDiscard,
+    cancelDiscard,
+  } = useUnsavedChangesGuard({
+    isOpen,
+    isDirty,
+    onClose,
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -565,6 +686,11 @@ export function useConvertFlightState({
     handleUpdateLeg,
     handleAddLeg,
     handleRemoveLeg,
+    isDirty,
+    showUnsavedPrompt,
+    handleCloseRequest,
+    confirmDiscard,
+    cancelDiscard,
     handleSubmit,
   };
 }

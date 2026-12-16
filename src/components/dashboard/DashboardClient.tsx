@@ -11,6 +11,7 @@ import QuotaRibbon from '@/components/quotaRibbon/QuotaRibbon';
 import { ChevronRight, AlertTriangle, Play } from 'lucide-react';
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
 import { isBookedFlight } from '@/utils/flightHelpers';
+import { reconcileFlightsList } from '@/utils/flightMemoCompare';
 import { formatDegradedFiltersSummary, parseDegradedFilters } from '@/utils/degradedFilters';
 import { useToast } from '@/hooks/useToast';
 import FloatingToast from '@/components/common/FloatingToast';
@@ -95,6 +96,7 @@ export default function DashboardClient({
   const [quotaRefreshTrigger, setQuotaRefreshTrigger] = useState(0);
   const [showPastFlights, setShowPastFlights] = useState(false);
   const [queueRefreshKey, setQueueRefreshKey] = useState(0);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const {
     toast: actionToast,
     showToast: showActionToast,
@@ -126,32 +128,7 @@ export default function DashboardClient({
       }
       if (res.ok) {
         const nextFlights: Flight[] = await res.json();
-        setFlights(prev => {
-          if (prev.length !== nextFlights.length) return nextFlights;
-          for (let i = 0; i < prev.length; i++) {
-            const a = prev[i];
-            const b = nextFlights[i];
-            if (
-              a.id !== b.id ||
-              a.updatedAt !== b.updatedAt ||
-              a.currentPrice !== b.currentPrice ||
-              a.status !== b.status ||
-              a.isPaused !== b.isPaused ||
-              a.searchMode !== b.searchMode ||
-              a.ignoredItineraries !== b.ignoredItineraries ||
-              a.latestDegradedFilters !== b.latestDegradedFilters ||
-              a.latestStandardFareEstimated !== b.latestStandardFareEstimated ||
-              a.passengers !== b.passengers ||
-              a.carryOnBags !== b.carryOnBags ||
-              a.checkedBags !== b.checkedBags ||
-              a.purchasePrice !== b.purchasePrice ||
-              a.nonFareExtrasAmount !== b.nonFareExtrasAmount
-            ) {
-              return nextFlights;
-            }
-          }
-          return prev;
-        });
+        setFlights(prev => reconcileFlightsList(prev, nextFlights));
       }
     } finally {
       setFlightsLoaded(true);
@@ -207,6 +184,7 @@ export default function DashboardClient({
         }
         return false;
       }
+      setHistoryRefreshKey(prev => prev + 1);
       handleRefreshAll();
       return false;
     },
@@ -247,9 +225,11 @@ export default function DashboardClient({
     activeEditingFlight,
     isFlightModalOpen,
     handleCloseRouteModal,
+    handleCloseFlightModal,
     handleOnboardingStepChange,
     handleShowHistory,
     handleEdit,
+    handleEditFromHistory,
     handleAddNew,
   } = useDashboardRouteModal({
     flights,
@@ -542,6 +522,7 @@ export default function DashboardClient({
         isEmailQueueOpen={routeModal.type === 'email-queue'}
         highlightedQueueItemId={routeModal.type === 'email-queue' ? routeModal.highlightedItemId : null}
         queueRefreshKey={queueRefreshKey}
+        historyRefreshKey={historyRefreshKey}
         isOnboardingOpen={isWizardOpen}
         onboardingStepId={wizardStepId}
         initialScraperHealth={initialScraperHealth}
@@ -549,10 +530,11 @@ export default function DashboardClient({
         initialAuthStatus={initialAuthStatus}
         initialPastSummary={initialPastSummary}
         onCloseRouteModal={handleCloseRouteModal}
+        onCloseFlightModal={handleCloseFlightModal}
         onRefreshAll={handleRefreshAll}
         onFlightModalSuccess={handleFlightModalSuccess}
         onEmailQueueMutated={handleEmailQueueMutated}
-        onEditFlight={handleEdit}
+        onEditFlight={handleEditFromHistory}
         onOpenConvert={handleOpenConvertModal}
         onNotify={showActionToast}
         onCloseManualEntry={() => setManualEntryFlight(null)}

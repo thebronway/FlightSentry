@@ -27,6 +27,7 @@ interface DashboardModalsProps {
   isEmailQueueOpen: boolean;
   highlightedQueueItemId: number | null;
   queueRefreshKey: number;
+  historyRefreshKey?: number;
   isOnboardingOpen: boolean;
   onboardingStepId: OnboardingStepId;
   initialScraperHealth?: ScraperHealthResponse | null;
@@ -34,6 +35,7 @@ interface DashboardModalsProps {
   initialAuthStatus?: AuthStatusResponse | null;
   initialPastSummary?: PastFlightsSummarySnapshot;
   onCloseRouteModal: () => void;
+  onCloseFlightModal?: () => void;
   onRefreshAll: () => void;
   onFlightModalSuccess: (savedFlight?: Flight, isNew?: boolean) => boolean | void;
   onEmailQueueMutated?: () => void;
@@ -67,6 +69,7 @@ export default function DashboardModals({
   isEmailQueueOpen,
   highlightedQueueItemId,
   queueRefreshKey,
+  historyRefreshKey = 0,
   isOnboardingOpen,
   onboardingStepId,
   initialScraperHealth,
@@ -74,6 +77,7 @@ export default function DashboardModals({
   initialAuthStatus,
   initialPastSummary,
   onCloseRouteModal,
+  onCloseFlightModal,
   onRefreshAll,
   onFlightModalSuccess,
   onEmailQueueMutated,
@@ -93,7 +97,8 @@ export default function DashboardModals({
       <HistoryModal
         flight={activeHistoryFlight}
         settings={settings}
-        isSubModalOpen={Boolean(convertingFlight)}
+        isSubModalOpen={Boolean(convertingFlight) || isFlightModalOpen}
+        refreshTrigger={historyRefreshKey}
         onClose={onCloseRouteModal}
         onEditFlight={onEditFlight}
         onOpenConvert={onOpenConvert}
@@ -117,7 +122,8 @@ export default function DashboardModals({
 
       <FlightModal
         isOpen={isFlightModalOpen}
-        onClose={onCloseRouteModal}
+        zIndexClass={activeHistoryFlight ? 'z-[60]' : 'z-50'}
+        onClose={onCloseFlightModal ?? onCloseRouteModal}
         onSuccess={onFlightModalSuccess}
         onWarning={(msg) => onNotify?.(msg, 'warning')}
         initialFlight={activeEditingFlight}

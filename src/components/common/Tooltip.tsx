@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useLayoutEffect, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface TooltipProps {
   content: React.ReactNode;
@@ -11,25 +12,8 @@ export interface TooltipProps {
   disabled?: boolean;
 }
 
-function findVerticalClipBoundary(startEl: HTMLElement): HTMLElement | null {
-  if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
-    return null;
-  }
-  let current = startEl.parentElement;
-  while (current && current !== document.body && current !== document.documentElement) {
-    const overflowY = window.getComputedStyle(current).overflowY;
-    if (
-      overflowY === 'auto' ||
-      overflowY === 'scroll' ||
-      overflowY === 'hidden' ||
-      overflowY === 'clip'
-    ) {
-      return current;
-    }
-    current = current.parentElement;
-  }
-  return null;
-}
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export default function Tooltip({
   content,
@@ -39,112 +23,161 @@ export default function Tooltip({
   className = '',
   disabled = false,
 }: TooltipProps) {
-  const [shiftState, setShiftState] = useState<{
-    shiftX: number;
-    arrowShift: number;
+  const [isOpen, setIsOpen] = useState(false);
+  const [coords, setCoords] = useState<{
+    left: number;
+    top: number;
+    arrowLeft: number;
     resolvedPosition: 'top' | 'bottom';
-  }>({ shiftX: 0, arrowShift: 0, resolvedPosition: position });
+    ready: boolean;
+  }>({
+    left: 0,
+    top: 0,
+    arrowLeft: 16,
+    resolvedPosition: position,
+    ready: false,
+  });
+
   const containerRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
 
-  const handleMouseEnter = useCallback(() => {
-    if (!containerRef.current || !tooltipRef.current) return;
+  const updatePosition = useCallback(() => {
+    const triggerEl = containerRef.current;
+    const tooltipEl = tooltipRef.current;
+    if (!triggerEl || !tooltipEl) return;
 
-    const triggerRect = containerRef.current.getBoundingClientRect();
-    const tooltipWidth = tooltipRef.current.offsetWidth;
-    const tooltipHeight = tooltipRef.current.offsetHeight;
-    if (tooltipWidth === 0) return;
-
-    // Horizontal boundary: keep tooltip neatly aligned within its enclosing card, table, form, or viewport
-    const horizontalBoundaryEl =
-      containerRef.current.closest('form, .group\\/card, table, .bg-gunmetal-card') || document.body;
-    const horizontalRect = horizontalBoundaryEl.getBoundingClientRect();
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const tooltipRect = tooltipEl.getBoundingClientRect();
+    const tooltipWidth = tooltipRect.width;
+    const tooltipHeight = tooltipRect.height;
+    if (tooltipWidth === 0 || tooltipHeight === 0) return;
 
     const padding = 8;
+    const gap = 6;
     const triggerCenter = triggerRect.left + triggerRect.width / 2;
-    const baseOffset =
+
+    const idealLeft =
       align === 'left'
-        ? tooltipWidth / 2 - triggerRect.width / 2
+        ? triggerRect.left
         : align === 'right'
-        ? triggerRect.width / 2 - tooltipWidth / 2
-        : 0;
+        ? triggerRect.right - tooltipWidth
+        : triggerCenter - tooltipWidth / 2;
 
-    const idealLeft = triggerCenter + baseOffset - tooltipWidth / 2;
-    const idealRight = idealLeft + tooltipWidth;
+    const maxLeft = Math.max(padding, window.innerWidth - tooltipWidth - padding);
+    const clampedLeft = Math.max(padding, Math.min(maxLeft, idealLeft));
 
-    const minLeft = Math.max(horizontalRect.left + padding, padding);
-    const maxRight = Math.min(horizontalRect.right - padding, window.innerWidth - padding);
-
-    let clampShift = 0;
-    if (idealLeft < minLeft) {
-      clampShift = minLeft - idealLeft;
-    } else if (idealRight > maxRight) {
-      clampShift = maxRight - idealRight;
-    }
-
-    const totalShift = baseOffset + clampShift;
-
-    // Vertical boundary: only flip when an actual scroll/overflow container or the viewport would clip it
-    const verticalClipEl = findVerticalClipBoundary(containerRef.current);
-    const verticalClipRect = verticalClipEl ? verticalClipEl.getBoundingClientRect() : null;
-    const minTop = verticalClipRect ? Math.max(verticalClipRect.top + padding, padding) : padding;
-    const maxBottom = verticalClipRect
-      ? Math.min(verticalClipRect.bottom - padding, window.innerHeight - padding)
-      : window.innerHeight - padding;
+    const spaceAbove = triggerRect.top - padding;
+    const spaceBelow = window.innerHeight - triggerRect.bottom - padding;
 
     let resolvedPosition = position;
-    if (position === 'top' && triggerRect.top - tooltipHeight - 6 < minTop) {
+    if (position === 'top' && spaceAbove < tooltipHeight + gap && spaceBelow > spaceAbove) {
       resolvedPosition = 'bottom';
-    } else if (position === 'bottom' && triggerRect.bottom + tooltipHeight + 6 > maxBottom) {
+    } else if (
+      position === 'bottom' &&
+      spaceBelow < tooltipHeight + gap &&
+      spaceAbove > spaceBelow
+    ) {
       resolvedPosition = 'top';
     }
 
-    const maxArrowOffset = Math.max(0, tooltipWidth / 2 - 12);
-    const arrow = Math.max(-maxArrowOffset, Math.min(maxArrowOffset, -totalShift));
+    const rawTop =
+      resolvedPosition === 'top'
+        ? triggerRect.top - tooltipHeight - gap
+        : triggerRect.bottom + gap;
+    const maxTop = Math.max(padding, window.innerHeight - tooltipHeight - padding);
+    const clampedTop = Math.max(padding, Math.min(maxTop, rawTop));
 
-    setShiftState({ shiftX: totalShift, arrowShift: arrow, resolvedPosition });
+    const arrowLeft = Math.max(
+      12,
+      Math.min(tooltipWidth - 12, triggerCenter - clampedLeft)
+    );
+
+    setCoords({
+      left: clampedLeft,
+      top: clampedTop,
+      arrowLeft,
+      resolvedPosition,
+      ready: true,
+    });
   }, [position, align]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!isOpen) return;
+    updatePosition();
+  }, [isOpen, updatePosition, content]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleScrollOrResize = () => {
+      setIsOpen(false);
+    };
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [isOpen]);
+
+  const handleOpen = useCallback(() => {
+    setCoords((prev) => ({ ...prev, ready: false }));
+    setIsOpen(true);
+  }, []);
+
+  const handleClose = useCallback(() => {
+    setIsOpen(false);
+  }, []);
 
   if (!content || disabled) {
     return <>{children}</>;
   }
 
-  const effectivePosition = shiftState.resolvedPosition;
-  const positionContainerClasses =
-    effectivePosition === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5';
+  const effectivePosition = coords.resolvedPosition;
 
   return (
-    <div
-      ref={containerRef}
-      onMouseEnter={handleMouseEnter}
-      className={`relative inline-flex group/tooltip hover:z-50 ${className}`}
-    >
-      {children}
+    <>
       <div
-        ref={tooltipRef}
-        role="tooltip"
-        style={{
-          left: '50%',
-          transform: `translateX(calc(-50% + ${shiftState.shiftX}px))`,
-        }}
-        className={`pointer-events-none w-max max-w-[calc(100vw-24px)] absolute ${positionContainerClasses} opacity-0 group-hover/tooltip:opacity-100 group-focus-within/tooltip:opacity-100 transition-opacity duration-150 ease-out z-50 flex flex-col items-center`}
+        ref={containerRef}
+        onMouseEnter={handleOpen}
+        onMouseLeave={handleClose}
+        onFocus={handleOpen}
+        onBlur={handleClose}
+        className={`relative inline-flex ${className}`.trim()}
       >
-        {effectivePosition === 'bottom' && (
-          <div
-            style={{ transform: `translateX(${shiftState.arrowShift}px) rotate(45deg)` }}
-            className="w-1.5 h-1.5 bg-gunmetal-card border-l border-t border-slate-600 -mb-1 flex-shrink-0"
-          />
-        )}
-        <div className="bg-gunmetal-card text-slate-100 text-[11px] font-sans font-semibold px-2.5 py-1 rounded shadow-2xl border border-slate-600 whitespace-nowrap">
-          {content}
-        </div>
-        {effectivePosition === 'top' && (
-          <div
-            style={{ transform: `translateX(${shiftState.arrowShift}px) rotate(45deg)` }}
-            className="w-1.5 h-1.5 bg-gunmetal-card border-r border-b border-slate-600 -mt-1 flex-shrink-0"
-          />
-        )}
+        {children}
       </div>
-    </div>
+
+      {isOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={tooltipRef}
+            role="tooltip"
+            style={{
+              left: `${coords.left}px`,
+              top: `${coords.top}px`,
+              visibility: coords.ready ? 'visible' : 'hidden',
+            }}
+            className="fixed pointer-events-none w-max max-w-[calc(100vw-24px)] z-[80]"
+          >
+            {effectivePosition === 'bottom' && (
+              <div
+                style={{ left: `${coords.arrowLeft - 3}px` }}
+                className="absolute -top-[3px] w-1.5 h-1.5 bg-gunmetal-card border-l border-t border-slate-600 rotate-45"
+              />
+            )}
+            <div className="bg-gunmetal-card text-slate-100 text-[11px] font-sans font-semibold px-2.5 py-1 rounded shadow-2xl border border-slate-600 whitespace-nowrap">
+              {content}
+            </div>
+            {effectivePosition === 'top' && (
+              <div
+                style={{ left: `${coords.arrowLeft - 3}px` }}
+                className="absolute -bottom-[3px] w-1.5 h-1.5 bg-gunmetal-card border-r border-b border-slate-600 rotate-45"
+              />
+            )}
+          </div>,
+          document.body
+        )}
+    </>
   );
 }

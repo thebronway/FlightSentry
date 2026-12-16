@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import { Flight } from '@/types';
 import { Plus, LayoutGrid, List, ArrowDownUp } from 'lucide-react';
 
@@ -18,7 +19,7 @@ interface DashboardToolbarProps {
   onAddNew: () => void;
 }
 
-export default function DashboardToolbar({
+function DashboardToolbar({
   flights,
   filterBy,
   sortBy,
@@ -141,3 +142,5 @@ export default function DashboardToolbar({
     </div>
   );
 }
+
+export default memo(DashboardToolbar);

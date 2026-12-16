@@ -58,9 +58,9 @@ export default function HistoryIntradayLog({
           {dayGroups.map(group => (
             <div
               key={group.dateKey}
-              className="border border-gunmetal-border rounded-lg bg-gunmetal-canvas/40 overflow-hidden"
+              className="border border-gunmetal-border rounded-lg bg-gunmetal-canvas/40"
             >
-              <div className="px-4 py-2.5 bg-gunmetal-card/80 border-b border-gunmetal-border flex flex-wrap justify-between items-center gap-2">
+              <div className="px-4 py-2.5 bg-gunmetal-card/80 border-b border-gunmetal-border rounded-t-lg flex flex-wrap justify-between items-center gap-2">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-xs text-slate-200">
                     {group.displayDate}

@@ -89,9 +89,17 @@ function arePriceHistoriesEqual(a: PriceHistory[], b: PriceHistory[]): boolean {
   return true;
 }
 
-export function useFlightHistory(flight: Flight | null, timezone?: string | null) {
+export function useFlightHistory(
+  flight: Flight | null,
+  timezone?: string | null,
+  pausePolling = false,
+  refreshTrigger = 0
+) {
   const [history, setHistory] = useState<PriceHistory[]>([]);
   const [loading, setLoading] = useState(false);
+  const pausePollingRef = useRef(pausePolling);
+  pausePollingRef.current = pausePolling;
+  const prevRefreshTriggerRef = useRef(refreshTrigger);
   const lastLoadedVersionRef = useRef<{
     id: number;
     currentPrice: number;
@@ -141,6 +149,7 @@ export function useFlightHistory(flight: Flight | null, timezone?: string | null
     };
 
     const handleVisibilityOrFocus = () => {
+      if (pausePollingRef.current) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         loadHistory(flight.id, true);
       }
@@ -149,8 +158,9 @@ export function useFlightHistory(flight: Flight | null, timezone?: string | null
     window.addEventListener('focus', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
-    // Silent background polling every 30s while modal is open
+    // Silent background polling every 30s while modal is open (paused under z-[60] sub-modals)
     const pollInterval = setInterval(() => {
+      if (pausePollingRef.current) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         loadHistory(flight.id, true);
       }
@@ -162,6 +172,15 @@ export function useFlightHistory(flight: Flight | null, timezone?: string | null
       clearInterval(pollInterval);
     };
   }, [flight?.id, flight?.currentPrice, flight?.updatedAt, loadHistory]);
+
+  useEffect(() => {
+    if (refreshTrigger !== prevRefreshTriggerRef.current) {
+      prevRefreshTriggerRef.current = refreshTrigger;
+      if (flight?.id) {
+        loadHistory(flight.id, true);
+      }
+    }
+  }, [refreshTrigger, flight?.id, loadHistory]);
 
   const dayGroups: DayGroup[] = useMemo(
     () => buildDayGroups(history, timezone),

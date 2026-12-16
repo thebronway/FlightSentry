@@ -107,4 +107,31 @@ describe('modalState: ref-counted body scroll lock & open-modal signal', () => {
     expect(mockBody.style.overflow).toBe('auto');
     expect(mockBody.style.paddingRight).toBe('4px');
   });
+
+  it('skips body paddingRight compensation when html already declares scrollbar-gutter: stable', () => {
+    const mockBody = { style: { overflow: 'auto', paddingRight: '' } };
+    const mockDocEl = { clientWidth: 1265 };
+    vi.stubGlobal('document', {
+      body: mockBody,
+      documentElement: mockDocEl,
+    });
+    vi.stubGlobal('window', {
+      innerWidth: 1280,
+      getComputedStyle: (el: unknown) =>
+        el === mockDocEl
+          ? {
+              getPropertyValue: (prop: string) =>
+                prop === 'scrollbar-gutter' ? 'stable' : '',
+            }
+          : { paddingRight: '0px' },
+    });
+
+    acquireModalLock();
+    expect(mockBody.style.overflow).toBe('hidden');
+    expect(mockBody.style.paddingRight).toBe('');
+
+    releaseModalLock();
+    expect(mockBody.style.overflow).toBe('auto');
+    expect(mockBody.style.paddingRight).toBe('');
+  });
 });

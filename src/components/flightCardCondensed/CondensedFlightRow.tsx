@@ -1,8 +1,10 @@
 'use client';
 
+import { memo } from 'react';
 import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { isBookedFlight } from '@/utils/flightHelpers';
+import { areCardDisplaySettingsEqual } from '@/utils/flightMemoCompare';
 import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { getCurrentPriceAirline } from '@/utils/airline';
 import { formatScheduleTime } from '@/utils/scheduleTime';
@@ -33,7 +35,7 @@ interface CondensedFlightRowProps {
   onHoverHistory: (id: number | null) => void;
 }
 
-export default function CondensedFlightRow({
+function CondensedFlightRow({
   flight,
   settings,
   isHistoryHovered,
@@ -303,3 +305,26 @@ export default function CondensedFlightRow({
     </tr>
   );
 }
+
+function areCondensedRowPropsEqual(
+  prev: CondensedFlightRowProps,
+  next: CondensedFlightRowProps
+): boolean {
+  return (
+    prev.flight === next.flight &&
+    prev.isHistoryHovered === next.isHistoryHovered &&
+    areCardDisplaySettingsEqual(prev.settings, next.settings) &&
+    prev.onRefresh === next.onRefresh &&
+    prev.onActionError === next.onActionError &&
+    prev.onActionWarning === next.onActionWarning &&
+    prev.onShowHistory === next.onShowHistory &&
+    prev.onEdit === next.onEdit &&
+    prev.onConvertToBooked === next.onConvertToBooked &&
+    prev.onOpenManualCheck === next.onOpenManualCheck &&
+    prev.onRebook === next.onRebook &&
+    prev.onDelete === next.onDelete &&
+    prev.onHoverHistory === next.onHoverHistory
+  );
+}
+
+export default memo(CondensedFlightRow, areCondensedRowPropsEqual);

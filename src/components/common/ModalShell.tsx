@@ -1,8 +1,11 @@
 'use client';
 
-import { useEffect, ReactNode } from 'react';
+import { useEffect, useLayoutEffect, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { acquireModalLock, releaseModalLock } from './modalState';
+
+const useIsomorphicLayoutEffect =
+  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export type ModalTier = 'tier1' | 'tier2' | 'tier3';
 
@@ -44,7 +47,7 @@ export default function ModalShell({
   panelClassName = '',
   children,
 }: ModalShellProps) {
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!isOpen) return;
     acquireModalLock();
     return () => {
@@ -68,8 +71,8 @@ export default function ModalShell({
   const tierStyle = TIER_CLASSES[tier];
   const isNestedModal = zIndexClass !== 'z-50';
   const scrimClass = isNestedModal
-    ? `fixed inset-0 ${zIndexClass} bg-black/70 pointer-events-none transform-gpu [contain:strict]`
-    : `fixed inset-0 ${zIndexClass} bg-black/75 backdrop-blur-sm pointer-events-none transform-gpu [contain:strict]`;
+    ? `fixed inset-0 ${zIndexClass} bg-black/70 pointer-events-none [contain:strict]`
+    : `fixed inset-0 ${zIndexClass} bg-black/80 pointer-events-none [contain:strict]`;
 
   return createPortal(
     <>

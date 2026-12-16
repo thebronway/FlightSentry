@@ -23,7 +23,7 @@ export type DashboardRouteModalState =
   | { type: 'none' }
   | { type: 'new' }
   | { type: 'email-queue'; highlightedItemId: number | null }
-  | { type: 'edit'; flightId: number }
+  | { type: 'edit'; flightId: number; returnToHistory?: boolean }
   | { type: 'history'; flightId: number }
   | { type: 'invalid' };
 
@@ -49,7 +49,17 @@ export function parseDashboardRouteModal(
   const editMatch = pathname.match(/^\/dashboard\/flights\/(\d+)\/edit$/);
   if (editMatch) {
     const id = Number(editMatch[1]);
-    return Number.isSafeInteger(id) && id > 0 ? { type: 'edit', flightId: id } : { type: 'invalid' };
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return { type: 'invalid' };
+    }
+    const params =
+      search instanceof URLSearchParams
+        ? search
+        : new URLSearchParams(search && search.startsWith('?') ? search.slice(1) : search || '');
+    const returnToHistory = params.get('from') === 'history';
+    return returnToHistory
+      ? { type: 'edit', flightId: id, returnToHistory: true }
+      : { type: 'edit', flightId: id };
   }
   const historyMatch = pathname.match(/^\/dashboard\/flights\/(\d+)$/);
   if (historyMatch) {
@@ -198,8 +208,13 @@ export function useDashboardRouteModal({
   }, [routeModal, flights, flightsLoaded]);
 
   const activeHistoryFlight = useMemo(() => {
-    if (routeModal.type !== 'history') return null;
-    return flights.find(f => f.id === routeModal.flightId) || null;
+    if (routeModal.type === 'history') {
+      return flights.find(f => f.id === routeModal.flightId) || null;
+    }
+    if (routeModal.type === 'edit' && routeModal.returnToHistory) {
+      return flights.find(f => f.id === routeModal.flightId) || null;
+    }
+    return null;
   }, [flights, routeModal]);
 
   const activeEditingFlight = useMemo(() => {
@@ -214,12 +229,24 @@ export function useDashboardRouteModal({
     navigateDashboardModalUrl('/dashboard');
   }, []);
 
+  const handleCloseFlightModal = useCallback(() => {
+    if (routeModal.type === 'edit' && routeModal.returnToHistory) {
+      navigateDashboardModalUrl(`/dashboard/flights/${routeModal.flightId}`, { replace: true });
+      return;
+    }
+    navigateDashboardModalUrl('/dashboard');
+  }, [routeModal]);
+
   const handleShowHistory = useCallback((flight: Flight) => {
     navigateDashboardModalUrl(`/dashboard/flights/${flight.id}`);
   }, []);
 
   const handleEdit = useCallback((flight: Flight) => {
     navigateDashboardModalUrl(`/dashboard/flights/${flight.id}/edit`);
+  }, []);
+
+  const handleEditFromHistory = useCallback((flight: Flight) => {
+    navigateDashboardModalUrl(`/dashboard/flights/${flight.id}/edit?from=history`);
   }, []);
 
   const handleAddNew = useCallback(() => {
@@ -235,9 +262,11 @@ export function useDashboardRouteModal({
     activeEditingFlight,
     isFlightModalOpen,
     handleCloseRouteModal,
+    handleCloseFlightModal,
     handleOnboardingStepChange: setWizardStep,
     handleShowHistory,
     handleEdit,
+    handleEditFromHistory,
     handleAddNew,
   };
 }

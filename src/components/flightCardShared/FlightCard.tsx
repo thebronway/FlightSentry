@@ -4,6 +4,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { isBookedFlight } from '@/utils/flightHelpers';
+import { areCardDisplaySettingsEqual } from '@/utils/flightMemoCompare';
 import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { getCurrentPriceAirline, getOperatingAirlines } from '@/utils/airline';
 import AirlineBadge from '../common/AirlineBadge';
@@ -214,4 +215,20 @@ function FlightCard({
   );
 }
 
-export default memo(FlightCard);
+function areFlightCardPropsEqual(prev: Props, next: Props): boolean {
+  return (
+    prev.flight === next.flight &&
+    areCardDisplaySettingsEqual(prev.settings, next.settings) &&
+    prev.onRefresh === next.onRefresh &&
+    prev.onActionError === next.onActionError &&
+    prev.onActionWarning === next.onActionWarning &&
+    prev.onShowHistory === next.onShowHistory &&
+    prev.onEdit === next.onEdit &&
+    prev.onConvertToBooked === next.onConvertToBooked &&
+    prev.onOpenManualCheck === next.onOpenManualCheck &&
+    prev.onRebook === next.onRebook &&
+    prev.onDelete === next.onDelete
+  );
+}
+
+export default memo(FlightCard, areFlightCardPropsEqual);
