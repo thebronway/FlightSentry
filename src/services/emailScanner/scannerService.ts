@@ -15,14 +15,16 @@ import { extractHeuristicFlightEvents } from './heuristicParser';
 import { parseConfiguredPointsCurrencies } from './pointsMatcher';
 import { buildEventDedupeKey, isDuplicateEmailEvent } from './deduplicator';
 import { extractIsoDatePrefix } from '../../utils/date';
+import { serializeFlightLegs } from '../../utils/flightLegs';
 import { classifyEmailEventWithTrace, detectCarrierFromDomain, detectCarrierFromText, isKnownTravelSender, resolveSenderDomain } from './parser/identityExtractor';
 import { classifyStructuredTierWithTrace } from './parser/eventClassifier';
 import { validateRequiredFlightFields } from './parser/aviationValidator';
 import { extractItineraryWindow, extractPaymentWindow, preprocessEmailContent } from './parser/textPreprocessor';
 import { isFlightSentrySelfEmail, unwrapEmailEnvelope } from './envelopeUnwrapper';
+import { coalesceConnectingEmailEvents } from './connectingCoalescer';
 import { correlateEventWithTrackedFlights, findMatchingFlightId, pairRoundTripEmailEvents, reconcilePendingQueueForEvent } from './eventCorrelator';
 
-export { correlateEventWithTrackedFlights, findMatchingFlightId, pairRoundTripEmailEvents, reconcilePendingQueueForEvent };
+export { coalesceConnectingEmailEvents, correlateEventWithTrackedFlights, findMatchingFlightId, pairRoundTripEmailEvents, reconcilePendingQueueForEvent };
 
 export interface AccountScanResult {
   accountId: number;
@@ -121,9 +123,21 @@ export async function parseEmailBuffer(
         const durationMs = Date.now() - lookupStart;
         const candidates = lookup.routes || [];
 
-        if (lookup.success && candidates.length === 1) {
-          ev.origin = candidates[0].origin;
-          ev.destination = candidates[0].destination;
+        let resolvedCandidate =
+          lookup.success && candidates.length === 1 ? candidates[0] : null;
+        if (!resolvedCandidate && lookup.success && candidates.length > 1) {
+          const matchingByKnownEndpoint = candidates.filter(
+            (c) =>
+              (ev.origin && c.origin === ev.origin) ||
+              (ev.destination && c.destination === ev.destination)
+          );
+          if (matchingByKnownEndpoint.length === 1) {
+            resolvedCandidate = matchingByKnownEndpoint[0];
+          }
+        }
+        if (resolvedCandidate) {
+          ev.origin = resolvedCandidate.origin;
+          ev.destination = resolvedCandidate.destination;
         }
 
         if (recordLogs) {
@@ -157,7 +171,9 @@ export async function parseEmailBuffer(
   }
 
   const completeEvents = pairRoundTripEmailEvents(
-    events.filter((ev) => validateRequiredFlightFields(ev).valid)
+    coalesceConnectingEmailEvents(
+      events.filter((ev) => validateRequiredFlightFields(ev).valid)
+    )
   );
 
   return {
@@ -242,9 +258,21 @@ export async function inspectEmailBuffer(rawSource: Buffer): Promise<EmailParseD
       try {
         const lookup = await lookupFlightRoute(ev.airline, ev.flightNumber, ev.departureDate);
         const candidates = lookup.routes || [];
-        if (lookup.success && candidates.length === 1) {
-          ev.origin = candidates[0].origin;
-          ev.destination = candidates[0].destination;
+        let resolvedCandidate =
+          lookup.success && candidates.length === 1 ? candidates[0] : null;
+        if (!resolvedCandidate && lookup.success && candidates.length > 1) {
+          const matchingByKnownEndpoint = candidates.filter(
+            (c) =>
+              (ev.origin && c.origin === ev.origin) ||
+              (ev.destination && c.destination === ev.destination)
+          );
+          if (matchingByKnownEndpoint.length === 1) {
+            resolvedCandidate = matchingByKnownEndpoint[0];
+          }
+        }
+        if (resolvedCandidate) {
+          ev.origin = resolvedCandidate.origin;
+          ev.destination = resolvedCandidate.destination;
         }
       } catch {
         // Ignore transient lookup errors during diagnostic preview
@@ -281,6 +309,7 @@ export async function inspectEmailBuffer(rawSource: Buffer): Promise<EmailParseD
   const fallbackId = envelope.messageId || `preview:${Date.now()}`;
   const candidateLegs: EmailCandidateLegDiagnostic[] = [];
   const enrichedEvents: EmailParseDiagnosticResult['events'] = [];
+  const completeRawEvents: ParsedFlightEmailEvent[] = [];
 
   rawTierEvents.forEach((rawEv, idx) => {
     const completeness = validateRequiredFlightFields(rawEv);
@@ -305,7 +334,14 @@ export async function inspectEmailBuffer(rawSource: Buffer): Promise<EmailParseD
       });
       return;
     }
+    completeRawEvents.push(rawEv);
+  });
 
+  const mergedEvents = pairRoundTripEmailEvents(
+    coalesceConnectingEmailEvents(completeRawEvents)
+  );
+
+  mergedEvents.forEach((rawEv, idx) => {
     const correlated = correlateEventWithTrackedFlights(rawEv, existingFlights);
     if (!correlated) {
       candidateLegs.push({
@@ -553,8 +589,10 @@ export async function scanAccount(
           eventType: event.eventType,
           dedupeKey,
           pnr: event.pnr ?? null,
+          operatingPnr: event.operatingPnr ?? null,
           airline: event.airline ?? null,
           flightNumber: event.flightNumber ?? null,
+          legs: serializeFlightLegs(event.legs),
           origin: event.origin ?? null,
           destination: event.destination ?? null,
           tripType: event.tripType === 'round_trip' && event.returnDate ? 'round_trip' : 'one_way',
@@ -566,6 +604,7 @@ export async function scanAccount(
           returnArrivalTime: event.returnArrivalTime ?? null,
           returnAirline: event.returnAirline ?? null,
           returnFlightNumber: event.returnFlightNumber ?? null,
+          returnLegs: serializeFlightLegs(event.returnLegs),
           cabinClass: event.cabinClass ?? null,
           fareTier: event.fareTier ?? null,
           price: event.price ?? null,

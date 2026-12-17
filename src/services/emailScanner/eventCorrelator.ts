@@ -2,6 +2,33 @@ import { Flight, ParsedFlightEmailEvent } from '../../types';
 import { emailQueueDb } from '../../db/emailQueue';
 import { matchesAirportOrMetro } from '../../utils/coLocations';
 import { isBookedFlight } from '../../utils/flightHelpers';
+import { parseFlightLegs } from '../../utils/flightLegs';
+
+function getFlightPnrSet(flight: Flight): Set<string> {
+  const pnrs = new Set<string>();
+  if (flight.pnr?.trim()) pnrs.add(flight.pnr.trim().toUpperCase());
+  if (flight.operatingPnr?.trim()) pnrs.add(flight.operatingPnr.trim().toUpperCase());
+  for (const leg of parseFlightLegs(flight.legs)) {
+    if (leg.pnr?.trim()) pnrs.add(leg.pnr.trim().toUpperCase());
+  }
+  for (const leg of parseFlightLegs(flight.returnLegs)) {
+    if (leg.pnr?.trim()) pnrs.add(leg.pnr.trim().toUpperCase());
+  }
+  return pnrs;
+}
+
+function getEventPnrList(event: ParsedFlightEmailEvent): string[] {
+  const pnrs = new Set<string>();
+  if (event.pnr?.trim()) pnrs.add(event.pnr.trim().toUpperCase());
+  if (event.operatingPnr?.trim()) pnrs.add(event.operatingPnr.trim().toUpperCase());
+  for (const leg of event.legs || []) {
+    if (leg.pnr?.trim()) pnrs.add(leg.pnr.trim().toUpperCase());
+  }
+  for (const leg of event.returnLegs || []) {
+    if (leg.pnr?.trim()) pnrs.add(leg.pnr.trim().toUpperCase());
+  }
+  return Array.from(pnrs);
+}
 
 function isFlightAllowedByWatchFilters(flight: Flight, airlineCode: string): boolean {
   if (!airlineCode) return true;
@@ -140,10 +167,12 @@ export function findMatchingFlightId(
     return null;
   }
 
-  if (eventPnr) {
-    const pnrMatches = pool.filter(
-      (f) => f.pnr && f.pnr.trim().toUpperCase() === eventPnr
-    );
+  const eventPnrs = getEventPnrList(event);
+  if (eventPnrs.length > 0) {
+    const pnrMatches = pool.filter((f) => {
+      const flightPnrs = getFlightPnrSet(f);
+      return eventPnrs.some((code) => flightPnrs.has(code));
+    });
     if (pnrMatches.length === 1) {
       return pnrMatches[0].id;
     }
@@ -261,11 +290,14 @@ export function pairRoundTripEmailEvents(
     paired.push({
       ...outbound,
       tripType: 'round_trip',
+      operatingPnr: outbound.operatingPnr ?? inbound.operatingPnr ?? null,
+      legs: outbound.legs ?? null,
       returnDate: inbound.departureDate ?? null,
       returnDepartureTime: inbound.departureTime ?? null,
       returnArrivalTime: inbound.arrivalTime ?? null,
       returnAirline: inbound.airline ?? null,
       returnFlightNumber: inbound.flightNumber ?? null,
+      returnLegs: inbound.legs ?? null,
       price: mergedPrice,
       currency: mergedCurrency,
       isPoints: mergedIsPoints,

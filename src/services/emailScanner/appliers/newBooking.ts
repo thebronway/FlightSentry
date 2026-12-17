@@ -4,9 +4,9 @@ import { flightDb } from '../../../db/flights';
 import { historyDb } from '../../../db/history';
 import { isValidAirlineCode } from '../../../utils/airline';
 import { extractIsoDatePrefix, getTodayDateString } from '../../../utils/date';
+import { parseFlightLegs, serializeFlightLegs } from '../../../utils/flightLegs';
 import { isPointsCurrency } from '../../../utils/format';
 import { normalizeBookingAmounts } from '../../../utils/purchaseMath';
-import { calculateNextCheck } from '../../../utils/queue';
 import { parseConfiguredPointsCurrencies, resolvePointsCurrencyLabel } from '../pointsMatcher';
 import type { ApplyQueueItemResult } from '../queueApplier';
 
@@ -15,17 +15,44 @@ export function applyNewBookingEvent(
   item: EmailQueueItem,
   settings: Settings
 ): ApplyQueueItemResult {
-  const origin = (item.origin || '').trim().toUpperCase();
-  const destination = (item.destination || '').trim().toUpperCase();
+  const parsedLegs = parseFlightLegs(item.legs);
+  const serializedLegs = serializeFlightLegs(parsedLegs);
+
+  const origin = (
+    item.origin ||
+    (parsedLegs.length >= 2 ? parsedLegs[0].origin : '')
+  )
+    .trim()
+    .toUpperCase();
+  const destination = (
+    item.destination ||
+    (parsedLegs.length >= 2 ? parsedLegs[parsedLegs.length - 1].destination : '')
+  )
+    .trim()
+    .toUpperCase();
   const departureDate = (item.departureDate || '').trim();
   const returnDate = (item.returnDate || '').trim();
   const isRoundTrip =
     item.tripType === 'round_trip' &&
     /^\d{4}-\d{2}-\d{2}$/.test(returnDate) &&
     returnDate >= departureDate;
-  const rawReturnCarrier = (item.returnAirline || '').trim().toUpperCase();
+
+  const parsedReturnLegs = isRoundTrip ? parseFlightLegs(item.returnLegs) : [];
+  const serializedReturnLegs = isRoundTrip ? serializeFlightLegs(parsedReturnLegs) : null;
+
+  const rawReturnCarrier = (
+    item.returnAirline ||
+    (parsedReturnLegs.length >= 2 ? parsedReturnLegs[0].airline : '')
+  )
+    .trim()
+    .toUpperCase();
   const validReturnCarrier = isValidAirlineCode(rawReturnCarrier) ? rawReturnCarrier : null;
-  const rawReturnFlightNum = (item.returnFlightNumber || '').trim().replace(/\D+/g, '');
+  const rawReturnFlightNum = (
+    item.returnFlightNumber ||
+    (parsedReturnLegs.length >= 2 ? parsedReturnLegs[0].flightNumber : '')
+  )
+    .trim()
+    .replace(/\D+/g, '');
 
   if (!/^[A-Z]{3}$/.test(origin)) {
     throw new Error('Origin 3-letter IATA airport code is required. Click "Edit Before Adding" to complete it.');
@@ -37,10 +64,25 @@ export function applyNewBookingEvent(
     throw new Error('Departure date (YYYY-MM-DD) is required. Click "Edit Before Adding" to complete it.');
   }
 
-  const rawCarrier = (item.airline || '').trim().toUpperCase();
+  const rawCarrier = (
+    item.airline ||
+    (parsedLegs.length >= 2 ? parsedLegs[0].airline : '')
+  )
+    .trim()
+    .toUpperCase();
   const validCarrier = isValidAirlineCode(rawCarrier) ? rawCarrier : null;
-  const rawFlightNum = (item.flightNumber || '').trim().replace(/\D+/g, '');
-  const hasSpecificFlight = Boolean(validCarrier && rawFlightNum);
+  const rawFlightNum = (
+    item.flightNumber ||
+    (parsedLegs.length >= 2 ? parsedLegs[0].flightNumber : '')
+  )
+    .trim()
+    .replace(/\D+/g, '');
+  const hasSpecificFlight = Boolean((validCarrier && rawFlightNum) || parsedLegs.length >= 2);
+
+  const cleanPnr = item.pnr ? item.pnr.trim().toUpperCase() : null;
+  const rawOperatingPnr = item.operatingPnr ? item.operatingPnr.trim().toUpperCase() : null;
+  const cleanOperatingPnr =
+    rawOperatingPnr && rawOperatingPnr !== cleanPnr ? rawOperatingPnr : null;
 
   const configuredPoints = parseConfiguredPointsCurrencies(settings.pointsCurrencies);
   const isPointsBooking = Boolean(
@@ -127,6 +169,7 @@ export function applyNewBookingEvent(
               returnArrivalTime: item.returnArrivalTime || watchedTarget.returnArrivalTime || null,
               returnAirline: validReturnCarrier || watchedTarget.returnAirline || null,
               returnFlightNumber: rawReturnFlightNum || watchedTarget.returnFlightNumber || null,
+              returnLegs: serializedReturnLegs ?? watchedTarget.returnLegs ?? null,
             }
           : {}),
         origin,
@@ -137,7 +180,9 @@ export function applyNewBookingEvent(
         airline: effectiveAirline,
         bookingAirline: validCarrier || watchedTarget.bookingAirline || effectiveAirline,
         flightNumber: effectiveFlightNumber,
-        pnr: item.pnr ? item.pnr.trim().toUpperCase() : watchedTarget.pnr,
+        legs: serializedLegs ?? watchedTarget.legs ?? null,
+        pnr: cleanPnr ?? watchedTarget.pnr,
+        operatingPnr: cleanOperatingPnr ?? watchedTarget.operatingPnr ?? null,
         fareTier,
         cabinClass,
         baselinePrice:
@@ -186,10 +231,11 @@ export function applyNewBookingEvent(
 
       const updatedWatched = flightDb.getById(watchedTarget.id);
       if (updatedWatched) {
+        // Schedule an asynchronous background market check instead of blocking the approval request
         const nextCheck =
           effectiveIsManual === 1 || updatedWatched.isPaused === 1
             ? null
-            : calculateNextCheck(updatedWatched, settings);
+            : new Date().toISOString();
         flightDb.updateNextCheckAt(watchedTarget.id, nextCheck);
       }
 
@@ -228,11 +274,14 @@ export function applyNewBookingEvent(
     airline: airlineCode,
     bookingAirline: validCarrier || null,
     flightNumber: hasSpecificFlight ? rawFlightNum : null,
+    legs: serializedLegs,
     returnAirline: isRoundTrip ? validReturnCarrier : null,
     returnFlightNumber: isRoundTrip && rawReturnFlightNum ? rawReturnFlightNum : null,
+    returnLegs: serializedReturnLegs,
     includedAirlines: !hasSpecificFlight && validCarrier ? validCarrier : null,
     excludedAirlines: null,
-    pnr: item.pnr ? item.pnr.trim().toUpperCase() : null,
+    pnr: cleanPnr,
+    operatingPnr: cleanOperatingPnr,
     fareTier,
     cabinClass,
     passengers: defaultPax,

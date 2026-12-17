@@ -3,6 +3,7 @@ import { emailQueueDb } from '../../../db/emailQueue';
 import { flightDb } from '../../../db/flights';
 import { historyDb } from '../../../db/history';
 import { isValidAirlineCode } from '../../../utils/airline';
+import { serializeFlightLegs } from '../../../utils/flightLegs';
 import { isPointsCurrency } from '../../../utils/format';
 import { calculateNextCheck } from '../../../utils/queue';
 import type { ApplyQueueItemResult } from '../queueApplier';
@@ -56,11 +57,17 @@ export function applyScheduleChangeEvent(
     item.returnDate && /^\d{4}-\d{2}-\d{2}$/.test(item.returnDate)
       ? item.returnDate.trim()
       : targetFlight.returnDate;
+  const serializedLegs = serializeFlightLegs(item.legs);
+  const serializedReturnLegs = serializeFlightLegs(item.returnLegs);
+  const updatedOperatingPnr = item.operatingPnr
+    ? item.operatingPnr.trim().toUpperCase()
+    : targetFlight.operatingPnr ?? null;
 
   flightDb.update(targetFlight.id, {
     searchMode: canTrackSpecificFlight ? 'FlightNumber' : targetFlight.searchMode,
     airline: updatedCarrier,
     flightNumber: updatedFlightNum || null,
+    legs: serializedLegs ?? targetFlight.legs ?? null,
     origin: updatedOrigin,
     destination: updatedDest,
     departureDate: updatedDate,
@@ -79,9 +86,11 @@ export function applyScheduleChangeEvent(
           returnFlightNumber: item.returnFlightNumber
             ? item.returnFlightNumber.trim().replace(/\D+/g, '')
             : targetFlight.returnFlightNumber ?? null,
+          returnLegs: serializedReturnLegs ?? targetFlight.returnLegs ?? null,
         }
       : {}),
     pnr: updatedPnr,
+    operatingPnr: updatedOperatingPnr,
   });
 
   if (dateChanged) {

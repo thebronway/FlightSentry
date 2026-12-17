@@ -122,6 +122,7 @@ This document tracks planned security hardening, stability fixes, component dedu
 
 ### Release v1.2.0: Public Release & Documentation Site Launch
 - README finalize (logos, organization, link to website, concise overview)
+- Guide and FAQ and Onboard splah audit/update - simpilfy when needed
 - Final Pre-Launch Security Audit
 - GitHub & Docker Hub Release
 - Site Launch

@@ -3,6 +3,7 @@ import { emailQueueDb } from '../../../db/emailQueue';
 import { flightDb } from '../../../db/flights';
 import { isValidAirlineCode } from '../../../utils/airline';
 import { extractIsoDatePrefix } from '../../../utils/date';
+import { serializeFlightLegs } from '../../../utils/flightLegs';
 import { isPointsCurrency } from '../../../utils/format';
 import { normalizeBookingAmounts } from '../../../utils/purchaseMath';
 import type { ApplyQueueItemResult } from '../queueApplier';
@@ -76,6 +77,17 @@ export function applyRebookEvent(
     pnr: updatedPnr,
     checkedAt,
   });
+
+  const serializedLegs = serializeFlightLegs(item.legs);
+  const serializedReturnLegs = serializeFlightLegs(item.returnLegs);
+  const cleanOperatingPnr = item.operatingPnr ? item.operatingPnr.trim().toUpperCase() : null;
+  if (serializedLegs || serializedReturnLegs || cleanOperatingPnr) {
+    flightDb.update(targetFlight.id, {
+      ...(serializedLegs ? { legs: serializedLegs } : {}),
+      ...(serializedReturnLegs ? { returnLegs: serializedReturnLegs } : {}),
+      ...(cleanOperatingPnr ? { operatingPnr: cleanOperatingPnr } : {}),
+    });
+  }
 
   if (
     item.departureTime ||

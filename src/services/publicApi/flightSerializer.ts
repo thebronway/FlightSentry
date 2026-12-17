@@ -46,6 +46,7 @@ export interface PublicFlightSummary {
   returnLayoverAirports: string[];
   ignoredItineraries: IgnoredItineraryRule[];
   pnr: string | null;
+  operatingPnr: string | null;
   fareTier: FareTier;
   cabinClass: CabinClass;
   passengers: number;
@@ -251,6 +252,7 @@ export function serializePublicFlightSummary(
     returnLayoverAirports: getLayoverAirports(parsedReturnLegs),
     ignoredItineraries: parseIgnoredItineraries(flight.ignoredItineraries),
     pnr: flight.pnr ?? null,
+    operatingPnr: flight.operatingPnr ?? null,
     fareTier: flight.fareTier,
     cabinClass: flight.cabinClass,
     passengers: paxCount,

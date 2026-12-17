@@ -158,4 +158,82 @@ describe('heuristicParser, PNR extraction & 6-field completeness gate', () => {
     expect(genericSubjectHeroCancel.eventType).toBe('cancellation');
     expect(genericSubjectHeroCancel.decidingRule).toBe('body_cancellation');
   });
+
+  it('isolates per-segment airports and detects Alaska Atmos Rewards partner award points + cash taxes/fees', () => {
+    const html = `
+      <div>Alaska Airlines Confirmation Code: AS7K9M</div>
+      <div>American Airlines Confirmation Code: AA4P2Q</div>
+      <div>Trip Summary: DCA → LHR</div>
+      <div>Atmos Rewards points redeemed: 22,500</div>
+      <div>Flight Itinerary</div>
+      <table>
+        <tr><td>Flight 1:</td><td>AA 452</td><td>Dec 20, 2026</td><td>Washington (DCA)</td><td>New York (JFK)</td><td>3:30 PM - 5:00 PM</td></tr>
+        <tr><td>Flight 2:</td><td>BA 178</td><td>Dec 20, 2026</td><td>New York (JFK)</td><td>London (LHR)</td><td>7:45 PM - 7:55 AM</td></tr>
+      </table>
+      <div>Payment Summary</div>
+      <div>Base Fare: $0.00</div>
+      <div>Taxes and government fees: $13.10</div>
+      <div>Partner award booking fee: $12.50</div>
+      <div>Total charged: $25.60</div>
+    `;
+
+    const events = extractHeuristicFlightEvents({
+      fromAddress: 'confirmations@alaskaair.com',
+      subject: 'Your Alaska Airlines confirmation - AS7K9M',
+      emailDate: '2026-12-01T12:00:00Z',
+      htmlBody: html,
+      configuredPointsCurrencies: ['Atmos Rewards points'],
+    });
+
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      pnr: 'AS7K9M',
+      operatingPnr: 'AA4P2Q',
+      airline: 'AA',
+      flightNumber: '452',
+      origin: 'DCA',
+      destination: 'JFK',
+      price: 22500,
+      currency: 'Atmos Rewards points',
+      isPoints: 1,
+      taxesAmount: 25.6,
+      taxesCurrency: 'USD',
+    });
+    expect(events[1]).toMatchObject({
+      pnr: 'AS7K9M',
+      airline: 'BA',
+      flightNumber: '178',
+      origin: 'JFK',
+      destination: 'LHR',
+    });
+  });
+
+  it('stages partner award emails omitting exact points as isPoints=1 with price=null and taxesAmount pre-filled', () => {
+    const html = `
+      <div>Alaska Airlines Confirmation Code: AS9X2P</div>
+      <div>Flight Itinerary</div>
+      <div>Flight 1: AS 443 | Dec 20, 2026 | BWI → SEA | 8:15 AM - 11:25 AM</div>
+      <div>Payment Summary</div>
+      <div>Partner award booking fee: $12.50</div>
+      <div>Taxes and fees: $13.10</div>
+      <div>Total: $25.60</div>
+    `;
+
+    const events = extractHeuristicFlightEvents({
+      fromAddress: 'confirmations@alaskaair.com',
+      subject: 'Your Alaska Airlines award confirmation - AS9X2P',
+      emailDate: '2026-12-01T12:00:00Z',
+      htmlBody: html,
+      configuredPointsCurrencies: ['Atmos Rewards points'],
+    });
+
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      pnr: 'AS9X2P',
+      isPoints: 1,
+      price: null,
+      taxesAmount: 25.6,
+      taxesCurrency: 'USD',
+    });
+  });
 });

@@ -49,19 +49,114 @@ export function classifyEventType(
   return classifyEmailEventWithTrace(subject, text).eventType;
 }
 
-export function extractPnr(text: string, subject?: string): string | null {
+const PARTNER_PNR_PREFIX_REGEX =
+  /\b(?:partner|operating(?:\s+carrier|\s+airline)?|other\s+airline)\s*$/i;
+
+function detectLabelCarrierPrefix(text: string, labelStartIndex: number): {
+  carrier: string | null;
+  isPartnerLabel: boolean;
+} {
+  const before = text.slice(Math.max(0, labelStartIndex - 42), labelStartIndex).trim();
+  if (!before) return { carrier: null, isPartnerLabel: false };
+  if (PARTNER_PNR_PREFIX_REGEX.test(before)) {
+    return { carrier: null, isPartnerLabel: true };
+  }
+  const detected = detectAirlineInText(before);
+  if (detected) {
+    return { carrier: detected, isPartnerLabel: false };
+  }
+  const tailCodeMatch = before.match(/\b([A-Z]{2}|[A-Z]\d|\d[A-Z])$/);
+  if (tailCodeMatch && isValidIataAirline(tailCodeMatch[1])) {
+    return { carrier: tailCodeMatch[1], isPartnerLabel: false };
+  }
+  return { carrier: null, isPartnerLabel: false };
+}
+
+export function extractPartnerPnrs(
+  text: string,
+  primaryPnr: string | null,
+  bookingCarrier?: string | null
+): { operatingPnr: string | null; byCarrier: Record<string, string> } {
+  const normalizedPrimary = (primaryPnr || '').trim().toUpperCase();
+  const normalizedBooking = (bookingCarrier || '').trim().toUpperCase();
+  const byCarrier: Record<string, string> = {};
+  let firstOperating: string | null = null;
+
+  const labeledRegex =
+    /\b(?:confirmation\s+(?:code|number|no\.?|#|id)|record\s*locator|booking\s*(?:ref(?:erence)?|code|id)|reservation\s+(?:code|number|no\.?|#|id)|pnr)(?:\s*\(([A-Z]{2}\vert{}[A-Za-z\s]{3,28})\))?\s*(?:is|:|#|-|\|)?\s*([A-Za-z0-9]{5,7})\b/gi;
+
+  let match: RegExpExecArray | null;
+  while ((match = labeledRegex.exec(text)) !== null) {
+    const rawToken = match[2];
+    if (!rawToken || rawToken !== rawToken.toUpperCase() || !isValidPnrCode(rawToken)) {
+      continue;
+    }
+    if (normalizedPrimary && rawToken === normalizedPrimary) {
+      continue;
+    }
+
+    const parenHint = (match[1] || '').trim();
+    const parenCarrier = parenHint ? normalizeAirlineCode(parenHint) : null;
+    const prefixInfo = detectLabelCarrierPrefix(text, match.index);
+    const resolvedCarrier =
+      (parenCarrier && isValidAirlineCode(parenCarrier) ? parenCarrier : null) ||
+      prefixInfo.carrier;
+
+    const isPartner =
+      prefixInfo.isPartnerLabel ||
+      Boolean(resolvedCarrier && (!normalizedBooking || resolvedCarrier !== normalizedBooking));
+
+    if (isPartner) {
+      if (resolvedCarrier && !byCarrier[resolvedCarrier]) {
+        byCarrier[resolvedCarrier] = rawToken;
+      }
+      if (!firstOperating) {
+        firstOperating = rawToken;
+      }
+    }
+  }
+
+  return { operatingPnr: firstOperating, byCarrier };
+}
+
+export function extractPnr(
+  text: string,
+  subject?: string,
+  bookingCarrier?: string | null
+): string | null {
+  const normalizedBooking = (bookingCarrier || '').trim().toUpperCase();
   // Require explicit confirmation/locator label (never bare "confirmation" followed by prose like "confirmation email")
   // and verify the captured PNR token is uppercase in the raw text.
   const labeledRegex =
-    /\b(?:confirmation\s+(?:code|number|no\.?|#|id)|record\s*locator|booking\s*(?:ref(?:erence)?|code|id)|reservation\s+(?:code|number|no\.?|#|id)|pnr)\s*(?:is|:|#|-|\|)?\s*([A-Za-z0-9]{5,7})\b/gi;
+    /\b(?:confirmation\s+(?:code|number|no\.?|#|id)|record\s*locator|booking\s*(?:ref(?:erence)?|code|id)|reservation\s+(?:code|number|no\.?|#|id)|pnr)(?:\s*\(([A-Z]{2}\vert{}[A-Za-z\s]{3,28})\))?\s*(?:is|:|#|-|\|)?\s*([A-Za-z0-9]{5,7})\b/gi;
+
+  let fallbackCandidate: string | null = null;
+  let genericCandidate: string | null = null;
   let match: RegExpExecArray | null;
+
   while ((match = labeledRegex.exec(text)) !== null) {
-    const rawToken = match[1];
-    if (rawToken !== rawToken.toUpperCase()) continue;
-    if (isValidPnrCode(rawToken)) {
+    const rawToken = match[2];
+    if (!rawToken || rawToken !== rawToken.toUpperCase()) continue;
+    if (!isValidPnrCode(rawToken)) continue;
+
+    const parenHint = (match[1] || '').trim();
+    const parenCarrier = parenHint ? normalizeAirlineCode(parenHint) : null;
+    const prefixInfo = detectLabelCarrierPrefix(text, match.index);
+    const labelCarrier =
+      (parenCarrier && isValidAirlineCode(parenCarrier) ? parenCarrier : null) ||
+      prefixInfo.carrier;
+
+    if (!fallbackCandidate) fallbackCandidate = rawToken;
+
+    if (normalizedBooking && labelCarrier === normalizedBooking) {
       return rawToken;
     }
+    if (!prefixInfo.isPartnerLabel && !labelCarrier && !genericCandidate) {
+      genericCandidate = rawToken;
+    }
   }
+
+  if (genericCandidate) return genericCandidate;
 
   if (subject) {
     const subjectSuffixMatch = subject.match(
@@ -75,7 +170,7 @@ export function extractPnr(text: string, subject?: string): string | null {
     }
   }
 
-  return null;
+  return fallbackCandidate;
 }
 
 export function extractFlightIdentity(

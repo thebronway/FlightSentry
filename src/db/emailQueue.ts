@@ -57,18 +57,18 @@ export const emailQueueDb = {
     const stmt = db.prepare(`
       INSERT INTO email_queue (
         accountId, accountLabel, messageId, emailSubject, emailFrom, emailDate,
-        eventType, dedupeKey, pnr, airline, flightNumber, origin, destination,
+        eventType, dedupeKey, pnr, operatingPnr, airline, flightNumber, legs, origin, destination,
         tripType, departureDate, departureTime, arrivalTime,
-        returnDate, returnDepartureTime, returnArrivalTime, returnAirline, returnFlightNumber,
+        returnDate, returnDepartureTime, returnArrivalTime, returnAirline, returnFlightNumber, returnLegs,
         cabinClass, fareTier,
         price, nonFareExtrasAmount, currency, isPoints, taxesAmount, taxesCurrency, transactionDate,
         matchedFlightId, confidence, parserSource,
         status, createdAt, resolvedAt
       ) VALUES (
         @accountId, @accountLabel, @messageId, @emailSubject, @emailFrom, @emailDate,
-        @eventType, @dedupeKey, @pnr, @airline, @flightNumber, @origin, @destination,
+        @eventType, @dedupeKey, @pnr, @operatingPnr, @airline, @flightNumber, @legs, @origin, @destination,
         @tripType, @departureDate, @departureTime, @arrivalTime,
-        @returnDate, @returnDepartureTime, @returnArrivalTime, @returnAirline, @returnFlightNumber,
+        @returnDate, @returnDepartureTime, @returnArrivalTime, @returnAirline, @returnFlightNumber, @returnLegs,
         @cabinClass, @fareTier,
         @price, @nonFareExtrasAmount, @currency, @isPoints, @taxesAmount, @taxesCurrency, @transactionDate,
         @matchedFlightId, @confidence, @parserSource,
@@ -85,8 +85,10 @@ export const emailQueueDb = {
       eventType: item.eventType,
       dedupeKey: item.dedupeKey,
       pnr: item.pnr ?? null,
+      operatingPnr: item.operatingPnr ?? null,
       airline: item.airline ?? null,
       flightNumber: item.flightNumber ?? null,
+      legs: item.legs ?? null,
       origin: item.origin ?? null,
       destination: item.destination ?? null,
       tripType: item.tripType === 'round_trip' && item.returnDate ? 'round_trip' : 'one_way',
@@ -98,6 +100,7 @@ export const emailQueueDb = {
       returnArrivalTime: item.returnArrivalTime ?? null,
       returnAirline: item.returnAirline ?? null,
       returnFlightNumber: item.returnFlightNumber ?? null,
+      returnLegs: item.returnLegs ?? null,
       cabinClass: item.cabinClass ?? null,
       fareTier: item.fareTier ?? null,
       price: item.price ?? null,
@@ -125,8 +128,10 @@ export const emailQueueDb = {
         EmailQueueItem,
         | 'eventType'
         | 'pnr'
+        | 'operatingPnr'
         | 'airline'
         | 'flightNumber'
+        | 'legs'
         | 'origin'
         | 'destination'
         | 'tripType'
@@ -138,6 +143,7 @@ export const emailQueueDb = {
         | 'returnArrivalTime'
         | 'returnAirline'
         | 'returnFlightNumber'
+        | 'returnLegs'
         | 'cabinClass'
         | 'fareTier'
         | 'price'
@@ -158,8 +164,11 @@ export const emailQueueDb = {
       id,
       eventType: fields.eventType !== undefined ? fields.eventType : existing.eventType,
       pnr: fields.pnr !== undefined ? fields.pnr : existing.pnr,
+      operatingPnr:
+        fields.operatingPnr !== undefined ? fields.operatingPnr : (existing.operatingPnr ?? null),
       airline: fields.airline !== undefined ? fields.airline : existing.airline,
       flightNumber: fields.flightNumber !== undefined ? fields.flightNumber : existing.flightNumber,
+      legs: fields.legs !== undefined ? fields.legs : (existing.legs ?? null),
       origin: fields.origin !== undefined ? fields.origin : existing.origin,
       destination: fields.destination !== undefined ? fields.destination : existing.destination,
       tripType: fields.tripType !== undefined ? fields.tripType : (existing.tripType ?? 'one_way'),
@@ -181,6 +190,7 @@ export const emailQueueDb = {
         fields.returnFlightNumber !== undefined
           ? fields.returnFlightNumber
           : (existing.returnFlightNumber ?? null),
+      returnLegs: fields.returnLegs !== undefined ? fields.returnLegs : (existing.returnLegs ?? null),
       cabinClass: fields.cabinClass !== undefined ? fields.cabinClass : existing.cabinClass,
       fareTier: fields.fareTier !== undefined ? fields.fareTier : existing.fareTier,
       price: fields.price !== undefined ? fields.price : existing.price,
@@ -202,8 +212,10 @@ export const emailQueueDb = {
       UPDATE email_queue SET
         eventType = @eventType,
         pnr = @pnr,
+        operatingPnr = @operatingPnr,
         airline = @airline,
         flightNumber = @flightNumber,
+        legs = @legs,
         origin = @origin,
         destination = @destination,
         tripType = @tripType,
@@ -215,6 +227,7 @@ export const emailQueueDb = {
         returnArrivalTime = @returnArrivalTime,
         returnAirline = @returnAirline,
         returnFlightNumber = @returnFlightNumber,
+        returnLegs = @returnLegs,
         cabinClass = @cabinClass,
         fareTier = @fareTier,
         price = @price,

@@ -25,8 +25,10 @@ export function applyEmailQueueItem(
       EmailQueueItem,
       | 'eventType'
       | 'pnr'
+      | 'operatingPnr'
       | 'airline'
       | 'flightNumber'
+      | 'legs'
       | 'origin'
       | 'destination'
       | 'tripType'
@@ -38,6 +40,7 @@ export function applyEmailQueueItem(
       | 'returnArrivalTime'
       | 'returnAirline'
       | 'returnFlightNumber'
+      | 'returnLegs'
       | 'cabinClass'
       | 'fareTier'
       | 'price'

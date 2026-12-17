@@ -16,6 +16,7 @@ export interface TrackedFlightLeg {
   flightNumber: string;
   origin: string;
   destination: string;
+  pnr?: string | null;
 }
 
 export interface IgnoredItineraryRule {
@@ -53,6 +54,7 @@ export interface Flight {
   includedAirlines?: string | null; // Comma-separated IATA carrier codes or alliance keys
   excludedAirlines?: string | null; // Comma-separated IATA carrier codes or alliance keys
   pnr?: string | null;
+  operatingPnr?: string | null;
   fareTier: FareTier;
   cabinClass: CabinClass;
   passengers?: number;

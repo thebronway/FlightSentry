@@ -278,9 +278,9 @@ export function extractSchemaOrgFlightEvents(
       if (pnr) {
         const htmlPayment =
           parsedPrice === null && !attachedSupplementPayment
-            ? extractPaymentDetails(paymentScope, null, configuredPointsCurrencies)
+            ? extractPaymentDetails(paymentScope, null, configuredPointsCurrencies, cleanBody)
             : null;
-        if (htmlPayment && htmlPayment.price !== null) {
+        if (htmlPayment && (htmlPayment.price !== null || htmlPayment.isPoints === 1)) {
           attachedSupplementPayment = true;
         }
         const effectivePrice = parsedPrice ?? htmlPayment?.price ?? null;
@@ -357,9 +357,10 @@ export function extractSchemaOrgFlightEvents(
         const htmlPayment = extractPaymentDetails(
           paymentScope,
           airline,
-          configuredPointsCurrencies
+          configuredPointsCurrencies,
+          cleanBody
         );
-        if (htmlPayment.price !== null) {
+        if (htmlPayment.price !== null || htmlPayment.isPoints === 1) {
           legPrice = htmlPayment.price;
           legCurrency = htmlPayment.currency;
           legIsPoints = htmlPayment.isPoints ? 1 : 0;

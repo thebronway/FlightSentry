@@ -348,4 +348,55 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
         .run(now, now, now)
     ).toThrow(/CHECK constraint failed/i);
   });
+
+  it('persists operatingPnr on flights and multi-leg JSON + operatingPnr on email_queue with json_valid CHECKs', () => {
+    const now = new Date().toISOString();
+    const legsJson = JSON.stringify([
+      { airline: 'AA', flightNumber: '452', origin: 'DCA', destination: 'JFK', pnr: 'AA1234' },
+      { airline: 'BA', flightNumber: '178', origin: 'JFK', destination: 'LHR', pnr: 'BA5678' },
+    ]);
+
+    const flightId = conn
+      .prepare(`
+        INSERT INTO flights (
+          searchMode, origin, destination, departureDate, airline, flightNumber, legs,
+          pnr, operatingPnr, baselinePrice, currentPrice, status, wasBooked, isPaused, isManual, nextCheckAt,
+          createdAt, updatedAt
+        ) VALUES ('FlightNumber', 'DCA', 'LHR', '2026-12-20', 'AA', '452', ?, 'AS9999', 'AA1234', 300, 300, 'Booked', 1, 0, 0, ?, ?, ?)
+      `)
+      .run(legsJson, now, now, now).lastInsertRowid;
+
+    const flightRow = conn
+      .prepare('SELECT pnr, operatingPnr, legs FROM flights WHERE id = ?')
+      .get(flightId) as { pnr: string; operatingPnr: string; legs: string };
+    expect(flightRow).toEqual({ pnr: 'AS9999', operatingPnr: 'AA1234', legs: legsJson });
+
+    const queueId = conn
+      .prepare(`
+        INSERT INTO email_queue (
+          accountLabel, eventType, dedupeKey, pnr, operatingPnr, legs, returnLegs, createdAt
+        ) VALUES ('Personal', 'new_booking', 'pnr:AS9999', 'AS9999', 'AA1234', ?, NULL, ?)
+      `)
+      .run(legsJson, now).lastInsertRowid;
+
+    const queueRow = conn
+      .prepare('SELECT pnr, operatingPnr, legs, returnLegs FROM email_queue WHERE id = ?')
+      .get(queueId) as { pnr: string; operatingPnr: string; legs: string; returnLegs: string | null };
+    expect(queueRow).toEqual({
+      pnr: 'AS9999',
+      operatingPnr: 'AA1234',
+      legs: legsJson,
+      returnLegs: null,
+    });
+
+    expect(() =>
+      conn
+        .prepare(`
+          INSERT INTO email_queue (
+            accountLabel, eventType, dedupeKey, legs, createdAt
+          ) VALUES ('Personal', 'new_booking', 'pnr:BADJSON', 'not-json', ?)
+        `)
+        .run(now)
+    ).toThrow(/CHECK constraint failed|malformed JSON/i);
+  });
 });

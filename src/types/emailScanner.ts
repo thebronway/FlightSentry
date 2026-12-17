@@ -1,4 +1,4 @@
-import { CabinClass, FareTier, SqlBool, TripType } from './flight';
+import { CabinClass, FareTier, SqlBool, TrackedFlightLeg, TripType } from './flight';
 
 export interface ImapAccount {
   id: number;
@@ -34,8 +34,10 @@ export interface ParsedFlightEmailEvent {
   eventType: EmailQueueEventType;
   tripType?: TripType | null;
   pnr?: string | null;
+  operatingPnr?: string | null;
   airline?: string | null;
   flightNumber?: string | null;
+  legs?: TrackedFlightLeg[] | null;
   origin?: string | null;
   destination?: string | null;
   departureDate?: string | null; // YYYY-MM-DD
@@ -46,6 +48,7 @@ export interface ParsedFlightEmailEvent {
   returnArrivalTime?: string | null; // HH:MM
   returnAirline?: string | null;
   returnFlightNumber?: string | null;
+  returnLegs?: TrackedFlightLeg[] | null;
   cabinClass?: CabinClass | null;
   fareTier?: FareTier | null;
   price?: number | null;
@@ -70,8 +73,10 @@ export interface EmailQueueItem {
   eventType: EmailQueueEventType;
   dedupeKey: string;
   pnr?: string | null;
+  operatingPnr?: string | null;
   airline?: string | null;
   flightNumber?: string | null;
+  legs?: string | null; // JSON-encoded TrackedFlightLeg[]
   origin?: string | null;
   destination?: string | null;
   tripType?: TripType;
@@ -83,6 +88,7 @@ export interface EmailQueueItem {
   returnArrivalTime?: string | null;
   returnAirline?: string | null;
   returnFlightNumber?: string | null;
+  returnLegs?: string | null; // JSON-encoded TrackedFlightLeg[]
   cabinClass?: CabinClass | null;
   fareTier?: FareTier | null;
   price?: number | null;

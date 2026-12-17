@@ -165,4 +165,37 @@ describe('correlateEventWithTrackedFlights', () => {
       price: 715,
     });
   });
+
+  it('correlates partner-carrier schedule changes using operatingPnr or per-leg pnr', () => {
+    const bookedPartner = makeFlight({
+      id: 19,
+      pnr: 'AS7K9M',
+      operatingPnr: 'AA4P2Q',
+      origin: 'DCA',
+      destination: 'LHR',
+      legs: JSON.stringify([
+        { airline: 'AA', flightNumber: '452', origin: 'DCA', destination: 'JFK', pnr: 'AA4P2Q' },
+        { airline: 'BA', flightNumber: '178', origin: 'JFK', destination: 'LHR', pnr: 'BA8888' },
+      ]),
+      departureTime: '15:30',
+      arrivalTime: '07:55',
+    });
+
+    const partnerNotice: ParsedFlightEmailEvent = {
+      eventType: 'schedule_change',
+      pnr: 'BA8888',
+      airline: 'BA',
+      flightNumber: '178',
+      origin: 'JFK',
+      destination: 'LHR',
+      departureDate: '2026-12-20',
+      departureTime: '20:15',
+      arrivalTime: '08:25',
+      confidence: 'high',
+      parserSource: 'heuristic',
+    };
+
+    const matched = correlateEventWithTrackedFlights(partnerNotice, [bookedPartner]);
+    expect(matched?.matchedFlightId).toBe(19);
+  });
 });

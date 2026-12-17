@@ -71,6 +71,7 @@ export const flightSchemas: Record<string, unknown> = {
         description: 'Flights excluded from winning price checks, alerts, cards, and trend charts.',
       },
       pnr: { type: ['string', 'null'] },
+      operatingPnr: { type: ['string', 'null'], description: 'Optional operating/partner airline confirmation code when different from the booking PNR.' },
       fareTier: { type: 'string', enum: ['Basic Economy', 'Standard'] },
       cabinClass: {
         type: 'string',
@@ -178,6 +179,7 @@ export const flightSchemas: Record<string, unknown> = {
       flightNumber: { type: 'string', example: '523' },
       origin: { type: 'string', example: 'DCA' },
       destination: { type: 'string', example: 'ATL' },
+      pnr: { type: ['string', 'null'], example: 'ABC123', description: 'Optional per-leg operating carrier confirmation code.' },
     },
   },
   IgnoredItineraryRule: {
@@ -254,6 +256,7 @@ export const flightSchemas: Record<string, unknown> = {
       purchaseInputScale: { type: 'string', enum: ['per_person', 'group_total'], default: 'per_person', description: 'Whether totalPaid and nonFareExtrasAmount are entered per person or as a group receipt total.' },
       targetPrice: { type: 'number', description: 'Target alert threshold price.' },
       pnr: { type: 'string', description: 'Optional booking confirmation / PNR code.' },
+      operatingPnr: { type: ['string', 'null'], description: 'Optional operating/partner airline confirmation code.' },
       currency: { type: 'string', description: 'Fiat currency code or configured points currency name.' },
       taxesAmount: { type: ['number', 'null'], description: 'Cash taxes and fees paid on a points booking.' },
       taxesCurrency: { type: ['string', 'null'], description: 'Fiat currency code for taxesAmount (defaults to instance currency).' },

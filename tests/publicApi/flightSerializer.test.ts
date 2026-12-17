@@ -125,20 +125,26 @@ describe('serializePublicFlightSummary', () => {
       flightNumber: '178',
       returnAirline: 'BA',
       returnFlightNumber: '177',
+      pnr: 'AS9999',
+      operatingPnr: 'BA1111',
       returnLegs: JSON.stringify([
-        { airline: 'BA', flightNumber: '177', origin: 'LHR', destination: 'BOS' },
-        { airline: 'AA', flightNumber: '210', origin: 'BOS', destination: 'JFK' },
+        { airline: 'BA', flightNumber: '177', origin: 'LHR', destination: 'BOS', pnr: 'BA1111' },
+        { airline: 'AA', flightNumber: '210', origin: 'BOS', destination: 'JFK', pnr: 'AA2222' },
       ]),
     };
 
     const summary = serializePublicFlightSummary(rtFlight, 'USD');
     expect(summary.tripType).toBe('round_trip');
+    expect(summary.pnr).toBe('AS9999');
+    expect(summary.operatingPnr).toBe('BA1111');
     expect(summary.returnDate).toBe('2027-06-18');
     expect(summary.returnAirline).toBe('BA');
     expect(summary.returnFlightNumber).toBe('177');
     expect(summary.returnDepartureTime).toBe('13:15');
     expect(summary.returnArrivalTime).toBe('16:20');
     expect(summary.returnLegs).toHaveLength(2);
+    expect(summary.returnLegs[0].pnr).toBe('BA1111');
+    expect(summary.returnLegs[1].pnr).toBe('AA2222');
     expect(summary.returnLayoverAirports).toEqual(['BOS']);
   });
 

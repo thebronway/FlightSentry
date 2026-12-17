@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isValidAirlineCode } from '../airline';
 import { isBlockedSsrfHost, isValidNetworkHost } from '../ssrfValidation';
-import { INVALID_AIRLINE_MESSAGE } from './common';
+import { flightLegsInputSchema, INVALID_AIRLINE_MESSAGE } from './common';
 
 const imapHostSchema = z
   .string()
@@ -65,6 +65,7 @@ export const imapAccountToggleSchema = z.object({
 export const emailQueueItemEditSchema = z.object({
   eventType: z.enum(['new_booking', 'rebook', 'schedule_change', 'cancellation']).optional(),
   pnr: z.string().trim().toUpperCase().max(10).optional().nullable().or(z.literal('')),
+  operatingPnr: z.string().trim().toUpperCase().max(10).optional().nullable().or(z.literal('')),
   airline: z
     .string()
     .trim()
@@ -81,6 +82,7 @@ export const emailQueueItemEditSchema = z.object({
     .optional()
     .nullable()
     .or(z.literal('')),
+  legs: flightLegsInputSchema,
   origin: z
     .string()
     .trim()
@@ -156,6 +158,7 @@ export const emailQueueItemEditSchema = z.object({
     .optional()
     .nullable()
     .or(z.literal('')),
+  returnLegs: flightLegsInputSchema,
   cabinClass: z.enum(['economy', 'premium_economy', 'business', 'first']).optional().nullable(),
   fareTier: z.enum(['Basic Economy', 'Standard']).optional().nullable(),
   price: z.number().nonnegative().optional().nullable(),

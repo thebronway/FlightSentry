@@ -255,6 +255,26 @@ describe('Zod validation schemas', () => {
           isPoints: 0,
         }).success
       ).toBe(false);
+
+      expect(
+        emailQueueItemEditSchema.safeParse({
+          pnr: 'AS9999',
+          operatingPnr: 'AA1234',
+          legs: [
+            { airline: 'AA', flightNumber: '452', origin: 'DCA', destination: 'JFK', pnr: 'AA1234' },
+            { airline: 'BA', flightNumber: '178', origin: 'JFK', destination: 'LHR', pnr: 'BA5678' },
+          ],
+        }).success
+      ).toBe(true);
+
+      expect(
+        emailQueueItemEditSchema.safeParse({
+          legs: [
+            { airline: 'AA', flightNumber: '452', origin: 'DCA', destination: 'JFK' },
+            { airline: 'BA', flightNumber: '178', origin: 'ORD', destination: 'LHR' },
+          ],
+        }).success
+      ).toBe(false);
     });
 
     it('validates round-trip flights, returnDate ordering, and return flight requirements', () => {

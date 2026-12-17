@@ -43,6 +43,15 @@ export const trackedFlightLegSchema = z
       .toUpperCase()
       .regex(/^[A-Z]{3}$/, 'Leg destination must be a 3-letter IATA airport code')
       .refine((val) => !isMetroCode(val), 'Leg destination must be a specific airport code, not a metro cluster'),
+    pnr: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .max(10, 'Leg PNR must be 10 characters or fewer')
+      .optional()
+      .nullable()
+      .or(z.literal(''))
+      .transform((val) => (val ? val : null)),
   })
   .refine((leg) => leg.origin !== leg.destination, {
     message: 'Leg origin and destination airports must be different',

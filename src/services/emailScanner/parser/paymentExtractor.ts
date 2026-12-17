@@ -16,7 +16,76 @@ const SYMBOL_TO_CURRENCY: Record<string, string> = {
 };
 
 const PROMO_POINTS_CONTEXT_REGEX =
-  /\b(?:earn|earned|earning|bonus|sign\s*up|promo|promotion|offer|up\s*to|win|enter|cardmember|credit\s*card|balance|available)\b/i;
+  /\b(?:earn|earned|earning|bonus|sign\s*up|promo|promotion|offer|up\s*to|win|enter|cardmember|credit\s*card|balance|available|status\s+points?|elite\s+qualifying|eqm)\b/i;
+
+const AWARD_TICKET_INDICATOR_REGEX =
+  /\b(?:partner\s+award(?:\s+booking)?\s+fee|award\s+(?:ticket|booking|redemption|flight|itinerary|travel)|redeemed\s+(?:points|miles)|(?:points|miles)\s+redeemed|mileage\s+plan\s+award|atmos\s+rewards?\s+(?:award|redemption|points?\s+redeemed)|paid\s+with\s+(?:points|miles))\b/i;
+
+const TAX_OR_AWARD_FEE_LINE_REGEX =
+  /\b(?:taxes?\s*(?:,|&|and)?\s*(?:government\s+)?fees?|government\s+taxes?|partner\s+(?:award\s+)?booking\s+fee|award\s+(?:booking\s+)?fee|carrier[- ]imposed\s+fees?|september\s+11(?:th)?\s+security\s+fee)\b/i;
+
+function extractNonPromoPointsFromScope(
+  scope: string,
+  airlineCode: string | null,
+  configuredPointsCurrencies: string[]
+): { points: number; currency: string; matchIndex: number; matchLength: number } | null {
+  // Pattern A: Label before points count (e.g., "Atmos Rewards points redeemed: 22,500", "Points redeemed: 35,000")
+  const labeledBeforeRegex =
+    /\b(?:([A-Za-z][A-Za-z0-9&-]{0,20}(?:\s+[A-Za-z][A-Za-z0-9&-]{0,20})?)\s+)?(points|miles|pts)\s+(?:redeemed|used|deducted|spent)\s*[:|#-]?\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,})\b/gi;
+  let m: RegExpExecArray | null;
+  while ((m = labeledBeforeRegex.exec(scope)) !== null) {
+    const rawPoints = parseInt(m[3].replace(/,/g, ''), 10);
+    if (Number.isNaN(rawPoints) || rawPoints <= 0) continue;
+    const windowBefore = scope.slice(Math.max(0, m.index - 50), m.index).toLowerCase();
+    if (PROMO_POINTS_CONTEXT_REGEX.test(windowBefore)) continue;
+
+    const modifier = (m[1] || '').trim();
+    const unit = (m[2] || '').trim();
+    const detectedLabel = modifier ? `${modifier} ${unit}` : unit;
+    return {
+      points: rawPoints,
+      currency: resolvePointsCurrencyLabel({
+        detectedProgramLabel: detectedLabel,
+        airlineCode,
+        configuredCurrencies: configuredPointsCurrencies,
+      }),
+      matchIndex: m.index,
+      matchLength: m[0].length,
+    };
+  }
+
+  // Pattern B: Points count before program/unit (e.g., "22,500 Atmos Rewards points", "40,000 miles", "15,400 TrueBlue points")
+  const countFirstRegex =
+    /\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,})\s+(?:([A-Za-z][A-Za-z0-9&-]{0,20}(?:\s+[A-Za-z][A-Za-z0-9&-]{0,20})?)\s+)?(points|miles|pts)\b/gi;
+  while ((m = countFirstRegex.exec(scope)) !== null) {
+    const rawPoints = parseInt(m[1].replace(/,/g, ''), 10);
+    if (Number.isNaN(rawPoints) || rawPoints <= 0) continue;
+
+    const windowBefore = scope.slice(Math.max(0, m.index - 55), m.index).toLowerCase();
+    const windowAfter = scope
+      .slice(m.index + m[0].length, Math.min(scope.length, m.index + m[0].length + 40))
+      .toLowerCase();
+    if (PROMO_POINTS_CONTEXT_REGEX.test(windowBefore) || /\b(?:earned|bonus|remaining|balance)\b/i.test(windowAfter)) {
+      continue;
+    }
+
+    const modifier = (m[2] || '').trim();
+    const unit = (m[3] || '').trim();
+    const detectedLabel = modifier ? `${modifier} ${unit}` : unit;
+    return {
+      points: rawPoints,
+      currency: resolvePointsCurrencyLabel({
+        detectedProgramLabel: detectedLabel,
+        airlineCode,
+        configuredCurrencies: configuredPointsCurrencies,
+      }),
+      matchIndex: m.index,
+      matchLength: m[0].length,
+    };
+  }
+
+  return null;
+}
 
 export function extractFiatAmount(text: string): {
   amount: number | null;
@@ -40,7 +109,8 @@ export function extractFiatAmount(text: string): {
 export function extractPaymentDetails(
   paymentScope: string,
   airlineCode: string | null,
-  configuredPointsCurrencies: string[]
+  configuredPointsCurrencies: string[],
+  fullTextScope?: string
 ): ExtractedPaymentDetails {
   // 1a. Explicit Total line with cash taxes followed by points/miles (e.g., "Total paid $108.09 + 40,000 miles" or "Total $5.60 USD 26,400 Points")
   const totalCashPlusPointsMatch = paymentScope.match(
@@ -107,64 +177,84 @@ export function extractPaymentDetails(
     }
   }
 
-  // 2. Explicit cash Total / Grand Total / Amount Paid (prevents promotional points banners from overriding cash receipts)
-  const priceMatch = paymentScope.match(
-    /\b(?:total\s*(?:paid|fare|price|amount|charge|cost)?|grand\s*total|amount\s*paid|total)\s*[:|#-]?\s*(USD|EUR|GBP|CAD|AUD|JPY)?\s*([$€£¥])\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})?|[0-9]+(?:\.[0-9]{2})?)\s*(USD|EUR|GBP|CAD|AUD|JPY)?\b/i
-  );
-  if (priceMatch) {
-    const rawNum = parseFloat(priceMatch[3].replace(/,/g, ''));
-    if (!Number.isNaN(rawNum) && rawNum > 0) {
-      const code = (priceMatch[1] || priceMatch[4])?.toUpperCase() || null;
-      const symbol = priceMatch[2] || '';
-      const currency = code || SYMBOL_TO_CURRENCY[symbol] || null;
+  // 2. Check separated points/miles summary lines across paymentScope and fullTextScope
+  //    (e.g., Alaska Atmos Rewards / partner award emails where points appear separately from the tax/fee credit card receipt)
+  const combinedAuditScope =
+    fullTextScope && fullTextScope !== paymentScope
+      ? `${paymentScope}\n${fullTextScope}`
+      : paymentScope;
 
-      return {
-        price: rawNum,
-        currency,
-        isPoints: 0,
-        taxesAmount: null,
-        taxesCurrency: null,
-      };
-    }
+  const hasExplicitAwardSignal = AWARD_TICKET_INDICATOR_REGEX.test(combinedAuditScope);
+  const hasTaxOrAwardFeeLine = TAX_OR_AWARD_FEE_LINE_REGEX.test(paymentScope);
+  const hasZeroBaseFare = /\b(?:base\s+fare|airfare|flight\s+fare)\s*[:|#-]?\s*[$€£¥]?\s*0(?:\.00)?\b/i.test(
+    paymentScope
+  );
+
+  const explicitFiatTotalMatch = paymentScope.match(
+    /\b(?:total\s*(?:paid|fare|price|amount|charge|cost|charged)?|grand\s*total|amount\s*paid|total)\s*[:|#-]?\s*(USD|EUR|GBP|CAD|AUD|JPY)?\s*([$€£¥])\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})?|[0-9]+(?:\.[0-9]{2})?)\s*(USD|EUR|GBP|CAD|AUD|JPY)?\b/i
+  );
+  const explicitFiatTotal = explicitFiatTotalMatch
+    ? (() => {
+        const rawNum = parseFloat(explicitFiatTotalMatch[3].replace(/,/g, ''));
+        if (Number.isNaN(rawNum) || rawNum <= 0) return null;
+        const code = (explicitFiatTotalMatch[1] || explicitFiatTotalMatch[4])?.toUpperCase() || null;
+        const symbol = explicitFiatTotalMatch[2] || '';
+        return {
+          amount: rawNum,
+          currency: code || SYMBOL_TO_CURRENCY[symbol] || null,
+        };
+      })()
+    : null;
+
+  const separatedPoints =
+    extractNonPromoPointsFromScope(paymentScope, airlineCode, configuredPointsCurrencies) ||
+    (fullTextScope && fullTextScope !== paymentScope
+      ? extractNonPromoPointsFromScope(fullTextScope, airlineCode, configuredPointsCurrencies)
+      : null);
+
+  if (separatedPoints && (hasExplicitAwardSignal || hasTaxOrAwardFeeLine || hasZeroBaseFare || !explicitFiatTotal)) {
+    const fallbackTax = explicitFiatTotal || extractFiatAmount(paymentScope);
+    return {
+      price: separatedPoints.points,
+      currency: separatedPoints.currency,
+      isPoints: 1,
+      taxesAmount: fallbackTax.amount,
+      taxesCurrency: fallbackTax.currency,
+    };
   }
 
-  // 3. Fallback: non-promotional points/miles redemption inside payment scope
-  const pointsRegex =
-    /\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,})\s+(?:([A-Za-z][A-Za-z0-9&-]{0,20}(?:\s+[A-Za-z][A-Za-z0-9&-]{0,20})?)\s+)?(points|miles|pts)\b/gi;
-  let ptsMatch: RegExpExecArray | null;
-  while ((ptsMatch = pointsRegex.exec(paymentScope)) !== null) {
-    const rawPoints = parseInt(ptsMatch[1].replace(/,/g, ''), 10);
-    if (Number.isNaN(rawPoints) || rawPoints <= 0) continue;
-
-    const windowBefore = paymentScope
-      .slice(Math.max(0, ptsMatch.index - 50), ptsMatch.index)
-      .toLowerCase();
-    if (PROMO_POINTS_CONTEXT_REGEX.test(windowBefore)) {
-      continue;
-    }
-
-    const modifier = (ptsMatch[2] || '').trim();
-    const unit = (ptsMatch[3] || '').trim();
-    const detectedLabel = modifier ? `${modifier} ${unit}` : unit;
-
+  // 3. Award ticket clearly indicated (e.g., partner award booking fee + taxes) even when exact points total is omitted:
+  //    leave points blank (Price Required) with cash taxes pre-filled instead of misclassifying taxes as cash airfare.
+  if (hasExplicitAwardSignal && (hasTaxOrAwardFeeLine || hasZeroBaseFare)) {
+    const detectedAwardProgram =
+      /\batmos\b/i.test(combinedAuditScope)
+        ? 'Atmos Rewards points'
+        : /\bmileage\s+plan\b/i.test(combinedAuditScope)
+        ? 'Mileage Plan miles'
+        : null;
     const resolvedPointsCurrency = resolvePointsCurrencyLabel({
-      detectedProgramLabel: detectedLabel,
+      detectedProgramLabel: detectedAwardProgram,
       airlineCode,
       configuredCurrencies: configuredPointsCurrencies,
     });
-
-    const nearbySlice = paymentScope.slice(
-      Math.max(0, ptsMatch.index - 30),
-      Math.min(paymentScope.length, ptsMatch.index + ptsMatch[0].length + 90)
-    );
-    const taxes = extractFiatAmount(nearbySlice);
-
+    const taxCharge = explicitFiatTotal || extractFiatAmount(paymentScope);
     return {
-      price: rawPoints,
+      price: null,
       currency: resolvedPointsCurrency,
       isPoints: 1,
-      taxesAmount: taxes.amount,
-      taxesCurrency: taxes.currency,
+      taxesAmount: taxCharge.amount,
+      taxesCurrency: taxCharge.currency,
+    };
+  }
+
+  // 4. Explicit cash Total / Grand Total / Amount Paid (prevents promotional points banners from overriding cash receipts)
+  if (explicitFiatTotal) {
+    return {
+      price: explicitFiatTotal.amount,
+      currency: explicitFiatTotal.currency,
+      isPoints: 0,
+      taxesAmount: null,
+      taxesCurrency: null,
     };
   }
 

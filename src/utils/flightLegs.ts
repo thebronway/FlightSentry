@@ -22,6 +22,8 @@ export function normalizeSingleTrackedLeg(raw: Partial<TrackedFlightLeg>): Track
 
   const rawBooking = (raw.bookingAirline || '').trim().toUpperCase();
   const bookingAirline = rawBooking && isValidAirlineCode(rawBooking) ? rawBooking : null;
+  const rawPnr = (raw.pnr || '').trim().toUpperCase();
+  const pnr = rawPnr && /^[A-Z0-9]{5,10}$/.test(rawPnr) ? rawPnr : null;
 
   return {
     airline: normalizedCarrier,
@@ -29,6 +31,7 @@ export function normalizeSingleTrackedLeg(raw: Partial<TrackedFlightLeg>): Track
     flightNumber,
     origin,
     destination,
+    ...(pnr ? { pnr } : {}),
   };
 }
 

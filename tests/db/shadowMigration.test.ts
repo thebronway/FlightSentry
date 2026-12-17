@@ -420,6 +420,10 @@ describe('Shadow-DB Rebuild & Atomic Swap Engine (ensureDatabaseMigrated)', () =
       >;
       expect(queueRow.accountId).toBe(3);
       expect(queueRow.matchedFlightId).toBe(10);
+      expect(queueRow.operatingPnr).toBeNull();
+      expect(queueRow.legs).toBeNull();
+      expect(queueRow.returnLegs).toBeNull();
+      expect(flightRow.operatingPnr).toBeNull();
 
       expect(
         migratedConn.prepare('SELECT messageId FROM email_seen_messages').get()

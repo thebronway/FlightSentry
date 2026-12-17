@@ -459,6 +459,12 @@ const normalizeEmailQueueRow: RowNormalizer = (row) => {
   if ('tripType' in out) {
     out.tripType = normalizeEnum(out.tripType, ['one_way', 'round_trip'] as const, 'one_way');
   }
+  if ('legs' in out) {
+    out.legs = ensureValidJsonOrNull(out.legs);
+  }
+  if ('returnLegs' in out) {
+    out.returnLegs = ensureValidJsonOrNull(out.returnLegs);
+  }
   out.cabinClass = normalizeOptionalEnum(out.cabinClass, [
     'economy',
     'premium_economy',

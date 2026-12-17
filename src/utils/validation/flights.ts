@@ -62,6 +62,7 @@ export const flightBaseObjectSchema = z.object({
   includedAirlines: commaSeparatedAirlinesOrAlliancesSchema,
   excludedAirlines: commaSeparatedAirlinesOrAlliancesSchema,
   pnr: z.string().max(10).optional().nullable(),
+  operatingPnr: z.string().trim().toUpperCase().max(10).optional().nullable().or(z.literal('')),
   fareTier: z.enum(['Basic Economy', 'Standard']).default('Standard'),
   cabinClass: z.enum(['economy', 'premium_economy', 'business', 'first']).default('economy'),
   passengers: z.number().int().min(1, 'Passengers must be between 1 and 9').max(9, 'Passengers must be between 1 and 9').optional(),

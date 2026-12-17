@@ -1,70 +1,82 @@
 import { CabinClass, FareTier } from '../../../types';
 import { MONTH_MAP } from './constants';
 import { isValidIataAirport } from './aviationValidator';
-
-export function extractRoute(
-  text: string,
-  itineraryWindow = ''
+function extractRouteFromSingleScope(
+  scope: string,
+  allowProximityFallback: boolean
 ): { origin: string | null; destination: string | null } {
-  const scopes = [itineraryWindow, text].filter(Boolean);
+  if (!scope) return { origin: null, destination: null };
 
-  for (const scope of scopes) {
-    // 1. Explicit arrow / separator route (e.g., "DCA -> JFK", "DCA → JFK", "LAX / DCA", "DCA to JFK")
-    const arrowRegex =
-      /\b([A-Z]{3})\s*(?:->|→|▶|▸|►|➔|➜|➝|➞|➡|⇒|to|-|–|—|\/)\s*([A-Z]{3})\b/g;
-    let match: RegExpExecArray | null;
-    while ((match = arrowRegex.exec(scope)) !== null) {
-      const orig = match[1].toUpperCase();
-      const dest = match[2].toUpperCase();
-      if (
-        orig !== dest &&
-        isValidIataAirport(orig, { allowProseAmbiguous: true }) &&
-        isValidIataAirport(dest, { allowProseAmbiguous: true })
-      ) {
-        return { origin: orig, destination: dest };
-      }
+  // 1. Explicit arrow / separator route (e.g., "DCA -> JFK", "DCA → JFK", "LAX / DCA", "DCA to JFK")
+  const arrowRegex =
+    /\b([A-Z]{3})\s*(?:->|→|▶|▸|►|➔|➜|➝|➞|➡|⇒|to|-|–|—|\/)\s*([A-Z]{3})\b/g;
+  let match: RegExpExecArray | null;
+  while ((match = arrowRegex.exec(scope)) !== null) {
+    const orig = match[1].toUpperCase();
+    const dest = match[2].toUpperCase();
+    if (
+      orig !== dest &&
+      isValidIataAirport(orig, { allowProseAmbiguous: true }) &&
+      isValidIataAirport(dest, { allowProseAmbiguous: true })
+    ) {
+      return { origin: orig, destination: dest };
     }
+  }
 
-    // 2. Labeled Origin / Destination lines
-    const origMatch = scope.match(
-      /\b(?:origin|departure\s+airport|depart(?:ing)?\s+from|from)\s*[:#-]?\s*(?:[A-Za-z\s,.()-]{0,30}?\()?([A-Z]{3})\)?\b/i
-    );
-    const destMatch = scope.match(
-      /\b(?:destination|arrival\s+airport|arriv(?:ing|e)\s+(?:in|at)|to)\s*[:#-]?\s*(?:[A-Za-z\s,.()-]{0,30}?\()?([A-Z]{3})\)?\b/i
-    );
-    if (origMatch && destMatch) {
-      const orig = origMatch[1].toUpperCase();
-      const dest = destMatch[1].toUpperCase();
-      if (
-        orig !== dest &&
-        isValidIataAirport(orig, { allowProseAmbiguous: true }) &&
-        isValidIataAirport(dest, { allowProseAmbiguous: true })
-      ) {
-        return { origin: orig, destination: dest };
-      }
+  // 2. Labeled Origin / Destination lines (supports "Departs: Washington, DC (DCA)" or "Depart | DCA")
+  const origMatch = scope.match(
+    /\b(?:origin|departure\s+airport|depart(?:s|ing|ure)?(?:\s+from)?|from)\s*[:|#-]?\s*(?:[A-Za-z\s,.()-]{0,40}?\()?([A-Z]{3})\)?\b/i
+  );
+  const destMatch = scope.match(
+    /\b(?:destination|arrival\s+airport|arriv(?:es|ing|e|al)(?:\s+(?:in|at))?|to)\s*[:|#-]?\s*(?:[A-Za-z\s,.()-]{0,40}?\()?([A-Z]{3})\)?\b/i
+  );
+  if (origMatch && destMatch) {
+    const orig = origMatch[1].toUpperCase();
+    const dest = destMatch[1].toUpperCase();
+    if (
+      orig !== dest &&
+      isValidIataAirport(orig, { allowProseAmbiguous: true }) &&
+      isValidIataAirport(dest, { allowProseAmbiguous: true })
+    ) {
+      return { origin: orig, destination: dest };
     }
+  }
 
-    // 3. Parenthesized airport codes (e.g., "Washington (DCA) ... New York (JFK)")
-    const parenRegex = /\(([A-Z]{3})\)/g;
-    const parenCodes: string[] = [];
-    let pMatch: RegExpExecArray | null;
-    while ((pMatch = parenRegex.exec(scope)) !== null) {
-      const code = pMatch[1].toUpperCase();
-      if (isValidIataAirport(code, { allowProseAmbiguous: true }) && !parenCodes.includes(code)) {
-        parenCodes.push(code);
-        if (parenCodes.length === 2) {
-          return { origin: parenCodes[0], destination: parenCodes[1] };
-        }
+  // 3. Parenthesized airport codes (e.g., "Washington (DCA) ... New York (JFK)")
+  const parenRegex = /\(([A-Z]{3})\)/g;
+  const parenCodes: string[] = [];
+  let pMatch: RegExpExecArray | null;
+  while ((pMatch = parenRegex.exec(scope)) !== null) {
+    const code = pMatch[1].toUpperCase();
+    if (isValidIataAirport(code, { allowProseAmbiguous: true }) && !parenCodes.includes(code)) {
+      parenCodes.push(code);
+      if (parenCodes.length === 2) {
+        return { origin: parenCodes[0], destination: parenCodes[1] };
       }
     }
   }
 
-  // 4. Itinerary-window proximity fallback (strictly excludes prose-ambiguous words)
-  if (itineraryWindow) {
+  // 4. City-and-code table layouts & local proximity within the segment (strictly excludes prose-ambiguous words)
+  if (allowProximityFallback) {
+    // 4a. Pipe/column-delimited standalone IATA codes (e.g., "Washington, DC | DCA | 8:15 AM" ... "New York | JFK | 9:40 AM")
+    const cellCodeRegex = /(?:^|[|\n])\s*([A-Z]{3})\s*(?=$|[|\n,])/g;
+    const cellCodes: string[] = [];
+    let cellMatch: RegExpExecArray | null;
+    while ((cellMatch = cellCodeRegex.exec(scope)) !== null) {
+      const code = cellMatch[1].toUpperCase();
+      if (isValidIataAirport(code, { allowProseAmbiguous: false }) && !cellCodes.includes(code)) {
+        cellCodes.push(code);
+        if (cellCodes.length === 2) {
+          return { origin: cellCodes[0], destination: cellCodes[1] };
+        }
+      }
+    }
+
+    // 4b. General proximity scan inside the segment window
     const codeRegex = /\b([A-Z]{3})\b/g;
     const itinCodes: string[] = [];
     let cMatch: RegExpExecArray | null;
-    while ((cMatch = codeRegex.exec(itineraryWindow)) !== null) {
+    while ((cMatch = codeRegex.exec(scope)) !== null) {
       const code = cMatch[1].toUpperCase();
       if (isValidIataAirport(code, { allowProseAmbiguous: false }) && !itinCodes.includes(code)) {
         itinCodes.push(code);
@@ -73,6 +85,35 @@ export function extractRoute(
         }
       }
     }
+
+    if (itinCodes.length === 1) {
+      return { origin: itinCodes[0], destination: null };
+    }
+  }
+
+  return { origin: null, destination: null };
+}
+
+export function extractRoute(
+  text: string,
+  itineraryWindow = '',
+  options?: { allowDocumentFallback?: boolean }
+): { origin: string | null; destination: string | null } {
+  const allowDocFallback = options?.allowDocumentFallback !== false;
+
+  // Always exhaust all local patterns on the segment/itinerary scope before considering document-level text
+  if (itineraryWindow) {
+    const localResult = extractRouteFromSingleScope(itineraryWindow, true);
+    if (localResult.origin && localResult.destination) {
+      return localResult;
+    }
+    if (!allowDocFallback) {
+      return localResult;
+    }
+  }
+
+  if (allowDocFallback && text) {
+    return extractRouteFromSingleScope(text, false);
   }
 
   return { origin: null, destination: null };

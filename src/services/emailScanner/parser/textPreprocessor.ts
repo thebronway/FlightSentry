@@ -209,28 +209,58 @@ export function segmentItineraryBlocks(itineraryText: string): string[] {
   const anchorRegex =
     /(?:^|\n)(?=(?:Flight\s+\d+\s*[·•:-]|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(?:\d{1,2}\s*[A-Za-z]{3,9}|[A-Za-z]{3,9}\s+\d{1,2})(?:\s*,?\s*20\d{2})?\s*(?:\||$)))/gi;
 
-  const indices: number[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = anchorRegex.exec(cleaned)) !== null) {
-    const idx = m.index === 0 ? 0 : m.index + 1;
-    if (indices.length === 0 || idx - indices[indices.length - 1] > 25) {
-      indices.push(idx);
+  const splitByRegex = (source: string, regex: RegExp, minGap: number): string[] => {
+    const idxs: number[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(source)) !== null) {
+      const idx = match.index === 0 ? 0 : match.index + 1;
+      if (idxs.length === 0 || idx - idxs[idxs.length - 1] > minGap) {
+        idxs.push(idx);
+      }
+      if (match[0].length === 0) {
+        regex.lastIndex += 1;
+      }
+    }
+    if (idxs.length <= 1) return [source.trim()];
+    const out: string[] = [];
+    for (let i = 0; i < idxs.length; i++) {
+      const start = idxs[i];
+      const end = i + 1 < idxs.length ? idxs[i + 1] : source.length;
+      const piece = source.slice(start, end).trim();
+      if (piece.length > 15) out.push(piece);
+    }
+    return out.length > 0 ? out : [source.trim()];
+  };
+
+  const primarySegments = splitByRegex(cleaned, anchorRegex, 25);
+
+  // Secondary split for connecting flights grouped under a single date header
+  // (e.g., "American Airlines 452 ... British Airways 178" or "DL 100 ... DL 200")
+  const flightLineAnchorRegex =
+    /(?:^|\n)(?=(?:(?:[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\s+)?(?:Flight\s*#?\s*\d{1,4}\b|(?:[A-Z]{2}|[A-Z]\d|\d[A-Z])\s+#?\d{1,4}\b(?!\s*:\d{2}))))/g;
+
+  const finalSegments: string[] = [];
+  for (const seg of primarySegments) {
+    const subChunks = splitByRegex(seg, new RegExp(flightLineAnchorRegex.source, 'g'), 20);
+    if (subChunks.length > 1) {
+      // Preserve a leading date-only header line from chunk 0 onto subsequent split chunks
+      const firstLine = subChunks[0].split('\n')[0] || '';
+      const hasDateHeader =
+        /(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{4}-\d{2}-\d{2})/i.test(
+          firstLine
+        ) && !/\b(?:[A-Z]{2}\s*\d{1,4}|Flight\s*#?\s*\d{1,4})\b/i.test(firstLine);
+
+      subChunks.forEach((chunk, idx) => {
+        if (idx > 0 && hasDateHeader && !chunk.includes(firstLine)) {
+          finalSegments.push(`${firstLine}\n${chunk}`);
+        } else {
+          finalSegments.push(chunk);
+        }
+      });
+    } else {
+      finalSegments.push(seg);
     }
   }
 
-  if (indices.length <= 1) {
-    return [cleaned.trim()];
-  }
-
-  const segments: string[] = [];
-  for (let i = 0; i < indices.length; i++) {
-    const start = indices[i];
-    const end = i + 1 < indices.length ? indices[i + 1] : cleaned.length;
-    const chunk = cleaned.slice(start, end).trim();
-    if (chunk.length > 15) {
-      segments.push(chunk);
-    }
-  }
-
-  return segments.length > 0 ? segments : [cleaned.trim()];
+  return finalSegments.length > 0 ? finalSegments : [cleaned.trim()];
 }

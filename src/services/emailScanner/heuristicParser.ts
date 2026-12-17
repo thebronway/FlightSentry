@@ -1,6 +1,6 @@
 import { ParsedFlightEmailEvent } from '../../types';
 import { extractItineraryWindow, extractPaymentWindow, preprocessEmailContent, segmentItineraryBlocks } from './parser/textPreprocessor';
-import { classifyEventType, detectCarrierFromDomain, detectCarrierFromText, extractFlightIdentity, extractPnr, isKnownTravelSender, resolveSenderDomain } from './parser/identityExtractor';
+import { classifyEventType, detectCarrierFromDomain, detectCarrierFromText, extractFlightIdentity, extractPartnerPnrs, extractPnr, isKnownTravelSender, resolveSenderDomain } from './parser/identityExtractor';
 import { extractCabinAndFare, extractDepartureDate, extractRoute, extractTimes } from './parser/itineraryExtractor';
 import { extractPaymentDetails } from './parser/paymentExtractor';
 
@@ -39,18 +39,21 @@ export function extractHeuristicFlightEvents(params: {
 
   const itineraryWindow = extractItineraryWindow(preprocessed.combinedText);
   const paymentWindow = extractPaymentWindow(preprocessed.combinedText);
-  const pnr = extractPnr(preprocessed.combinedText, preprocessed.cleanSubject);
+  const pnr = extractPnr(preprocessed.combinedText, preprocessed.cleanSubject, resolvedCarrier);
+  const partnerPnrs = extractPartnerPnrs(preprocessed.combinedText, pnr, resolvedCarrier);
   const { cabinClass: globalCabinClass, fareTier: globalFareTier } = extractCabinAndFare(
     preprocessed.combinedText
   );
   const payment = extractPaymentDetails(
     paymentWindow,
     resolvedCarrier,
-    params.configuredPointsCurrencies || []
+    params.configuredPointsCurrencies || [],
+    preprocessed.combinedText
   );
 
   const rawSegments = itineraryWindow ? segmentItineraryBlocks(itineraryWindow) : [];
   const candidateScopes = rawSegments.length > 0 ? rawSegments : [''];
+  const isMultiSegmentEmail = rawSegments.length > 1;
   const events: ParsedFlightEmailEvent[] = [];
   const seenLegKeys = new Set<string>();
 
@@ -63,11 +66,17 @@ export function extractHeuristicFlightEvents(params: {
     const fallbackIdentity =
       segIdentity.airline && segIdentity.flightNumber
         ? segIdentity
+        : isMultiSegmentEmail
+        ? { airline: resolvedCarrier, flightNumber: null }
         : extractFlightIdentity(preprocessed.combinedText, resolvedCarrier);
     const airline = segIdentity.airline || fallbackIdentity.airline;
     const flightNumber = segIdentity.flightNumber || fallbackIdentity.flightNumber;
 
-    const { origin, destination } = extractRoute(preprocessed.combinedText, segScope);
+    // On multi-segment emails, isolate per-segment airports so overall trip banners
+    // (e.g., "DCA → LHR") never stamp onto individual feeder legs.
+    const { origin, destination } = extractRoute(preprocessed.combinedText, segScope, {
+      allowDocumentFallback: !isMultiSegmentEmail,
+    });
     const departureDate = extractDepartureDate(
       preprocessed.combinedText,
       segScope,
@@ -105,9 +114,15 @@ export function extractHeuristicFlightEvents(params: {
         ? 'medium'
         : 'low';
 
+    const segPartnerPnr =
+      (airline && partnerPnrs.byCarrier[airline]) ||
+      (airline && resolvedCarrier && airline !== resolvedCarrier ? partnerPnrs.operatingPnr : null) ||
+      (!isMultiSegmentEmail ? partnerPnrs.operatingPnr : null);
+
     events.push({
       eventType,
       pnr,
+      operatingPnr: segPartnerPnr || null,
       airline,
       flightNumber,
       origin,
