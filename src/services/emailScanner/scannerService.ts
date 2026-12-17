@@ -90,7 +90,8 @@ export async function parseEmailBuffer(
     subject || '',
     textBody,
     configuredPointsCurrencies,
-    emailDate
+    emailDate,
+    fromAddress
   );
 
   if (events.length === 0 && icsPayloads.length > 0) {
@@ -170,10 +171,33 @@ export async function parseEmailBuffer(
     }
   }
 
+  const validEvents = events.filter((ev) => validateRequiredFlightFields(ev).valid);
+  if (
+    validEvents.length > 0 &&
+    !validEvents.some((ev) => (typeof ev.price === 'number' && ev.price > 0) || ev.isPoints === 1)
+  ) {
+    const donor = events.find(
+      (ev) =>
+        ev.eventType === validEvents[0].eventType &&
+        ((typeof ev.price === 'number' && ev.price > 0) ||
+          ev.isPoints === 1 ||
+          (typeof ev.taxesAmount === 'number' && ev.taxesAmount > 0))
+    );
+    if (donor) {
+      validEvents[0] = {
+        ...validEvents[0],
+        price: donor.price ?? null,
+        nonFareExtrasAmount: donor.nonFareExtrasAmount ?? null,
+        currency: donor.currency ?? null,
+        isPoints: donor.isPoints ? 1 : 0,
+        taxesAmount: donor.taxesAmount ?? null,
+        taxesCurrency: donor.taxesCurrency ?? null,
+      };
+    }
+  }
+
   const completeEvents = pairRoundTripEmailEvents(
-    coalesceConnectingEmailEvents(
-      events.filter((ev) => validateRequiredFlightFields(ev).valid)
-    )
+    coalesceConnectingEmailEvents(validEvents)
   );
 
   return {
@@ -218,7 +242,8 @@ export async function inspectEmailBuffer(rawSource: Buffer): Promise<EmailParseD
         envelope.subject || '',
         envelope.textBody,
         configuredPointsCurrencies,
-        envelope.emailDate
+        envelope.emailDate,
+        envelope.fromAddress
       );
 
   const icsEvents =
@@ -336,6 +361,32 @@ export async function inspectEmailBuffer(rawSource: Buffer): Promise<EmailParseD
     }
     completeRawEvents.push(rawEv);
   });
+
+  if (
+    completeRawEvents.length > 0 &&
+    !completeRawEvents.some(
+      (ev) => (typeof ev.price === 'number' && ev.price > 0) || ev.isPoints === 1
+    )
+  ) {
+    const donor = rawTierEvents.find(
+      (ev) =>
+        ev.eventType === completeRawEvents[0].eventType &&
+        ((typeof ev.price === 'number' && ev.price > 0) ||
+          ev.isPoints === 1 ||
+          (typeof ev.taxesAmount === 'number' && ev.taxesAmount > 0))
+    );
+    if (donor) {
+      completeRawEvents[0] = {
+        ...completeRawEvents[0],
+        price: donor.price ?? null,
+        nonFareExtrasAmount: donor.nonFareExtrasAmount ?? null,
+        currency: donor.currency ?? null,
+        isPoints: donor.isPoints ? 1 : 0,
+        taxesAmount: donor.taxesAmount ?? null,
+        taxesCurrency: donor.taxesCurrency ?? null,
+      };
+    }
+  }
 
   const mergedEvents = pairRoundTripEmailEvents(
     coalesceConnectingEmailEvents(completeRawEvents)

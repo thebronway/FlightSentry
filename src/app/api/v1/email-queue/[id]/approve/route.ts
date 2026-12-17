@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { emailQueueItemEditSchema } from '@/utils/validation';
-import { applyEmailQueueItem } from '@/services/emailScanner';
+import { applyEmailQueueItem } from '@/services/emailScanner/queueApplier';
 import { emailQueueDb } from '@/db/emailQueue';
 import { flightDb } from '@/db/flights';
 import { settingsDb } from '@/db/settings';

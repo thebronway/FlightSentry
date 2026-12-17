@@ -128,13 +128,17 @@ export function preprocessEmailContent(params: {
   const cleanSubject = rawSubject.replace(/^(?:(?:fwd?|re)\s*:\s*)+/i, '').trim();
 
   const rawPlain = cleanInvisibleChars((params.textBody || '').trim());
+  const cleanedPlain = rawPlain.replace(
+    /^\s*\[?\s*\{\s*"@context"\s*:\s*"https?:\/\/schema\.org"[\s\S]*?\}\s*\]?\s*$/gm,
+    ' '
+  );
   const rawHtmlText = params.htmlBody ? stripHtml(params.htmlBody) : '';
 
   const forwardedSender =
-    extractForwardedSender(rawPlain) || extractForwardedSender(rawHtmlText);
+    extractForwardedSender(cleanedPlain) || extractForwardedSender(rawHtmlText);
   const effectiveFromAddress = forwardedSender || (params.fromAddress || '').trim() || null;
 
-  const plainText = stripForwardWrapper(rawPlain)
+  const plainText = stripForwardWrapper(cleanedPlain)
     .split(/\r?\n/)
     .map((ln) => ln.replace(/[ \t]+/g, ' ').trim())
     .filter(Boolean)
@@ -162,23 +166,40 @@ export function preprocessEmailContent(params: {
   };
 }
 
+const ITINERARY_END_BOUNDARY_REGEX =
+  /\b(?:summary\s+of\s+airfare\s+charges|airfare\s+charges|payment\s+details|payment\s+summary|your\s+payment|fare\s+summary|fare\s+breakdown|price\s+summary|receipt\s+details|flight\s+receipt|bag\s+allowance|baggage\s+information|additional\s+information|terms\s+and\s+conditions|terms\s*&\s*conditions|change\/cancel\s+policy|bag\s+charges)\b/i;
+
+function sliceItineraryFromIndex(text: string, startIdx: number): string {
+  const tail = text.slice(startIdx);
+  const endMatch = tail.match(ITINERARY_END_BOUNDARY_REGEX);
+  const endIdx =
+    endMatch && endMatch.index !== undefined
+      ? startIdx + endMatch.index
+      : Math.min(text.length, startIdx + 3600);
+  return text.slice(startIdx, endIdx);
+}
+
 export function extractItineraryWindow(text: string): string {
+  // 1. Prefer an explicit standalone itinerary section heading over top summary/teaser banners
+  const headingMatch = text.match(
+    /(?:^|\n)\s*(?:your\s+)?(?:flight\s+itinerary|itinerary\s+details|trip\s+details|flight\s+details|flight\s+segments)\s*[:|-]?\s*(?=\n|$)/im
+  );
+  if (headingMatch && headingMatch.index !== undefined) {
+    const headingIdx =
+      headingMatch[0].startsWith('\n') ? headingMatch.index + 1 : headingMatch.index;
+    const candidateWindow = sliceItineraryFromIndex(text, headingIdx);
+    if (candidateWindow.trim().length > 40) {
+      return candidateWindow;
+    }
+  }
+
+  // 2. Fallback to inline keywords or route pairs
   const startMatch = text.match(
     /\b(?:flight\s+itinerary|itinerary\s+details|trip\s+details|flight\s+details|flight\s+segments|passenger\s+info|[A-Z]{3}\s*(?:->|→|▶|▸|►|➔|➜|➝|➞|➡|⇒|to|\/)\s*[A-Z]{3})\b/i
   );
   if (!startMatch || startMatch.index === undefined) return '';
 
-  const startIdx = startMatch.index;
-  const tail = text.slice(startIdx);
-  const endMatch = tail.match(
-    /\b(?:payment\s+details|payment\s+summary|your\s+payment|fare\s+summary|fare\s+breakdown|price\s+summary|receipt\s+details|flight\s+receipt|checked\s+bag|bag\s+allowance|baggage\s+information|terms\s+and\s+conditions|terms\s*&\s*conditions|change\/cancel\s+policy|bag\s+charges)\b/i
-  );
-  const endIdx =
-    endMatch && endMatch.index !== undefined
-      ? startIdx + endMatch.index
-      : Math.min(text.length, startIdx + 2600);
-
-  return text.slice(startIdx, endIdx);
+  return sliceItineraryFromIndex(text, startMatch.index);
 }
 
 export function extractPaymentWindow(text: string): string {
@@ -207,7 +228,7 @@ export function segmentItineraryBlocks(itineraryText: string): string[] {
 
   // Split segments structurally on numbered leg headers or day-of-week + date section headers
   const anchorRegex =
-    /(?:^|\n)(?=(?:Flight\s+\d+\s*[·•:-]|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(?:\d{1,2}\s*[A-Za-z]{3,9}|[A-Za-z]{3,9}\s+\d{1,2})(?:\s*,?\s*20\d{2})?\s*(?:\||$)))/gi;
+    /(?:^|\n)(?=(?:Flight\s+\d+\s*(?:of\s+\d+\b|[·•.:|-])|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(?:\d{1,2}\s*[A-Za-z]{3,9}|[A-Za-z]{3,9}\s+\d{1,2})(?:\s*,?\s*20\d{2})?\s*(?:\||$)))/gi;
 
   const splitByRegex = (source: string, regex: RegExp, minGap: number): string[] => {
     const idxs: number[] = [];
@@ -235,23 +256,23 @@ export function segmentItineraryBlocks(itineraryText: string): string[] {
   const primarySegments = splitByRegex(cleaned, anchorRegex, 25);
 
   // Secondary split for connecting flights grouped under a single date header
-  // (e.g., "American Airlines 452 ... British Airways 178" or "DL 100 ... DL 200")
+  // (excludes ordinal leg headers like "Flight 1 · Wed Jun 02" or "Flight 1 of 2")
   const flightLineAnchorRegex =
-    /(?:^|\n)(?=(?:(?:[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\s+)?(?:Flight\s*#?\s*\d{1,4}\b|(?:[A-Z]{2}|[A-Z]\d|\d[A-Z])\s+#?\d{1,4}\b(?!\s*:\d{2}))))/g;
+    /(?:^|\n)(?=(?:(?:[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\s+)?(?:Flight\s*(?![1-9]\b\s*(?:of\s+\d+\b|[·•.:|-]\s*(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Outbound|Inbound|Return|Depart|Arriv)))#?\s*\d{1,4}\b|(?:[A-Z]{2}|[A-Z]\d|\d[A-Z])\s+#?\d{1,4}\b(?!\s*:\d{2}))))/g;
 
   const finalSegments: string[] = [];
   for (const seg of primarySegments) {
     const subChunks = splitByRegex(seg, new RegExp(flightLineAnchorRegex.source, 'g'), 20);
     if (subChunks.length > 1) {
-      // Preserve a leading date-only header line from chunk 0 onto subsequent split chunks
-      const firstLine = subChunks[0].split('\n')[0] || '';
+      // Preserve a leading date-only or ordinal-date header line from the parent segment onto split chunks
+      const firstLine = seg.split('\n')[0] || '';
       const hasDateHeader =
         /(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|\d{4}-\d{2}-\d{2})/i.test(
           firstLine
-        ) && !/\b(?:[A-Z]{2}\s*\d{1,4}|Flight\s*#?\s*\d{1,4})\b/i.test(firstLine);
+        ) && !/\b(?:[A-Z]{2}\s*\d{1,4}|Flight\s*#\s*\d{1,4})\b/i.test(firstLine);
 
-      subChunks.forEach((chunk, idx) => {
-        if (idx > 0 && hasDateHeader && !chunk.includes(firstLine)) {
+      subChunks.forEach((chunk) => {
+        if (hasDateHeader && !chunk.includes(firstLine)) {
           finalSegments.push(`${firstLine}\n${chunk}`);
         } else {
           finalSegments.push(chunk);

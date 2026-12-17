@@ -2,7 +2,7 @@ import { EmailQueueItem, TrackedFlightLeg } from '../../types';
 import db from '../../db';
 import { emailQueueDb } from '../../db/emailQueue';
 import { settingsDb } from '../../db/settings';
-import { serializeFlightLegs } from '../../utils/flightLegs';
+import { deriveOperatingPnrFromLegs, parseFlightLegs, serializeFlightLegs } from '../../utils/flightLegs';
 import { applyNewBookingEvent } from './appliers/newBooking';
 import { applyRebookEvent } from './appliers/rebook';
 import { applyScheduleChangeEvent } from './appliers/scheduleChange';
@@ -74,10 +74,32 @@ export function applyEmailQueueItem(
 
     if (overrides && Object.keys(overrides).length > 0) {
       const { legs, returnLegs, ...restOverrides } = overrides;
+      const serializedOutLegs = legs !== undefined ? serializeFlightLegs(legs) : undefined;
+      const serializedRetLegs =
+        returnLegs !== undefined ? serializeFlightLegs(returnLegs) : undefined;
+      const effectivePnr =
+        restOverrides.pnr !== undefined ? restOverrides.pnr : existing.pnr;
+      const effectiveOutLegsStr =
+        serializedOutLegs !== undefined ? serializedOutLegs : existing.legs;
+      const effectiveRetLegsStr =
+        serializedRetLegs !== undefined ? serializedRetLegs : existing.returnLegs;
+      const hasMultiLeg = Boolean(effectiveOutLegsStr || effectiveRetLegsStr);
+      const derivedOperatingPnr =
+        restOverrides.operatingPnr === undefined &&
+        (legs !== undefined || returnLegs !== undefined) &&
+        hasMultiLeg
+          ? deriveOperatingPnrFromLegs(
+              parseFlightLegs(effectiveOutLegsStr),
+              parseFlightLegs(effectiveRetLegsStr),
+              effectivePnr
+            )
+          : undefined;
+
       const normalizedOverrides: Parameters<typeof emailQueueDb.updateFields>[1] = {
         ...restOverrides,
-        ...(legs !== undefined ? { legs: serializeFlightLegs(legs) } : {}),
-        ...(returnLegs !== undefined ? { returnLegs: serializeFlightLegs(returnLegs) } : {}),
+        ...(serializedOutLegs !== undefined ? { legs: serializedOutLegs } : {}),
+        ...(serializedRetLegs !== undefined ? { returnLegs: serializedRetLegs } : {}),
+        ...(derivedOperatingPnr !== undefined ? { operatingPnr: derivedOperatingPnr } : {}),
       };
       emailQueueDb.updateFields(queueItemId, normalizedOverrides);
     }

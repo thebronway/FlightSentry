@@ -348,5 +348,59 @@ describe('applyEmailQueueItem: multi-leg conversion, partner PNR & async schedul
       { airline: 'AA', bookingAirline: null, flightNumber: '454', origin: 'DCA', destination: 'BOS', pnr: 'AA9999' },
       { airline: 'BA', bookingAirline: null, flightNumber: '202', origin: 'BOS', destination: 'LHR', pnr: 'BA8888' },
     ]);
+
+    // Auto-derives operatingPnr from edited multi-leg PNRs when top-level operatingPnr override is omitted
+    const autoSyncId = emailQueueDb.enqueue({
+      accountId: null,
+      accountLabel: 'Personal',
+      messageId: 'msg-autosync-legs@example.com',
+      emailSubject: 'Partner Award Booking',
+      emailFrom: 'reservation@email.alaskaair.com',
+      emailDate: '2026-12-16T08:24:46.000Z',
+      eventType: 'new_booking',
+      dedupeKey: 'pnr:JLRVLK|AA|4551|2027-06-02|new_booking',
+      pnr: 'JLRVLK',
+      operatingPnr: 'OLD111',
+      airline: 'AA',
+      flightNumber: '4551',
+      legs: JSON.stringify([
+        { airline: 'AA', flightNumber: '4551', origin: 'DCA', destination: 'JFK', pnr: 'OLD111' },
+        { airline: 'AA', flightNumber: '1535', origin: 'JFK', destination: 'LHR', pnr: 'OLD111' },
+      ]),
+      origin: 'DCA',
+      destination: 'LHR',
+      tripType: 'one_way',
+      departureDate: '2027-06-02',
+      departureTime: '06:00',
+      arrivalTime: '21:00',
+      returnDate: null,
+      returnDepartureTime: null,
+      returnArrivalTime: null,
+      returnAirline: null,
+      returnFlightNumber: null,
+      returnLegs: null,
+      cabinClass: 'economy',
+      fareTier: 'Standard',
+      price: 22500,
+      nonFareExtrasAmount: null,
+      currency: 'Atmos miles',
+      isPoints: 1,
+      taxesAmount: 25.6,
+      taxesCurrency: 'USD',
+      transactionDate: '2026-12-16',
+      matchedFlightId: null,
+      confidence: 'high',
+      parserSource: 'schema_org',
+    });
+
+    const syncedRes = applyEmailQueueItem(autoSyncId, {
+      legs: [
+        { airline: 'AA', flightNumber: '4551', origin: 'DCA', destination: 'JFK', pnr: 'FAPMKH' },
+        { airline: 'AA', flightNumber: '1535', origin: 'JFK', destination: 'LHR', pnr: 'FAPMKH' },
+      ],
+    });
+    const syncedFlight = flightDb.getById(syncedRes.flightId)!;
+    expect(syncedFlight.pnr).toBe('JLRVLK');
+    expect(syncedFlight.operatingPnr).toBe('FAPMKH');
   });
 });

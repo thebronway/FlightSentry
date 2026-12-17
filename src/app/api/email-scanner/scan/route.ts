@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { scanAllEnabledAccounts } from '@/services/emailScanner';
+import { scanAllEnabledAccounts } from '@/services/emailScanner/scannerService';
 import { emailQueueDb } from '@/db/emailQueue';
 import { settingsDb } from '@/db/settings';
 import { sendEmailQueueAlert } from '@/services/notifications';

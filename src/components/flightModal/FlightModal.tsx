@@ -237,6 +237,7 @@ export default function FlightModal({
               currentDestination={formData.destination}
               isPoints={isPointsFlight}
               currency={formData.currency || defaultSettings?.currency || 'USD'}
+              showLegPnr={isBooked}
               onItineraryTypeChange={handleItineraryTypeChange}
               onAirlineChange={val => handleFieldChange({ airline: val })}
               onAirlineDraftChange={setDraftAirline}
@@ -298,6 +299,10 @@ export default function FlightModal({
               maxBookingDate={todayStr}
               pnr={formData.pnr}
               operatingPnr={formData.operatingPnr}
+              hidePartnerPnr={
+                itineraryType === 'layover' ||
+                (formData.tripType === 'round_trip' && returnItineraryType === 'layover')
+              }
               paymentType={formData.paymentType}
               currency={formData.currency || defaultSettings?.currency || 'USD'}
               fiatCurrency={defaultSettings?.currency || 'USD'}

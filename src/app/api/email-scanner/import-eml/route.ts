@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireApiAuth } from '@/services/auth/apiGuard';
-import { buildEventDedupeKey, correlateEventWithTrackedFlights, inspectEmailBuffer, isDuplicateEmailEvent, parseEmailBuffer, reconcilePendingQueueForEvent } from '@/services/emailScanner';
+import { buildEventDedupeKey, isDuplicateEmailEvent } from '@/services/emailScanner/deduplicator';
+import { correlateEventWithTrackedFlights, inspectEmailBuffer, parseEmailBuffer, reconcilePendingQueueForEvent } from '@/services/emailScanner/scannerService';
 import { emailQueueDb } from '@/db/emailQueue';
 import { emailScanLogsDb } from '@/db/emailScanLogs';
 import { flightDb } from '@/db/flights';

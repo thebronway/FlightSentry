@@ -6,8 +6,9 @@ import { isPointsCurrency } from '../../utils/format';
 import { resolvePointsCurrencyLabel } from './pointsMatcher';
 import { isValidIataAirport, isValidPnrCode } from './parser/aviationValidator';
 import { classifyStructuredTierWithTrace } from './parser/eventClassifier';
+import { detectCarrierFromDomain, detectCarrierFromText, extractPartnerPnrs, resolveSenderDomain } from './parser/identityExtractor';
 import { extractPaymentDetails } from './parser/paymentExtractor';
-import { extractPaymentWindow, extractTransactionDateFromText, stripHtml } from './parser/textPreprocessor';
+import { extractForwardedSender, extractPaymentWindow, extractTransactionDateFromText, stripHtml } from './parser/textPreprocessor';
 
 function parseIsoDateAndTime(raw?: unknown): { date: string | null; time: string | null } {
   if (typeof raw !== 'string' || !raw.trim()) {
@@ -191,12 +192,51 @@ function extractAirportCode(airportObj: any): string | null {
   return null;
 }
 
+function parseJsonLdSafely(rawJson: string): unknown {
+  try {
+    return JSON.parse(rawJson);
+  } catch {
+    // Recover from SMTP 998-octet line wraps inserting raw CR/LF inside JSON string values
+    let sanitized = '';
+    let inString = false;
+    let escaped = false;
+    for (let i = 0; i < rawJson.length; i++) {
+      const ch = rawJson[i];
+      if (inString) {
+        if (escaped) {
+          sanitized += ch;
+          escaped = false;
+        } else if (ch === '\\') {
+          sanitized += ch;
+          escaped = true;
+        } else if (ch === '"') {
+          sanitized += ch;
+          inString = false;
+        } else if (ch === '\r' || ch === '\n') {
+          continue;
+        } else if (ch.charCodeAt(0) < 0x20) {
+          sanitized += ' ';
+        } else {
+          sanitized += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inString = true;
+        }
+        sanitized += ch;
+      }
+    }
+    return JSON.parse(sanitized);
+  }
+}
+
 export function extractSchemaOrgFlightEvents(
   htmlContent: string,
   subject: string,
   bodyText: string,
   configuredPointsCurrencies: string[] = [],
-  emailDate?: string | null
+  emailDate?: string | null,
+  fromAddress?: string | null
 ): ParsedFlightEmailEvent[] {
   if (!htmlContent) {
     return [];
@@ -210,7 +250,7 @@ export function extractSchemaOrgFlightEvents(
     const rawJson = $(el).text().trim();
     if (!rawJson) return;
     try {
-      const parsed = JSON.parse(rawJson);
+      const parsed = parseJsonLdSafely(rawJson);
       const found: any[] = [];
       collectFlightReservations(parsed, found);
       for (const res of found) {
@@ -233,7 +273,16 @@ export function extractSchemaOrgFlightEvents(
     return [];
   }
 
-  const cleanBody = [stripHtml(htmlContent), bodyText].filter(Boolean).join('\n');
+  const strippedHtmlText = stripHtml(htmlContent);
+  const cleanBody = [strippedHtmlText, bodyText].filter(Boolean).join('\n');
+  const effectiveFrom =
+    extractForwardedSender(bodyText) ||
+    extractForwardedSender(strippedHtmlText) ||
+    (fromAddress || '').trim() ||
+    null;
+  const bookingCarrier =
+    detectCarrierFromDomain(resolveSenderDomain(effectiveFrom)) ||
+    detectCarrierFromText(strippedHtmlText);
   const resolvedTransactionDate = extractTransactionDateFromText(cleanBody, emailDate);
   const paymentScope = extractPaymentWindow(cleanBody);
 
@@ -249,6 +298,9 @@ export function extractSchemaOrgFlightEvents(
         : null;
     const rawPnr = rawPnrCandidate ? rawPnrCandidate.trim().toUpperCase() : null;
     const pnr = rawPnr && isValidPnrCode(rawPnr) ? rawPnr : null;
+    const partnerPnrs = pnr
+      ? extractPartnerPnrs(cleanBody, pnr, bookingCarrier)
+      : { operatingPnr: null, byCarrier: {} as Record<string, string> };
     const eventType = classifyEventType(res.reservationStatus, subject, cleanBody);
 
     const rawPrice = res.totalPrice !== undefined ? Number(res.totalPrice) : NaN;
@@ -356,7 +408,7 @@ export function extractSchemaOrgFlightEvents(
       if (legPrice === null && !attachedSupplementPayment && events.length === 0 && idx === 0) {
         const htmlPayment = extractPaymentDetails(
           paymentScope,
-          airline,
+          bookingCarrier || airline,
           configuredPointsCurrencies,
           cleanBody
         );
@@ -370,9 +422,18 @@ export function extractSchemaOrgFlightEvents(
         }
       }
 
+      const segOperatingPnr =
+        (airline && partnerPnrs.byCarrier[airline]) ||
+        (airline && bookingCarrier && airline !== bookingCarrier
+          ? partnerPnrs.operatingPnr
+          : null) ||
+        partnerPnrs.operatingPnr ||
+        null;
+
       events.push({
         eventType,
         pnr,
+        operatingPnr: segOperatingPnr,
         airline,
         flightNumber,
         origin,

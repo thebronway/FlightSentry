@@ -1,3 +1,4 @@
+import { resolveLoyaltyProgram } from '../../../utils/loyaltyPrograms';
 import { resolvePointsCurrencyLabel } from '../pointsMatcher';
 
 export interface ExtractedPaymentDetails {
@@ -19,10 +20,44 @@ const PROMO_POINTS_CONTEXT_REGEX =
   /\b(?:earn|earned|earning|bonus|sign\s*up|promo|promotion|offer|up\s*to|win|enter|cardmember|credit\s*card|balance|available|status\s+points?|elite\s+qualifying|eqm)\b/i;
 
 const AWARD_TICKET_INDICATOR_REGEX =
-  /\b(?:partner\s+award(?:\s+booking)?\s+fee|award\s+(?:ticket|booking|redemption|flight|itinerary|travel)|redeemed\s+(?:points|miles)|(?:points|miles)\s+redeemed|mileage\s+plan\s+award|atmos\s+rewards?\s+(?:award|redemption|points?\s+redeemed)|paid\s+with\s+(?:points|miles))\b/i;
+  /\b(?:partner\s+award(?:\s+booking)?\s+fee|award\s+(?:ticket|booking|redemption|flight|itinerary|travel)|redeemed\s+(?:points|miles)|(?:points|miles)\s+(?:(?:have\s+been|were|was)\s+)?redeemed|mileage\s+plan\s+award|atmos\s*(?:™|®)?\s*rewards?\s+(?:award|redemption|points?\s+redeemed)|paid\s+with\s+(?:points|miles))\b/i;
 
 const TAX_OR_AWARD_FEE_LINE_REGEX =
   /\b(?:taxes?\s*(?:,|&|and)?\s*(?:government\s+)?fees?|government\s+taxes?|partner\s+(?:award\s+)?booking\s+fee|award\s+(?:booking\s+)?fee|carrier[- ]imposed\s+fees?|september\s+11(?:th)?\s+security\s+fee)\b/i;
+
+const NAMED_LOYALTY_BRAND_REGEX =
+  /\b(atmos(?:\s*(?:™|®))?(?:\s+rewards?)?|mileage\s+plan|aadvantage|mileage\s*plus|true\s*blue|sky\s*miles|rapid\s+rewards|aeroplan|avios|flying\s+blue|miles\s*(?:&|and)\s*more|kris\s*flyer|asia\s+miles|skywards|etihad\s+guest|flying\s+club|life\s*miles|hawaiian\s*miles)\b/i;
+
+function detectLoyaltyProgramInText(
+  scope: string,
+  configuredPointsCurrencies: string[]
+): string | null {
+  if (!scope) return null;
+  const lowerScope = scope.toLowerCase();
+  for (const curr of configuredPointsCurrencies) {
+    const trimmed = curr.trim();
+    if (trimmed.length >= 4 && lowerScope.includes(trimmed.toLowerCase())) {
+      return trimmed;
+    }
+  }
+
+  const accountClauseMatch = scope.match(
+    /\b(?:from|with|using|via)\s+(?:your\s+)?([A-Za-z][A-Za-z0-9&™®\s-]{2,32}?)\s+(?:account|member|membership|program|balance)\b/i
+  );
+  if (accountClauseMatch) {
+    const cleaned = accountClauseMatch[1].replace(/[™®]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (resolveLoyaltyProgram(cleaned)) {
+      return cleaned;
+    }
+  }
+
+  const brandMatch = scope.match(NAMED_LOYALTY_BRAND_REGEX);
+  if (brandMatch) {
+    return brandMatch[1].replace(/[™®]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  return null;
+}
 
 function extractNonPromoPointsFromScope(
   scope: string,
@@ -41,7 +76,17 @@ function extractNonPromoPointsFromScope(
 
     const modifier = (m[1] || '').trim();
     const unit = (m[2] || '').trim();
-    const detectedLabel = modifier ? `${modifier} ${unit}` : unit;
+    const rawLabel = modifier ? `${modifier} ${unit}` : unit;
+    const clauseWindow = scope.slice(
+      Math.max(0, m.index - 60),
+      Math.min(scope.length, m.index + m[0].length + 100)
+    );
+    const contextualProgram =
+      !modifier || !resolveLoyaltyProgram(modifier)
+        ? detectLoyaltyProgramInText(clauseWindow, configuredPointsCurrencies) ||
+          detectLoyaltyProgramInText(scope, configuredPointsCurrencies)
+        : null;
+    const detectedLabel = contextualProgram || rawLabel;
     return {
       points: rawPoints,
       currency: resolvePointsCurrencyLabel({
@@ -54,7 +99,7 @@ function extractNonPromoPointsFromScope(
     };
   }
 
-  // Pattern B: Points count before program/unit (e.g., "22,500 Atmos Rewards points", "40,000 miles", "15,400 TrueBlue points")
+  // Pattern B: Points count before program/unit (e.g., "22,500 Atmos Rewards points", "40,000 miles", "22500 points have been redeemed from Atmos Rewards")
   const countFirstRegex =
     /\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,})\s+(?:([A-Za-z][A-Za-z0-9&-]{0,20}(?:\s+[A-Za-z][A-Za-z0-9&-]{0,20})?)\s+)?(points|miles|pts)\b/gi;
   while ((m = countFirstRegex.exec(scope)) !== null) {
@@ -63,15 +108,32 @@ function extractNonPromoPointsFromScope(
 
     const windowBefore = scope.slice(Math.max(0, m.index - 55), m.index).toLowerCase();
     const windowAfter = scope
-      .slice(m.index + m[0].length, Math.min(scope.length, m.index + m[0].length + 40))
+      .slice(m.index + m[0].length, Math.min(scope.length, m.index + m[0].length + 90))
       .toLowerCase();
-    if (PROMO_POINTS_CONTEXT_REGEX.test(windowBefore) || /\b(?:earned|bonus|remaining|balance)\b/i.test(windowAfter)) {
+    const hasRedemptionVerb =
+      /\b(?:(?:have\s+been|were|was)\s+)?(?:redeemed|used|deducted|spent|applied)\b/i.test(
+        windowAfter
+      ) || /\b(?:redeemed|used|deducted|spent)\s*[:#-]?\s*$/i.test(windowBefore);
+    if (
+      (!hasRedemptionVerb && PROMO_POINTS_CONTEXT_REGEX.test(windowBefore)) ||
+      /\b(?:earned|bonus|remaining|balance)\b/i.test(windowAfter)
+    ) {
       continue;
     }
 
     const modifier = (m[2] || '').trim();
     const unit = (m[3] || '').trim();
-    const detectedLabel = modifier ? `${modifier} ${unit}` : unit;
+    const rawLabel = modifier ? `${modifier} ${unit}` : unit;
+    const clauseWindow = scope.slice(
+      Math.max(0, m.index - 60),
+      Math.min(scope.length, m.index + m[0].length + 100)
+    );
+    const contextualProgram =
+      !modifier || !resolveLoyaltyProgram(modifier)
+        ? detectLoyaltyProgramInText(clauseWindow, configuredPointsCurrencies) ||
+          detectLoyaltyProgramInText(scope, configuredPointsCurrencies)
+        : null;
+    const detectedLabel = contextualProgram || rawLabel;
     return {
       points: rawPoints,
       currency: resolvePointsCurrencyLabel({
@@ -191,7 +253,7 @@ export function extractPaymentDetails(
   );
 
   const explicitFiatTotalMatch = paymentScope.match(
-    /\b(?:total\s*(?:paid|fare|price|amount|charge|cost|charged)?|grand\s*total|amount\s*paid|total)\s*[:|#-]?\s*(USD|EUR|GBP|CAD|AUD|JPY)?\s*([$€£¥])\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})?|[0-9]+(?:\.[0-9]{2})?)\s*(USD|EUR|GBP|CAD|AUD|JPY)?\b/i
+    /\b(?:total\s*(?:paid|fare|price|amount|charges?(?:\s+for\s+air\s+travel)?|cost|charged)?|grand\s*total|amount\s*paid|total)\s*[:|#-]?\s*(USD|EUR|GBP|CAD|AUD|JPY)?\s*([$€£¥])\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})?|[0-9]+(?:\.[0-9]{2})?)\s*(USD|EUR|GBP|CAD|AUD|JPY)?\b/i
   );
   const explicitFiatTotal = explicitFiatTotalMatch
     ? (() => {
@@ -226,12 +288,10 @@ export function extractPaymentDetails(
   // 3. Award ticket clearly indicated (e.g., partner award booking fee + taxes) even when exact points total is omitted:
   //    leave points blank (Price Required) with cash taxes pre-filled instead of misclassifying taxes as cash airfare.
   if (hasExplicitAwardSignal && (hasTaxOrAwardFeeLine || hasZeroBaseFare)) {
-    const detectedAwardProgram =
-      /\batmos\b/i.test(combinedAuditScope)
-        ? 'Atmos Rewards points'
-        : /\bmileage\s+plan\b/i.test(combinedAuditScope)
-        ? 'Mileage Plan miles'
-        : null;
+    const detectedAwardProgram = detectLoyaltyProgramInText(
+      combinedAuditScope,
+      configuredPointsCurrencies
+    );
     const resolvedPointsCurrency = resolvePointsCurrencyLabel({
       detectedProgramLabel: detectedAwardProgram,
       airlineCode,

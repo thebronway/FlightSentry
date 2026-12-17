@@ -260,9 +260,13 @@ export function normalizeTimeTo24Hour(rawTime: string): string | null {
 
 export function extractTimes(
   text: string,
-  itineraryWindow = ''
+  itineraryWindow = '',
+  options?: { allowDocumentFallback?: boolean }
 ): { departureTime: string | null; arrivalTime: string | null } {
-  const scopes = [itineraryWindow, text].filter(Boolean);
+  const allowDocFallback = options?.allowDocumentFallback !== false;
+  const scopes = allowDocFallback
+    ? [itineraryWindow, text].filter(Boolean)
+    : [itineraryWindow].filter(Boolean);
 
   for (const scope of scopes) {
     const depMatch = scope.match(
@@ -278,15 +282,28 @@ export function extractTimes(
       };
     }
 
-    // Paired AM/PM itinerary times separated by a dash or arrow (e.g., "6:00am - Wed, Feb 17 7:15am")
+    // Paired AM/PM itinerary times separated by a dash, pipe, or arrow (e.g., "6:00am - 7:15am" or "6:00 AM | 7:30 AM")
     const pairedMeridiem = scope.match(
-      /\b(\d{1,2}:\d{2}\s*[AP]M)\b[\s\S]{0,60}?(?:-|–|—|to|→|->)[\s\S]{0,60}?\b(\d{1,2}:\d{2}\s*[AP]M)\b/i
+      /\b(\d{1,2}:\d{2}\s*[AP]M)\b[\s\S]{0,60}?(?:-|–|—|\||to|→|->)[\s\S]{0,60}?\b(\d{1,2}:\d{2}\s*[AP]M)\b/i
     );
     if (pairedMeridiem) {
       return {
         departureTime: normalizeTimeTo24Hour(pairedMeridiem[1]),
         arrivalTime: normalizeTimeTo24Hour(pairedMeridiem[2]),
       };
+    }
+
+    // Two standalone AM/PM clock lines inside a scoped leg block
+    if (scope === itineraryWindow) {
+      const adjacentLines = scope.match(
+        /(?:^|\n)\s*(\d{1,2}:\d{2}\s*[AP]M)\s*\n\s*(\d{1,2}:\d{2}\s*[AP]M)\s*(?=\n|$)/i
+      );
+      if (adjacentLines) {
+        return {
+          departureTime: normalizeTimeTo24Hour(adjacentLines[1]),
+          arrivalTime: normalizeTimeTo24Hour(adjacentLines[2]),
+        };
+      }
     }
   }
 

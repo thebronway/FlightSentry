@@ -2,7 +2,7 @@ import { Flight, SearchMode, Settings, TrackedFlightLeg } from '@/types';
 import { isValidAirlineCode } from '@/utils/airline';
 import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
-import { serializeFlightLegs } from '@/utils/flightLegs';
+import { deriveOperatingPnrFromLegs, parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
 import { normalizeBookingAmounts } from '@/utils/purchaseMath';
 import type { DataSourceStatusResult } from '@/utils/dataSourceStatus';
 import type { DetectedRouteCandidate } from '@/hooks/useRouteLookup';
@@ -464,7 +464,16 @@ export function buildFlightPayload(params: {
       minDropDollar: formData.minDropDollar ? parseFloat(formData.minDropDollar) : null,
       minDropPercent: formData.minDropPercent ? parseFloat(formData.minDropPercent) : null,
       pnr: formData.pnr ? formData.pnr.trim().toUpperCase() : null,
-      operatingPnr: formData.operatingPnr ? formData.operatingPnr.trim().toUpperCase() : null,
+      operatingPnr:
+        serializedLegs || serializedReturnLegs
+          ? deriveOperatingPnrFromLegs(
+              serializedLegs ? parseFlightLegs(serializedLegs) : [],
+              serializedReturnLegs ? parseFlightLegs(serializedReturnLegs) : [],
+              formData.pnr
+            )
+          : formData.operatingPnr
+          ? formData.operatingPnr.trim().toUpperCase()
+          : null,
       notes: formData.notes ? formData.notes.trim() : null,
       status: formData.trackingType === 'flight_booked' ? 'Booked' : 'Watching',
       isPaused: isAutomatedDisabled ? 1 : 0,

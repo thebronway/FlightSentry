@@ -9,6 +9,7 @@ interface EmailQueuePaymentSectionProps {
   isPoints: boolean;
   pnr: string;
   operatingPnr: string;
+  hidePartnerPnr?: boolean;
   price: string;
   nonFareExtrasAmount: string;
   passengers?: number;
@@ -29,6 +30,7 @@ export default function EmailQueuePaymentSection({
   isPoints,
   pnr,
   operatingPnr,
+  hidePartnerPnr = false,
   price,
   nonFareExtrasAmount,
   passengers = 1,
@@ -83,7 +85,7 @@ export default function EmailQueuePaymentSection({
 
       {isPoints ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${hidePartnerPnr ? 'lg:grid-cols-4' : 'lg:grid-cols-5'} gap-3`}>
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
                 Booking PNR
@@ -98,19 +100,21 @@ export default function EmailQueuePaymentSection({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Partner PNR (Opt.)
-              </label>
-              <input
-                type="text"
-                maxLength={10}
-                value={operatingPnr}
-                onChange={(e) => onOperatingPnrChange(e.target.value.toUpperCase())}
-                placeholder="AA4P2Q"
-                className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
-              />
-            </div>
+            {!hidePartnerPnr && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Partner PNR (Opt.)
+                </label>
+                <input
+                  type="text"
+                  maxLength={10}
+                  value={operatingPnr}
+                  onChange={(e) => onOperatingPnrChange(e.target.value.toUpperCase())}
+                  placeholder="AA4P2Q"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
@@ -222,7 +226,7 @@ export default function EmailQueuePaymentSection({
             inputScale={pax > 1 ? 'group_total' : 'per_person'}
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-gunmetal-border/70">
+          <div className={`grid grid-cols-1 ${hidePartnerPnr ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3 pt-1 border-t border-gunmetal-border/70`}>
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
                 Booking PNR
@@ -237,19 +241,21 @@ export default function EmailQueuePaymentSection({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Partner PNR (Optional)
-              </label>
-              <input
-                type="text"
-                maxLength={10}
-                value={operatingPnr}
-                onChange={(e) => onOperatingPnrChange(e.target.value.toUpperCase())}
-                placeholder="AA4P2Q"
-                className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
-              />
-            </div>
+            {!hidePartnerPnr && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Partner PNR (Optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={10}
+                  value={operatingPnr}
+                  onChange={(e) => onOperatingPnrChange(e.target.value.toUpperCase())}
+                  placeholder="AA4P2Q"
+                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">

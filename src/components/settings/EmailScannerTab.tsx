@@ -49,9 +49,12 @@ export default function EmailScannerTab({
   const fetchAccounts = useCallback(async () => {
     try {
       const res = await fetch('/api/email-scanner/accounts', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        setAccounts(data.accounts || []);
+      const parsed = await readJsonResponse<{ accounts?: ImapAccountPublic[] }>(
+        res,
+        'Failed to load IMAP accounts'
+      );
+      if (parsed.ok && parsed.data) {
+        setAccounts(parsed.data.accounts || []);
       }
     } catch (err) {
       console.error('Failed to load IMAP accounts:', err);
@@ -72,14 +75,20 @@ export default function EmailScannerTab({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: enabled ? 1 : 0 }),
       });
-      if (res.ok) {
-        const data = await res.json();
+      const parsed = await readJsonResponse<{ account?: ImapAccountPublic }>(
+        res,
+        'Failed to toggle account'
+      );
+      if (parsed.ok && parsed.data?.account) {
+        const updatedAcc = parsed.data.account;
         setAccounts((prev) =>
-          prev.map((a) => (a.id === account.id ? data.account : a))
+          prev.map((a) => (a.id === account.id ? updatedAcc : a))
         );
         if (onNotify) {
           onNotify(`${account.label} ${enabled ? 'enabled' : 'paused'}`, 'success');
         }
+      } else if (onNotify) {
+        onNotify(parsed.errorMessage || 'Failed to toggle account', 'error');
       }
     } catch (err: any) {
       if (onNotify) onNotify(err?.message || 'Failed to toggle account', 'error');

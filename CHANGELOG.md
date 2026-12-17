@@ -1,9 +1,17 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-16*  
-*Current Version: v1.1.6*
+*Last updated: 2026-12-17*  
+*Current Version: v1.1.7*
 
 ## Changelog
+
+### Release v1.1.7
+- Added per-segment airport and schedule isolation in multi-leg heuristic email parsing, coalesced sequential same-PNR connecting legs (including overnight layovers) ahead of round-trip PNR pairing via `connectingCoalescer.ts`, and added `operatingPnr` plus per-leg `pnr` support across SQLite schema/shadow-DB migrations, backups, Public API serialization, flight services, and Email Queue review/edit/alert flows (auto-deriving top-level `operatingPnr` from connecting legs and hiding duplicate Partner PNR inputs/badges when multi-leg is active).
+- Hardened Schema.org and heuristic email parsing to recover SMTP line-wrapped JSON-LD strings, enrich Tier 1 reservations with body partner PNRs and booking-carrier loyalty context, fix parenthesized carrier PNR extraction, prioritize standalone itinerary headings over top summary banners, and prevent ordinal leg headers (`Flight 1` / `Flight 2`) from fabricating single-digit flight numbers.
+- Expanded award-redemption detection across `paymentExtractor.ts` and `pointsMatcher.ts` to recognize post-verb loyalty account redemption clauses, canonical loyalty program aliases (including Atmos Rewards / Atmos miles), and separate cash taxes/partner booking fees, leaving points blank (`Price Required`) with cash taxes pre-filled when an award ticket omits exact points redeemed.
+- Configured Next.js standalone `outputFileTracingIncludes` in `next.config.js` for `node-ical`, `temporal-polyfill`, and `aviation-codes` while decoupling Email Scanner/Queue API routes from eager barrel imports to prevent CommonJS `MODULE_NOT_FOUND` HTTP 500 errors in Alpine Docker builds.
+- Made Email Review Queue cash/points booking approvals non-blocking by scheduling initial live checks asynchronously on the background queue, and applied `readJsonResponse()` (`src/utils/httpResponse.ts`) across Email Queue, Email Scanner, IMAP Account, Dev Email Tester, and Dashboard requests to translate HTML error pages into clear HTTP status messages.
+- Added unit tests in `tests/emailScanner/connectingCoalescer.test.ts`, `tests/emailScanner/emailQueueAlert.test.ts`, `tests/emailScanner/partnerPnrLegs.test.ts`, and `tests/utils/httpResponse.test.ts`, and expanded `schemaOrgParser.test.ts`, `heuristicParser.test.ts`, `eventCorrelator.test.ts`, `queueApplier.test.ts`, `flightFormValidation.test.ts`, `schemaAndWasBooked.test.ts`, and `backupService.test.ts`.
 
 ### Release v1.1.6
 - Added OpenFareScraper serving-engine attribution (`price_history.scraperEngine`: `'google' | 'kayak' | 'both' | null`) across SQLite schema/shadow-DB migrations, JSON backups, `Flight` `latestSourceUsed` / `latestScraperEngine` CTE projections, `/api/v1/flights` OpenAPI serialization, `datasource_logs` failback diagnostics, `openFareScraper.ts`, `createFlight`, `finalizeFlightCheck`, `evaluatePrice`, and `devApiTester`, with `src/utils/scraperEngine.ts` falling back to `metadata[].provider` for pre-`v1.1.6` historical checks.

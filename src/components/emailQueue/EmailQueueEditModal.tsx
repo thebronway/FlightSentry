@@ -477,6 +477,10 @@ export default function EmailQueueEditModal({
               isPoints={isPoints}
               pnr={pnr}
               operatingPnr={operatingPnr}
+              hidePartnerPnr={
+                itineraryType === 'layover' ||
+                (tripType === 'round_trip' && returnItineraryType === 'layover')
+              }
               price={price}
               nonFareExtrasAmount={nonFareExtrasAmount}
               passengers={

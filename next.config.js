@@ -4,7 +4,20 @@ const nextConfig = {
   output: 'standalone',
   experimental: {
     instrumentationHook: true,
-    serverComponentsExternalPackages: ['better-sqlite3', 'imapflow', 'mailparser', 'node-ical', 'aviation-codes'],
+    serverComponentsExternalPackages: [
+      'better-sqlite3',
+      'imapflow',
+      'mailparser',
+      'node-ical',
+      'aviation-codes',
+    ],
+    outputFileTracingIncludes: {
+      '/api/**': [
+        './node_modules/node-ical/**/*',
+        './node_modules/temporal-polyfill/**/*',
+        './node_modules/aviation-codes/**/*',
+      ],
+    },
   },
   async headers() {
     return [

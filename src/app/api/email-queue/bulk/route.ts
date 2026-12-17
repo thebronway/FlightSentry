@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { emailQueueBulkSchema } from '@/utils/validation';
-import { applyBulkEmailQueueItems } from '@/services/emailScanner';
+import { applyBulkEmailQueueItems } from '@/services/emailScanner/queueApplier';
 import { emailQueueDb } from '@/db/emailQueue';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 

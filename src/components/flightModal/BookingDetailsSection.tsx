@@ -15,6 +15,7 @@ interface Props {
   maxBookingDate: string;
   pnr: string;
   operatingPnr: string;
+  hidePartnerPnr?: boolean;
   paymentType: PaymentType;
   currency: string;
   fiatCurrency: string;
@@ -38,6 +39,7 @@ export default function BookingDetailsSection({
   maxBookingDate,
   pnr,
   operatingPnr,
+  hidePartnerPnr = false,
   paymentType,
   currency,
   fiatCurrency,
@@ -101,7 +103,7 @@ export default function BookingDetailsSection({
       </div>
 
       {isPoints ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${hidePartnerPnr ? 'lg:grid-cols-4' : 'lg:grid-cols-5'} gap-3`}>
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
               Points Redeemed *
@@ -188,21 +190,23 @@ export default function BookingDetailsSection({
             </span>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-              Partner PNR (Opt.)
-            </label>
-            <input
-              maxLength={10}
-              placeholder="e.g. AA4P2Q"
-              value={operatingPnr}
-              onChange={e => onOperatingPnrChange(e.target.value.toUpperCase())}
-              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
-            />
-            <span className="text-[11px] text-gunmetal-muted block mt-1">
-              Operating carrier locator (if different).
-            </span>
-          </div>
+          {!hidePartnerPnr && (
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                Partner PNR (Opt.)
+              </label>
+              <input
+                maxLength={10}
+                placeholder="e.g. AA4P2Q"
+                value={operatingPnr}
+                onChange={e => onOperatingPnrChange(e.target.value.toUpperCase())}
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
+              />
+              <span className="text-[11px] text-gunmetal-muted block mt-1">
+                Operating carrier locator (if different).
+              </span>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-3.5">
@@ -280,7 +284,7 @@ export default function BookingDetailsSection({
           />
 
           {/* Row 3: Booking Date & PNRs */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1 border-t border-gunmetal-border/70">
+          <div className={`grid grid-cols-1 ${hidePartnerPnr ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3.5 pt-1 border-t border-gunmetal-border/70`}>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                 Booking Date *
@@ -314,21 +318,23 @@ export default function BookingDetailsSection({
               </span>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-                Partner PNR (Optional)
-              </label>
-              <input
-                maxLength={10}
-                placeholder="e.g. AA4P2Q"
-                value={operatingPnr}
-                onChange={e => onOperatingPnrChange(e.target.value.toUpperCase())}
-                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
-              />
-              <span className="text-[11px] text-gunmetal-muted block mt-1">
-                Operating carrier locator (if different).
-              </span>
-            </div>
+            {!hidePartnerPnr && (
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Partner PNR (Optional)
+                </label>
+                <input
+                  maxLength={10}
+                  placeholder="e.g. AA4P2Q"
+                  value={operatingPnr}
+                  onChange={e => onOperatingPnrChange(e.target.value.toUpperCase())}
+                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
+                />
+                <span className="text-[11px] text-gunmetal-muted block mt-1">
+                  Operating carrier locator (if different).
+                </span>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -7,6 +7,7 @@ import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUn
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
 import { isPointsCurrency } from '@/utils/format';
 import { parsePointsCurrencies } from '@/utils/flightHelpers';
+import { deriveOperatingPnrFromLegs } from '@/utils/flightLegs';
 import { sanitizeSingleAirportCode, normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import { formatDegradedFiltersSummary, parseDegradedFilters } from '@/utils/degradedFilters';
@@ -203,6 +204,10 @@ export function useFlightModalState({
         origin: sanitizeSingleAirportCode(prev.origin) || detectedRoute?.origin || '',
         destination: sanitizeSingleAirportCode(prev.destination) || detectedRoute?.destination || '',
       });
+      const cleanOp = (prev.operatingPnr || '').trim().toUpperCase();
+      if (cleanOp && cleanOp !== (prev.pnr || '').trim().toUpperCase()) {
+        initialLegs[0] = { ...initialLegs[0], pnr: cleanOp };
+      }
       return {
         ...prev,
         bookingAirline: carryBooking || prev.bookingAirline,
@@ -263,6 +268,7 @@ export function useFlightModalState({
       if (prev.legs.length === 0) return prev;
       const first = prev.legs[0];
       const last = prev.legs[prev.legs.length - 1];
+      const derivedOp = deriveOperatingPnrFromLegs(prev.legs, prev.returnLegs, prev.pnr);
       return {
         ...prev,
         legs: [],
@@ -270,6 +276,7 @@ export function useFlightModalState({
         flightNumber: first?.flightNumber || prev.flightNumber,
         origin: first?.origin || prev.origin,
         destination: last?.destination || prev.destination,
+        operatingPnr: derivedOp || prev.operatingPnr,
       };
     });
     if (error) setError(null);

@@ -83,7 +83,7 @@ export function extractPartnerPnrs(
   let firstOperating: string | null = null;
 
   const labeledRegex =
-    /\b(?:confirmation\s+(?:code|number|no\.?|#|id)|record\s*locator|booking\s*(?:ref(?:erence)?|code|id)|reservation\s+(?:code|number|no\.?|#|id)|pnr)(?:\s*\(([A-Z]{2}\vert{}[A-Za-z\s]{3,28})\))?\s*(?:is|:|#|-|\|)?\s*([A-Za-z0-9]{5,7})\b/gi;
+    /\b(?:confirmation\s+(?:code|number|no\.?|#|id)|record\s*locator|booking\s*(?:ref(?:erence)?|code|id)|reservation\s+(?:code|number|no\.?|#|id)|pnr)(?:\s*\(([A-Z]{2}|[A-Za-z\s]{3,28})\))?\s*(?:is|:|#|-|\|)?\s*([A-Za-z0-9]{5,7})\b/gi;
 
   let match: RegExpExecArray | null;
   while ((match = labeledRegex.exec(text)) !== null) {
@@ -128,7 +128,7 @@ export function extractPnr(
   // Require explicit confirmation/locator label (never bare "confirmation" followed by prose like "confirmation email")
   // and verify the captured PNR token is uppercase in the raw text.
   const labeledRegex =
-    /\b(?:confirmation\s+(?:code|number|no\.?|#|id)|record\s*locator|booking\s*(?:ref(?:erence)?|code|id)|reservation\s+(?:code|number|no\.?|#|id)|pnr)(?:\s*\(([A-Z]{2}\vert{}[A-Za-z\s]{3,28})\))?\s*(?:is|:|#|-|\|)?\s*([A-Za-z0-9]{5,7})\b/gi;
+    /\b(?:confirmation\s+(?:code|number|no\.?|#|id)|record\s*locator|booking\s*(?:ref(?:erence)?|code|id)|reservation\s+(?:code|number|no\.?|#|id)|pnr)(?:\s*\(([A-Z]{2}|[A-Za-z\s]{3,28})\))?\s*(?:is|:|#|-|\|)?\s*([A-Za-z0-9]{5,7})\b/gi;
 
   let fallbackCandidate: string | null = null;
   let genericCandidate: string | null = null;
@@ -200,11 +200,29 @@ export function extractFlightIdentity(
     }
   }
 
-  // 3. "Flight # 1888" or "Flight 1888" paired with carrier resolved from sender domain or body text
-  const flightOnlyMatch = text.match(/\bflight\s*(?:#|number|no\.?)?\s*:?\s*(\d{1,4})\b/i);
-  if (flightOnlyMatch && resolvedCarrier) {
-    return { airline: resolvedCarrier, flightNumber: flightOnlyMatch[1] };
+  // 3. "Flight # 1888" or "Flight 1888" paired with carrier resolved from local block or sender domain
+  const localCarrier = detectCarrierFromText(text) || resolvedCarrier;
+  const flightOnlyRegex = /\bflight\s*(#|number|no\.?)?\s*:?\s*(\d{1,4})\b/gi;
+  while ((match = flightOnlyRegex.exec(text)) !== null) {
+    const hasExplicitMarker = Boolean(match[1]);
+    const num = match[2];
+    if (!hasExplicitMarker && /^[1-9]$/.test(num)) {
+      const after = text.slice(
+        match.index + match[0].length,
+        match.index + match[0].length + 40
+      );
+      if (
+        /^\s*(?:of\s+\d+\b|[·•.:|-]\s*(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Outbound|Inbound|Return|Depart|Arriv)[a-z]*)\b)/i.test(
+          after
+        )
+      ) {
+        continue;
+      }
+    }
+    if (localCarrier) {
+      return { airline: localCarrier, flightNumber: num };
+    }
   }
 
-  return { airline: resolvedCarrier, flightNumber: null };
+  return { airline: localCarrier, flightNumber: null };
 }

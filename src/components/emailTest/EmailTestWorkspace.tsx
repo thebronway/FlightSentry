@@ -5,6 +5,7 @@ import { FlaskConical, AlertCircle } from 'lucide-react';
 import EmlSourceInput from '@/components/emailImport/EmlSourceInput';
 import ParsedEmailPreview from '@/components/emailImport/ParsedEmailPreview';
 import { EmlPreviewResponse } from '@/components/emailImport/types';
+import { readJsonResponse } from '@/utils/httpResponse';
 import EmailDiagnosticTracePanel from './EmailDiagnosticTracePanel';
 
 export default function EmailTestWorkspace() {
@@ -22,12 +23,15 @@ export default function EmailTestWorkspace() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || `Request failed with HTTP ${res.status}`);
+      const parsed = await readJsonResponse<EmlPreviewResponse>(
+        res,
+        'Failed to parse email source.'
+      );
+      if (!parsed.ok || !parsed.data) {
+        setError(parsed.errorMessage || `Request failed with HTTP ${res.status}`);
         return;
       }
-      setResult(data as EmlPreviewResponse);
+      setResult(parsed.data);
     } catch (err: any) {
       setError(err?.message || 'Network error executing email parser test.');
     } finally {

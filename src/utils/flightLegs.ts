@@ -92,6 +92,47 @@ export function getLegUniqueCarriers(legs: TrackedFlightLeg[]): string[] {
   }
   return unique;
 }
+
+export function deriveOperatingPnrFromLegs(
+  outboundLegs?: TrackedFlightLeg[] | null,
+  returnLegs?: TrackedFlightLeg[] | null,
+  primaryPnr?: string | null
+): string | null {
+  const cleanPrimary = (primaryPnr || '').trim().toUpperCase();
+  for (const leg of [...(outboundLegs || []), ...(returnLegs || [])]) {
+    const candidate = (leg.pnr || '').trim().toUpperCase();
+    if (candidate && /^[A-Z0-9]{5,10}$/.test(candidate) && candidate !== cleanPrimary) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+export function getAdditionalDistinctLegPnrs(
+  outboundLegs?: TrackedFlightLeg[] | null,
+  returnLegs?: TrackedFlightLeg[] | null,
+  primaryPnr?: string | null,
+  operatingPnr?: string | null
+): string[] {
+  const excluded = new Set(
+    [primaryPnr, operatingPnr]
+      .map((p) => (p || '').trim().toUpperCase())
+      .filter(Boolean)
+  );
+  const seen = new Set<string>();
+  const entries: string[] = [];
+  for (const leg of [...(outboundLegs || []), ...(returnLegs || [])]) {
+    const p = (leg.pnr || '').trim().toUpperCase();
+    if (!p || excluded.has(p)) continue;
+    const label = `${leg.airline} ${p}`;
+    if (!seen.has(label)) {
+      seen.add(label);
+      entries.push(label);
+    }
+  }
+  return entries;
+}
+
 export function matchesCodeshareDesignator(
   codeshares: string[] | null | undefined,
   targetAirline: string,

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isApiTesterEnabled } from '@/utils/devGate';
 import { emlPayloadSchema } from '@/utils/validation';
-import { inspectEmailBuffer } from '@/services/emailScanner';
+import { inspectEmailBuffer } from '@/services/emailScanner/scannerService';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 import { NO_STORE_HEADERS } from '@/utils/httpHeaders';
 

@@ -6,7 +6,7 @@ import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { formatFlexDateSpan, formatShortFlexDate, normalizeDepartureFlexDays, resolveWinningFlexDate } from '@/utils/flexDates';
 import { formatScheduleTime } from '@/utils/scheduleTime';
-import { parseFlightLegs } from '@/utils/flightLegs';
+import { getAdditionalDistinctLegPnrs, parseFlightLegs } from '@/utils/flightLegs';
 import { resolveFlightScraperEngine } from '@/utils/scraperEngine';
 import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';
 import FlightTravelerBadges from '../flightCardShared/FlightTravelerBadges';
@@ -26,25 +26,16 @@ export default function HistoryMetadataStrip({
   const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
   const timeFormat = settings?.timeFormat || '12h';
   const scraperEngine = useMemo(() => resolveFlightScraperEngine(flight), [flight]);
-  const distinctLegPnrs = useMemo(() => {
-    const primarySet = new Set(
-      [flight.pnr, flight.operatingPnr]
-        .map((p) => (p || '').trim().toUpperCase())
-        .filter(Boolean)
-    );
-    const seen = new Set<string>();
-    const entries: string[] = [];
-    for (const leg of [...parseFlightLegs(flight.legs), ...parseFlightLegs(flight.returnLegs)]) {
-      const p = (leg.pnr || '').trim().toUpperCase();
-      if (!p || primarySet.has(p)) continue;
-      const label = `${leg.airline} ${p}`;
-      if (!seen.has(label)) {
-        seen.add(label);
-        entries.push(label);
-      }
-    }
-    return entries;
-  }, [flight.legs, flight.returnLegs, flight.pnr, flight.operatingPnr]);
+  const distinctLegPnrs = useMemo(
+    () =>
+      getAdditionalDistinctLegPnrs(
+        parseFlightLegs(flight.legs),
+        parseFlightLegs(flight.returnLegs),
+        flight.pnr,
+        flight.operatingPnr
+      ),
+    [flight.legs, flight.returnLegs, flight.pnr, flight.operatingPnr]
+  );
 
   const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
     tripType: isRoundTrip ? 'round_trip' : 'one_way',

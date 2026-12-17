@@ -72,19 +72,28 @@ export function extractHeuristicFlightEvents(params: {
     const airline = segIdentity.airline || fallbackIdentity.airline;
     const flightNumber = segIdentity.flightNumber || fallbackIdentity.flightNumber;
 
-    // On multi-segment emails, isolate per-segment airports so overall trip banners
-    // (e.g., "DCA → LHR") never stamp onto individual feeder legs.
+    // On multi-segment emails, isolate per-segment airports and times so overall trip banners
+    // (e.g., "DCA → LHR") and earlier leg schedules never stamp onto individual feeder legs.
     const { origin, destination } = extractRoute(preprocessed.combinedText, segScope, {
       allowDocumentFallback: !isMultiSegmentEmail,
     });
+
+    // Skip non-flight preamble/header chunks on multi-segment emails so they cannot steal primary-leg payment
+    if (isMultiSegmentEmail && !flightNumber && !(origin && destination)) {
+      continue;
+    }
+
     const departureDate = extractDepartureDate(
-      preprocessed.combinedText,
+      isMultiSegmentEmail ? '' : preprocessed.combinedText,
       segScope,
       params.emailDate
-    );
+    ) || (flightNumber || (origin && destination)
+      ? extractDepartureDate(preprocessed.combinedText, '', params.emailDate)
+      : null);
     const { departureTime, arrivalTime } = extractTimes(
       preprocessed.combinedText,
-      segScope
+      segScope,
+      { allowDocumentFallback: !isMultiSegmentEmail }
     );
     const segCabin = segScope ? extractCabinAndFare(segScope) : { cabinClass: null, fareTier: null };
     const cabinClass = segCabin.cabinClass || globalCabinClass;
@@ -93,7 +102,7 @@ export function extractHeuristicFlightEvents(params: {
     const hasActionableData = Boolean(
       (origin && destination && departureDate) ||
       (airline && flightNumber && departureDate) ||
-      (pnr && (airline || origin || departureDate))
+      (!isMultiSegmentEmail && pnr && (airline || origin || departureDate))
     );
 
     if (!hasActionableData) {

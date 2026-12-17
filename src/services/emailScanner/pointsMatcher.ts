@@ -1,5 +1,5 @@
 import { getAirlineName } from '../../utils/airline';
-import { LOYALTY_PROGRAMS } from '../../utils/loyaltyPrograms';
+import { LOYALTY_PROGRAMS, resolveLoyaltyProgram } from '../../utils/loyaltyPrograms';
 export { parsePointsCurrencies as parseConfiguredPointsCurrencies } from '../../utils/flightHelpers';
 
 function getCarrierLoyaltyKeywords(upperCarrier: string): string[] {
@@ -45,6 +45,15 @@ export function resolvePointsCurrencyLabel(params: {
         return cl.includes(lowerProgram) || lowerProgram.includes(cl);
       });
       if (partial) return partial;
+
+      // 2b. Canonical loyalty program match (e.g., detected "Atmos Rewards" matches configured "Atmos miles")
+      const detectedProgram = resolveLoyaltyProgram(cleanProgram);
+      if (detectedProgram) {
+        const canonicalMatch = configuredCurrencies.find(
+          (c) => resolveLoyaltyProgram(c)?.id === detectedProgram.id
+        );
+        if (canonicalMatch) return canonicalMatch;
+      }
     }
 
     // 3. Match by operating carrier's loyalty program keywords against user-configured currencies

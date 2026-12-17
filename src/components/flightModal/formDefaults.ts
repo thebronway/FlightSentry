@@ -212,6 +212,23 @@ export function buildInitialFormState(
   const isManual = initialFlight.isManual === 1;
   const parsedInitialLegs = parseFlightLegs(initialFlight.legs);
   const parsedInitialReturnLegs = parseFlightLegs(initialFlight.returnLegs);
+  const cleanInitialOperatingPnr = (initialFlight.operatingPnr || '').trim().toUpperCase();
+  const cleanInitialPnr = (initialFlight.pnr || '').trim().toUpperCase();
+  if (
+    cleanInitialOperatingPnr &&
+    cleanInitialOperatingPnr !== cleanInitialPnr &&
+    (parsedInitialLegs.length >= 2 || parsedInitialReturnLegs.length >= 2) &&
+    ![...parsedInitialLegs, ...parsedInitialReturnLegs].some((l) => Boolean(l.pnr))
+  ) {
+    if (parsedInitialLegs.length >= 2) {
+      parsedInitialLegs[0] = { ...parsedInitialLegs[0], pnr: cleanInitialOperatingPnr };
+    } else if (parsedInitialReturnLegs.length >= 2) {
+      parsedInitialReturnLegs[0] = {
+        ...parsedInitialReturnLegs[0],
+        pnr: cleanInitialOperatingPnr,
+      };
+    }
+  }
   const initialTripType: TripType =
     initialFlight.tripType === 'round_trip' && initialFlight.returnDate ? 'round_trip' : 'one_way';
   const initialPax = initialFlight.passengers ?? 1;

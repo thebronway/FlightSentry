@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo, useRef, FormEvent } from 'react';
 import { CabinClass, EmailQueueEventType, EmailQueueItem, FareTier, TrackedFlightLeg } from '@/types';
 import { isPointsCurrency } from '@/utils/format';
 import { isValidAirlineCode } from '@/utils/airline';
-import { parseFlightLegs } from '@/utils/flightLegs';
+import { deriveOperatingPnrFromLegs, parseFlightLegs } from '@/utils/flightLegs';
 import { readJsonResponse } from '@/utils/httpResponse';
 import { notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -82,6 +82,19 @@ export function useEmailQueueEditState({
     const initReturnLegs = parseFlightLegs(item.returnLegs);
     const initPnr = item.pnr || '';
     const initOperatingPnr = item.operatingPnr || '';
+    const cleanInitOpPnr = initOperatingPnr.trim().toUpperCase();
+    if (
+      cleanInitOpPnr &&
+      cleanInitOpPnr !== initPnr.trim().toUpperCase() &&
+      (initLegs.length >= 2 || initReturnLegs.length >= 2) &&
+      ![...initLegs, ...initReturnLegs].some((l) => Boolean(l.pnr))
+    ) {
+      if (initLegs.length >= 2) {
+        initLegs[0] = { ...initLegs[0], pnr: cleanInitOpPnr };
+      } else if (initReturnLegs.length >= 2) {
+        initReturnLegs[0] = { ...initReturnLegs[0], pnr: cleanInitOpPnr };
+      }
+    }
     const itemIsPoints = Boolean(
       item.isPoints === 1 ||
         isPointsCurrency(item.currency) ||
@@ -248,20 +261,25 @@ export function useEmailQueueEditState({
   const handleItineraryTypeChange = (nextType: 'nonstop' | 'layover') => {
     if (nextType === 'layover') {
       if (legs.length >= 2) return;
-      syncOutboundFromLegs(
-        createInitialConnectingLegs({
-          airline,
-          flightNumber,
-          origin,
-          destination,
-        })
-      );
+      const seededLegs = createInitialConnectingLegs({
+        airline,
+        flightNumber,
+        origin,
+        destination,
+      });
+      const cleanOp = operatingPnr.trim().toUpperCase();
+      if (cleanOp && cleanOp !== pnr.trim().toUpperCase()) {
+        seededLegs[0] = { ...seededLegs[0], pnr: cleanOp };
+      }
+      syncOutboundFromLegs(seededLegs);
     } else {
       if (legs.length > 0) {
         setAirline(legs[0].airline || airline);
         setFlightNumber(legs[0].flightNumber || flightNumber);
         setOrigin(legs[0].origin || origin);
         setDestination(legs[legs.length - 1].destination || destination);
+        const derivedOp = deriveOperatingPnrFromLegs(legs, returnLegs, pnr);
+        if (derivedOp) setOperatingPnr(derivedOp);
       }
       setLegs([]);
     }
@@ -411,6 +429,17 @@ export function useEmailQueueEditState({
       const normalizedCurrency = isPoints
         ? currency.trim() || 'PTS'
         : currency.trim().toUpperCase() || defaultFiatCurrency || 'USD';
+      const cleanPnr = pnr.trim().toUpperCase();
+      const activeReturnLegs =
+        tripType === 'round_trip' && returnLegs.length >= 2 ? returnLegs : [];
+      const hasMultiLeg = legs.length >= 2 || activeReturnLegs.length >= 2;
+      const effectiveOperatingPnr = hasMultiLeg
+        ? deriveOperatingPnrFromLegs(
+            legs.length >= 2 ? legs : [],
+            activeReturnLegs,
+            cleanPnr
+          )
+        : operatingPnr.trim().toUpperCase() || null;
 
       const res = await fetch(`/api/email-queue/${item.id}/apply`, {
         method: 'POST',
@@ -432,9 +461,9 @@ export function useEmailQueueEditState({
           returnArrivalTime: tripType === 'round_trip' ? returnArrivalTime.trim() : null,
           returnAirline: tripType === 'round_trip' ? returnAirline.trim().toUpperCase() : null,
           returnFlightNumber: tripType === 'round_trip' ? returnFlightNumber.trim() : null,
-          returnLegs: tripType === 'round_trip' && returnLegs.length >= 2 ? returnLegs : null,
-          pnr: pnr.trim().toUpperCase(),
-          operatingPnr: operatingPnr.trim().toUpperCase() || null,
+          returnLegs: activeReturnLegs.length >= 2 ? activeReturnLegs : null,
+          pnr: cleanPnr,
+          operatingPnr: effectiveOperatingPnr,
           isPoints: isPoints ? 1 : 0,
           price: parsedPrice,
           nonFareExtrasAmount:

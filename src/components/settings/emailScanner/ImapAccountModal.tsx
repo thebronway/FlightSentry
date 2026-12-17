@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo, useRef, FormEvent } from 'react';
 import { X, Mail, Eye, EyeOff, RefreshCw, ShieldCheck, Info } from 'lucide-react';
 import { ImapAccountPublic } from '@/types';
+import { readJsonResponse } from '@/utils/httpResponse';
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import ModalShell from '@/components/common/ModalShell';
 import UnsavedChangesPrompt from '@/components/common/UnsavedChangesPrompt';
@@ -199,8 +200,9 @@ export default function ImapAccountModal({
           folder: folder.trim() || 'INBOX',
         }),
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const parsed = await readJsonResponse(res, 'Connection test failed');
+      const data = parsed.data;
+      if (parsed.ok && data?.success) {
         setFeedback({
           type: 'success',
           message: `Connected to "${data.folder}" successfully!`,
@@ -209,7 +211,7 @@ export default function ImapAccountModal({
       } else {
         setFeedback({
           type: 'error',
-          message: data.error || 'Connection test failed',
+          message: parsed.errorMessage || 'Connection test failed',
         });
       }
     } catch (err: any) {
@@ -247,14 +249,17 @@ export default function ImapAccountModal({
           enabled: enabled ? 1 : 0,
         }),
       });
-      const data = await res.json();
-      if (res.ok && data.account) {
-        onSaved(data.account, !editingAccount);
+      const parsed = await readJsonResponse<{ account?: ImapAccountPublic }>(
+        res,
+        'Failed to save IMAP account'
+      );
+      if (parsed.ok && parsed.data?.account) {
+        onSaved(parsed.data.account, !editingAccount);
         onClose();
       } else {
         setFeedback({
           type: 'error',
-          message: data.error || 'Failed to save IMAP account',
+          message: parsed.errorMessage || 'Failed to save IMAP account',
         });
       }
     } catch (err: any) {

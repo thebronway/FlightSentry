@@ -35,6 +35,7 @@ interface Props {
   currentDestination: string;
   isPoints?: boolean;
   currency?: string;
+  showLegPnr?: boolean;
   onItineraryTypeChange: (type: ItineraryType) => void;
   onAirlineChange: (val: string) => void;
   onAirlineDraftChange?: (draft: string) => void;
@@ -75,6 +76,7 @@ export default function FlightIdentitySection({
   currentDestination,
   isPoints = false,
   currency,
+  showLegPnr = false,
   onItineraryTypeChange,
   onAirlineChange,
   onAirlineDraftChange,
@@ -176,6 +178,7 @@ export default function FlightIdentitySection({
           <ConnectingLegsSection
             legs={legs}
             departureDate={departureDate}
+            showLegPnr={showLegPnr}
             onUpdateLeg={onUpdateLayoverLeg}
             onAddLeg={onAddLayoverLeg}
             onRemoveLeg={onRemoveLayoverLeg}

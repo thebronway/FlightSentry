@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { imapAccountsDb } from '@/db/imapAccounts';
 import { imapAccountToggleSchema, imapAccountUpdateSchema } from '@/utils/validation';
 import { decryptSecret, encryptSecret } from '@/services/crypto';
-import { probeMailbox } from '@/services/emailScanner';
+import { probeMailbox } from '@/services/emailScanner/imapClient';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 import { parsePositiveIntParam } from '@/utils/httpHeaders';
 

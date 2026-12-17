@@ -1,31 +1,12 @@
 # FlightSentry Roadmap
 
-*Last updated: 2026-12-16*  
-*Current Version: v1.1.6*
+*Last updated: 2026-12-17*  
+*Current Version: v1.1.7*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.7: Email Scanner Multi-Leg Connecting Merging, Partner Award Detection & Queue Approval Resilience
-- **Coalesce Multi-Leg Connecting Flights Into a Single Queued Booking & Isolate Per-Segment Airports**
-  - *Problem:* Confirmation emails for connecting itineraries (such as `DCA → JFK` connecting to `JFK → LHR` on the same PNR) are split into separate one-way Email Review Queue items per flight segment, with payment details attached only to the first segment and subsequent legs flagged as missing a price. In addition, when an airline confirmation displays an overall origin-to-destination banner at the top while formatting individual leg stops with city names or wider table layouts, document-level airport fallback stamps the overall trip endpoints (`DCA → LHR`) onto every individual feeder leg instead of resolving the connecting hub (`JFK`).
-  - *Proposed Solution:*
-    1. Tighten per-segment airport extraction in the heuristic email parser so individual flight-number blocks resolve their own local departure and arrival airports (including city-and-code table layouts and zero-quota flight-schedule route hints when a single leg's intermediate hub is ambiguous) before falling back to document-level endpoints.
-    2. Add ordered connecting-leg storage (`outbound` and `return` leg arrays) to staged Email Review Queue items, the queue card preview, and the queue edit modal so connecting itineraries are represented and editable as a single multi-leg trip rather than separate one-way cards.
-    3. Add a connecting-segment coalescer ahead of round-trip PNR pairing that chains sequential segments sharing a PNR into one multi-leg slice whenever a segment's arrival airport matches the next segment's departure airport within a realistic layover window (including overnight connections), preserving single-item pricing and converting cleanly into a multi-leg tracked flight on approval.
-- **Partner & Rebranded Loyalty Award Detection (Points + Cash Taxes/Fees Separation)**
-  - *Problem:* Airline award confirmation emails—particularly partner redemptions and rebranded loyalty programs such as Alaska Atmos Rewards—often display the redeemed points balance separately from the credit-card receipt block for taxes and partner booking fees (e.g., `$25.60`), causing the payment extractor to miss the points total and misclassify the cash taxes/fees charge as a `$26` cash airfare.
-  - *Proposed Solution:*
-    1. Expand award-redemption pattern matching across structured and heuristic email parsers to recognize rebranded loyalty labels (including Atmos Rewards points, partner award fee lines, and separated miles/points summary tables) across the full itinerary and receipt sections.
-    2. When award indicators or points balances are present alongside a dollar charge labeled as taxes, government fees, or partner booking fees, classify the booking as a points redemption with separate cash taxes/fees—and if the email omits the exact points quantity while clearly indicating an award ticket, leave the points amount blank (`Price Required`) with the cash taxes pre-filled rather than misclassifying the tax charge as a cash ticket.
-- **Non-Blocking Booked Queue Approvals & Safe HTML Error Handling Across Client Requests**
-  - *Problem:* Approving a cash booking from the Email Review Queue runs a synchronous live provider scrape inside the approval HTTP request, which can take 30–90+ seconds on dual-engine or targeted follow-up scrapes and trigger reverse-proxy HTML timeout pages (`502` / `504`). When an HTML error page is returned, the frontend attempts to parse the body directly as JSON and surfaces a raw syntax error (`Unexpected token '<', "<!DOCTYPE "... is not valid JSON`).
-  - *Proposed Solution:*
-    1. Decouple Email Review Queue booking approval from blocking live fare scrapes so approving a confirmed booking persists the booked flight and purchase benchmark immediately and schedules the initial live market check asynchronously on the background queue (avoiding reverse-proxy timeouts during single or bulk approvals).
-    2. Replace raw client-side JSON response parsing across Email Queue and dashboard mutation requests with a safe response reader that inspects `Content-Type` and translates HTML proxy/gateway error pages into clear, human-readable HTTP status messages.
-  - Also how do we handle partner vs flying airline PNR? need to discuss first.
 
 ### Release v1.1.8: Round-Trip History Tables, Paired Slice Persistence & Conversion Support
 - **Complete Round-Trip Return-Flight Details Across History Tables & Chart Tooltips**

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_FORM_STATE, FlightFormState } from '@/components/flightModal/formDefaults';
+import type { Flight } from '@/types';
+import { buildInitialFormState, DEFAULT_FORM_STATE, FlightFormState } from '@/components/flightModal/formDefaults';
 import { buildFlightPayload, hasPriceRelevantFlightChanges } from '@/components/flightModal/flightFormValidation';
 
 function makeForm(overrides: Partial<FlightFormState> = {}): FlightFormState {
@@ -141,5 +142,84 @@ describe('hasPriceRelevantFlightChanges', () => {
       { airline: 'AA', bookingAirline: null, flightNumber: '452', origin: 'DCA', destination: 'JFK', pnr: 'AA4P2Q' },
       { airline: 'BA', bookingAirline: null, flightNumber: '178', origin: 'JFK', destination: 'LHR', pnr: 'BA8888' },
     ]);
+  });
+
+  it('auto-derives operatingPnr from multi-leg PNRs, clears stale operatingPnr when leg PNRs are removed, and hydrates legacy operatingPnr onto Leg 1', () => {
+    const derivedFromLegs = makeForm({
+      trackingType: 'flight_booked',
+      airline: 'AA',
+      flightNumber: '4551',
+      origin: 'DCA',
+      destination: 'LHR',
+      pnr: 'JLRVLK',
+      operatingPnr: '',
+      purchasePrice: '680',
+      legs: [
+        { airline: 'AA', flightNumber: '4551', origin: 'DCA', destination: 'JFK', pnr: 'FAPMKH' },
+        { airline: 'AA', flightNumber: '1535', origin: 'JFK', destination: 'LHR', pnr: 'FAPMKH' },
+      ],
+    });
+
+    const derivedResult = buildFlightPayload({
+      formData: derivedFromLegs,
+      draftAirline: '',
+      draftBookingAirline: '',
+      defaultSettings: null,
+      isPointsFlight: false,
+      detectedRoute: null,
+    });
+    expect(derivedResult.payload.operatingPnr).toBe('FAPMKH');
+
+    const clearedLegPnrs = makeForm({
+      ...derivedFromLegs,
+      operatingPnr: 'STALE1',
+      legs: [
+        { airline: 'AA', flightNumber: '4551', origin: 'DCA', destination: 'JFK', pnr: null },
+        { airline: 'AA', flightNumber: '1535', origin: 'JFK', destination: 'LHR', pnr: null },
+      ],
+    });
+    const clearedResult = buildFlightPayload({
+      formData: clearedLegPnrs,
+      draftAirline: '',
+      draftBookingAirline: '',
+      defaultSettings: null,
+      isPointsFlight: false,
+      detectedRoute: null,
+    });
+    expect(clearedResult.payload.operatingPnr).toBeNull();
+
+    const legacyMultiLegFlight = {
+      id: 77,
+      searchMode: 'FlightNumber',
+      tripType: 'one_way',
+      origin: 'DCA',
+      destination: 'LHR',
+      departureDate: '2027-06-02',
+      airline: 'AA',
+      flightNumber: '4551',
+      legs: JSON.stringify([
+        { airline: 'AA', flightNumber: '4551', origin: 'DCA', destination: 'JFK' },
+        { airline: 'AA', flightNumber: '1535', origin: 'JFK', destination: 'LHR' },
+      ]),
+      pnr: 'JLRVLK',
+      operatingPnr: 'FAPMKH',
+      fareTier: 'Standard',
+      cabinClass: 'economy',
+      baselinePrice: 22500,
+      purchasePrice: 22500,
+      currentPrice: 22500,
+      currency: 'Atmos miles',
+      status: 'Booked',
+      wasBooked: 1,
+      isPaused: 1,
+      isManual: 1,
+      disableNotifications: 1,
+      noRedeye: 0,
+      priceTrackingDirection: 'drop',
+      monitorRouteAlternatives: 0,
+    } as Flight;
+
+    const hydrated = buildInitialFormState(legacyMultiLegFlight, null, ['Atmos miles']);
+    expect(hydrated.legs[0].pnr).toBe('FAPMKH');
   });
 });

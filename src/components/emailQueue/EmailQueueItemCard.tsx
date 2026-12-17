@@ -4,7 +4,7 @@ import { Mail, Plane, Calendar, Clock, Check, Pencil, Trash2, XCircle, Link2, Al
 import { EmailParserSource, EmailQueueItem } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
-import { parseFlightLegs } from '@/utils/flightLegs';
+import { getAdditionalDistinctLegPnrs, parseFlightLegs } from '@/utils/flightLegs';
 
 export interface ActiveFlightSummary {
   id: number;
@@ -90,12 +90,11 @@ export default function EmailQueueItemCard({
   const outboundAirportChain = isMultiLegOutbound
     ? [outboundLegs[0].origin, ...outboundLegs.map((l) => l.destination)].join(' → ')
     : `${item.origin || '???'} ${item.tripType === 'round_trip' && item.returnDate ? '⇄' : '→'} ${item.destination || '???'}`;
-  const distinctLegPnrs = Array.from(
-    new Set(
-      [...outboundLegs, ...returnLegs]
-        .map((l) => (l.pnr ? `${l.airline} ${l.pnr}` : null))
-        .filter((v): v is string => Boolean(v))
-    )
+  const distinctLegPnrs = getAdditionalDistinctLegPnrs(
+    outboundLegs,
+    returnLegs,
+    item.pnr,
+    item.operatingPnr
   );
   const hasPartnerPnr = Boolean(
     item.operatingPnr && item.operatingPnr.trim().toUpperCase() !== (item.pnr || '').trim().toUpperCase()
