@@ -464,6 +464,7 @@ export function buildFlightPayload(params: {
       minDropDollar: formData.minDropDollar ? parseFloat(formData.minDropDollar) : null,
       minDropPercent: formData.minDropPercent ? parseFloat(formData.minDropPercent) : null,
       pnr: formData.pnr ? formData.pnr.trim().toUpperCase() : null,
+      operatingPnr: formData.operatingPnr ? formData.operatingPnr.trim().toUpperCase() : null,
       notes: formData.notes ? formData.notes.trim() : null,
       status: formData.trackingType === 'flight_booked' ? 'Booked' : 'Watching',
       isPaused: isAutomatedDisabled ? 1 : 0,

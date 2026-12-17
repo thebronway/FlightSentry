@@ -5,6 +5,7 @@ import { Flight } from '@/types';
 import { X, Calendar, DollarSign, Coins, AlertCircle, CheckCircle2, Layers } from 'lucide-react';
 import { getCurrencySymbol, isPointsCurrency } from '@/utils/format';
 import { normalizeAirlineCode, getCurrentPriceAirline, expandAlliancesToAirlines, isValidAirlineCode } from '@/utils/airline';
+import { readJsonResponse } from '@/utils/httpResponse';
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import ModalShell from '../common/ModalShell';
 import UnsavedChangesPrompt from '../common/UnsavedChangesPrompt';
@@ -243,13 +244,12 @@ export default function ManualPriceEntryModal({
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Failed to save manual price entry.');
+      const parsed = await readJsonResponse(res, 'Failed to save manual price entry.');
+      if (!parsed.ok) {
+        throw new Error(parsed.errorMessage || 'Failed to save manual price entry.');
       }
 
-      const resData = await res.json();
-      onSuccess(resData.flight);
+      onSuccess(parsed.data?.flight);
       onClose();
     } catch (err: any) {
       setError(err.message || 'An error occurred saving the entry.');

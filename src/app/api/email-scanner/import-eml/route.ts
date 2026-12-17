@@ -8,6 +8,7 @@ import { flightDb } from '@/db/flights';
 import { settingsDb } from '@/db/settings';
 import { sendEmailQueueAlert } from '@/services/notifications';
 import { extractIsoDatePrefix } from '@/utils/date';
+import { serializeFlightLegs } from '@/utils/flightLegs';
 import { EmailQueueItem } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -116,8 +117,10 @@ export async function POST(req: NextRequest) {
         eventType: event.eventType,
         dedupeKey,
         pnr: event.pnr ?? null,
+        operatingPnr: event.operatingPnr ?? null,
         airline: event.airline ?? null,
         flightNumber: event.flightNumber ?? null,
+        legs: serializeFlightLegs(event.legs),
         origin: event.origin ?? null,
         destination: event.destination ?? null,
         tripType: event.tripType === 'round_trip' && event.returnDate ? 'round_trip' : 'one_way',
@@ -129,6 +132,7 @@ export async function POST(req: NextRequest) {
         returnArrivalTime: event.returnArrivalTime ?? null,
         returnAirline: event.returnAirline ?? null,
         returnFlightNumber: event.returnFlightNumber ?? null,
+        returnLegs: serializeFlightLegs(event.returnLegs),
         cabinClass: event.cabinClass ?? null,
         fareTier: event.fareTier ?? null,
         price: event.price ?? null,

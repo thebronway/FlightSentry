@@ -18,6 +18,7 @@ interface Props {
   returnDepartureTime: string;
   returnArrivalTime: string;
   returnArrivalDayOffset: number;
+  showLegPnr?: boolean;
   onItineraryTypeChange: (type: ItineraryType) => void;
   onReturnDateChange: (val: string) => void;
   onReturnAirlineChange: (val: string) => void;
@@ -41,6 +42,7 @@ export default function ReturnFlightSection({
   returnDepartureTime,
   returnArrivalTime,
   returnArrivalDayOffset,
+  showLegPnr = false,
   onItineraryTypeChange,
   onReturnDateChange,
   onReturnAirlineChange,
@@ -92,6 +94,7 @@ export default function ReturnFlightSection({
           <ConnectingLegsSection
             legs={returnLegs}
             departureDate={returnDate}
+            showLegPnr={showLegPnr}
             onUpdateLeg={onUpdateReturnLeg}
             onAddLeg={onAddReturnLeg}
             onRemoveLeg={onRemoveReturnLeg}

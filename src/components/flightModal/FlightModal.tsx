@@ -270,6 +270,7 @@ export default function FlightModal({
               returnDepartureTime={formData.returnDepartureTime}
               returnArrivalTime={formData.returnArrivalTime}
               returnArrivalDayOffset={formData.returnArrivalDayOffset}
+              showLegPnr={isBooked}
               onItineraryTypeChange={handleReturnItineraryTypeChange}
               onReturnDateChange={(val) => handleFieldChange({ returnDate: val })}
               onReturnAirlineChange={(val) => handleFieldChange({ returnAirline: val })}
@@ -296,6 +297,7 @@ export default function FlightModal({
               bookingDate={formData.bookingDate}
               maxBookingDate={todayStr}
               pnr={formData.pnr}
+              operatingPnr={formData.operatingPnr}
               paymentType={formData.paymentType}
               currency={formData.currency || defaultSettings?.currency || 'USD'}
               fiatCurrency={defaultSettings?.currency || 'USD'}
@@ -307,6 +309,7 @@ export default function FlightModal({
               onTaxesAmountChange={val => handleFieldChange({ taxesAmount: val })}
               onBookingDateChange={val => handleFieldChange({ bookingDate: val })}
               onPnrChange={val => handleFieldChange({ pnr: val })}
+              onOperatingPnrChange={val => handleFieldChange({ operatingPnr: val })}
             />
           )}
 

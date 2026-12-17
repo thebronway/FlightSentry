@@ -42,6 +42,7 @@ export interface CreateFlightInput {
   includedAirlines?: string | null;
   excludedAirlines?: string | null;
   pnr?: string | null;
+  operatingPnr?: string | null;
   fareTier: 'Basic Economy' | 'Standard';
   cabinClass: 'economy' | 'premium_economy' | 'business' | 'first';
   passengers?: number;
@@ -185,7 +186,12 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     baselinePrice = resolvedPurchasePrice;
   }
 
-  const isBooked = Boolean((resolvedPurchasePrice && resolvedPurchasePrice > 0) || input.pnr);
+  const cleanPnr = input.pnr ? input.pnr.trim().toUpperCase() : null;
+  const rawOperatingPnr = input.operatingPnr ? input.operatingPnr.trim().toUpperCase() : null;
+  const cleanOperatingPnr =
+    rawOperatingPnr && rawOperatingPnr !== cleanPnr ? rawOperatingPnr : null;
+
+  const isBooked = Boolean((resolvedPurchasePrice && resolvedPurchasePrice > 0) || cleanPnr);
   const initialStatus: FlightStatus =
     input.status === 'Booked'
       ? 'Booked'
@@ -241,6 +247,8 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         returnAirline: effectiveReturnAirline,
         returnFlightNumber: effectiveReturnFlightNumber,
         returnLegs: serializedReturnLegs,
+        pnr: cleanPnr,
+        operatingPnr: cleanOperatingPnr,
         cabinClass: input.cabinClass,
         fareTier: input.fareTier,
         passengers,
@@ -334,6 +342,8 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         returnAirline: isRouteMode ? null : effectiveReturnAirline,
         returnFlightNumber: isRouteMode ? null : effectiveReturnFlightNumber,
         returnLegs: isRouteMode ? null : serializedReturnLegs,
+        pnr: cleanPnr,
+        operatingPnr: cleanOperatingPnr,
         cabinClass: input.cabinClass,
         fareTier: input.fareTier,
         passengers,
@@ -550,6 +560,8 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       returnAirline: isRouteMode ? null : effectiveReturnAirline,
       returnFlightNumber: isRouteMode ? null : effectiveReturnFlightNumber,
       returnLegs: isRouteMode ? null : serializedReturnLegs,
+      pnr: cleanPnr,
+      operatingPnr: cleanOperatingPnr,
       cabinClass: input.cabinClass,
       fareTier: input.fareTier,
       passengers,

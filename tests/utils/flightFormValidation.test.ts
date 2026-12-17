@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_FORM_STATE, FlightFormState } from '@/components/flightModal/formDefaults';
-import { hasPriceRelevantFlightChanges } from '@/components/flightModal/flightFormValidation';
+import { buildFlightPayload, hasPriceRelevantFlightChanges } from '@/components/flightModal/flightFormValidation';
 
 function makeForm(overrides: Partial<FlightFormState> = {}): FlightFormState {
   return {
@@ -29,6 +29,7 @@ describe('hasPriceRelevantFlightChanges', () => {
     const updated = makeForm({
       ...initial,
       pnr: 'XYZ789',
+      operatingPnr: 'AA4P2Q',
       notes: 'Updated seat assignment',
       bookingAirline: 'AF',
       departureTime: '09:00',
@@ -107,5 +108,38 @@ describe('hasPriceRelevantFlightChanges', () => {
     expect(
       hasPriceRelevantFlightChanges(flightWithoutAlt, { ...flightWithoutAlt, monitorRouteAlternatives: true })
     ).toBe(true);
+  });
+
+  it('serializes operatingPnr and per-leg pnr in buildFlightPayload', () => {
+    const form = makeForm({
+      trackingType: 'flight_booked',
+      airline: 'AA',
+      flightNumber: '452',
+      origin: 'DCA',
+      destination: 'LHR',
+      pnr: 'as7k9m',
+      operatingPnr: 'aa4p2q',
+      purchasePrice: '680',
+      legs: [
+        { airline: 'AA', flightNumber: '452', origin: 'DCA', destination: 'JFK', pnr: 'AA4P2Q' },
+        { airline: 'BA', flightNumber: '178', origin: 'JFK', destination: 'LHR', pnr: 'BA8888' },
+      ],
+    });
+
+    const { payload } = buildFlightPayload({
+      formData: form,
+      draftAirline: '',
+      draftBookingAirline: '',
+      defaultSettings: null,
+      isPointsFlight: false,
+      detectedRoute: null,
+    });
+
+    expect(payload.pnr).toBe('AS7K9M');
+    expect(payload.operatingPnr).toBe('AA4P2Q');
+    expect(JSON.parse(payload.legs!)).toEqual([
+      { airline: 'AA', bookingAirline: null, flightNumber: '452', origin: 'DCA', destination: 'JFK', pnr: 'AA4P2Q' },
+      { airline: 'BA', bookingAirline: null, flightNumber: '178', origin: 'JFK', destination: 'LHR', pnr: 'BA8888' },
+    ]);
   });
 });

@@ -314,8 +314,25 @@ export function updateFlight(
       }
     }
 
+    const normalizedPnr =
+      patch.pnr !== undefined
+        ? patch.pnr
+          ? patch.pnr.trim().toUpperCase()
+          : null
+        : existing.pnr ?? null;
+    const rawOperatingPnr =
+      patch.operatingPnr !== undefined
+        ? patch.operatingPnr
+          ? patch.operatingPnr.trim().toUpperCase()
+          : null
+        : existing.operatingPnr ?? null;
+    const normalizedOperatingPnr =
+      rawOperatingPnr && rawOperatingPnr !== normalizedPnr ? rawOperatingPnr : null;
+
     flightDb.update(id, {
       ...writablePatch,
+      pnr: normalizedPnr,
+      operatingPnr: normalizedOperatingPnr,
       ...(pinnedCurrentPrice !== undefined ? { currentPrice: pinnedCurrentPrice } : {}),
       departureFlexDays: effectiveDepartureFlexDays,
       departureFlexDirection: effectiveDepartureFlexDirection,

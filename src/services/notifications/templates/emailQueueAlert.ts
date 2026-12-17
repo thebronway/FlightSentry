@@ -1,6 +1,7 @@
 import { EmailQueueItem } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
+import { parseFlightLegs } from '@/utils/flightLegs';
 import { escapeHtml, resolveBaseUrl } from './shared';
 
 export interface EmailQueueAlertPayload {
@@ -39,10 +40,18 @@ export function formatEmailQueueAlert(
   items.forEach((item, index) => {
     const carrierCode = (item.airline || '').toUpperCase();
     const carrierName = carrierCode ? getAirlineName(carrierCode) : 'Unknown Carrier';
-    const flightIdent = carrierCode
-      ? `${carrierCode}${item.flightNumber ? ` ${item.flightNumber}` : ''} (${carrierName})`
-      : 'Flight Details Pending';
-    const routeStr = `${item.origin || '???'} → ${item.destination || '???'}`;
+    const outLegs = parseFlightLegs(item.legs);
+    const retLegs = parseFlightLegs(item.returnLegs);
+    const flightIdent =
+      outLegs.length >= 2
+        ? outLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → ')
+        : carrierCode
+        ? `${carrierCode}${item.flightNumber ? ` ${item.flightNumber}` : ''} (${carrierName})`
+        : 'Flight Details Pending';
+    const routeStr =
+      outLegs.length >= 2
+        ? [outLegs[0].origin, ...outLegs.map((l) => l.destination)].join(' → ')
+        : `${item.origin || '???'} → ${item.destination || '???'}`;
     const itemUrl = `${baseUrl}/dashboard/email-queue?itemId=${item.id}`;
 
     if (!isSingle) {
@@ -54,17 +63,25 @@ export function formatEmailQueueAlert(
     const isRoundTripItem = item.tripType === 'round_trip' && Boolean(item.returnDate);
     if (isRoundTripItem) {
       const retIdent =
-        item.returnAirline && item.returnFlightNumber
+        retLegs.length >= 2
+          ? ` · ${retLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → ')}`
+          : item.returnAirline && item.returnFlightNumber
           ? ` · ${item.returnAirline} ${item.returnFlightNumber}`
           : '';
       body += `• **Route:** ${item.origin || '???'} ⇄ ${item.destination || '???'} (Round-Trip)\n`;
-      body += `• **OUT:** ${item.departureDate || 'TBD'} · ${flightIdent}\n`;
+      body += `• **OUT:** ${item.departureDate || 'TBD'} · ${flightIdent}${outLegs.length >= 2 ? ` (${routeStr})` : ''}\n`;
       body += `• **RET:** ${item.returnDate}${retIdent}\n`;
     } else {
       body += `• **Route:** ${routeStr} · **Date:** ${item.departureDate || 'TBD'}\n`;
       body += `• **Flight:** ${flightIdent}\n`;
     }
-    if (item.pnr) body += `• **PNR:** ${item.pnr}\n`;
+    if (item.pnr) {
+      const partnerPnrSuffix =
+        item.operatingPnr && item.operatingPnr.trim().toUpperCase() !== item.pnr.trim().toUpperCase()
+          ? ` (Partner: ${item.operatingPnr})`
+          : '';
+      body += `• **PNR:** ${item.pnr}${partnerPnrSuffix}\n`;
+    }
     if (item.price && item.price > 0) {
       if (item.isPoints === 1) {
         const programLabel = item.currency && item.currency !== 'PTS' ? ` (${item.currency})` : '';
@@ -101,6 +118,18 @@ export function formatEmailQueueAlert(
   items.forEach((item) => {
     const carrierCode = (item.airline || '').toUpperCase();
     const carrierName = carrierCode ? getAirlineName(carrierCode) : 'Unknown Carrier';
+    const outLegs = parseFlightLegs(item.legs);
+    const retLegs = parseFlightLegs(item.returnLegs);
+    const outFlightHtml =
+      outLegs.length >= 2
+        ? escapeHtml(outLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → '))
+        : escapeHtml(
+            carrierCode ? `${carrierCode} ${item.flightNumber || ''} (${carrierName})` : 'Pending'
+          );
+    const outRouteHtml =
+      outLegs.length >= 2
+        ? escapeHtml([outLegs[0].origin, ...outLegs.map((l) => l.destination)].join(' → '))
+        : `${escapeHtml(item.origin || '???')} &rarr; ${escapeHtml(item.destination || '???')}`;
     const itemUrl = `${baseUrl}/dashboard/email-queue?itemId=${item.id}`;
 
     htmlBody += `<div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; margin-bottom: 14px;">`;
@@ -110,7 +139,9 @@ export function formatEmailQueueAlert(
     const isRoundTripItem = item.tripType === 'round_trip' && Boolean(item.returnDate);
     if (isRoundTripItem) {
       const retIdent =
-        item.returnAirline && item.returnFlightNumber
+        retLegs.length >= 2
+          ? ` &middot; ${escapeHtml(retLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → '))}`
+          : item.returnAirline && item.returnFlightNumber
           ? ` &middot; ${escapeHtml(item.returnAirline)} ${escapeHtml(item.returnFlightNumber)}`
           : '';
       htmlBody += `<p style="margin: 4px 0; font-size: 15px;"><strong>${escapeHtml(
@@ -118,24 +149,22 @@ export function formatEmailQueueAlert(
       )} &harr; ${escapeHtml(item.destination || '???')}</strong> (Round-Trip)</p>`;
       htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>OUT:</strong> ${escapeHtml(
         item.departureDate || 'Date TBD'
-      )} &middot; ${escapeHtml(
-        carrierCode ? `${carrierCode} ${item.flightNumber || ''} (${carrierName})` : 'Pending'
-      )}</p>`;
+      )} &middot; ${outFlightHtml}</p>`;
       htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>RET:</strong> ${escapeHtml(
         item.returnDate || ''
       )}${retIdent}</p>`;
     } else {
-      htmlBody += `<p style="margin: 4px 0; font-size: 15px;"><strong>${escapeHtml(
-        item.origin || '???'
-      )} &rarr; ${escapeHtml(item.destination || '???')}</strong> &middot; ${escapeHtml(
+      htmlBody += `<p style="margin: 4px 0; font-size: 15px;"><strong>${outRouteHtml}</strong> &middot; ${escapeHtml(
         item.departureDate || 'Date TBD'
       )}</p>`;
-      htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>Flight:</strong> ${escapeHtml(
-        carrierCode ? `${carrierCode} ${item.flightNumber || ''} (${carrierName})` : 'Pending'
-      )}</p>`;
+      htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>Flight:</strong> ${outFlightHtml}</p>`;
     }
     if (item.pnr) {
-      htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>PNR:</strong> ${escapeHtml(item.pnr)}</p>`;
+      const partnerSuffix =
+        item.operatingPnr && item.operatingPnr.trim().toUpperCase() !== item.pnr.trim().toUpperCase()
+          ? ` (Partner: ${escapeHtml(item.operatingPnr)})`
+          : '';
+      htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>PNR:</strong> ${escapeHtml(item.pnr)}${partnerSuffix}</p>`;
     }
     if (item.price && item.price > 0) {
       if (item.isPoints === 1) {

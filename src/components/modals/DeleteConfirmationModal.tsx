@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Flight } from '@/types';
 import { X, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 import { formatCurrency } from '@/utils/format';
+import { readJsonResponse } from '@/utils/httpResponse';
 import ModalShell from '../common/ModalShell';
 
 interface Props {
@@ -42,9 +43,9 @@ export default function DeleteConfirmationModal({
 
     try {
       const res = await fetch(`/api/flights/${flight.id}`, { method: 'DELETE' });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Failed to delete flight');
+      const parsed = await readJsonResponse(res, 'Failed to delete flight');
+      if (!parsed.ok) {
+        throw new Error(parsed.errorMessage || 'Failed to delete flight');
       }
       onSuccess();
       onClose();

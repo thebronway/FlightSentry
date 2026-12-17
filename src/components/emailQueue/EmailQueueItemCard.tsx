@@ -4,6 +4,7 @@ import { Mail, Plane, Calendar, Clock, Check, Pencil, Trash2, XCircle, Link2, Al
 import { EmailParserSource, EmailQueueItem } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
+import { parseFlightLegs } from '@/utils/flightLegs';
 
 export interface ActiveFlightSummary {
   id: number;
@@ -13,6 +14,7 @@ export interface ActiveFlightSummary {
   destination: string | null;
   departureDate: string;
   pnr: string | null;
+  operatingPnr?: string | null;
   status: string;
   purchasePrice?: number | null;
   baselinePrice?: number;
@@ -81,6 +83,23 @@ export default function EmailQueueItemCard({
   const meta = EVENT_BADGES[item.eventType] || EVENT_BADGES.new_booking;
   const carrierCode = (item.airline || '').toUpperCase();
   const carrierName = carrierCode ? getAirlineName(carrierCode) : null;
+  const outboundLegs = parseFlightLegs(item.legs);
+  const returnLegs = parseFlightLegs(item.returnLegs);
+  const isMultiLegOutbound = outboundLegs.length >= 2;
+  const isMultiLegReturn = returnLegs.length >= 2;
+  const outboundAirportChain = isMultiLegOutbound
+    ? [outboundLegs[0].origin, ...outboundLegs.map((l) => l.destination)].join(' → ')
+    : `${item.origin || '???'} ${item.tripType === 'round_trip' && item.returnDate ? '⇄' : '→'} ${item.destination || '???'}`;
+  const distinctLegPnrs = Array.from(
+    new Set(
+      [...outboundLegs, ...returnLegs]
+        .map((l) => (l.pnr ? `${l.airline} ${l.pnr}` : null))
+        .filter((v): v is string => Boolean(v))
+    )
+  );
+  const hasPartnerPnr = Boolean(
+    item.operatingPnr && item.operatingPnr.trim().toUpperCase() !== (item.pnr || '').trim().toUpperCase()
+  );
   const isCancellation = item.eventType === 'cancellation';
   const isRebook = item.eventType === 'rebook';
   const isPointsItem = item.isPoints === 1 || isPointsCurrency(item.currency);
@@ -179,16 +198,23 @@ export default function EmailQueueItemCard({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
         <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border">
           <span className="text-[10px] uppercase tracking-wider text-gunmetal-muted block">
-            {item.tripType === 'round_trip' && item.returnDate ? 'Route (Round-Trip)' : 'Route'}
+            {item.tripType === 'round_trip' && item.returnDate
+              ? 'Route (Round-Trip)'
+              : isMultiLegOutbound
+              ? `Route (${outboundLegs.length - 1} ${outboundLegs.length === 2 ? 'Stop' : 'Stops'})`
+              : 'Route'}
           </span>
           <span className="font-mono font-bold text-sm text-slate-100 flex items-center gap-1.5 mt-0.5">
-            <Plane className="w-3.5 h-3.5 text-sky-400" />
-            <span>
-              {item.origin || '???'}{' '}
-              {item.tripType === 'round_trip' && item.returnDate ? '⇄' : '→'}{' '}
-              {item.destination || '???'}
+            <Plane className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
+            <span className="truncate" title={outboundAirportChain}>
+              {outboundAirportChain}
             </span>
           </span>
+          {isMultiLegReturn && (
+            <span className="text-[10px] font-mono text-slate-300 block mt-0.5 truncate">
+              RET: {[returnLegs[0].origin, ...returnLegs.map((l) => l.destination)].join(' → ')}
+            </span>
+          )}
         </div>
 
         <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border">
@@ -197,16 +223,20 @@ export default function EmailQueueItemCard({
           </span>
           <span className="font-semibold text-slate-100 block mt-0.5 truncate">
             {item.tripType === 'round_trip' && item.returnDate ? 'OUT: ' : ''}
-            {carrierCode
+            {isMultiLegOutbound
+              ? outboundLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → ')
+              : carrierCode
               ? `${carrierCode}${item.flightNumber ? ` ${item.flightNumber}` : ''}${
                   carrierName ? ` (${carrierName})` : ''
                 }`
               : 'Not detected'}
           </span>
-          {item.tripType === 'round_trip' && item.returnAirline && (
+          {item.tripType === 'round_trip' && (isMultiLegReturn || item.returnAirline) && (
             <span className="font-semibold text-slate-300 block mt-0.5 truncate">
-              RET: {item.returnAirline}
-              {item.returnFlightNumber ? ` ${item.returnFlightNumber}` : ''}
+              RET:{' '}
+              {isMultiLegReturn
+                ? returnLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → ')
+                : `${item.returnAirline}${item.returnFlightNumber ? ` ${item.returnFlightNumber}` : ''}`}
             </span>
           )}
         </div>
@@ -249,6 +279,16 @@ export default function EmailQueueItemCard({
               ? ` (+${formatCurrency(item.taxesAmount, item.taxesCurrency || 'USD')})`
               : ''}
           </span>
+          {hasPartnerPnr && (
+            <span className="text-[10px] font-mono text-sky-300 block mt-0.5 truncate">
+              Partner PNR: {item.operatingPnr}
+            </span>
+          )}
+          {distinctLegPnrs.length > 0 && (
+            <span className="text-[10px] font-mono text-gunmetal-muted block mt-0.5 truncate" title={distinctLegPnrs.join(' · ')}>
+              Leg PNRs: {distinctLegPnrs.join(' · ')}
+            </span>
+          )}
           {itemExtras > 0 && item.price && (
             <span className="text-[10px] font-mono text-gunmetal-muted block mt-0.5">
               Receipt: {formatCurrency(item.price, item.currency || 'USD')} ({formatCurrency(itemExtras, item.currency || 'USD')} extras)
@@ -332,7 +372,10 @@ export default function EmailQueueItemCard({
           <div className="p-2 rounded-lg bg-amber-950/30 border border-amber-800/50 flex items-center gap-2 text-[11px] text-amber-200">
             <AlertCircle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
             <span>
-              <strong>Price Required — Edit Before Adding:</strong> No paid fare or points amount was found in this email. Click <strong>Price Required — Edit Before Adding</strong> below to enter what you paid.
+              <strong>Price Required — Edit Before Adding:</strong>{' '}
+              {isPointsItem && item.taxesAmount && item.taxesAmount > 0
+                ? `Award ticket detected with ${formatCurrency(item.taxesAmount, item.taxesCurrency || 'USD')} taxes/fees pre-filled, but exact points redeemed were not found in this email. Click Price Required — Edit Before Adding below to enter your points cost.`
+                : 'No paid fare or points amount was found in this email. Click Price Required — Edit Before Adding below to enter what you paid.'}
             </span>
           </div>
         )}

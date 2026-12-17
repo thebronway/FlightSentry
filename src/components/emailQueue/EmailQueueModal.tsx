@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { X, Mail, CheckCheck, Trash2, RefreshCw, Inbox } from 'lucide-react';
 import { EmailQueueItem } from '@/types';
+import { readJsonResponse } from '@/utils/httpResponse';
 import ModalShell from '@/components/common/ModalShell';
 import EmailQueueItemCard, { ActiveFlightSummary } from './EmailQueueItemCard';
 import EmailQueueEditModal from './EmailQueueEditModal';
@@ -96,15 +97,15 @@ export default function EmailQueueModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const parsed = await readJsonResponse(res, 'Unable to apply this item');
+      if (parsed.ok && parsed.data?.success) {
         setItems((prev) => prev.filter((it) => it.id !== item.id));
         setSelectedIds((prev) => prev.filter((id) => id !== item.id));
         onQueueMutated();
       } else {
         setItemErrors((prev) => ({
           ...prev,
-          [item.id]: data.error || 'Unable to apply this item',
+          [item.id]: parsed.errorMessage || 'Unable to apply this item',
         }));
       }
     } catch (err: any) {
@@ -119,15 +120,31 @@ export default function EmailQueueModal({
 
   const handleDenySingle = async (item: EmailQueueItem) => {
     setBusyIds((prev) => [...prev, item.id]);
+    setItemErrors((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
     try {
       const res = await fetch(`/api/email-queue/${item.id}/deny`, {
         method: 'POST',
       });
-      if (res.ok) {
+      const parsed = await readJsonResponse(res, 'Unable to dismiss this item');
+      if (parsed.ok) {
         setItems((prev) => prev.filter((it) => it.id !== item.id));
         setSelectedIds((prev) => prev.filter((id) => id !== item.id));
         onQueueMutated();
+      } else {
+        setItemErrors((prev) => ({
+          ...prev,
+          [item.id]: parsed.errorMessage || 'Unable to dismiss this item',
+        }));
       }
+    } catch (err: any) {
+      setItemErrors((prev) => ({
+        ...prev,
+        [item.id]: err?.message || 'Network error dismissing item',
+      }));
     } finally {
       setBusyIds((prev) => prev.filter((id) => id !== item.id));
     }
@@ -144,8 +161,9 @@ export default function EmailQueueModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, ids: selectedIds }),
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const parsed = await readJsonResponse(res, 'Bulk email queue operation failed');
+      const data = parsed.data;
+      if (parsed.ok && data?.success) {
         if (action === 'deny') {
           setItems((prev) => prev.filter((it) => !selectedIds.includes(it.id)));
           setSelectedIds([]);
@@ -165,7 +183,21 @@ export default function EmailQueueModal({
           setSelectedIds((prev) => prev.filter((id) => !appliedIds.has(id)));
         }
         onQueueMutated();
+      } else {
+        const errMsg = parsed.errorMessage || 'Bulk email queue operation failed';
+        const errMap: Record<number, string> = {};
+        for (const id of selectedIds) {
+          errMap[id] = errMsg;
+        }
+        setItemErrors(errMap);
       }
+    } catch (err: any) {
+      const errMsg = err?.message || 'Network error during bulk operation';
+      const errMap: Record<number, string> = {};
+      for (const id of selectedIds) {
+        errMap[id] = errMsg;
+      }
+      setItemErrors(errMap);
     } finally {
       setBulkBusy(false);
     }

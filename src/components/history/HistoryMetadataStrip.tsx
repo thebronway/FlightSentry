@@ -6,6 +6,7 @@ import { Flight, Settings } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { formatFlexDateSpan, formatShortFlexDate, normalizeDepartureFlexDays, resolveWinningFlexDate } from '@/utils/flexDates';
 import { formatScheduleTime } from '@/utils/scheduleTime';
+import { parseFlightLegs } from '@/utils/flightLegs';
 import { resolveFlightScraperEngine } from '@/utils/scraperEngine';
 import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';
 import FlightTravelerBadges from '../flightCardShared/FlightTravelerBadges';
@@ -25,6 +26,25 @@ export default function HistoryMetadataStrip({
   const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
   const timeFormat = settings?.timeFormat || '12h';
   const scraperEngine = useMemo(() => resolveFlightScraperEngine(flight), [flight]);
+  const distinctLegPnrs = useMemo(() => {
+    const primarySet = new Set(
+      [flight.pnr, flight.operatingPnr]
+        .map((p) => (p || '').trim().toUpperCase())
+        .filter(Boolean)
+    );
+    const seen = new Set<string>();
+    const entries: string[] = [];
+    for (const leg of [...parseFlightLegs(flight.legs), ...parseFlightLegs(flight.returnLegs)]) {
+      const p = (leg.pnr || '').trim().toUpperCase();
+      if (!p || primarySet.has(p)) continue;
+      const label = `${leg.airline} ${p}`;
+      if (!seen.has(label)) {
+        seen.add(label);
+        entries.push(label);
+      }
+    }
+    return entries;
+  }, [flight.legs, flight.returnLegs, flight.pnr, flight.operatingPnr]);
 
   const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
     tripType: isRoundTrip ? 'round_trip' : 'one_way',
@@ -126,6 +146,14 @@ export default function HistoryMetadataStrip({
       {/* Single Unified Inline Metadata Chip Strip (scrolls naturally with modal body) */}
       <div className="flex flex-wrap items-center gap-1.5">
         <FlightCabinBadges flight={flight} size="xs" showRebookSavings showPnr />
+        {distinctLegPnrs.length > 0 && (
+          <span
+            title="Per-leg operating airline confirmation codes"
+            className="bg-gunmetal-canvas text-sky-300 border border-sky-800/60 px-1.5 py-0.5 rounded text-[11px] font-mono font-medium flex-shrink-0"
+          >
+            Leg PNRs: {distinctLegPnrs.join(' · ')}
+          </span>
+        )}
         {flight.currency && isPointsCurrency(flight.currency) && (
           <>
             <span className="bg-amber-950/60 text-amber-300 border border-amber-800/60 px-1.5 py-0.5 rounded text-[11px] font-semibold inline-flex items-center gap-1 flex-shrink-0">

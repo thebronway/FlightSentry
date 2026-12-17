@@ -22,6 +22,7 @@ interface LegLookupFeedback {
 interface Props {
   legs: TrackedFlightLeg[];
   departureDate: string;
+  showLegPnr?: boolean;
   onUpdateLeg: (index: number, patch: Partial<TrackedFlightLeg>) => void;
   onAddLeg: () => void;
   onRemoveLeg: (index: number) => void;
@@ -30,6 +31,7 @@ interface Props {
 export default function ConnectingLegsSection({
   legs,
   departureDate,
+  showLegPnr = false,
   onUpdateLeg,
   onAddLeg,
   onRemoveLeg,
@@ -428,6 +430,31 @@ export default function ConnectingLegsSection({
                     />
                   </div>
                 </div>
+
+                {/* Optional Per-Leg Partner / Operating PNR */}
+                {(showLegPnr || Boolean(leg.pnr)) && (
+                  <div className="pt-2 border-t border-gunmetal-border/60 flex flex-col sm:flex-row sm:items-center gap-2">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-gunmetal-muted sm:w-44 flex-shrink-0">
+                      Leg {idx + 1} Partner PNR
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={10}
+                      placeholder="Optional (if different from booking PNR)"
+                      value={leg.pnr || ''}
+                      onChange={e =>
+                        onUpdateLeg(idx, {
+                          pnr:
+                            e.target.value
+                              .replace(/[^a-zA-Z0-9]/g, '')
+                              .slice(0, 10)
+                              .toUpperCase() || null,
+                        })
+                      }
+                      className="w-full sm:max-w-xs min-h-[44px] sm:min-h-[34px] px-3 py-1.5 text-xs uppercase rounded-md bg-gunmetal-card text-slate-100 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
+                    />
+                  </div>
+                )}
 
                 {/* Per-Leg Route Lookup Feedback */}
                 {legFeedback && (

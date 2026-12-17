@@ -6,6 +6,8 @@ import { isValidAirlineCode } from '@/utils/airline';
 import ModalShell from '@/components/common/ModalShell';
 import UnsavedChangesPrompt from '@/components/common/UnsavedChangesPrompt';
 import SettingsSelect from '../settings/shared/SettingsSelect';
+import ItineraryStructureToggle from '../flightModal/ItineraryStructureToggle';
+import ConnectingLegsSection from '../flightModal/ConnectingLegsSection';
 import { ActiveFlightSummary } from './EmailQueueItemCard';
 import EmailQueuePaymentSection from './EmailQueuePaymentSection';
 import { useEmailQueueEditState } from './useEmailQueueEditState';
@@ -56,12 +58,26 @@ export default function EmailQueueEditModal({
     setReturnDepartureTime,
     returnArrivalTime,
     setReturnArrivalTime,
+    legs,
+    itineraryType,
+    handleItineraryTypeChange,
+    handleAddLeg,
+    handleUpdateLeg,
+    handleRemoveLeg,
     returnAirline,
     setReturnAirline,
     returnFlightNumber,
     setReturnFlightNumber,
+    returnLegs,
+    returnItineraryType,
+    handleReturnItineraryTypeChange,
+    handleAddReturnLeg,
+    handleUpdateReturnLeg,
+    handleRemoveReturnLeg,
     pnr,
     setPnr,
+    operatingPnr,
+    setOperatingPnr,
     isPoints,
     price,
     setPrice,
@@ -202,65 +218,82 @@ export default function EmailQueueEditModal({
 
             {eventType !== 'cancellation' ? (
               <>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Origin (IATA) *
-                </label>
-                <input
-                  type="text"
-                  maxLength={3}
-                  value={origin}
-                  onChange={(e) => setOrigin(e.target.value.toUpperCase())}
-                  placeholder="JFK"
-                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
-                />
-              </div>
+            <ItineraryStructureToggle
+              value={itineraryType}
+              onChange={handleItineraryTypeChange}
+              ariaLabel="Outbound itinerary structure"
+            />
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Destination (IATA) *
-                </label>
-                <input
-                  type="text"
-                  maxLength={3}
-                  value={destination}
-                  onChange={(e) => setDestination(e.target.value.toUpperCase())}
-                  placeholder="LAX"
-                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
-                />
-              </div>
+            {itineraryType === 'layover' ? (
+              <ConnectingLegsSection
+                legs={legs}
+                departureDate={departureDate}
+                showLegPnr
+                onUpdateLeg={handleUpdateLeg}
+                onAddLeg={handleAddLeg}
+                onRemoveLeg={handleRemoveLeg}
+              />
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Origin (IATA) *
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={3}
+                    value={origin}
+                    onChange={(e) => setOrigin(e.target.value.toUpperCase())}
+                    placeholder="JFK"
+                    className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Carrier (IATA)
-                </label>
-                <input
-                  type="text"
-                  maxLength={2}
-                  value={airline}
-                  onChange={(e) => setAirline(e.target.value.toUpperCase())}
-                  placeholder="DL"
-                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
-                />
-              </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Destination (IATA) *
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={3}
+                    value={destination}
+                    onChange={(e) => setDestination(e.target.value.toUpperCase())}
+                    placeholder="LAX"
+                    className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Flight #
-                </label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={flightNumber}
-                  onChange={(e) => setFlightNumber(e.target.value.replace(/\D+/g, ''))}
-                  placeholder="1428"
-                  className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
-                />
-              </div>
-            </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Carrier (IATA)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={2}
+                    value={airline}
+                    onChange={(e) => setAirline(e.target.value.toUpperCase())}
+                    placeholder="DL"
+                    className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                  />
+                </div>
 
-            {isValidAirlineCode(airline) && flightNumber.trim().length > 0 && (!origin || !destination) && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Flight #
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={flightNumber}
+                    onChange={(e) => setFlightNumber(e.target.value.replace(/\D+/g, ''))}
+                    placeholder="1428"
+                    className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                  />
+                </div>
+              </div>
+            )}
+
+            {itineraryType === 'nonstop' && isValidAirlineCode(airline) && flightNumber.trim().length > 0 && (!origin || !destination) && (
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -345,45 +378,74 @@ export default function EmailQueueEditModal({
                 <span className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
                   Return Leg Details
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Return Date *
-                    </label>
-                    <input
-                      type="date"
-                      value={returnDate}
-                      onChange={(e) => setReturnDate(e.target.value)}
-                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                <ItineraryStructureToggle
+                  value={returnItineraryType}
+                  onChange={handleReturnItineraryTypeChange}
+                  ariaLabel="Return itinerary structure"
+                />
+                {returnItineraryType === 'layover' ? (
+                  <div className="space-y-3">
+                    <div className="max-w-xs">
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        Return Date *
+                      </label>
+                      <input
+                        type="date"
+                        value={returnDate}
+                        onChange={(e) => setReturnDate(e.target.value)}
+                        className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                      />
+                    </div>
+                    <ConnectingLegsSection
+                      legs={returnLegs}
+                      departureDate={returnDate}
+                      showLegPnr
+                      onUpdateLeg={handleUpdateReturnLeg}
+                      onAddLeg={handleAddReturnLeg}
+                      onRemoveLeg={handleRemoveReturnLeg}
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Return Carrier
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={2}
-                      value={returnAirline}
-                      onChange={(e) => setReturnAirline(e.target.value.toUpperCase())}
-                      placeholder={airline || 'DL'}
-                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
-                    />
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        Return Date *
+                      </label>
+                      <input
+                        type="date"
+                        value={returnDate}
+                        onChange={(e) => setReturnDate(e.target.value)}
+                        className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        Return Carrier
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={2}
+                        value={returnAirline}
+                        onChange={(e) => setReturnAirline(e.target.value.toUpperCase())}
+                        placeholder={airline || 'DL'}
+                        className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono uppercase text-sm focus:outline-none focus:border-slate-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">
+                        Return Flight #
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={6}
+                        value={returnFlightNumber}
+                        onChange={(e) => setReturnFlightNumber(e.target.value.replace(/\D+/g, ''))}
+                        placeholder="1429"
+                        className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Return Flight #
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={6}
-                      value={returnFlightNumber}
-                      onChange={(e) => setReturnFlightNumber(e.target.value.replace(/\D+/g, ''))}
-                      placeholder="1429"
-                      className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-200 font-mono text-sm focus:outline-none focus:border-slate-500"
-                    />
-                  </div>
-                </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1">
@@ -414,6 +476,7 @@ export default function EmailQueueEditModal({
             <EmailQueuePaymentSection
               isPoints={isPoints}
               pnr={pnr}
+              operatingPnr={operatingPnr}
               price={price}
               nonFareExtrasAmount={nonFareExtrasAmount}
               passengers={
@@ -427,6 +490,7 @@ export default function EmailQueueEditModal({
               defaultFiatCurrency={defaultFiatCurrency}
               onPaymentModeSwitch={handlePaymentModeSwitch}
               onPnrChange={setPnr}
+              onOperatingPnrChange={setOperatingPnr}
               onPriceChange={setPrice}
               onNonFareExtrasAmountChange={setNonFareExtrasAmount}
               onCurrencyChange={setCurrency}

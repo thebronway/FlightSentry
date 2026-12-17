@@ -235,4 +235,118 @@ describe('applyEmailQueueItem: multi-leg conversion, partner PNR & async schedul
     expect(created.isManual).toBe(1);
     expect(created.nextCheckAt).toBeNull();
   });
+
+  it('serializes array-form legs, returnLegs, and operatingPnr overrides cleanly on approval and schedule updates', () => {
+    const queueId = emailQueueDb.enqueue({
+      accountId: null,
+      accountLabel: 'Personal',
+      messageId: 'msg-override-legs@example.com',
+      emailSubject: 'Booking Confirmation',
+      emailFrom: 'confirmations@alaskaair.com',
+      emailDate: '2026-12-01T12:00:00.000Z',
+      eventType: 'new_booking',
+      dedupeKey: 'pnr:AS5555|AA|452|2026-12-20|new_booking',
+      pnr: 'AS5555',
+      operatingPnr: null,
+      airline: 'AA',
+      flightNumber: '452',
+      legs: null,
+      origin: 'DCA',
+      destination: 'LHR',
+      tripType: 'one_way',
+      departureDate: '2026-12-20',
+      departureTime: '15:30',
+      arrivalTime: '07:55',
+      returnDate: null,
+      returnDepartureTime: null,
+      returnArrivalTime: null,
+      returnAirline: null,
+      returnFlightNumber: null,
+      returnLegs: null,
+      cabinClass: 'economy',
+      fareTier: 'Standard',
+      price: null,
+      nonFareExtrasAmount: null,
+      currency: 'USD',
+      isPoints: 0,
+      taxesAmount: null,
+      taxesCurrency: null,
+      transactionDate: '2026-12-01',
+      matchedFlightId: null,
+      confidence: 'high',
+      parserSource: 'heuristic',
+    });
+
+    const applied = applyEmailQueueItem(queueId, {
+      price: 720,
+      operatingPnr: 'AA7777',
+      legs: [
+        { airline: 'AA', flightNumber: '452', origin: 'DCA', destination: 'JFK', pnr: 'AA7777' },
+        { airline: 'BA', flightNumber: '178', origin: 'JFK', destination: 'LHR', pnr: 'BA8888' },
+      ],
+    });
+
+    const created = flightDb.getById(applied.flightId)!;
+    expect(created.pnr).toBe('AS5555');
+    expect(created.operatingPnr).toBe('AA7777');
+    expect(parseFlightLegs(created.legs)).toEqual([
+      { airline: 'AA', bookingAirline: null, flightNumber: '452', origin: 'DCA', destination: 'JFK', pnr: 'AA7777' },
+      { airline: 'BA', bookingAirline: null, flightNumber: '178', origin: 'JFK', destination: 'LHR', pnr: 'BA8888' },
+    ]);
+
+    const schedId = emailQueueDb.enqueue({
+      accountId: null,
+      accountLabel: 'Personal',
+      messageId: 'msg-sched-legs@example.com',
+      emailSubject: 'Schedule Change',
+      emailFrom: 'confirmations@alaskaair.com',
+      emailDate: '2026-12-02T12:00:00.000Z',
+      eventType: 'schedule_change',
+      dedupeKey: 'pnr:AS5555|AA|454|2026-12-20|schedule_change',
+      pnr: 'AS5555',
+      operatingPnr: 'AA9999',
+      airline: 'AA',
+      flightNumber: '454',
+      legs: null,
+      origin: 'DCA',
+      destination: 'LHR',
+      tripType: 'one_way',
+      departureDate: '2026-12-20',
+      departureTime: '16:00',
+      arrivalTime: '08:15',
+      returnDate: null,
+      returnDepartureTime: null,
+      returnArrivalTime: null,
+      returnAirline: null,
+      returnFlightNumber: null,
+      returnLegs: null,
+      cabinClass: 'economy',
+      fareTier: 'Standard',
+      price: null,
+      nonFareExtrasAmount: null,
+      currency: null,
+      isPoints: 0,
+      taxesAmount: null,
+      taxesCurrency: null,
+      transactionDate: '2026-12-02',
+      matchedFlightId: created.id,
+      confidence: 'high',
+      parserSource: 'heuristic',
+    });
+
+    applyEmailQueueItem(schedId, {
+      legs: [
+        { airline: 'AA', flightNumber: '454', origin: 'DCA', destination: 'BOS', pnr: 'AA9999' },
+        { airline: 'BA', flightNumber: '202', origin: 'BOS', destination: 'LHR', pnr: 'BA8888' },
+      ],
+    });
+
+    const updated = flightDb.getById(created.id)!;
+    expect(updated.operatingPnr).toBe('AA9999');
+    expect(updated.flightNumber).toBe('454');
+    expect(parseFlightLegs(updated.legs)).toEqual([
+      { airline: 'AA', bookingAirline: null, flightNumber: '454', origin: 'DCA', destination: 'BOS', pnr: 'AA9999' },
+      { airline: 'BA', bookingAirline: null, flightNumber: '202', origin: 'BOS', destination: 'LHR', pnr: 'BA8888' },
+    ]);
+  });
 });

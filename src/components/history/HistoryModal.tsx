@@ -11,6 +11,7 @@ import { isBookedFlight } from '@/utils/flightHelpers';
 import { isPointsCurrency } from '@/utils/format';
 import { computeFlexDateMatrix, expandFlexDateWindow, formatShortFlexDate, normalizeDepartureFlexDays, projectHistoryForFlexDate } from '@/utils/flexDates';
 import { parseIgnoredItineraries } from '@/utils/ignoredItineraries';
+import { readJsonResponse } from '@/utils/httpResponse';
 import { buildDayGroups, useFlightHistory } from './useFlightHistory';
 import HistoryModalHeader from './HistoryModalHeader';
 import HistoryMetadataStrip from './HistoryMetadataStrip';
@@ -89,12 +90,12 @@ export default function HistoryModal({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          onNotify?.(data.error || 'Failed to update ignored flights.', 'error');
+        const parsed = await readJsonResponse(res, 'Failed to update ignored flights.');
+        if (!parsed.ok || !parsed.data) {
+          onNotify?.(parsed.errorMessage || 'Failed to update ignored flights.', 'error');
           return;
         }
-        onUpdateFlight?.(data.flight as Flight);
+        onUpdateFlight?.(parsed.data.flight as Flight);
         onNotify?.(successMsg, 'success');
       } catch {
         onNotify?.('Network error updating ignored flights.', 'error');
@@ -167,13 +168,13 @@ export default function HistoryModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ targetMode: 'route_watch' }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        onNotify?.(data.error || 'Failed to revert flight to Route Watch.', 'error');
+      const parsed = await readJsonResponse<Flight>(res, 'Failed to revert flight to Route Watch.');
+      if (!parsed.ok || !parsed.data) {
+        onNotify?.(parsed.errorMessage || 'Failed to revert flight to Route Watch.', 'error');
         return;
       }
       loadHistory(flight.id, true);
-      onUpdateFlight?.(data as Flight);
+      onUpdateFlight?.(parsed.data);
       onNotify?.('Reverted to Route Watch', 'success');
     } catch {
       onNotify?.('Network error reverting to Route Watch.', 'error');
@@ -272,17 +273,14 @@ export default function HistoryModal({
             monitorRouteAlternatives: flight.monitorRouteAlternatives ?? 0,
           }),
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          onNotify?.(
-            typeof data.error === 'string' ? data.error : 'Failed to pin departure date.',
-            'error'
-          );
+        const parsed = await readJsonResponse<Flight>(res, 'Failed to pin departure date.');
+        if (!parsed.ok || !parsed.data) {
+          onNotify?.(parsed.errorMessage || 'Failed to pin departure date.', 'error');
           return;
         }
         setSelectedFlexDate('all');
         loadHistory(flight.id, true);
-        onUpdateFlight?.(data as Flight);
+        onUpdateFlight?.(parsed.data);
         onNotify?.(
           `Pinned departure date to ${formatShortFlexDate(targetDate, { includeWeekday: true })} (Exact Date)`,
           'success'

@@ -42,6 +42,7 @@ export interface FlightFormState {
   includedAirlines: string;
   excludedAirlines: string;
   pnr: string;
+  operatingPnr: string;
   fareTier: FareTier;
   cabinClass: CabinClass;
   passengers: number;
@@ -104,6 +105,7 @@ export const DEFAULT_FORM_STATE: FlightFormState = {
   includedAirlines: '',
   excludedAirlines: '',
   pnr: '',
+  operatingPnr: '',
   fareTier: 'Standard',
   cabinClass: 'economy',
   passengers: 1,
@@ -266,6 +268,7 @@ export function buildInitialFormState(
     includedAirlines: initialFlight.includedAirlines || '',
     excludedAirlines: initialFlight.excludedAirlines || '',
     pnr: initialFlight.pnr || '',
+    operatingPnr: initialFlight.operatingPnr || '',
     fareTier: initialFlight.fareTier || 'Standard',
     cabinClass: initialFlight.cabinClass || 'economy',
     passengers: initialPax,

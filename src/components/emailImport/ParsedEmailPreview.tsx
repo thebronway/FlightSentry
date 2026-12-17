@@ -162,6 +162,11 @@ export default function ParsedEmailPreview({
             const badge = EVENT_TYPE_BADGES[ev.eventType];
             const isPts = ev.isPoints === 1 || isPointsCurrency(ev.currency);
             const carrierCode = (ev.airline || '').toUpperCase();
+            const outLegs = Array.isArray(ev.legs) && ev.legs.length >= 2 ? ev.legs : [];
+            const retLegs = Array.isArray(ev.returnLegs) && ev.returnLegs.length >= 2 ? ev.returnLegs : [];
+            const hasPartnerPnr = Boolean(
+              ev.operatingPnr && ev.operatingPnr.trim().toUpperCase() !== (ev.pnr || '').trim().toUpperCase()
+            );
 
             return (
               <div
@@ -197,14 +202,21 @@ export default function ParsedEmailPreview({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
                   <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border">
                     <span className="text-[10px] uppercase tracking-wider text-gunmetal-muted block">
-                      Route
+                      {outLegs.length >= 2 ? `Route (${outLegs.length - 1} ${outLegs.length === 2 ? 'Stop' : 'Stops'})` : 'Route'}
                     </span>
                     <span className="font-mono font-bold text-sm text-slate-100 flex items-center gap-1.5 mt-0.5">
-                      <Plane className="w-3.5 h-3.5 text-sky-400" />
-                      <span>
-                        {ev.origin || '???'} &rarr; {ev.destination || '???'}
+                      <Plane className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
+                      <span className="truncate">
+                        {outLegs.length >= 2
+                          ? [outLegs[0].origin, ...outLegs.map((l) => l.destination)].join(' → ')
+                          : `${ev.origin || '???'} → ${ev.destination || '???'}`}
                       </span>
                     </span>
+                    {retLegs.length >= 2 && (
+                      <span className="font-mono text-[10px] text-slate-300 block mt-0.5 truncate">
+                        RET: {[retLegs[0].origin, ...retLegs.map((l) => l.destination)].join(' → ')}
+                      </span>
+                    )}
                   </div>
 
                   <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border">
@@ -212,10 +224,17 @@ export default function ParsedEmailPreview({
                       Carrier &amp; Flight
                     </span>
                     <span className="font-semibold text-slate-100 block mt-0.5 truncate">
-                      {carrierCode
+                      {outLegs.length >= 2
+                        ? outLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → ')
+                        : carrierCode
                         ? `${carrierCode}${ev.flightNumber ? ` ${ev.flightNumber}` : ''}`
                         : 'Not detected'}
                     </span>
+                    {retLegs.length >= 2 && (
+                      <span className="font-semibold text-slate-300 block mt-0.5 truncate">
+                        RET: {retLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → ')}
+                      </span>
+                    )}
                   </div>
 
                   <div className="p-2.5 rounded-lg bg-gunmetal-card/80 border border-gunmetal-border">
@@ -250,6 +269,11 @@ export default function ParsedEmailPreview({
                         ? ` (+${formatCurrency(ev.taxesAmount, ev.taxesCurrency || 'USD')})`
                         : ''}
                     </span>
+                    {hasPartnerPnr && (
+                      <span className="font-mono text-[10px] text-sky-300 block mt-0.5">
+                        Partner PNR: {ev.operatingPnr}
+                      </span>
+                    )}
                   </div>
                 </div>
 

@@ -9,6 +9,7 @@ import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
 import { PurchaseInputScale } from '@/utils/purchaseMath';
+import { readJsonResponse } from '@/utils/httpResponse';
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { parseMonitoredCandidates, ConvertCandidateFlight } from './MonitoredFlightCandidates';
@@ -607,9 +608,9 @@ export function useConvertFlightState({
         }),
       });
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Failed to convert flight to booked');
+      const parsed = await readJsonResponse(res, 'Failed to convert flight');
+      if (!parsed.ok) {
+        throw new Error(parsed.errorMessage || 'Failed to convert flight');
       }
 
       onSuccess();

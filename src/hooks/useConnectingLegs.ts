@@ -10,19 +10,23 @@ export function sanitizeSingleAirportCode(raw?: string | null): string {
 }
 
 export function normalizeLegsChain(rawLegs: TrackedFlightLeg[]): TrackedFlightLeg[] {
-  return rawLegs.map((leg, idx) => ({
-    airline: (leg.airline || '').trim().toUpperCase(),
-    bookingAirline: leg.bookingAirline ? leg.bookingAirline.trim().toUpperCase() : null,
-    flightNumber: (leg.flightNumber || '').trim().replace(/\D/g, ''),
-    origin:
-      idx === 0
-        ? (leg.origin || '').replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase()
-        : (rawLegs[idx - 1]?.destination || leg.origin || '')
-            .replace(/[^a-zA-Z]/g, '')
-            .slice(0, 3)
-            .toUpperCase(),
-    destination: (leg.destination || '').replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase(),
-  }));
+  return rawLegs.map((leg, idx) => {
+    const cleanPnr = (leg.pnr || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 10).toUpperCase();
+    return {
+      airline: (leg.airline || '').trim().toUpperCase(),
+      bookingAirline: leg.bookingAirline ? leg.bookingAirline.trim().toUpperCase() : null,
+      flightNumber: (leg.flightNumber || '').trim().replace(/\D/g, ''),
+      origin:
+        idx === 0
+          ? (leg.origin || '').replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase()
+          : (rawLegs[idx - 1]?.destination || leg.origin || '')
+              .replace(/[^a-zA-Z]/g, '')
+              .slice(0, 3)
+              .toUpperCase(),
+      destination: (leg.destination || '').replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase(),
+      ...(cleanPnr ? { pnr: cleanPnr } : {}),
+    };
+  });
 }
 
 export function createInitialConnectingLegs(params: {

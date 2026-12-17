@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Upload, CheckCircle2, AlertCircle } from 'lucide-react';
 import SettingsCard from '../shared/SettingsCard';
 import EmlSourceInput from '@/components/emailImport/EmlSourceInput';
+import { readJsonResponse } from '@/utils/httpResponse';
 import ParsedEmailPreview from '@/components/emailImport/ParsedEmailPreview';
 import { EmlPreviewResponse } from '@/components/emailImport/types';
 
@@ -34,13 +35,13 @@ export default function EmlImportCard({ onNotify, onImported }: EmlImportCardPro
           fileName: payload.fileName,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Failed to preview .eml file.');
+      const parsed = await readJsonResponse<EmlPreviewResponse>(res, 'Failed to preview .eml file.');
+      if (!parsed.ok || !parsed.data) {
+        setError(parsed.errorMessage || 'Failed to preview .eml file.');
         setPreview(null);
         return;
       }
-      setPreview(data as EmlPreviewResponse);
+      setPreview(parsed.data);
     } catch (err: any) {
       setError(err?.message || 'Network error while parsing .eml file.');
       setPreview(null);
@@ -64,18 +65,19 @@ export default function EmlImportCard({ onNotify, onImported }: EmlImportCardPro
           fileName: preview.fileName,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Failed to stage events to Email Queue.');
+      const parsed = await readJsonResponse(res, 'Failed to stage events to Email Queue.');
+      if (!parsed.ok || !parsed.data) {
+        setError(parsed.errorMessage || 'Failed to stage events to Email Queue.');
         return;
       }
 
+      const queuedCount = Number(parsed.data.queuedCount || 0);
       const msg =
-        data.queuedCount > 0
-          ? `Staged ${data.queuedCount} flight event(s) to the Email Review Queue.`
+        queuedCount > 0
+          ? `Staged ${queuedCount} flight event(s) to the Email Review Queue.`
           : 'No new events staged (already present in queue or tracked flights).';
       if (onNotify) {
-        onNotify(msg, data.queuedCount > 0 ? 'success' : 'error');
+        onNotify(msg, queuedCount > 0 ? 'success' : 'error');
       }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('flightsentry:email-queue-updated'));

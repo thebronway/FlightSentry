@@ -1,7 +1,8 @@
-import { EmailQueueItem } from '../../types';
+import { EmailQueueItem, TrackedFlightLeg } from '../../types';
 import db from '../../db';
 import { emailQueueDb } from '../../db/emailQueue';
 import { settingsDb } from '../../db/settings';
+import { serializeFlightLegs } from '../../utils/flightLegs';
 import { applyNewBookingEvent } from './appliers/newBooking';
 import { applyRebookEvent } from './appliers/rebook';
 import { applyScheduleChangeEvent } from './appliers/scheduleChange';
@@ -18,9 +19,8 @@ export interface BulkApplyQueueResult {
   failed: Array<{ id: number; error: string }>;
 }
 
-export function applyEmailQueueItem(
-  queueItemId: number,
-  overrides?: Partial<
+export type EmailQueueItemOverrides = Partial<
+  Omit<
     Pick<
       EmailQueueItem,
       | 'eventType'
@@ -51,8 +51,17 @@ export function applyEmailQueueItem(
       | 'taxesCurrency'
       | 'transactionDate'
       | 'matchedFlightId'
-    >
-  >
+    >,
+    'legs' | 'returnLegs'
+  > & {
+    legs?: string | TrackedFlightLeg[] | null;
+    returnLegs?: string | TrackedFlightLeg[] | null;
+  }
+>;
+
+export function applyEmailQueueItem(
+  queueItemId: number,
+  overrides?: EmailQueueItemOverrides
 ): ApplyQueueItemResult {
   const applyTx = db.transaction((): ApplyQueueItemResult => {
     const existing = emailQueueDb.getById(queueItemId);
@@ -64,7 +73,13 @@ export function applyEmailQueueItem(
     }
 
     if (overrides && Object.keys(overrides).length > 0) {
-      emailQueueDb.updateFields(queueItemId, overrides);
+      const { legs, returnLegs, ...restOverrides } = overrides;
+      const normalizedOverrides: Parameters<typeof emailQueueDb.updateFields>[1] = {
+        ...restOverrides,
+        ...(legs !== undefined ? { legs: serializeFlightLegs(legs) } : {}),
+        ...(returnLegs !== undefined ? { returnLegs: serializeFlightLegs(returnLegs) } : {}),
+      };
+      emailQueueDb.updateFields(queueItemId, normalizedOverrides);
     }
 
     const item = emailQueueDb.getById(queueItemId)!;

@@ -11,6 +11,7 @@ import { sanitizeSingleAirportCode, normalizeLegsChain, createInitialConnectingL
 import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import { formatDegradedFiltersSummary, parseDegradedFilters } from '@/utils/degradedFilters';
 import { expandFlexDateWindow, formatFlexDateSpan } from '@/utils/flexDates';
+import { readJsonResponse } from '@/utils/httpResponse';
 import { getTodayDateString } from '@/utils/date';
 import { buildInitialFormState, DEFAULT_FORM_STATE, FlightFormState, ItineraryType, PaymentType, resolveCarrierInput, TrackingOption } from './formDefaults';
 import { buildFlightPayload, hasPriceRelevantFlightChanges, validateFlightForm } from './flightFormValidation';
@@ -590,15 +591,15 @@ export function useFlightModalState({
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) {
-        const data = await res.json();
-        const errMessage = data.error?.message || data.error || 'Failed to save flight';
+      const saveParsed = await readJsonResponse<Flight>(res, 'Failed to save flight');
+      if (!saveParsed.ok) {
+        const errMessage = saveParsed.errorMessage || 'Failed to save flight';
         searchErr = errMessage;
         setLookupFailed(true);
         throw new Error(errMessage);
       }
 
-      const savedFlight = (await res.json().catch(() => null)) as Flight | null;
+      const savedFlight = saveParsed.data;
 
       if (initialFlight && refreshAfterEdit && !isAutomatedDisabled && initialFlight.status !== 'Past') {
         const checkRes = await fetch(`/api/flights/${initialFlight.id}/check`, {
@@ -607,19 +608,20 @@ export function useFlightModalState({
             ...(searchToken ? { 'X-Search-Token': searchToken } : {}),
           },
         });
-        const checkData = await checkRes.json().catch(() => ({}));
-        if (!checkRes.ok) {
-          const refreshErr =
-            typeof checkData.error === 'string' && checkData.error.trim()
-              ? checkData.error
-              : 'Flight saved, but refreshing live fare results failed.';
-          searchErr = refreshErr;
+        const checkParsed = await readJsonResponse(
+          checkRes,
+          'Flight saved, but refreshing live fare results failed.'
+        );
+        if (!checkParsed.ok) {
+          searchErr =
+            checkParsed.errorMessage ||
+            'Flight saved, but refreshing live fare results failed.';
           setFormData(DEFAULT_FORM_STATE);
           onSuccess(savedFlight ?? undefined, false);
           onClose();
           return;
         }
-        const degraded = parseDegradedFilters(checkData?.degradedFilters);
+        const degraded = parseDegradedFilters(checkParsed.data?.degradedFilters);
         if (degraded.length > 0) {
           onWarning?.(
             `Filter warning: ${formatDegradedFiltersSummary(degraded)}. Automated drop alerts were suppressed for this check.`

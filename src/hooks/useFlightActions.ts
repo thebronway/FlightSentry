@@ -5,6 +5,7 @@ import { Flight } from '@/types';
 import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import { formatDegradedFiltersSummary, parseDegradedFilters } from '@/utils/degradedFilters';
 import { expandFlexDateWindow, formatFlexDateSpan, normalizeDepartureFlexDays } from '@/utils/flexDates';
+import { readJsonResponse } from '@/utils/httpResponse';
 
 export const CABIN_LABEL_MAP: Record<string, string> = {
   economy: 'Economy',
@@ -38,11 +39,11 @@ export function useFlightActions(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ isPaused: nextPaused }),
         });
-        if (res.ok) {
+        const parsed = await readJsonResponse(res, 'Failed to update flight status');
+        if (parsed.ok) {
           onRefresh();
         } else {
-          const data = await res.json().catch(() => ({}));
-          onError?.(data.error || `Failed to update flight status: ${res.statusText}`);
+          onError?.(parsed.errorMessage || 'Failed to update flight status.');
         }
       } catch (err) {
         console.error('Failed to toggle flight status:', err);
@@ -59,11 +60,11 @@ export function useFlightActions(
       try {
         setLoadingFlightId(flightId);
         const res = await fetch(`/api/flights/${flightId}`, { method: 'DELETE' });
-        if (res.ok) {
+        const parsed = await readJsonResponse(res, 'Failed to delete flight');
+        if (parsed.ok) {
           onRefresh();
         } else {
-          const data = await res.json().catch(() => ({}));
-          onError?.(data.error || `Failed to delete flight: ${res.statusText}`);
+          onError?.(parsed.errorMessage || 'Failed to delete flight.');
         }
       } catch (err) {
         console.error('Failed to delete flight:', err);
@@ -122,10 +123,10 @@ export function useFlightActions(
           method: 'POST',
           headers: { 'X-Search-Token': searchToken },
         });
-        if (res.ok) {
+        const parsed = await readJsonResponse(res, 'Check failed. Ensure API quota is not exceeded.');
+        if (parsed.ok) {
           checkOk = true;
-          const data = await res.json().catch(() => ({}));
-          const degraded = parseDegradedFilters(data?.degradedFilters);
+          const degraded = parseDegradedFilters(parsed.data?.degradedFilters);
           if (degraded.length > 0) {
             onWarning?.(
               `Filter warning: ${formatDegradedFiltersSummary(degraded)}. Automated drop alerts were suppressed for this check.`
@@ -133,11 +134,7 @@ export function useFlightActions(
           }
           onRefresh();
         } else {
-          const data = await res.json().catch(() => ({}));
-          checkError =
-            typeof data.error === 'string' && data.error.trim()
-              ? data.error
-              : 'Check failed. Ensure API quota is not exceeded.';
+          checkError = parsed.errorMessage || 'Check failed. Ensure API quota is not exceeded.';
         }
       } catch (err) {
         console.error('Failed to trigger manual flight check:', err);

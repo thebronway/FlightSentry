@@ -14,6 +14,7 @@ interface Props {
   bookingDate: string;
   maxBookingDate: string;
   pnr: string;
+  operatingPnr: string;
   paymentType: PaymentType;
   currency: string;
   fiatCurrency: string;
@@ -25,6 +26,7 @@ interface Props {
   onTaxesAmountChange: (val: string) => void;
   onBookingDateChange: (val: string) => void;
   onPnrChange: (val: string) => void;
+  onOperatingPnrChange: (val: string) => void;
 }
 
 export default function BookingDetailsSection({
@@ -35,6 +37,7 @@ export default function BookingDetailsSection({
   bookingDate,
   maxBookingDate,
   pnr,
+  operatingPnr,
   paymentType,
   currency,
   fiatCurrency,
@@ -46,6 +49,7 @@ export default function BookingDetailsSection({
   onTaxesAmountChange,
   onBookingDateChange,
   onPnrChange,
+  onOperatingPnrChange,
 }: Props) {
   const isPoints = paymentType === 'points';
   const pax = Math.max(1, passengers || 1);
@@ -97,7 +101,7 @@ export default function BookingDetailsSection({
       </div>
 
       {isPoints ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
               Points Redeemed *
@@ -170,7 +174,7 @@ export default function BookingDetailsSection({
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-              PNR / Confirmation Code
+              Booking PNR
             </label>
             <input
               maxLength={10}
@@ -180,7 +184,23 @@ export default function BookingDetailsSection({
               className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
             />
             <span className="text-[11px] text-gunmetal-muted block mt-1">
-              Optional airline confirmation locator.
+              Ticketing airline confirmation code.
+            </span>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+              Partner PNR (Opt.)
+            </label>
+            <input
+              maxLength={10}
+              placeholder="e.g. AA4P2Q"
+              value={operatingPnr}
+              onChange={e => onOperatingPnrChange(e.target.value.toUpperCase())}
+              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
+            />
+            <span className="text-[11px] text-gunmetal-muted block mt-1">
+              Operating carrier locator (if different).
             </span>
           </div>
         </div>
@@ -259,8 +279,8 @@ export default function BookingDetailsSection({
             inputScale={activeScale}
           />
 
-          {/* Row 3: Booking Date & PNR */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1 border-t border-gunmetal-border/70">
+          {/* Row 3: Booking Date & PNRs */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1 border-t border-gunmetal-border/70">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                 Booking Date *
@@ -280,7 +300,7 @@ export default function BookingDetailsSection({
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-                PNR / Confirmation Code
+                Booking PNR
               </label>
               <input
                 maxLength={10}
@@ -290,7 +310,23 @@ export default function BookingDetailsSection({
                 className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
               />
               <span className="text-[11px] text-gunmetal-muted block mt-1">
-                Optional airline confirmation locator.
+                Ticketing airline confirmation locator.
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                Partner PNR (Optional)
+              </label>
+              <input
+                maxLength={10}
+                placeholder="e.g. AA4P2Q"
+                value={operatingPnr}
+                onChange={e => onOperatingPnrChange(e.target.value.toUpperCase())}
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm uppercase rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none placeholder-slate-500 font-mono"
+              />
+              <span className="text-[11px] text-gunmetal-muted block mt-1">
+                Operating carrier locator (if different).
               </span>
             </div>
           </div>

@@ -85,6 +85,16 @@ export default function FlightCabinBadges({
           PNR: {flight.pnr}
         </span>
       )}
+      {showPnr &&
+        flight.operatingPnr &&
+        flight.operatingPnr.trim().toUpperCase() !== (flight.pnr || '').trim().toUpperCase() && (
+          <span
+            title="Operating / Partner Airline Confirmation Code"
+            className={`bg-sky-950/60 text-sky-300 border border-sky-800/60 rounded ${badgeClass}`}
+          >
+            Partner PNR: {flight.operatingPnr}
+          </span>
+        )}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Plus, Mail } from 'lucide-react';
 import { EmailScanLog, ImapAccountPublic, Settings } from '@/types';
+import { readJsonResponse } from '@/utils/httpResponse';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import EmailScannerPollingCard from './emailScanner/EmailScannerPollingCard';
 import ImapAccountCard from './emailScanner/ImapAccountCard';
@@ -101,8 +102,9 @@ export default function EmailScannerTab({
           folder: account.folder,
         }),
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const parsed = await readJsonResponse(res, 'Connection failed');
+      const data = parsed.data;
+      if (parsed.ok && data?.success) {
         setAccountTestFeedback((prev) => ({
           ...prev,
           [account.id]: {
@@ -113,14 +115,15 @@ export default function EmailScannerTab({
         }));
         if (onNotify) onNotify(`${account.label}: IMAP connection verified`, 'success');
       } else {
+        const errMsg = parsed.errorMessage || 'Connection failed';
         setAccountTestFeedback((prev) => ({
           ...prev,
           [account.id]: {
             type: 'error',
-            message: data.error || 'Connection failed',
+            message: errMsg,
           },
         }));
-        if (onNotify) onNotify(`${account.label}: ${data.error || 'Connection failed'}`, 'error');
+        if (onNotify) onNotify(`${account.label}: ${errMsg}`, 'error');
       }
     } catch (err: any) {
       setAccountTestFeedback((prev) => ({
@@ -140,12 +143,12 @@ export default function EmailScannerTab({
       const res = await fetch(`/api/email-scanner/accounts/${account.id}`, {
         method: 'DELETE',
       });
-      if (res.ok) {
+      const parsed = await readJsonResponse(res, 'Failed to delete account');
+      if (parsed.ok) {
         setAccounts((prev) => prev.filter((a) => a.id !== account.id));
         if (onNotify) onNotify(`Removed IMAP account "${account.label}"`, 'success');
       } else {
-        const data = await res.json();
-        if (onNotify) onNotify(data.error || 'Failed to delete account', 'error');
+        if (onNotify) onNotify(parsed.errorMessage || 'Failed to delete account', 'error');
       }
     } catch (err: any) {
       if (onNotify) onNotify(err?.message || 'Network error deleting account', 'error');
@@ -157,8 +160,9 @@ export default function EmailScannerTab({
     setLastScanSummary(null);
     try {
       const res = await fetch('/api/email-scanner/scan', { method: 'POST' });
-      const data = await res.json();
-      if (res.ok) {
+      const parsed = await readJsonResponse(res, 'Scan failed');
+      const data = parsed.data;
+      if (parsed.ok && data) {
         const summary = `Scanned ${data.scannedAccounts} account(s): checked ${data.totalMessagesFetched} new message(s), queued ${data.totalEventsQueued} flight event(s) (${data.pendingQueueCount} pending review).`;
         setLastScanSummary(summary);
         if (onNotify) onNotify(summary, 'success');
@@ -168,7 +172,7 @@ export default function EmailScannerTab({
         setLogsRefreshKey((k) => k + 1);
         void fetchAccounts();
       } else {
-        if (onNotify) onNotify(data.error || 'Scan failed', 'error');
+        if (onNotify) onNotify(parsed.errorMessage || 'Scan failed', 'error');
       }
     } catch (err: any) {
       if (onNotify) onNotify(err?.message || 'Network error during IMAP scan', 'error');

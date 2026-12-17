@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
         destination: f.destination || null,
         departureDate: f.departureDate,
         pnr: f.pnr || null,
+        operatingPnr: f.operatingPnr || null,
         status: f.status,
       }));
 

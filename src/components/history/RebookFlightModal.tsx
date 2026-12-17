@@ -6,6 +6,7 @@ import { X, Calendar, RotateCcw, AlertCircle } from 'lucide-react';
 import { getCurrencySymbol, isPointsCurrency, formatCurrency } from '@/utils/format';
 import { getCurrentPriceAirline, expandAlliancesToAirlines, isValidAirlineCode } from '@/utils/airline';
 import { PurchaseInputScale, resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
+import { readJsonResponse } from '@/utils/httpResponse';
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import ModalShell from '../common/ModalShell';
 import UnsavedChangesPrompt from '../common/UnsavedChangesPrompt';
@@ -231,13 +232,12 @@ export default function RebookFlightModal({
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Failed to record rebooked flight.');
+      const parsed = await readJsonResponse(res, 'Failed to record rebooked flight.');
+      if (!parsed.ok) {
+        throw new Error(parsed.errorMessage || 'Failed to record rebooked flight.');
       }
 
-      const resData = await res.json();
-      onSuccess(resData.flight);
+      onSuccess(parsed.data?.flight);
       onClose();
     } catch (err: any) {
       setError(err.message || 'An error occurred recording the rebook.');

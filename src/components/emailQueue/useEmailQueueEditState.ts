@@ -1,11 +1,14 @@
 'use client';
 
 import { useEffect, useState, useMemo, useRef, FormEvent } from 'react';
-import { CabinClass, EmailQueueEventType, EmailQueueItem, FareTier } from '@/types';
+import { CabinClass, EmailQueueEventType, EmailQueueItem, FareTier, TrackedFlightLeg } from '@/types';
 import { isPointsCurrency } from '@/utils/format';
 import { isValidAirlineCode } from '@/utils/airline';
+import { parseFlightLegs } from '@/utils/flightLegs';
+import { readJsonResponse } from '@/utils/httpResponse';
 import { notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import { appendConnectingLeg, createInitialConnectingLegs, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 
 interface UseEmailQueueEditStateParams {
   isOpen: boolean;
@@ -37,9 +40,12 @@ export function useEmailQueueEditState({
   const [returnDate, setReturnDate] = useState('');
   const [returnDepartureTime, setReturnDepartureTime] = useState('');
   const [returnArrivalTime, setReturnArrivalTime] = useState('');
+  const [legs, setLegs] = useState<TrackedFlightLeg[]>([]);
   const [returnAirline, setReturnAirline] = useState('');
   const [returnFlightNumber, setReturnFlightNumber] = useState('');
+  const [returnLegs, setReturnLegs] = useState<TrackedFlightLeg[]>([]);
   const [pnr, setPnr] = useState('');
+  const [operatingPnr, setOperatingPnr] = useState('');
   const [isPoints, setIsPoints] = useState(false);
   const [price, setPrice] = useState('');
   const [nonFareExtrasAmount, setNonFareExtrasAmount] = useState('');
@@ -70,9 +76,12 @@ export function useEmailQueueEditState({
     const initReturnDate = item.returnDate || '';
     const initReturnDepartureTime = item.returnDepartureTime || '';
     const initReturnArrivalTime = item.returnArrivalTime || '';
+    const initLegs = parseFlightLegs(item.legs);
     const initReturnAirline = item.returnAirline || '';
     const initReturnFlightNumber = item.returnFlightNumber || '';
+    const initReturnLegs = parseFlightLegs(item.returnLegs);
     const initPnr = item.pnr || '';
+    const initOperatingPnr = item.operatingPnr || '';
     const itemIsPoints = Boolean(
       item.isPoints === 1 ||
         isPointsCurrency(item.currency) ||
@@ -104,9 +113,12 @@ export function useEmailQueueEditState({
     setReturnDate(initReturnDate);
     setReturnDepartureTime(initReturnDepartureTime);
     setReturnArrivalTime(initReturnArrivalTime);
+    setLegs(initLegs);
     setReturnAirline(initReturnAirline);
     setReturnFlightNumber(initReturnFlightNumber);
+    setReturnLegs(initReturnLegs);
     setPnr(initPnr);
+    setOperatingPnr(initOperatingPnr);
     setIsPoints(itemIsPoints);
     setPrice(initPrice);
     setNonFareExtrasAmount(initNonFareExtras);
@@ -129,9 +141,12 @@ export function useEmailQueueEditState({
       returnDate: initReturnDate,
       returnDepartureTime: initReturnDepartureTime,
       returnArrivalTime: initReturnArrivalTime,
+      legs: initLegs,
       returnAirline: initReturnAirline,
       returnFlightNumber: initReturnFlightNumber,
+      returnLegs: initReturnLegs,
       pnr: initPnr,
+      operatingPnr: initOperatingPnr,
       isPoints: itemIsPoints,
       price: initPrice,
       nonFareExtrasAmount: initNonFareExtras,
@@ -158,9 +173,12 @@ export function useEmailQueueEditState({
         returnDate,
         returnDepartureTime,
         returnArrivalTime,
+        legs,
         returnAirline,
         returnFlightNumber,
+        returnLegs,
         pnr,
+        operatingPnr,
         isPoints,
         price,
         nonFareExtrasAmount,
@@ -183,9 +201,12 @@ export function useEmailQueueEditState({
       returnDate,
       returnDepartureTime,
       returnArrivalTime,
+      legs,
       returnAirline,
       returnFlightNumber,
+      returnLegs,
       pnr,
+      operatingPnr,
       isPoints,
       price,
       nonFareExtrasAmount,
@@ -211,6 +232,90 @@ export function useEmailQueueEditState({
     isDirty,
     onClose,
   });
+
+  const syncOutboundFromLegs = (nextLegs: TrackedFlightLeg[]) => {
+    setLegs(nextLegs);
+    if (nextLegs.length >= 2) {
+      if (nextLegs[0].airline) setAirline(nextLegs[0].airline);
+      if (nextLegs[0].flightNumber) setFlightNumber(nextLegs[0].flightNumber);
+      if (nextLegs[0].origin) setOrigin(nextLegs[0].origin);
+      if (nextLegs[nextLegs.length - 1].destination) {
+        setDestination(nextLegs[nextLegs.length - 1].destination);
+      }
+    }
+  };
+
+  const handleItineraryTypeChange = (nextType: 'nonstop' | 'layover') => {
+    if (nextType === 'layover') {
+      if (legs.length >= 2) return;
+      syncOutboundFromLegs(
+        createInitialConnectingLegs({
+          airline,
+          flightNumber,
+          origin,
+          destination,
+        })
+      );
+    } else {
+      if (legs.length > 0) {
+        setAirline(legs[0].airline || airline);
+        setFlightNumber(legs[0].flightNumber || flightNumber);
+        setOrigin(legs[0].origin || origin);
+        setDestination(legs[legs.length - 1].destination || destination);
+      }
+      setLegs([]);
+    }
+  };
+
+  const handleAddLeg = () => syncOutboundFromLegs(appendConnectingLeg(legs));
+  const handleUpdateLeg = (index: number, patch: Partial<TrackedFlightLeg>) =>
+    syncOutboundFromLegs(patchConnectingLeg(legs, index, patch));
+  const handleRemoveLeg = (index: number) => {
+    if (legs.length <= 2) {
+      handleItineraryTypeChange('nonstop');
+      return;
+    }
+    syncOutboundFromLegs(removeConnectingLegAt(legs, index));
+  };
+
+  const syncReturnFromLegs = (nextLegs: TrackedFlightLeg[]) => {
+    setReturnLegs(nextLegs);
+    if (nextLegs.length >= 2) {
+      if (nextLegs[0].airline) setReturnAirline(nextLegs[0].airline);
+      if (nextLegs[0].flightNumber) setReturnFlightNumber(nextLegs[0].flightNumber);
+    }
+  };
+
+  const handleReturnItineraryTypeChange = (nextType: 'nonstop' | 'layover') => {
+    if (nextType === 'layover') {
+      if (returnLegs.length >= 2) return;
+      syncReturnFromLegs(
+        createInitialConnectingLegs({
+          airline: returnAirline || airline,
+          flightNumber: returnFlightNumber,
+          origin: destination,
+          destination: origin,
+        })
+      );
+    } else {
+      if (returnLegs.length > 0) {
+        setReturnAirline(returnLegs[0].airline || returnAirline);
+        setReturnFlightNumber(returnLegs[0].flightNumber || returnFlightNumber);
+      }
+      setReturnLegs([]);
+    }
+  };
+
+  const handleAddReturnLeg = () => syncReturnFromLegs(appendConnectingLeg(returnLegs));
+  const handleUpdateReturnLeg = (index: number, patch: Partial<TrackedFlightLeg>) =>
+    syncReturnFromLegs(patchConnectingLeg(returnLegs, index, patch));
+  const handleRemoveReturnLeg = (index: number) => {
+    if (returnLegs.length <= 2) {
+      handleReturnItineraryTypeChange('nonstop');
+      return;
+    }
+    syncReturnFromLegs(removeConnectingLegAt(returnLegs, index));
+  };
 
   const handlePaymentModeSwitch = (nextIsPoints: boolean) => {
     setIsPoints(nextIsPoints);
@@ -257,13 +362,17 @@ export function useEmailQueueEditState({
           departureDate: departureDate || undefined,
         }),
       });
-      const data = await res.json();
-      if (res.ok && data.success && data.origin && data.destination) {
+      const parsed = await readJsonResponse(
+        res,
+        `Could not auto-detect route for ${cleanCarrier} ${cleanNum}.`
+      );
+      if (parsed.ok && parsed.data?.success && parsed.data?.origin && parsed.data?.destination) {
         detectOk = true;
-        setOrigin(data.origin);
-        setDestination(data.destination);
+        setOrigin(parsed.data.origin);
+        setDestination(parsed.data.destination);
       } else {
-        detectErr = data.error || `Could not auto-detect route for ${cleanCarrier} ${cleanNum}.`;
+        detectErr =
+          parsed.errorMessage || `Could not auto-detect route for ${cleanCarrier} ${cleanNum}.`;
         setError(detectErr);
       }
     } catch (err: any) {
@@ -313,6 +422,7 @@ export function useEmailQueueEditState({
           destination: destination.trim().toUpperCase(),
           airline: airline.trim().toUpperCase(),
           flightNumber: flightNumber.trim(),
+          legs: legs.length >= 2 ? legs : null,
           tripType,
           departureDate: departureDate.trim(),
           departureTime: departureTime.trim(),
@@ -322,7 +432,9 @@ export function useEmailQueueEditState({
           returnArrivalTime: tripType === 'round_trip' ? returnArrivalTime.trim() : null,
           returnAirline: tripType === 'round_trip' ? returnAirline.trim().toUpperCase() : null,
           returnFlightNumber: tripType === 'round_trip' ? returnFlightNumber.trim() : null,
+          returnLegs: tripType === 'round_trip' && returnLegs.length >= 2 ? returnLegs : null,
           pnr: pnr.trim().toUpperCase(),
+          operatingPnr: operatingPnr.trim().toUpperCase() || null,
           isPoints: isPoints ? 1 : 0,
           price: parsedPrice,
           nonFareExtrasAmount:
@@ -335,9 +447,9 @@ export function useEmailQueueEditState({
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Failed to apply edited email event');
+      const parsed = await readJsonResponse(res, 'Failed to apply edited email event');
+      if (!parsed.ok) {
+        setError(parsed.errorMessage || 'Failed to apply edited email event');
         return;
       }
 
@@ -377,12 +489,26 @@ export function useEmailQueueEditState({
     setReturnDepartureTime,
     returnArrivalTime,
     setReturnArrivalTime,
+    legs,
+    itineraryType: (legs.length >= 2 ? 'layover' : 'nonstop') as 'nonstop' | 'layover',
+    handleItineraryTypeChange,
+    handleAddLeg,
+    handleUpdateLeg,
+    handleRemoveLeg,
     returnAirline,
     setReturnAirline,
     returnFlightNumber,
     setReturnFlightNumber,
+    returnLegs,
+    returnItineraryType: (returnLegs.length >= 2 ? 'layover' : 'nonstop') as 'nonstop' | 'layover',
+    handleReturnItineraryTypeChange,
+    handleAddReturnLeg,
+    handleUpdateReturnLeg,
+    handleRemoveReturnLeg,
     pnr,
     setPnr,
+    operatingPnr,
+    setOperatingPnr,
     isPoints,
     price,
     setPrice,
