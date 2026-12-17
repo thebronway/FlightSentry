@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-16*  
-*Current Version: v1.1.5*
+*Current Version: v1.1.6*
 
 ## Changelog
+
+### Release v1.1.6
+- Added OpenFareScraper serving-engine attribution (`price_history.scraperEngine`: `'google' | 'kayak' | 'both' | null`) across SQLite schema/shadow-DB migrations, JSON backups, `Flight` `latestSourceUsed` / `latestScraperEngine` CTE projections, `/api/v1/flights` OpenAPI serialization, `datasource_logs` failback diagnostics, `openFareScraper.ts`, `createFlight`, `finalizeFlightCheck`, `evaluatePrice`, and `devApiTester`, with `src/utils/scraperEngine.ts` falling back to `metadata[].provider` for pre-`v1.1.6` historical checks.
+- Rendered compact `ScraperEngineTag` badges (`Google`, `KAYAK`, `Google + KAYAK`) across `FlightCard`, `CondensedFlightRow`, `HistoryMetadataStrip`, `HistoryCheckBadges`, `HistoryCheckItinerariesList`, `CarrierBreakdownTable`, and `/api-test` (`ProviderResultCards`).
+- Added `src/utils/kayakUrl.ts` (`buildKayakFlightsUrl` / `getKayakFlightsUrl`) and `KayakIcon.tsx` (`#FF690F` hover accent) with standardized **"Verify on Google Flights"** / **"Verify on KAYAK"** buttons across `FlightActionBar` (switching mobile cards `< sm` to a 2-row `grid-cols-4` layout with `44px` touch targets), `HistoryModalHeader`, `HistoryActionsMenu`, `HistoryCheckRow` (fixing round-trip `tripType`, `returnDate`, and fallback `currency`), `FlexDateComparisonMatrix`, `ApiTestWorkspace`, and `ParityComparisonPanel`, resolving flexible multi-date links to the winning cheapest date (`resolveEffectiveVerificationDate`).
+- Redesigned `HistoryModalHeader` into a single-row sticky cockpit bar with a uniform desktop (`md+`) icon-only toolbar with tooltips, a mobile (`< md`) **`Actions ▾`** dropdown menu (`HistoryActionsMenu.tsx`) holding all labeled actions, and a scrollable `HistoryMetadataStrip.tsx` (removing the redundant operating-airlines header row).
+- Added unit tests in `tests/utils/scraperEngine.test.ts` and `tests/utils/kayakUrl.test.ts`, and expanded schema, shadow-migration, backup, flex-dates, evaluator, `finalizeFlightCheck`, OpenFareScraper contract, and Public API serializer tests.
 
 ### Release v1.1.5
 - Eliminated modal compositor flashes and background re-renders by switching `ModalShell` to `useLayoutEffect` scroll locking with `scrollbar-gutter: stable` detection, replacing primary scrim `backdrop-blur-sm` with solid `bg-black/80`, removing nested blur on `ChartScrubberTooltip`, reconciling unchanged `Flight` references (`flightMemoCompare.ts`), scoping `React.memo` comparators on `FlightCard`, `CondensedFlightRow`, `DashboardToolbar`, and `QuotaRibbon`, deferring `Navbar` / `SystemBanners` / `useFlightHistory` updates behind open modals, and seeding `useRouteLookup` on edit mount.

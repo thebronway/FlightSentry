@@ -3,10 +3,13 @@
 import { Flight, Settings } from '@/types';
 import { RefreshCw, Clock, Pause, Play, Trash2, Pencil, ShoppingBag, Coins, RotateCcw, DollarSign } from 'lucide-react';
 import GoogleIcon from '../common/GoogleIcon';
+import KayakIcon from '../common/KayakIcon';
 import Tooltip from '../common/Tooltip';
 import { isPointsCurrency } from '@/utils/format';
 import { isBookedFlight } from '@/utils/flightHelpers';
 import { getGoogleFlightsUrl } from '@/utils/airline';
+import { getKayakFlightsUrl } from '@/utils/kayakUrl';
+import { resolveEffectiveVerificationDate } from '@/utils/flexDates';
 import { useFlightActions } from '@/hooks/useFlightActions';
 
 interface FlightActionBarProps {
@@ -49,10 +52,18 @@ export default function FlightActionBar({
   const isPast = flight.status === 'Past';
   const isPurchased = isBookedFlight(flight);
   const isManualOrPoints = flight.isManual === 1 || isPointsCurrency(flight.currency);
-  const googleFlightsUrl = getGoogleFlightsUrl(flight, settings?.currency);
+  const effectiveDepartureDate = resolveEffectiveVerificationDate(flight);
+  const verificationFlight =
+    effectiveDepartureDate !== flight.departureDate
+      ? { ...flight, departureDate: effectiveDepartureDate }
+      : flight;
+  const googleFlightsUrl = getGoogleFlightsUrl(verificationFlight, settings?.currency);
+  const kayakFlightsUrl = getKayakFlightsUrl(verificationFlight, settings?.currency);
   const isCard = variant === 'card';
 
-  const btnPadding = isCard ? 'min-h-[44px] sm:min-h-0 p-2' : 'min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5';
+  const btnPadding = isCard
+    ? 'min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2'
+    : 'min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-1.5';
   const iconSize = isCard ? 'w-4 h-4' : 'w-3.5 h-3.5';
   const tooltipWrapperClass = isCard ? 'w-full' : '';
   const btnBaseClass = isCard
@@ -61,7 +72,7 @@ export default function FlightActionBar({
 
   const hasSpecialAction = (!isPurchased && onConvertToBooked) || (isPurchased && onRebook);
   const containerClass = isCard
-    ? `mt-auto grid ${hasSpecialAction ? 'grid-cols-7' : 'grid-cols-6'} gap-1 pt-3 border-t border-gunmetal-border`
+    ? `mt-auto grid grid-cols-4 ${hasSpecialAction ? 'sm:grid-cols-8' : 'sm:grid-cols-7'} gap-1 pt-3 border-t border-gunmetal-border`
     : 'flex items-center justify-start gap-0.5';
 
   return (
@@ -134,7 +145,7 @@ export default function FlightActionBar({
 
       {/* 3. Google Flights */}
       <Tooltip
-        content="Search on Google Flights"
+        content="Verify on Google Flights"
         align="center"
         className={tooltipWrapperClass}
       >
@@ -143,9 +154,28 @@ export default function FlightActionBar({
           target="_blank"
           rel="noopener noreferrer"
           onClick={e => e.stopPropagation()}
+          aria-label="Verify on Google Flights"
           className={`${btnBaseClass} text-slate-300 hover:text-[#4285F4] hover:bg-[#4285F4]/15`}
         >
           <GoogleIcon className={iconSize} />
+        </a>
+      </Tooltip>
+
+      {/* 3b. KAYAK */}
+      <Tooltip
+        content="Verify on KAYAK"
+        align="center"
+        className={tooltipWrapperClass}
+      >
+        <a
+          href={kayakFlightsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={e => e.stopPropagation()}
+          aria-label="Verify on KAYAK"
+          className={`${btnBaseClass} text-slate-300 hover:text-[#FF690F] hover:bg-[#FF690F]/15`}
+        >
+          <KayakIcon className={iconSize} />
         </a>
       </Tooltip>
 

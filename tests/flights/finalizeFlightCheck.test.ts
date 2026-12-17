@@ -161,15 +161,17 @@ describe('finalizeFlightCheck', () => {
     );
   });
 
-  it('forwards standardFareEstimated to evaluatePrice and returns it in the check result', async () => {
+  it('forwards standardFareEstimated and scraperEngine to evaluatePrice and returns them in the check result', async () => {
     const res = await finalizeFlightCheck(baseFlight, baseSettings, {
       status: 'Success',
       price: 540,
       sourceUsed: 'openfarescraper',
+      scraperEngine: 'kayak',
       standardFareEstimated: true,
     });
 
     expect(res.standardFareEstimated).toBe(true);
+    expect(res.scraperEngine).toBe('kayak');
     expect(mockEvaluatePrice).toHaveBeenCalledWith(
       baseFlight,
       540,
@@ -177,6 +179,7 @@ describe('finalizeFlightCheck', () => {
       expect.objectContaining({
         standardFareEstimated: true,
         sourceUsed: 'openfarescraper',
+        scraperEngine: 'kayak',
       })
     );
   });

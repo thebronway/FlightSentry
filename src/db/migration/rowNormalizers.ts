@@ -414,6 +414,13 @@ const normalizePriceHistoryRow: RowNormalizer = (row) => {
   if ('standardFareEstimated' in out && out.standardFareEstimated !== undefined) {
     out.standardFareEstimated = toSqlBool(out.standardFareEstimated, 0);
   }
+  if ('scraperEngine' in out) {
+    out.scraperEngine = normalizeOptionalEnum(out.scraperEngine, [
+      'google',
+      'kayak',
+      'both',
+    ] as const);
+  }
   if (!out.checkedAt || typeof out.checkedAt !== 'string') {
     out.checkedAt = new Date().toISOString();
   }

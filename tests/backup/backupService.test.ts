@@ -96,7 +96,8 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
     historyDb.insert(flightId, 295, 'Success', {
       airline: 'DL',
       flightNumber: '452',
-      sourceUsed: 'serpapi',
+      sourceUsed: 'openfarescraper',
+      scraperEngine: 'kayak',
     });
 
     // Full export including secrets
@@ -123,6 +124,7 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
       nonFareExtrasAmount: 45,
     });
     expect(full.priceHistory).toHaveLength(1);
+    expect(full.priceHistory?.[0].scraperEngine).toBe('kayak');
 
     // Export without secrets or flights
     const settingsOnly = exportBackupJson({ settings: true, secrets: false, flights: false });
@@ -195,6 +197,8 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
           flightId: 999,
           price: 510,
           status: 'Success',
+          sourceUsed: 'openfarescraper',
+          scraperEngine: 'google',
           checkedAt: '2026-12-01T10:00:00.000Z',
           retiredHistoryColumn: true,
         },
@@ -240,6 +244,7 @@ describe('backup service: exportBackupJson, importBackupJson & createSqliteSnaps
     const history = historyDb.getByFlightId(flights[0].id);
     expect(history).toHaveLength(1);
     expect(history[0].price).toBe(510);
+    expect(history[0].scraperEngine).toBe('google');
   });
 
   it('creates a valid binary SQLite snapshot via VACUUM INTO and cleans up temp file', () => {

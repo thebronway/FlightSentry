@@ -5,6 +5,7 @@ import { resolveToAirportList } from '../../utils/coLocations';
 import { evaluateOpenFareScraperVersion } from '../../utils/openFareScraperVersion';
 import { computeScraperTimeoutMs, evaluateScraperReadiness, ScraperHealthResponse } from '../../utils/openFareScraperHealth';
 import { normalizeDegradedFilters } from '../../utils/degradedFilters';
+import { normalizeScraperEngine } from '../../utils/scraperEngine';
 import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
 import { expandFlexDateWindow, extractItineraryDepartureDate, normalizeDepartureFlexDays } from '../../utils/flexDates';
 import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
@@ -680,10 +681,21 @@ export const checkOpenFareScraperPrice = async (
     `[OpenFareScraper] Returned ${rawItineraries.length} itineraries${engineSummary}${navSummary}`
   );
 
+  let effectiveScraperEngine = normalizeScraperEngine(body?.meta?.provider);
+  let effectiveFailbackUsed = Boolean(body?.meta?.failbackUsed);
+  let effectiveFailbackReasons: string[] = Array.isArray(body?.meta?.failbackReasons)
+    ? body.meta.failbackReasons.filter(
+        (reason): reason is string => typeof reason === 'string' && reason.trim().length > 0
+      )
+    : [];
+
   if (body?.status === 'SoldOut' || rawItineraries.length === 0) {
     return {
       price: null,
       status: 'SoldOut',
+      ...(effectiveScraperEngine ? { scraperEngine: effectiveScraperEngine } : {}),
+      ...(effectiveFailbackUsed ? { failbackUsed: true } : {}),
+      ...(effectiveFailbackReasons.length > 0 ? { failbackReasons: effectiveFailbackReasons } : {}),
       errorMessage: redactScraperSecrets(
         body?.errorMessage ||
           'OpenFareScraper returned 0 matching flight itineraries for this route and date'
@@ -806,6 +818,16 @@ export const checkOpenFareScraperPrice = async (
           if (mergedMatch.status === 'Success') {
             matched = mergedMatch;
             effectiveDegradedRaw = targetedBody.meta?.degradedFilters ?? effectiveDegradedRaw;
+            effectiveScraperEngine =
+              normalizeScraperEngine(targetedBody.meta?.provider) ?? effectiveScraperEngine;
+            if (typeof targetedBody.meta?.failbackUsed === 'boolean') {
+              effectiveFailbackUsed = targetedBody.meta.failbackUsed;
+            }
+            if (Array.isArray(targetedBody.meta?.failbackReasons)) {
+              effectiveFailbackReasons = targetedBody.meta.failbackReasons.filter(
+                (reason): reason is string => typeof reason === 'string' && reason.trim().length > 0
+              );
+            }
           }
         }
       }
@@ -826,6 +848,9 @@ export const checkOpenFareScraperPrice = async (
   }
   return {
     ...matched,
+    ...(effectiveScraperEngine ? { scraperEngine: effectiveScraperEngine } : {}),
+    ...(effectiveFailbackUsed ? { failbackUsed: true } : {}),
+    ...(effectiveFailbackReasons.length > 0 ? { failbackReasons: effectiveFailbackReasons } : {}),
     ...(degradedFilters.length > 0 ? { degradedFilters } : {}),
     ...(proxySucceeded ? { standardFareEstimated: true } : {}),
   };

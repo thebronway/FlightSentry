@@ -28,6 +28,7 @@ export const flightActionPaths: Record<string, Record<string, unknown>> = {
                   price: { type: ['number', 'null'] },
                   previousPrice: { type: 'number' },
                   providerUsed: { type: ['string', 'null'] },
+                  scraperEngine: { type: ['string', 'null'], enum: ['google', 'kayak', 'both', null] },
                   nextCheckAt: { type: 'string', format: 'date-time' },
                   degradedFilters: {
                     type: 'array',

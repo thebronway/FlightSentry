@@ -7,7 +7,9 @@ import { DevProviderTestItemResult, DevProviderTestResponse } from '@/services/p
 import { ParityField, ProviderParityReport } from '@/services/providers/providerParity';
 import AirlineBadge from '@/components/common/AirlineBadge';
 import GoogleIcon from '@/components/common/GoogleIcon';
+import KayakIcon from '@/components/common/KayakIcon';
 import { buildGoogleFlightsUrl } from '@/utils/googleFlightsUrl';
+import { buildKayakFlightsUrl } from '@/utils/kayakUrl';
 import { formatCurrency } from '@/utils/format';
 
 interface ParityComparisonPanelProps {
@@ -48,11 +50,34 @@ export default function ParityComparisonPanel({
     () =>
       buildGoogleFlightsUrl(
         {
+          tripType: query.tripType,
           origin: query.origin,
           destination: query.destination,
           departureDate: query.departureDate,
+          returnDate: query.returnDate,
           cabinClass: query.cabinClass,
           fareTier: query.fareTier,
+          passengers: query.passengers,
+          currency,
+        },
+        { fallbackCurrency: currency }
+      ),
+    [query, currency]
+  );
+
+  const queryKayakFlightsUrl = useMemo(
+    () =>
+      buildKayakFlightsUrl(
+        {
+          tripType: query.tripType,
+          origin: query.origin,
+          destination: query.destination,
+          departureDate: query.departureDate,
+          returnDate: query.returnDate,
+          cabinClass: query.cabinClass,
+          passengers: query.passengers,
+          carryOnBags: query.carryOnBags,
+          checkedBags: query.checkedBags,
           currency,
         },
         { fallbackCurrency: currency }
@@ -63,11 +88,31 @@ export default function ParityComparisonPanel({
   const buildRowGoogleFlightsUrl = (rowOrigin?: string, rowDestination?: string) =>
     buildGoogleFlightsUrl(
       {
+        tripType: query.tripType,
         origin: rowOrigin || query.origin,
         destination: rowDestination || query.destination,
         departureDate: query.departureDate,
+        returnDate: query.returnDate,
         cabinClass: query.cabinClass,
         fareTier: query.fareTier,
+        passengers: query.passengers,
+        currency,
+      },
+      { fallbackCurrency: currency }
+    );
+
+  const buildRowKayakFlightsUrl = (rowOrigin?: string, rowDestination?: string) =>
+    buildKayakFlightsUrl(
+      {
+        tripType: query.tripType,
+        origin: rowOrigin || query.origin,
+        destination: rowDestination || query.destination,
+        departureDate: query.departureDate,
+        returnDate: query.returnDate,
+        cabinClass: query.cabinClass,
+        passengers: query.passengers,
+        carryOnBags: query.carryOnBags,
+        checkedBags: query.checkedBags,
         currency,
       },
       { fallbackCurrency: currency }
@@ -200,11 +245,21 @@ export default function ParityComparisonPanel({
             href={queryGoogleFlightsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            title={`Open ${query.origin} → ${query.destination} on Google Flights`}
+            title={`Verify ${query.origin} → ${query.destination} on Google Flights`}
             className="min-h-[44px] sm:min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded border bg-gunmetal-canvas hover:bg-[#4285F4]/15 border-gunmetal-border text-slate-200 hover:text-[#4285F4] font-sans font-semibold transition-colors"
           >
             <GoogleIcon className="w-3.5 h-3.5 flex-shrink-0" />
             <span>Google Flights</span>
+          </a>
+          <a
+            href={queryKayakFlightsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`Verify ${query.origin} → ${query.destination} on KAYAK`}
+            className="min-h-[44px] sm:min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded border bg-gunmetal-canvas hover:bg-[#FF690F]/15 border-gunmetal-border text-slate-200 hover:text-[#FF690F] font-sans font-semibold transition-colors"
+          >
+            <KayakIcon className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>KAYAK</span>
           </a>
         </div>
       </div>
@@ -330,7 +385,7 @@ export default function ParityComparisonPanel({
                             ? `${rowOrigin} → ${rowDest}`
                             : `${query.origin} → ${query.destination}`;
                         return (
-                          <div className="mt-1">
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
                             <a
                               href={buildRowGoogleFlightsUrl(rowOrigin, rowDest)}
                               target="_blank"
@@ -340,6 +395,16 @@ export default function ParityComparisonPanel({
                             >
                               <GoogleIcon className="w-2.5 h-2.5 flex-shrink-0" />
                               <span>{pairLabel}</span>
+                            </a>
+                            <a
+                              href={buildRowKayakFlightsUrl(rowOrigin, rowDest)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Verify ${pairLabel} on KAYAK`}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-gunmetal-border bg-gunmetal-canvas hover:bg-[#FF690F]/15 text-[10px] font-mono font-semibold text-slate-300 hover:text-[#FF690F] transition-colors"
+                            >
+                              <KayakIcon className="w-2.5 h-2.5 flex-shrink-0" />
+                              <span>KAYAK</span>
                             </a>
                           </div>
                         );

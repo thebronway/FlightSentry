@@ -1,5 +1,6 @@
-import { Flight, Settings, RouteItinerary, CheckResultStatus, DegradedFilterType } from '../../types';
+import { Flight, Settings, RouteItinerary, CheckResultStatus, DegradedFilterType, ScraperEngine } from '../../types';
 import { settingsDb } from '../../db/settings';
+import { formatScraperEngineLabel } from '../../utils/scraperEngine';
 import { logsDb } from '../../db/logs';
 import { checkFlightPrice as querySerpApi } from './serpapi';
 import { checkSearchApiPrice as querySearchApi } from './searchapi';
@@ -31,6 +32,9 @@ export interface DataSourceResult {
   itineraries?: RouteItinerary[];
   degradedFilters?: DegradedFilterType[];
   standardFareEstimated?: boolean;
+  scraperEngine?: ScraperEngine | null;
+  failbackUsed?: boolean;
+  failbackReasons?: string[];
   errorMessage?: string | null;
 }
 
@@ -170,11 +174,15 @@ export const executeSearchStrategy = async (
       const count = result.itineraries?.length || 0;
       const winner = result.leadingAirline || flight.airline || 'Carrier';
       const flightNumStr = result.leadingFlightNumber ? ` #${result.leadingFlightNumber}` : '';
+      const engineLabel = formatScraperEngineLabel(result.scraperEngine);
+      const engineSuffix = engineLabel
+        ? ` [Engine: ${engineLabel}${result.failbackUsed ? ' (failback)' : ''}]`
+        : '';
       const degradedSuffix =
         result.degradedFilters && result.degradedFilters.length > 0
           ? ` [Degraded filters: ${result.degradedFilters.join(', ')}]`
           : '';
-      failureReason = `Retrieved fare: $${result.price} (${winner}${flightNumStr}, ${count} ${count === 1 ? 'itinerary' : 'itineraries'} captured)${degradedSuffix}`;
+      failureReason = `Retrieved fare: $${result.price} (${winner}${flightNumStr}, ${count} ${count === 1 ? 'itinerary' : 'itineraries'} captured)${engineSuffix}${degradedSuffix}`;
     } else if (result.status === 'Paused') {
       failureReason = result.errorMessage || failureReason || 'Scraper is globally paused';
       console.warn(`[Router] PAUSED state detected on provider: ${strategy}. Failing over to next provider.`);

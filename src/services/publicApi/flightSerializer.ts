@@ -1,5 +1,6 @@
-import { CabinClass, DegradedFilterType, FareTier, Flight, FlightStatus, IgnoredItineraryRule, PriceHistory, PriceTrackingDirection, SearchMode, Settings, TrackedFlightLeg, TripType } from '@/types';
+import { CabinClass, DegradedFilterType, FareTier, Flight, FlightStatus, IgnoredItineraryRule, PriceHistory, PriceTrackingDirection, ScraperEngine, SearchMode, Settings, TrackedFlightLeg, TripType } from '@/types';
 import { parseDegradedFilters } from '@/utils/degradedFilters';
+import { resolveFlightScraperEngine } from '@/utils/scraperEngine';
 import { getLayoverAirports, parseFlightLegs } from '@/utils/flightLegs';
 import { isBookedFlight, parseItineraryMetadata } from '@/utils/flightHelpers';
 import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
@@ -74,6 +75,8 @@ export interface PublicFlightSummary {
   stopBreakdown: PublicFlightStopBreakdown;
   degradedFilters: DegradedFilterType[];
   standardFareEstimated: boolean;
+  latestSourceUsed: string | null;
+  latestScraperEngine: ScraperEngine | null;
   notes: string | null;
   bookingDate: string | null;
   nextCheckAt: string | null;
@@ -277,6 +280,8 @@ export function serializePublicFlightSummary(
     stopBreakdown: extractLatestStopBreakdown(flight),
     degradedFilters: parseDegradedFilters(flight.latestDegradedFilters),
     standardFareEstimated: flight.latestStandardFareEstimated === 1,
+    latestSourceUsed: flight.latestSourceUsed ?? null,
+    latestScraperEngine: resolveFlightScraperEngine(flight),
     notes: flight.notes ?? null,
     bookingDate: flight.bookingDate ?? null,
     nextCheckAt: flight.nextCheckAt,

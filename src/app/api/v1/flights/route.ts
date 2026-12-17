@@ -169,6 +169,7 @@ export async function POST(req: NextRequest) {
           ...(result.initialCheckExecuted
             ? {
                 providerUsed: result.providerUsed,
+                scraperEngine: result.scraperEngine ?? null,
                 degradedFilters: result.degradedFilters,
                 standardFareEstimated: Boolean(result.standardFareEstimated),
               }

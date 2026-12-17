@@ -7,8 +7,10 @@ import { isBookedFlight } from '@/utils/flightHelpers';
 import { areCardDisplaySettingsEqual } from '@/utils/flightMemoCompare';
 import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { getCurrentPriceAirline, getOperatingAirlines } from '@/utils/airline';
+import { resolveFlightScraperEngine } from '@/utils/scraperEngine';
 import AirlineBadge from '../common/AirlineBadge';
 import DegradedFilterBadge from '../common/DegradedFilterBadge';
+import ScraperEngineTag from '../common/ScraperEngineTag';
 import FlightStatusBadges from './FlightStatusBadges';
 import FlightRouteDisplay from './FlightRouteDisplay';
 import FlightCabinBadges from './FlightCabinBadges';
@@ -63,6 +65,7 @@ function FlightCard({
   const paxCount = typeof flight.passengers === 'number' && flight.passengers > 1 ? flight.passengers : 1;
   const operatingAirlines = useMemo(() => getOperatingAirlines(flight), [flight]);
   const currentPriceAirline = useMemo(() => getCurrentPriceAirline(flight), [flight]);
+  const scraperEngine = useMemo(() => resolveFlightScraperEngine(flight), [flight]);
   const handleOpenHistory = useCallback(() => {
     onShowHistory(flight);
   }, [onShowHistory, flight]);
@@ -113,11 +116,16 @@ function FlightCard({
           <div className="my-2.5 space-y-1.5">
             <FlightCabinBadges flight={flight} size="sm" showRebookSavings showPnr />
             <FlightTravelerBadges flight={flight} size="sm" align="left" />
-            <DegradedFilterBadge
-              degradedFilters={flight.latestDegradedFilters}
-              size="sm"
-              align="left"
-            />
+            {(scraperEngine || flight.latestDegradedFilters) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <ScraperEngineTag engine={scraperEngine} size="xs" align="left" />
+                <DegradedFilterBadge
+                  degradedFilters={flight.latestDegradedFilters}
+                  size="sm"
+                  align="left"
+                />
+              </div>
+            )}
           </div>
 
           {/* Price & Target Alert Block */}

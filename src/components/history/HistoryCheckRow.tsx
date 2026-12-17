@@ -12,7 +12,10 @@ import DegradedFilterBadge from '../common/DegradedFilterBadge';
 import RoutePairPills from '../common/RoutePairPills';
 import Tooltip from '../common/Tooltip';
 import GoogleIcon from '../common/GoogleIcon';
+import KayakIcon from '../common/KayakIcon';
 import { getGoogleFlightsUrl } from '@/utils/airline';
+import { getKayakFlightsUrl } from '@/utils/kayakUrl';
+import { extractItineraryDepartureDate } from '@/utils/flexDates';
 import { computeCheckStopPrices } from '@/utils/routeIntelligence';
 import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 import HistoryCheckBadges from './HistoryCheckBadges';
@@ -24,6 +27,7 @@ interface Props {
   projectedRecord?: PriceHistory;
   flight: Flight;
   ignoredRules?: IgnoredItineraryRule[];
+  fallbackCurrency?: string | null;
   timezone?: string | null;
   timeFormat?: TimeFormat;
   showStopComparison?: boolean;
@@ -40,6 +44,7 @@ export default function HistoryCheckRow({
   projectedRecord,
   flight,
   ignoredRules = [],
+  fallbackCurrency,
   timezone,
   timeFormat = '12h',
   showStopComparison = false,
@@ -93,9 +98,10 @@ export default function HistoryCheckRow({
       ? computeCheckStopPrices(sourceRecord, flight.maxStops, ignoredRules)
       : null;
 
-  // Resolve route for the displayed winning check record
+  // Resolve route & winning date for the displayed winning check record
   let checkOrigin = flight.origin || '';
   let checkDestination = flight.destination || '';
+  let checkDepartureDate = flight.departureDate;
   const displayMeta = parseItineraryMetadata(displayRecord.metadata);
   const metaToInspect = displayMeta.length > 0 ? displayMeta : rawItineraries;
   if (metaToInspect.length > 0) {
@@ -111,21 +117,49 @@ export default function HistoryCheckRow({
       checkOrigin = matchingIt.origin;
       checkDestination = matchingIt.destination;
     }
+    if (matchingIt) {
+      const resolvedDate = extractItineraryDepartureDate(matchingIt, flight.departureDate);
+      if (resolvedDate) {
+        checkDepartureDate = resolvedDate;
+      }
+    }
   }
 
   const hasCheckRoute = Boolean(checkOrigin && checkDestination);
 
   const paxCount = typeof flight.passengers === 'number' && flight.passengers > 1 ? flight.passengers : 1;
 
-  const googleFlightsUrl = getGoogleFlightsUrl({
-    origin: checkOrigin || flight.origin,
-    destination: checkDestination || flight.destination,
-    departureDate: flight.departureDate,
-    cabinClass: flight.cabinClass,
-    fareTier: flight.fareTier,
-    currency: flight.currency,
-    passengers: flight.passengers,
-  });
+  const googleFlightsUrl = getGoogleFlightsUrl(
+    {
+      tripType: flight.tripType,
+      origin: checkOrigin || flight.origin,
+      destination: checkDestination || flight.destination,
+      departureDate: checkDepartureDate,
+      returnDate: flight.returnDate,
+      cabinClass: flight.cabinClass,
+      fareTier: flight.fareTier,
+      currency: flight.currency,
+      passengers: flight.passengers,
+    },
+    fallbackCurrency
+  );
+
+  const kayakFlightsUrl = getKayakFlightsUrl(
+    {
+      tripType: flight.tripType,
+      origin: checkOrigin || flight.origin,
+      destination: checkDestination || flight.destination,
+      departureDate: checkDepartureDate,
+      returnDate: flight.returnDate,
+      cabinClass: flight.cabinClass,
+      currency: flight.currency,
+      passengers: flight.passengers,
+      carryOnBags: flight.carryOnBags,
+      checkedBags: flight.checkedBags,
+      maxStops: flight.maxStops,
+    },
+    fallbackCurrency
+  );
 
   const canIgnoreSingleRow =
     flight.searchMode === 'Route' &&
@@ -292,16 +326,28 @@ export default function HistoryCheckRow({
           </div>
 
           {(sourceRecord.status === 'Success' || sourceRecord.status === 'Booked') && (
-            <a
-              href={googleFlightsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Search this check on Google Flights"
-              className="min-h-[44px] sm:min-h-[36px] flex items-center justify-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-semibold bg-gunmetal-canvas hover:bg-[#4285F4]/15 border border-gunmetal-border text-slate-200 hover:text-[#4285F4] rounded-lg sm:rounded-md shadow-sm transition-colors ml-auto sm:ml-0"
-            >
-              <GoogleIcon className="w-3.5 h-3.5" />
-              <span>Google Flights</span>
-            </a>
+            <div className="flex items-center gap-1.5 ml-auto sm:ml-0">
+              <a
+                href={googleFlightsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Verify this check on Google Flights"
+                className="min-h-[44px] sm:min-h-[36px] flex items-center justify-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-semibold bg-gunmetal-canvas hover:bg-[#4285F4]/15 border border-gunmetal-border text-slate-200 hover:text-[#4285F4] rounded-lg sm:rounded-md shadow-sm transition-colors"
+              >
+                <GoogleIcon className="w-3.5 h-3.5" />
+                <span>Google Flights</span>
+              </a>
+              <a
+                href={kayakFlightsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Verify this check on KAYAK"
+                className="min-h-[44px] sm:min-h-[36px] flex items-center justify-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1.5 text-xs font-semibold bg-gunmetal-canvas hover:bg-[#FF690F]/15 border border-gunmetal-border text-slate-200 hover:text-[#FF690F] rounded-lg sm:rounded-md shadow-sm transition-colors"
+              >
+                <KayakIcon className="w-3.5 h-3.5" />
+                <span>KAYAK</span>
+              </a>
+            </div>
           )}
         </div>
       </div>

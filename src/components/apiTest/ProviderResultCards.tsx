@@ -5,6 +5,7 @@ import { CheckCircle2, AlertCircle, AlertTriangle, Clock, Plane, KeyRound, Shiel
 import { CheckResultStatus } from '@/types';
 import { DevProviderTestItemResult } from '@/services/providers/devApiTester';
 import AirlineBadge from '@/components/common/AirlineBadge';
+import ScraperEngineTag from '@/components/common/ScraperEngineTag';
 import { formatCurrency } from '@/utils/format';
 
 interface ProviderResultCardsProps {
@@ -85,9 +86,18 @@ export default function ProviderResultCards({
               <div className="space-y-3">
                 {/* Header */}
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-bold text-sm text-slate-100">{item.label}</h3>
-                    <span className="text-[11px] font-mono text-gunmetal-muted">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="font-bold text-sm text-slate-100">{item.label}</h3>
+                      <ScraperEngineTag
+                        engine={item.scraperEngine}
+                        failbackUsed={item.failbackUsed}
+                        failbackReasons={item.failbackReasons}
+                        size="xs"
+                        align="left"
+                      />
+                    </div>
+                    <span className="text-[11px] font-mono text-gunmetal-muted block">
                       {item.provider}
                     </span>
                   </div>
@@ -144,6 +154,14 @@ export default function ProviderResultCards({
                     </span>
                   </div>
                 </div>
+
+                {/* Failback Notice */}
+                {item.failbackUsed && item.failbackReasons && item.failbackReasons.length > 0 && (
+                  <div className="p-2.5 rounded-md bg-amber-950/35 border border-amber-800/60 text-xs text-amber-200 break-words leading-relaxed">
+                    <span className="font-semibold text-amber-100">Failback: </span>
+                    {item.failbackReasons.join('; ')}
+                  </div>
+                )}
 
                 {/* Error or Diagnostic Details */}
                 {item.errorMessage && (

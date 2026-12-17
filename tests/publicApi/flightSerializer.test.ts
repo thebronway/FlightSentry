@@ -41,6 +41,30 @@ describe('serializePublicFlightSummary', () => {
     expect(summary.currentPrice).toBe(450);
     expect(summary.totalCurrentPrice).toBe(1350);
     expect(summary.standardFareEstimated).toBe(true);
+    expect(summary.latestSourceUsed).toBeNull();
+    expect(summary.latestScraperEngine).toBeNull();
+
+    const withEngine = serializePublicFlightSummary(
+      {
+        ...baseFlight,
+        latestSourceUsed: 'openfarescraper',
+        latestScraperEngine: 'kayak',
+      },
+      'USD'
+    );
+    expect(withEngine.latestSourceUsed).toBe('openfarescraper');
+    expect(withEngine.latestScraperEngine).toBe('kayak');
+
+    const withLegacyFallback = serializePublicFlightSummary(
+      {
+        ...baseFlight,
+        latestSourceUsed: 'openfarescraper',
+        latestScraperEngine: null,
+        latestMetadata: JSON.stringify([{ airline: 'BA', price: 450, provider: 'google' }]),
+      },
+      'USD'
+    );
+    expect(withLegacyFallback.latestScraperEngine).toBe('google');
   });
 
   it('defaults passengers to 1, bags to 0, and standardFareEstimated to false when omitted', () => {

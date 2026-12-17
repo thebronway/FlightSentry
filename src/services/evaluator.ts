@@ -1,4 +1,4 @@
-import { Flight, Settings, RouteItinerary, DegradedFilterType } from '../types';
+import { Flight, Settings, RouteItinerary, DegradedFilterType, ScraperEngine } from '../types';
 import db from '../db';
 import { flightDb } from '../db/flights';
 import { historyDb } from '../db/history';
@@ -13,6 +13,7 @@ export interface EvaluationDetails {
   baselineDegradedFilters?: DegradedFilterType[] | null;
   standardFareEstimated?: boolean;
   sourceUsed?: string | null;
+  scraperEngine?: ScraperEngine | null;
   itineraries?: RouteItinerary[];
 }
 
@@ -35,6 +36,7 @@ export const evaluatePrice = async (
       degradedFilters: serializedDegraded,
       standardFareEstimated: details?.standardFareEstimated ? 1 : 0,
       sourceUsed: details?.sourceUsed,
+      scraperEngine: details?.scraperEngine ?? null,
     });
   });
   persistTx();

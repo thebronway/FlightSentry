@@ -1,5 +1,5 @@
 import db from './index';
-import { PriceHistory } from '../types';
+import { PriceHistory, ScraperEngine } from '../types';
 
 export const historyDb = {
   getByFlightId: (flightId: number): PriceHistory[] => {
@@ -32,12 +32,13 @@ export const historyDb = {
       degradedFilters?: string | null;
       standardFareEstimated?: 0 | 1 | boolean;
       sourceUsed?: string | null;
+      scraperEngine?: ScraperEngine | null;
       checkedAt?: string | null;
     }
   ): void => {
     const stmt = db.prepare(`
-      INSERT INTO price_history (flightId, price, status, airline, flightNumber, metadata, degradedFilters, standardFareEstimated, sourceUsed, checkedAt)
-      VALUES (@flightId, @price, @status, @airline, @flightNumber, @metadata, @degradedFilters, @standardFareEstimated, @sourceUsed, @checkedAt)
+      INSERT INTO price_history (flightId, price, status, airline, flightNumber, metadata, degradedFilters, standardFareEstimated, sourceUsed, scraperEngine, checkedAt)
+      VALUES (@flightId, @price, @status, @airline, @flightNumber, @metadata, @degradedFilters, @standardFareEstimated, @sourceUsed, @scraperEngine, @checkedAt)
     `);
     stmt.run({
       flightId,
@@ -49,6 +50,7 @@ export const historyDb = {
       degradedFilters: details?.degradedFilters ?? null,
       standardFareEstimated: details?.standardFareEstimated ? 1 : 0,
       sourceUsed: details?.sourceUsed ?? null,
+      scraperEngine: details?.scraperEngine ?? null,
       checkedAt: details?.checkedAt || new Date().toISOString(),
     });
   },

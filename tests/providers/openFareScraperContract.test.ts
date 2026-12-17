@@ -448,4 +448,53 @@ describe('OpenFareScraper OpenAPI 3.1 contract parity', () => {
       expect(errors, `Schema validation failed for "${scenario.name}":\n${errors.join('\n')}`).toEqual([]);
     }
   });
+
+  it('propagates meta.provider, failbackUsed, and failbackReasons onto DataSourceResult', async () => {
+    const failbackResponse: ScraperQueryResponse = {
+      ...mockScrapeBody,
+      meta: {
+        ...mockScrapeBody.meta,
+        provider: 'kayak',
+        failbackUsed: true,
+        failbackReasons: ['Google Flights in cooldown'],
+      },
+    };
+
+    mockPinnedFetch.mockImplementation(async (url: string) => {
+      if (url.endsWith('/api/v1/health')) {
+        return new Response(JSON.stringify(mockHealthBody), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify(failbackResponse), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const result = await checkOpenFareScraperPrice(
+      {
+        ...baseFlight,
+        searchMode: 'FlightNumber',
+        tripType: 'round_trip',
+        origin: 'JFK',
+        destination: 'LHR',
+        departureDate: '2027-06-10',
+        returnDate: '2027-06-17',
+        airline: 'BA',
+        flightNumber: '178',
+        returnAirline: 'BA',
+        returnFlightNumber: '177',
+      },
+      'http://openfarescraper:4001',
+      `ofs_${'a'.repeat(64)}`,
+      'USD'
+    );
+
+    expect(result.status).toBe('Success');
+    expect(result.scraperEngine).toBe('kayak');
+    expect(result.failbackUsed).toBe(true);
+    expect(result.failbackReasons).toEqual(['Google Flights in cooldown']);
+  });
 });

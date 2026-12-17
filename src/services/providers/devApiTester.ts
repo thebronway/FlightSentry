@@ -1,4 +1,5 @@
-import { Flight, RouteItinerary, CheckResultStatus, Settings } from '@/types';
+import { Flight, RouteItinerary, CheckResultStatus, ScraperEngine, Settings } from '@/types';
+import { normalizeScraperEngine } from '@/utils/scraperEngine';
 import { settingsDb } from '@/db/settings';
 import { logsDb } from '@/db/logs';
 import { checkAndResetQuota } from '../quota';
@@ -26,6 +27,9 @@ export interface DevProviderTestItemResult {
   leadingFlightNumber: string | null;
   parsedFlightCount: number;
   itineraries: RouteItinerary[];
+  scraperEngine?: ScraperEngine | null;
+  failbackUsed?: boolean;
+  failbackReasons?: string[];
   errorMessage: string | null;
   rawPayload: unknown;
 }
@@ -34,11 +38,13 @@ export interface DevProviderTestResponse {
   executedAt: string;
   currency: string;
   query: {
+    tripType: 'one_way' | 'round_trip';
     origin: string;
     destination: string;
     departureDate: string;
     departureFlexDays: number;
     departureFlexDirection: 'both' | 'before' | 'after';
+    returnDate: string | null;
     cabinClass: Flight['cabinClass'];
     fareTier: Flight['fareTier'];
     passengers: number;
@@ -501,6 +507,11 @@ export async function runDevProviderComparison(
           adapterResult.leadingFlightNumber || itineraries[0]?.flightNumber || null,
         parsedFlightCount: itineraries.length,
         itineraries,
+        scraperEngine: normalizeScraperEngine(adapterResult.scraperEngine),
+        failbackUsed: Boolean(adapterResult.failbackUsed),
+        failbackReasons: Array.isArray(adapterResult.failbackReasons)
+          ? adapterResult.failbackReasons.map((r) => scrubStringSecrets(r, secretPool))
+          : [],
         errorMessage: safeError,
         rawPayload: safeRawPayload,
       };
@@ -521,11 +532,13 @@ export async function runDevProviderComparison(
     executedAt: new Date().toISOString(),
     currency,
     query: {
+      tripType: input.tripType,
       origin: input.origin,
       destination: input.destination,
       departureDate: input.departureDate,
       departureFlexDays: syntheticFlight.departureFlexDays ?? 0,
       departureFlexDirection: syntheticFlight.departureFlexDirection ?? 'both',
+      returnDate: input.tripType === 'round_trip' ? input.returnDate || null : null,
       cabinClass: input.cabinClass,
       fareTier: input.fareTier,
       passengers: input.passengers ?? 1,

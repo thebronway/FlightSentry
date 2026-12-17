@@ -5,7 +5,8 @@ import { DataSourceResult } from '@/services/providers/datasource';
 import { evaluatePrice } from '@/services/evaluator';
 import { calculateNextCheck } from '@/utils/queue';
 import { normalizeDegradedFilters, serializeDegradedFilters } from '@/utils/degradedFilters';
-import { DegradedFilterType, Flight, Settings } from '@/types';
+import { normalizeScraperEngine } from '@/utils/scraperEngine';
+import { DegradedFilterType, Flight, ScraperEngine, Settings } from '@/types';
 
 export interface FinalizeFlightCheckResult {
   rateLimitedCircuitBreaker: boolean;
@@ -13,6 +14,7 @@ export interface FinalizeFlightCheckResult {
   nextCheckAt: string | null;
   degradedFilters: DegradedFilterType[];
   standardFareEstimated: boolean;
+  scraperEngine: ScraperEngine | null;
 }
 
 export async function finalizeFlightCheck(
@@ -30,11 +32,13 @@ export async function finalizeFlightCheck(
       nextCheckAt: null,
       degradedFilters: [],
       standardFareEstimated: false,
+      scraperEngine: null,
     };
   }
 
   const degradedFilters = normalizeDegradedFilters(result.degradedFilters);
   const standardFareEstimated = Boolean(result.standardFareEstimated);
+  const scraperEngine = normalizeScraperEngine(result.scraperEngine);
 
   const shouldIncrementUsage =
     result.status !== 'Error' &&
@@ -72,6 +76,7 @@ export async function finalizeFlightCheck(
       degradedFilters,
       standardFareEstimated,
       sourceUsed: result.sourceUsed,
+      scraperEngine,
       itineraries: result.itineraries,
     });
   } else {
@@ -82,6 +87,7 @@ export async function finalizeFlightCheck(
       degradedFilters: serializeDegradedFilters(degradedFilters),
       standardFareEstimated: standardFareEstimated ? 1 : 0,
       sourceUsed: result.sourceUsed,
+      scraperEngine,
     });
   }
 
@@ -92,6 +98,7 @@ export async function finalizeFlightCheck(
       nextCheckAt: null,
       degradedFilters,
       standardFareEstimated,
+      scraperEngine,
     };
   }
 
@@ -109,5 +116,6 @@ export async function finalizeFlightCheck(
     nextCheckAt,
     degradedFilters,
     standardFareEstimated,
+    scraperEngine,
   };
 }

@@ -8,6 +8,7 @@ export type DepartureFlexDays = 0 | 1 | 2 | 3;
 export type DepartureFlexDirection = 'both' | 'before' | 'after';
 export type PriceTrackingDirection = 'drop' | 'increase' | 'both';
 export type DegradedFilterType = 'exclude_basic_economy' | 'carry_on_bags' | 'checked_bags';
+export type ScraperEngine = 'google' | 'kayak' | 'both';
 
 export interface TrackedFlightLeg {
   airline: string;
@@ -80,6 +81,8 @@ export interface Flight {
   latestMetadata?: string | null;
   latestDegradedFilters?: string | null;
   latestStandardFareEstimated?: SqlBool | null;
+  latestSourceUsed?: string | null;
+  latestScraperEngine?: ScraperEngine | null;
   earliestDeparture?: string | null; // HH:MM
   latestDeparture?: string | null; // HH:MM
   noRedeye: SqlBool;
@@ -195,4 +198,5 @@ export interface PriceHistory {
   degradedFilters?: string | null; // JSON-encoded DegradedFilterType[]
   standardFareEstimated?: SqlBool;
   sourceUsed?: string | null;
+  scraperEngine?: ScraperEngine | null;
 }

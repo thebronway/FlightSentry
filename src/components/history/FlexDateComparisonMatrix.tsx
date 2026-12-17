@@ -5,8 +5,10 @@ import { Flight } from '@/types';
 import { FlexDateMatrixRow, formatShortFlexDate } from '@/utils/flexDates';
 import { formatCurrency } from '@/utils/format';
 import { getGoogleFlightsUrl } from '@/utils/airline';
+import { getKayakFlightsUrl } from '@/utils/kayakUrl';
 import AirlineBadge from '../common/AirlineBadge';
 import GoogleIcon from '../common/GoogleIcon';
+import KayakIcon from '../common/KayakIcon';
 
 interface Props {
   rows: FlexDateMatrixRow[];
@@ -54,6 +56,10 @@ export default function FlexDateComparisonMatrix({
         {rows.map((row) => {
           const isPinning = pinningDate === row.date;
           const googleUrl = getGoogleFlightsUrl(
+            { ...flight, departureDate: row.date },
+            fallbackCurrency
+          );
+          const kayakUrl = getKayakFlightsUrl(
             { ...flight, departureDate: row.date },
             fallbackCurrency
           );
@@ -154,6 +160,15 @@ export default function FlexDateComparisonMatrix({
                   <GoogleIcon className="w-3.5 h-3.5" />
                   <span>Google</span>
                 </a>
+                <a
+                  href={kayakUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] px-3 py-1.5 rounded-md bg-gunmetal-canvas hover:bg-[#FF690F]/15 border border-gunmetal-border text-xs font-semibold text-slate-200 hover:text-[#FF690F] inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <KayakIcon className="w-3.5 h-3.5" />
+                  <span>KAYAK</span>
+                </a>
                 {canPinDate && onPinDate && (
                   <button
                     type="button"
@@ -192,6 +207,10 @@ export default function FlexDateComparisonMatrix({
               {rows.map((row) => {
                 const isPinning = pinningDate === row.date;
                 const googleUrl = getGoogleFlightsUrl(
+                  { ...flight, departureDate: row.date },
+                  fallbackCurrency
+                );
+                const kayakUrl = getKayakFlightsUrl(
                   { ...flight, departureDate: row.date },
                   fallbackCurrency
                 );
@@ -295,10 +314,21 @@ export default function FlexDateComparisonMatrix({
                           href={googleUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`Search ${row.date} on Google Flights`}
+                          title={`Verify ${row.date} on Google Flights`}
+                          aria-label={`Verify ${row.date} on Google Flights`}
                           className="min-h-[30px] px-2 py-1 rounded bg-gunmetal-canvas hover:bg-[#4285F4]/15 border border-gunmetal-border text-[11px] font-semibold text-slate-300 hover:text-[#4285F4] inline-flex items-center gap-1 transition-colors"
                         >
                           <GoogleIcon className="w-3 h-3" />
+                        </a>
+                        <a
+                          href={kayakUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`Verify ${row.date} on KAYAK`}
+                          aria-label={`Verify ${row.date} on KAYAK`}
+                          className="min-h-[30px] px-2 py-1 rounded bg-gunmetal-canvas hover:bg-[#FF690F]/15 border border-gunmetal-border text-[11px] font-semibold text-slate-300 hover:text-[#FF690F] inline-flex items-center gap-1 transition-colors"
+                        >
+                          <KayakIcon className="w-3 h-3" />
                         </a>
                         {canPinDate && onPinDate && (
                           <button

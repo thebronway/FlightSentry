@@ -57,12 +57,14 @@ const FLIGHT_WITH_STATS_CTE = `
     WHERE rn = 1
   ),
   latest_degraded AS (
-    SELECT flightId, degradedFilters, standardFareEstimated
+    SELECT flightId, degradedFilters, standardFareEstimated, sourceUsed, scraperEngine
     FROM (
       SELECT
         flightId,
         degradedFilters,
         standardFareEstimated,
+        sourceUsed,
+        scraperEngine,
         ROW_NUMBER() OVER (PARTITION BY flightId ORDER BY checkedAt DESC, id DESC) AS rn
       FROM price_history
       WHERE status IN ('Success', 'Booked')
@@ -175,7 +177,9 @@ export const flightDb = {
         hs.allTimeHigh,
         lm.metadata AS latestMetadata,
         ld.degradedFilters AS latestDegradedFilters,
-        ld.standardFareEstimated AS latestStandardFareEstimated
+        ld.standardFareEstimated AS latestStandardFareEstimated,
+        ld.sourceUsed AS latestSourceUsed,
+        ld.scraperEngine AS latestScraperEngine
       FROM flights f
       LEFT JOIN history_stats hs ON hs.flightId = f.id
       LEFT JOIN latest_meta lm ON lm.flightId = f.id
@@ -194,7 +198,9 @@ export const flightDb = {
         hs.allTimeHigh,
         lm.metadata AS latestMetadata,
         ld.degradedFilters AS latestDegradedFilters,
-        ld.standardFareEstimated AS latestStandardFareEstimated
+        ld.standardFareEstimated AS latestStandardFareEstimated,
+        ld.sourceUsed AS latestSourceUsed,
+        ld.scraperEngine AS latestScraperEngine
       FROM flights f
       LEFT JOIN (
         SELECT flightId, MIN(price) AS allTimeLow, MAX(price) AS allTimeHigh
@@ -210,7 +216,7 @@ export const flightDb = {
         LIMIT 1
       ) lm ON lm.flightId = f.id
       LEFT JOIN (
-        SELECT flightId, degradedFilters, standardFareEstimated
+        SELECT flightId, degradedFilters, standardFareEstimated, sourceUsed, scraperEngine
         FROM price_history
         WHERE flightId = @id AND status IN ('Success', 'Booked')
         ORDER BY checkedAt DESC, id DESC

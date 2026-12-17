@@ -106,10 +106,19 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
 
     conn
       .prepare(`
-        INSERT INTO price_history (flightId, price, status, checkedAt)
-        VALUES (?, 250, 'Success', ?)
+        INSERT INTO price_history (flightId, price, status, sourceUsed, scraperEngine, checkedAt)
+        VALUES (?, 250, 'Success', 'openfarescraper', 'kayak', ?)
       `)
       .run(flightId, now);
+
+    expect(() =>
+      conn
+        .prepare(`
+          INSERT INTO price_history (flightId, price, status, sourceUsed, scraperEngine, checkedAt)
+          VALUES (?, 250, 'Success', 'openfarescraper', 'invalid_engine', ?)
+        `)
+        .run(flightId, now)
+    ).toThrow(/CHECK constraint failed/i);
 
     const before = conn
       .prepare('SELECT COUNT(*) as c FROM price_history WHERE flightId = ?')

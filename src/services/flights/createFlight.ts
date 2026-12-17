@@ -10,7 +10,8 @@ import { getTodayDateString } from '@/utils/date';
 import { normalizeDepartureFlexDays, normalizeDepartureFlexDirection } from '@/utils/flexDates';
 import { serializeFlightLegs } from '@/utils/flightLegs';
 import { normalizeDegradedFilters, serializeDegradedFilters } from '@/utils/degradedFilters';
-import { DegradedFilterType, Flight, FlightStatus, TrackedFlightLeg } from '@/types';
+import { normalizeScraperEngine } from '@/utils/scraperEngine';
+import { DegradedFilterType, Flight, FlightStatus, ScraperEngine, TrackedFlightLeg } from '@/types';
 import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { FlightServiceError } from './errors';
 import { isFlightPointsCurrency, normalizePointsTaxes, resolveServiceBookingAmounts } from './helpers';
@@ -85,6 +86,7 @@ export interface CreateFlightResult {
   flight: Flight;
   initialCheckExecuted: boolean;
   providerUsed: string | null;
+  scraperEngine?: ScraperEngine | null;
   degradedFilters: DegradedFilterType[];
   standardFareEstimated?: boolean;
 }
@@ -407,6 +409,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
   let initialDegradedFilters: DegradedFilterType[] = [];
   let initialStandardFareEstimated = false;
   let initialSourceUsed: string | null = null;
+  let initialScraperEngine: ScraperEngine | null = null;
   let liveSearchResultPrice: number | null = null;
 
   const probeFlight: Flight = {
@@ -487,6 +490,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     initialDegradedFilters = normalizeDegradedFilters(searchResult.degradedFilters);
     initialStandardFareEstimated = Boolean(searchResult.standardFareEstimated);
     initialSourceUsed = searchResult.sourceUsed || null;
+    initialScraperEngine = normalizeScraperEngine(searchResult.scraperEngine);
 
     if (searchResult.sourceUsed) {
       settingsDb.incrementApiUsage(searchResult.sourceUsed, searchResult.creditsUsed ?? 1);
@@ -596,6 +600,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         degradedFilters: serializedInitialDegraded,
         standardFareEstimated: initialStandardFareEstimated ? 1 : 0,
         sourceUsed: initialSourceUsed,
+        scraperEngine: initialScraperEngine,
       });
     } else if (!isBooked) {
       historyDb.insert(id, resolvedBaseline, 'Success', {
@@ -605,6 +610,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         degradedFilters: serializedInitialDegraded,
         standardFareEstimated: initialStandardFareEstimated ? 1 : 0,
         sourceUsed: initialSourceUsed,
+        scraperEngine: initialScraperEngine,
       });
     }
 
@@ -615,6 +621,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     flight: flightDb.getById(newFlightId)!,
     initialCheckExecuted: true,
     providerUsed: initialSourceUsed,
+    scraperEngine: initialScraperEngine,
     degradedFilters: initialDegradedFilters,
     standardFareEstimated: initialStandardFareEstimated,
   };

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Flight, PriceHistory } from '@/types';
-import { computeFlexDateMatrix, expandFlexDateWindow, extractItineraryDepartureDate, formatFlexDateSpan, formatFlexOptionValue, getFlexWindowEndDate, normalizeDepartureFlexDays, parseFlexOptionValue, projectHistoryForFlexDate, resolveWinningFlexDate } from '@/utils/flexDates';
+import { computeFlexDateMatrix, expandFlexDateWindow, extractItineraryDepartureDate, formatFlexDateSpan, formatFlexOptionValue, getFlexWindowEndDate, normalizeDepartureFlexDays, parseFlexOptionValue, projectHistoryForFlexDate, resolveEffectiveVerificationDate, resolveWinningFlexDate } from '@/utils/flexDates';
 
 describe('flexDates utilities', () => {
   it('expands ±1 to ±3 day windows and clamps past dates when minDate is provided', () => {
@@ -90,6 +90,10 @@ describe('flexDates utilities', () => {
       airline: 'UA',
       flightNumber: '880',
     });
+    expect(resolveEffectiveVerificationDate(flexFlight)).toBe('2026-12-19');
+    expect(
+      resolveEffectiveVerificationDate({ ...flexFlight, departureFlexDays: 0 })
+    ).toBe('2026-12-20');
   });
 
   it('projects per-date price history and builds the Date Comparison Matrix', () => {

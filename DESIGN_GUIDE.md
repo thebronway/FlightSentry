@@ -1,7 +1,7 @@
 # FlightSentry Design System & Brand Guide
 
 *Last updated: 2026-12-16*  
-*Version: 1.10*
+*Version: 1.11*
 
 ## 1. Purpose & Brand Philosophy
 
@@ -105,7 +105,7 @@ Do **not** mix `green-*` with `emerald-*`, `red-*` with `rose-*`, `yellow-*` wit
 | **Warning / Pause / Points** | `amber` | Text: `text-amber-400` / `text-amber-300`<br>Badge: `bg-amber-950/60 text-amber-300 border-amber-800/60`<br>Banner: `bg-amber-950/30 border-amber-800/60 text-amber-200` | Paused state, cooldown/rate-limit warnings, points/miles currencies, unconfigured notices. |
 | **Destructive / Surge / Error** | `rose` | Text: `text-rose-400` / `text-rose-300`<br>Badge: `bg-rose-950/60 text-rose-300 border-rose-800/60`<br>Alert: `bg-rose-950/45 border-rose-700/70 text-rose-200` | Price surges, validation errors, failed tests, delete/revoke actions. |
 | **Auxiliary Category Accent** | `purple` | Text: `text-purple-400` | Secondary icon accents (e.g., GitHub links, timing badges) where four states need distinction. |
-| **External Brand Links** | Third-party brand hex | Google Flights: `hover:text-[#4285F4] hover:bg-[#4285F4]/15` | External third-party action links (e.g., Google Flights) retain their brand hover accent instead of `blue-*` utilities. |
+| **External Brand Links** | Third-party brand hex | Google Flights: `hover:text-[#4285F4] hover:bg-[#4285F4]/15`<br>KAYAK: `hover:text-[#FF690F] hover:bg-[#FF690F]/15` | External third-party verification links (Google Flights, KAYAK) retain their brand hover accents instead of `blue-*` or `orange-*` utilities. |
 
 ---
 
@@ -338,7 +338,7 @@ Both **FlightSentry** and **OpenFareScraper** share identical folder organizatio
 
 - **Single-Line Imports:** Keep all named `import` statements on a single line per module (`import { Foo, Bar, Baz } from '@/types';`) rather than vertically stacked multi-line blocks.
 - **Alias Usage:** Use `@/*` for cross-directory imports inside `src/` and relative `./` paths only for sibling files within the same folder.
-- **Theme Token Discipline:** Reference `bg-gunmetal-*`, `border-gunmetal-border`, `text-gunmetal-muted`, `slate-*`, and the four semantic palettes (`sky`, `emerald`, `amber`, `rose`)—do not use raw hex codes (except third-party brand accents like Google Flights `#4285F4`) or `gray-*` / `indigo-*` / `blue-*` classes.
+- **Theme Token Discipline:** Reference `bg-gunmetal-*`, `border-gunmetal-border`, `text-gunmetal-muted`, `slate-*`, and the four semantic palettes (`sky`, `emerald`, `amber`, `rose`)—do not use raw hex codes (except third-party brand accents like Google Flights `#4285F4` and KAYAK `#FF690F`) or `gray-*` / `indigo-*` / `blue-*` classes.
 
 ---
 

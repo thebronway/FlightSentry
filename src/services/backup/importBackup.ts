@@ -2,6 +2,7 @@ import db from '@/db';
 import { encryptIfPlaintext, encryptSecret } from '@/services/crypto';
 import { SETTINGS_SECRET_FIELDS } from '@/services/settings/secretMasking';
 import { serializeIgnoredItineraries } from '@/utils/ignoredItineraries';
+import { normalizeScraperEngine } from '@/utils/scraperEngine';
 import { isBlockedSsrfHost, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl, isSafeOutboundHttpUrl, isValidNetworkHost } from '@/utils/ssrfValidation';
 import { BackupImportSummary } from './types';
 
@@ -380,7 +381,7 @@ export function importBackupJson(rawPayload: unknown): BackupImportSummary {
             }
             if (val === undefined) continue;
             cols.push(key);
-            params[key] = val;
+            params[key] = key === 'scraperEngine' ? normalizeScraperEngine(val) : val;
           }
 
           const uniqueCols = Array.from(new Set(cols));

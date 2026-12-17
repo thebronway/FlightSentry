@@ -3,6 +3,8 @@
 import { PriceHistory } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { parseMetadataObject } from '@/utils/flightHelpers';
+import { resolveHistoryScraperEngine } from '@/utils/scraperEngine';
+import ScraperEngineTag from '../common/ScraperEngineTag';
 
 const SOURCE_LABEL_MAP: Record<string, string> = {
   serpapi: 'SerpAPI',
@@ -88,7 +90,9 @@ export default function HistoryCheckBadges({ record, currency, passengers }: Pro
     );
   }
 
-  // 4. Automated provider check (Status + Source provider)
+  const scraperEngine = resolveHistoryScraperEngine(record);
+
+  // 4. Automated provider check (Status + Source provider + OpenFareScraper engine)
   return (
     <>
       <span
@@ -114,6 +118,7 @@ export default function HistoryCheckBadges({ record, currency, passengers }: Pro
           {SOURCE_LABEL_MAP[record.sourceUsed] || record.sourceUsed}
         </span>
       )}
+      <ScraperEngineTag engine={scraperEngine} size="xs" align="right" />
     </>
   );
 }

@@ -7,10 +7,12 @@ import { isBookedFlight } from '@/utils/flightHelpers';
 import { areCardDisplaySettingsEqual } from '@/utils/flightMemoCompare';
 import { resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 import { getCurrentPriceAirline } from '@/utils/airline';
+import { resolveFlightScraperEngine } from '@/utils/scraperEngine';
 import { formatScheduleTime } from '@/utils/scheduleTime';
 import { formatFlexDateSpan, formatShortFlexDate, normalizeDepartureFlexDays, resolveWinningFlexDate } from '@/utils/flexDates';
 import AirlineBadge from '../common/AirlineBadge';
 import DegradedFilterBadge from '../common/DegradedFilterBadge';
+import ScraperEngineTag from '../common/ScraperEngineTag';
 import FlightRouteDisplay from '../flightCardShared/FlightRouteDisplay';
 import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';
 import FlightTravelerBadges from '../flightCardShared/FlightTravelerBadges';
@@ -63,6 +65,7 @@ function CondensedFlightRow({
   const isManualMode = flight.isManual === 1 || isPointsCurrency(flight.currency);
   const paxCount = typeof flight.passengers === 'number' && flight.passengers > 1 ? flight.passengers : 1;
   const currentPriceAirline = getCurrentPriceAirline(flight);
+  const scraperEngine = resolveFlightScraperEngine(flight);
 
   return (
     <tr
@@ -193,11 +196,16 @@ function CondensedFlightRow({
             showPnr={false}
           />
           <FlightTravelerBadges flight={flight} size="xs" align="left" />
-          <DegradedFilterBadge
-            degradedFilters={flight.latestDegradedFilters}
-            size="xs"
-            align="left"
-          />
+          {(scraperEngine || flight.latestDegradedFilters) && (
+            <div className="flex flex-wrap items-center gap-1">
+              <ScraperEngineTag engine={scraperEngine} size="xs" align="left" />
+              <DegradedFilterBadge
+                degradedFilters={flight.latestDegradedFilters}
+                size="xs"
+                align="left"
+              />
+            </div>
+          )}
         </div>
       </td>
 

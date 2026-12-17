@@ -29,6 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
           price: result.price,
           previousPrice: result.previousPrice,
           providerUsed: result.providerUsed,
+          scraperEngine: result.scraperEngine,
           nextCheckAt: result.nextCheckAt,
           degradedFilters: result.degradedFilters,
           standardFareEstimated: result.standardFareEstimated,

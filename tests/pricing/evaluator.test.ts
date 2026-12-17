@@ -160,6 +160,7 @@ describe('evaluatePrice', () => {
       airline: 'DL',
       flightNumber: '452',
       sourceUsed: 'openfarescraper',
+      scraperEngine: 'kayak',
       degradedFilters: ['exclude_basic_economy'],
     });
 
@@ -171,6 +172,7 @@ describe('evaluatePrice', () => {
       expect.objectContaining({
         degradedFilters: '["exclude_basic_economy"]',
         sourceUsed: 'openfarescraper',
+        scraperEngine: 'kayak',
       })
     );
     expect(mockSendDropAlert).not.toHaveBeenCalled();

@@ -405,6 +405,7 @@ describe('Shadow-DB Rebuild & Atomic Swap Engine (ensureDatabaseMigrated)', () =
       >;
       expect(historyRow.flightId).toBe(10);
       expect(historyRow.price).toBe(315);
+      expect(historyRow.scraperEngine).toBeNull();
 
       const imapRow = migratedConn.prepare('SELECT * FROM imap_accounts WHERE id = 3').get() as Record<
         string,

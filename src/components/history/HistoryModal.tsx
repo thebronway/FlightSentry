@@ -13,6 +13,7 @@ import { computeFlexDateMatrix, expandFlexDateWindow, formatShortFlexDate, norma
 import { parseIgnoredItineraries } from '@/utils/ignoredItineraries';
 import { buildDayGroups, useFlightHistory } from './useFlightHistory';
 import HistoryModalHeader from './HistoryModalHeader';
+import HistoryMetadataStrip from './HistoryMetadataStrip';
 import HistoryStopFilterBar from './HistoryStopFilterBar';
 import HistoryFlexDatePillBar from './HistoryFlexDatePillBar';
 import FlexDateComparisonMatrix from './FlexDateComparisonMatrix';
@@ -438,6 +439,8 @@ export default function HistoryModal({
         />
 
         <div className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-5 sm:space-y-6 min-h-0">
+          <HistoryMetadataStrip flight={flight} settings={settings} />
+
           {canToggleStops && (
             <HistoryStopFilterBar
               savedMaxStops={flight.maxStops}

@@ -88,6 +88,7 @@ CREATE TABLE IF NOT EXISTS price_history (
     degradedFilters TEXT CHECK (degradedFilters IS NULL OR json_valid(degradedFilters)),
     standardFareEstimated INTEGER NOT NULL DEFAULT 0 CHECK (standardFareEstimated IN (0, 1)),
     sourceUsed TEXT,
+    scraperEngine TEXT CHECK (scraperEngine IS NULL OR scraperEngine IN ('google', 'kayak', 'both')),
     checkedAt TEXT NOT NULL,
     FOREIGN KEY (flightId) REFERENCES flights(id) ON DELETE CASCADE
 );

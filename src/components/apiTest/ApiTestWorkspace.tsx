@@ -6,7 +6,9 @@ import { DataSourceProvider } from '@/services/providers/datasource';
 import type { ProviderReadinessMap } from '@/app/api-test/page';
 import type { DevProviderTestResponse } from '@/services/providers/devApiTester';
 import { buildGoogleFlightsUrl } from '@/utils/googleFlightsUrl';
+import { buildKayakFlightsUrl } from '@/utils/kayakUrl';
 import GoogleIcon from '@/components/common/GoogleIcon';
+import KayakIcon from '@/components/common/KayakIcon';
 import { ALL_TEST_PROVIDERS, ApiTestFormState, ProviderOverrideDraft, ProviderOverridesState } from './types';
 import TestQueryForm from './TestQueryForm';
 import ProviderSelectionGrid from './ProviderSelectionGrid';
@@ -193,12 +195,33 @@ export default function ApiTestWorkspace({
     const activeSource = report?.query ?? form;
     return buildGoogleFlightsUrl(
       {
+        tripType: activeSource.tripType,
         origin: activeSource.origin,
         destination: activeSource.destination,
         departureDate: activeSource.departureDate,
+        returnDate: activeSource.returnDate,
         cabinClass: activeSource.cabinClass,
         fareTier: activeSource.fareTier,
         passengers: activeSource.passengers,
+        currency: report?.currency || currency,
+      },
+      { fallbackCurrency: currency }
+    );
+  }, [report, form, currency]);
+
+  const activeKayakFlightsUrl = useMemo(() => {
+    const activeSource = report?.query ?? form;
+    return buildKayakFlightsUrl(
+      {
+        tripType: activeSource.tripType,
+        origin: activeSource.origin,
+        destination: activeSource.destination,
+        departureDate: activeSource.departureDate,
+        returnDate: activeSource.returnDate,
+        cabinClass: activeSource.cabinClass,
+        passengers: activeSource.passengers,
+        carryOnBags: activeSource.carryOnBags,
+        checkedBags: activeSource.checkedBags,
         currency: report?.currency || currency,
       },
       { fallbackCurrency: currency }
@@ -222,16 +245,28 @@ export default function ApiTestWorkspace({
           </p>
         </div>
 
-        <a
-          href={activeGoogleFlightsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Verify active search query directly on Google Flights"
-          className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-gunmetal-card hover:bg-[#4285F4]/15 border border-gunmetal-border text-slate-200 hover:text-[#4285F4] shadow-sm transition-colors"
-        >
-          <GoogleIcon className="w-4 h-4 flex-shrink-0" />
-          <span>Verify on Google Flights</span>
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={activeGoogleFlightsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Verify active search query directly on Google Flights"
+            className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-gunmetal-card hover:bg-[#4285F4]/15 border border-gunmetal-border text-slate-200 hover:text-[#4285F4] shadow-sm transition-colors"
+          >
+            <GoogleIcon className="w-4 h-4 flex-shrink-0" />
+            <span>Verify on Google Flights</span>
+          </a>
+          <a
+            href={activeKayakFlightsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Verify active search query directly on KAYAK"
+            className="min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-gunmetal-card hover:bg-[#FF690F]/15 border border-gunmetal-border text-slate-200 hover:text-[#FF690F] shadow-sm transition-colors"
+          >
+            <KayakIcon className="w-4 h-4 flex-shrink-0" />
+            <span>Verify on KAYAK</span>
+          </a>
+        </div>
       </div>
 
       {/* Query Inputs */}

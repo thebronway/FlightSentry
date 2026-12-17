@@ -98,6 +98,7 @@ export default function HistoryIntradayLog({
                     projectedRecord={projectedHistoryById?.[record.id]}
                     flight={flight}
                     ignoredRules={ignoredRules}
+                    fallbackCurrency={settings?.currency}
                     timezone={settings?.timezone}
                     timeFormat={settings?.timeFormat || '12h'}
                     showStopComparison={showStopComparison}

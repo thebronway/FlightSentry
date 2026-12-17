@@ -6,6 +6,7 @@ import { CarrierMatrixRow } from '@/utils/routeIntelligence';
 import { formatCurrency } from '@/utils/format';
 import { Minus, Award, ChevronDown, ChevronsUpDown, ArrowUp, ArrowDown, Compass, EyeOff } from 'lucide-react';
 import RoutePairPills from '../common/RoutePairPills';
+import ScraperEngineTag from '../common/ScraperEngineTag';
 import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 import type { CarrierSortField, CarrierSortOrder } from './CarrierBreakdownMobileCards';
 
@@ -123,8 +124,9 @@ export default function CarrierBreakdownDesktopTable({
                         {row.scheduleDetail}
                       </div>
                     )}
-                    {(row.bookingProvider || (row.codeshares && row.codeshares.length > 0)) && (
+                    {(row.provider || row.bookingProvider || (row.codeshares && row.codeshares.length > 0)) && (
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <ScraperEngineTag engine={row.provider} size="xs" align="left" />
                         {row.bookingProvider && (
                           <span
                             title={
@@ -266,8 +268,9 @@ export default function CarrierBreakdownDesktopTable({
                         {dep.scheduleDetail && (
                           <div className="text-[10px] text-gunmetal-muted mt-0.5">{dep.scheduleDetail}</div>
                         )}
-                        {(dep.bookingProvider || (dep.codeshares && dep.codeshares.length > 0)) && (
+                        {(dep.provider || dep.bookingProvider || (dep.codeshares && dep.codeshares.length > 0)) && (
                           <div className="flex flex-wrap items-center gap-1 mt-1">
+                            <ScraperEngineTag engine={dep.provider} size="xs" align="left" />
                             {dep.bookingProvider && (
                               <span
                                 className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${

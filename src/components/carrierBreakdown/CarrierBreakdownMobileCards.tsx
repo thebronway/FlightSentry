@@ -5,6 +5,7 @@ import { CarrierMatrixRow } from '@/utils/routeIntelligence';
 import { formatCurrency } from '@/utils/format';
 import { Award, ChevronDown, ArrowUp, ArrowDown, Compass, EyeOff } from 'lucide-react';
 import RoutePairPills from '../common/RoutePairPills';
+import ScraperEngineTag from '../common/ScraperEngineTag';
 import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 
 export type CarrierSortField = 'price' | 'airline';
@@ -142,8 +143,9 @@ export default function CarrierBreakdownMobileCards({
                 </div>
               )}
 
-              {(row.bookingProvider || (row.codeshares && row.codeshares.length > 0)) && (
+              {(row.provider || row.bookingProvider || (row.codeshares && row.codeshares.length > 0)) && (
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <ScraperEngineTag engine={row.provider} size="xs" align="left" />
                   {row.bookingProvider && (
                     <span
                       className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${

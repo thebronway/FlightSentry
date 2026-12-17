@@ -6,7 +6,7 @@ import { checkAndResetQuota, canMakeApiCall } from '@/services/quota';
 import { isPointsCurrency } from '@/utils/format';
 import { getTodayDateString } from '@/utils/date';
 import { getFlexWindowEndDate, normalizeDepartureFlexDays } from '@/utils/flexDates';
-import { CheckResultStatus, DegradedFilterType, Flight } from '@/types';
+import { CheckResultStatus, DegradedFilterType, Flight, ScraperEngine } from '@/types';
 import { FlightServiceError } from './errors';
 import { finalizeFlightCheck } from './finalizeFlightCheck';
 
@@ -16,6 +16,7 @@ export interface CheckFlightResult {
   price: number | null;
   previousPrice: number;
   providerUsed: string | null;
+  scraperEngine: ScraperEngine | null;
   nextCheckAt: string | null;
   degradedFilters: DegradedFilterType[];
   standardFareEstimated: boolean;
@@ -108,6 +109,7 @@ export async function runLiveFlightCheck(
       price: result.status === 'Success' ? result.price : null,
       previousPrice,
       providerUsed: result.sourceUsed || null,
+      scraperEngine: finalized.scraperEngine,
       nextCheckAt: finalized.nextCheckAt,
       degradedFilters: finalized.degradedFilters,
       standardFareEstimated: finalized.standardFareEstimated,

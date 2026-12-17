@@ -119,6 +119,15 @@ export const flightSchemas: Record<string, unknown> = {
         type: 'boolean',
         description: 'True when the latest check used the +1 checked bag proxy to estimate a Standard fare on a route/engine without native Basic Economy exclusion.',
       },
+      latestSourceUsed: {
+        type: ['string', 'null'],
+        description: 'Most recent data source provider that supplied a price check (e.g. openfarescraper, serpapi, searchapi, manual).',
+      },
+      latestScraperEngine: {
+        type: ['string', 'null'],
+        enum: ['google', 'kayak', 'both', null],
+        description: 'Serving OpenFareScraper engine (google, kayak, or both) for the latest check, falling back to itinerary metadata when available.',
+      },
       notes: { type: ['string', 'null'] },
       bookingDate: { type: ['string', 'null'] },
       nextCheckAt: { type: ['string', 'null'], format: 'date-time' },
@@ -156,6 +165,7 @@ export const flightSchemas: Record<string, unknown> = {
       degradedFilters: { type: ['string', 'null'] },
       standardFareEstimated: { type: 'integer', enum: [0, 1] },
       sourceUsed: { type: ['string', 'null'] },
+      scraperEngine: { type: ['string', 'null'], enum: ['google', 'kayak', 'both', null] },
       checkedAt: { type: 'string', format: 'date-time' },
     },
   },

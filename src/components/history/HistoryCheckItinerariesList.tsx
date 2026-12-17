@@ -7,6 +7,7 @@ import { isItineraryIgnored } from '@/utils/ignoredItineraries';
 import { formatScheduleTime } from '@/utils/scheduleTime';
 import AirlineBadge from '../common/AirlineBadge';
 import RoutePairPills from '../common/RoutePairPills';
+import ScraperEngineTag from '../common/ScraperEngineTag';
 import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 
 interface Props {
@@ -114,6 +115,8 @@ export default function HistoryCheckItinerariesList({
                       : ''}
                   </span>
                 )}
+
+                <ScraperEngineTag engine={it.provider} size="xs" align="left" />
 
                 {it.bookingProvider && (
                   <span

@@ -238,6 +238,21 @@ export function resolveWinningFlexDate(
 }
 
 /**
+ * Resolves the departure date to open in external verification links (Google Flights / KAYAK):
+ * returns the winning cheapest date when `departureFlexDays > 0` and flex data exists,
+ * otherwise falls back to the flight's anchor `departureDate`.
+ */
+export function resolveEffectiveVerificationDate(
+  flight: Pick<
+    Flight,
+    'departureDate' | 'departureFlexDays' | 'tripType' | 'searchMode' | 'latestMetadata' | 'ignoredItineraries' | 'currentPrice'
+  >
+): string {
+  const winning = resolveWinningFlexDate(flight);
+  return winning?.date || flight.departureDate;
+}
+
+/**
  * Projects a flight's PriceHistory[] down to itineraries departing on `targetDate`,
  * recalculating each Success check's winning price, airline, and flightNumber.
  */
