@@ -4,15 +4,12 @@ import { computeScraperBalancedUsageRatio, computeScraperTimeoutMs, evaluateScra
 const baseDualHealth: ScraperHealthResponse = {
   status: 'ok',
   state: 'ready',
-  version: '0.6.7',
+  version: '0.7.1',
   apiVersion: 'v1',
   paused: false,
-  circuitBreakerActive: false,
-  rateLimited: false,
   statusReason: null,
   retryAfter: null,
   queueDepth: 0,
-  usage: { hourlyUsed: 4, hourlyLimit: 20, dailyUsed: 20, dailyLimit: 100 },
   routingMode: 'us_ca_google_else_kayak',
   googleFailbackToKayak: true,
   pacing: {

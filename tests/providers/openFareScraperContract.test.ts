@@ -169,25 +169,18 @@ const scrapeRequestSchema: JsonSchema =
 const scrapeResponseSchema: JsonSchema = openApiSpec.components.schemas.ScrapeResponse;
 const healthResponseSchema: JsonSchema = openApiSpec.components.schemas.HealthResponse;
 
-const mockHealthBody: ScraperHealthResponse & {
-  latestVersion: string | null;
-  updateAvailable: boolean;
-  announcements: unknown[];
-} = {
+const mockHealthBody: ScraperHealthResponse = {
   status: 'ok',
   state: 'ready',
-  version: '0.6.6',
+  version: '0.7.1',
   apiVersion: 'v1',
-  latestVersion: '0.6.6',
+  latestVersion: '0.7.1',
   updateAvailable: false,
   announcements: [],
   paused: false,
-  circuitBreakerActive: false,
-  rateLimited: false,
   statusReason: null,
   retryAfter: null,
   queueDepth: 0,
-  usage: { hourlyUsed: 2, hourlyLimit: 20, dailyUsed: 10, dailyLimit: 100 },
   routingMode: 'us_ca_google_else_kayak',
   googleFailbackToKayak: true,
   pacing: {

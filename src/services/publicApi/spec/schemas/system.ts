@@ -47,6 +47,8 @@ export const systemSchemas: Record<string, unknown> = {
       retryAfter: { type: ['string', 'null'] },
       queueDepth: { type: ['integer', 'null'] },
       version: { type: ['string', 'null'] },
+      latestVersion: { type: ['string', 'null'] },
+      updateAvailable: { type: ['boolean', 'null'] },
       versionStatus: { type: ['string', 'null'], enum: ['supported', 'outdated', 'unsupported', null] },
       versionMessage: { type: ['string', 'null'] },
       routingMode: {

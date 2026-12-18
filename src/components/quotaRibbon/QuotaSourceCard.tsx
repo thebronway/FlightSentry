@@ -285,7 +285,7 @@ export default function QuotaSourceCard({
                   >
                     <span className="font-sans">{label}:</span>
                     <span>
-                      {eng.state === 'ready'
+                      {eng.state === 'ready' && eng.usage
                         ? `Hr ${eng.usage.hourlyUsed}/${eng.usage.hourlyLimit} · Day ${eng.usage.dailyUsed}/${eng.usage.dailyLimit}`
                         : eng.state.replace('_', ' ')}
                     </span>

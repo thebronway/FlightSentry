@@ -141,7 +141,7 @@ export default function QuotaCategorySummaryPill({
                 <div key={engKey} className={`flex items-center justify-between gap-3 ${tone}`}>
                   <span className="font-sans">{name}</span>
                   <span>
-                    {eng.state === 'ready'
+                    {eng.state === 'ready' && eng.usage
                       ? `Hr ${eng.usage.hourlyUsed}/${eng.usage.hourlyLimit} • Day ${eng.usage.dailyUsed}/${eng.usage.dailyLimit}`
                       : eng.state.toUpperCase()}
                   </span>

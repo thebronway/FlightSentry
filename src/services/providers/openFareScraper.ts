@@ -13,7 +13,7 @@ import { pinnedFetch } from '../ssrfDnsGuard';
 import { redactProviderSecrets } from './secretRedaction';
 import { matchAndFilterItineraries } from './itineraryMatcher';
 
-export type { EngineHealthTelemetry, EnginePacingTelemetry, ScraperEngineKey, ScraperHealthResponse, ScraperRoutingMode, UsageQuotaStats } from '../../utils/openFareScraperHealth';
+export type { EngineHealthTelemetry, EnginePacingTelemetry, ScraperAnnouncementItem, ScraperEngineKey, ScraperHealthResponse, ScraperRoutingMode, UsageQuotaStats } from '../../utils/openFareScraperHealth';
 
 export interface ScraperLegInput {
   airline: string;
@@ -21,6 +21,18 @@ export interface ScraperLegInput {
   flightNumber: string;
   origin: string;
   destination: string;
+}
+
+const MAX_SCRAPER_AIRLINE_FILTER_ITEMS = 20;
+
+function toScraperLegInputs(legs: ReturnType<typeof parseFlightLegs>): ScraperLegInput[] {
+  return legs.map((leg) => ({
+    airline: leg.airline,
+    ...(leg.bookingAirline ? { bookingAirline: leg.bookingAirline } : {}),
+    flightNumber: leg.flightNumber,
+    origin: leg.origin,
+    destination: leg.destination,
+  }));
 }
 
 export interface ScraperQueryRequest {
@@ -36,6 +48,7 @@ export interface ScraperQueryRequest {
   passengers?: number;
   carryOnBags?: number;
   checkedBags?: number;
+  provider?: 'google' | 'kayak';
   maxStops?: number;
   airline?: string;
   flightNumber?: string;
@@ -481,9 +494,12 @@ export const checkOpenFareScraperPrice = async (
     };
   }
 
+  const providerOverride = options?.scraperProviderOverride;
   const willRouteKayakOnly =
-    health.routingMode === 'kayak_only' ||
-    (readiness.readyEngines.length === 1 && readiness.readyEngines[0] === 'kayak');
+    providerOverride === 'kayak' ||
+    (providerOverride !== 'google' &&
+      (health.routingMode === 'kayak_only' ||
+        (readiness.readyEngines.length === 1 && readiness.readyEngines[0] === 'kayak')));
   const baggage = resolveEffectiveBaggageForQuery(flight, {
     forceNativeBasicUnavailable: willRouteKayakOnly,
   });
@@ -513,7 +529,8 @@ export const checkOpenFareScraperPrice = async (
     passengers: baggage.passengers,
     carryOnBags: baggage.carryOnBags,
     checkedBags: baggage.effectiveCheckedBags,
-    includeRaw: Boolean(options?.onRawPayload),
+    ...(providerOverride ? { provider: providerOverride } : {}),
+    includeRaw: options?.includeScraperRawPayload ?? Boolean(options?.onRawPayload),
   };
 
   if (flight.searchMode === 'Route') {
@@ -528,21 +545,21 @@ export const checkOpenFareScraperPrice = async (
         includeSet.add(normalizedTarget);
       }
     }
-    if (includeSet.size > 0) {
+    if (includeSet.size > 0 && includeSet.size <= MAX_SCRAPER_AIRLINE_FILTER_ITEMS) {
       payload.includedAirlines = Array.from(includeSet);
     }
 
     const excludeSet = new Set<string>(expandAlliancesToAirlines(flight.excludedAirlines));
     if (excludeSet.size > 0) {
-      payload.excludedAirlines = Array.from(excludeSet);
+      payload.excludedAirlines = Array.from(excludeSet).slice(0, MAX_SCRAPER_AIRLINE_FILTER_ITEMS);
     }
   } else if (flight.searchMode === 'FlightNumber' && flight.monitorRouteAlternatives !== 1) {
     const trackedLegs = parseFlightLegs(flight.legs);
     if (trackedLegs.length >= 2) {
-      payload.legs = trackedLegs;
+      payload.legs = toScraperLegInputs(trackedLegs);
       const legCarriers = getLegUniqueCarriers(trackedLegs);
       if (legCarriers.length > 0) {
-        payload.includedAirlines = legCarriers;
+        payload.includedAirlines = legCarriers.slice(0, MAX_SCRAPER_AIRLINE_FILTER_ITEMS);
       }
     } else {
       const targetCode = flight.airline
@@ -562,7 +579,7 @@ export const checkOpenFareScraperPrice = async (
     if (isRoundTrip) {
       const trackedReturnLegs = parseFlightLegs(flight.returnLegs);
       if (trackedReturnLegs.length >= 2) {
-        payload.returnLegs = trackedReturnLegs;
+        payload.returnLegs = toScraperLegInputs(trackedReturnLegs);
         const retCarriers = getLegUniqueCarriers(trackedReturnLegs);
         const merged = Array.from(new Set([...(payload.includedAirlines || []), ...retCarriers]));
         if (merged.length > 0) payload.includedAirlines = merged;
@@ -584,11 +601,20 @@ export const checkOpenFareScraperPrice = async (
   }
 
   // 3. Execute POST /api/v1/scrape with dynamic pacing-scaled timeout
+  const baseEngineNavs = providerOverride
+    ? 1
+    : health.routingMode === 'both' || health.googleFailbackToKayak
+    ? 2
+    : 1;
   const expectedNavCount =
     flexDates.length > 1
-      ? health.routingMode === 'kayak_only'
+      ? providerOverride === 'kayak' || health.routingMode === 'kayak_only'
         ? 1
         : flexDates.length
+      : isRoundTrip
+      ? baseEngineNavs * 2
+      : providerOverride
+      ? 1
       : undefined;
   const scrapeTimeoutMs = computeScraperTimeoutMs(health, {
     ...(expectedNavCount !== undefined ? { navigationCount: expectedNavCount } : {}),
@@ -732,10 +758,10 @@ export const checkOpenFareScraperPrice = async (
 
     const trackedLegs = parseFlightLegs(flight.legs);
     if (trackedLegs.length >= 2) {
-      targetedPayload.legs = trackedLegs;
+      targetedPayload.legs = toScraperLegInputs(trackedLegs);
       const legCarriers = getLegUniqueCarriers(trackedLegs);
       if (legCarriers.length > 0) {
-        targetedPayload.includedAirlines = legCarriers;
+        targetedPayload.includedAirlines = legCarriers.slice(0, MAX_SCRAPER_AIRLINE_FILTER_ITEMS);
       }
     } else {
       const targetCode = flight.airline
@@ -756,7 +782,7 @@ export const checkOpenFareScraperPrice = async (
     if (isRoundTrip) {
       const trackedReturnLegs = parseFlightLegs(flight.returnLegs);
       if (trackedReturnLegs.length >= 2) {
-        targetedPayload.returnLegs = trackedReturnLegs;
+        targetedPayload.returnLegs = toScraperLegInputs(trackedReturnLegs);
         const retCarriers = getLegUniqueCarriers(trackedReturnLegs);
         const merged = Array.from(
           new Set([...(targetedPayload.includedAirlines || []), ...retCarriers])

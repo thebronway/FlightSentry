@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Image from 'next/image';
 import { ChevronUp, ChevronDown, FileText, RefreshCw, CheckCircle2, AlertTriangle, AlertCircle, ExternalLink } from 'lucide-react';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
-import { formatRoutingModeLabel } from '@/utils/openFareScraperHealth';
+import { formatRoutingModeLabel, getCooldownEngines, resolveScraperCircuitBreakerActive, resolveScraperUsageSummary } from '@/utils/openFareScraperHealth';
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
 import MaskedSecretInput from '../shared/MaskedSecretInput';
 import ProviderCapabilitiesFooter from './ProviderCapabilitiesFooter';
@@ -346,6 +346,15 @@ export default function SelfHostedScraperCard({
 
         {healthResult && (() => {
           const versionCheck = evaluateOpenFareScraperVersion(healthResult.version);
+          const usageSummary = resolveScraperUsageSummary(healthResult);
+          const circuitBreakerActive = resolveScraperCircuitBreakerActive(healthResult);
+          const cooldownEngines = getCooldownEngines(healthResult);
+          const hasAnyCooldown = circuitBreakerActive || cooldownEngines.length > 0;
+          const cooldownLabel = circuitBreakerActive
+            ? 'Active (Cooldown)'
+            : cooldownEngines.length > 0
+            ? `Partial (${cooldownEngines.map((e) => (e === 'google' ? 'Google' : 'KAYAK')).join(', ')})`
+            : 'Inactive';
           const versionBadgeClass =
             versionCheck.status === 'supported'
               ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/60'
@@ -382,6 +391,11 @@ export default function SelfHostedScraperCard({
                 >
                   v{healthResult.version}{versionSuffix}
                 </span>
+                {healthResult.updateAvailable && healthResult.latestVersion && (
+                  <span className="px-2 py-0.5 rounded border font-mono text-xs font-semibold bg-emerald-950/60 text-emerald-300 border-emerald-800/60">
+                    Update Available (v{healthResult.latestVersion})
+                  </span>
+                )}
                 <span
                   className={`px-2 py-0.5 rounded border text-xs font-bold ${
                     STATE_DISPLAY[healthResult.state]?.badgeClass ||
@@ -445,10 +459,10 @@ export default function SelfHostedScraperCard({
                 </span>
                 <span
                   className={
-                    healthResult.circuitBreakerActive ? 'text-amber-300 font-bold' : 'text-slate-200 font-semibold'
+                    hasAnyCooldown ? 'text-amber-300 font-bold' : 'text-slate-200 font-semibold'
                   }
                 >
-                  {healthResult.circuitBreakerActive ? 'Active (Cooldown)' : 'Inactive'}
+                  {cooldownLabel}
                 </span>
               </div>
 
@@ -457,7 +471,7 @@ export default function SelfHostedScraperCard({
                   Rolling Hourly Quota
                 </span>
                 <span className="text-slate-200 font-semibold">
-                  {healthResult.usage.hourlyUsed} / {healthResult.usage.hourlyLimit}
+                  {usageSummary ? `${usageSummary.hourlyUsed} / ${usageSummary.hourlyLimit}` : '— / —'}
                 </span>
               </div>
 
@@ -466,7 +480,7 @@ export default function SelfHostedScraperCard({
                   Rolling Daily Quota
                 </span>
                 <span className="text-slate-200 font-semibold">
-                  {healthResult.usage.dailyUsed} / {healthResult.usage.dailyLimit}
+                  {usageSummary ? `${usageSummary.dailyUsed} / ${usageSummary.dailyLimit}` : '— / —'}
                 </span>
               </div>
             </div>
@@ -497,10 +511,10 @@ export default function SelfHostedScraperCard({
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-slate-300">
                         <span>
-                          Hr: <strong>{eng.usage.hourlyUsed}</strong>/{eng.usage.hourlyLimit}
+                          Hr: <strong>{eng.usage?.hourlyUsed ?? '—'}</strong>/{eng.usage?.hourlyLimit ?? '—'}
                         </span>
                         <span>
-                          Day: <strong>{eng.usage.dailyUsed}</strong>/{eng.usage.dailyLimit}
+                          Day: <strong>{eng.usage?.dailyUsed ?? '—'}</strong>/{eng.usage?.dailyLimit ?? '—'}
                         </span>
                         {pacing && (
                           <span className="text-gunmetal-muted">

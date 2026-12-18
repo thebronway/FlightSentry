@@ -4,6 +4,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Settings as SettingsType } from '@/types';
 import { QuotaPauseKey, QuotaSourceItem } from './types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
+import { resolveScraperUsageSummary } from '@/utils/openFareScraperHealth';
 import { isAnyModalOpen, subscribeModalState } from '@/components/common/modalState';
 import { setPreferenceCookie } from '@/utils/clientCookies';
 import QuotaRibbonHeader from './QuotaRibbonHeader';
@@ -108,22 +109,26 @@ function QuotaRibbon({
         if (data?.health) {
           const nextHealth = data.health as ScraperHealthResponse;
           setScraperHealth(prev => {
+            const prevUsage = resolveScraperUsageSummary(prev);
+            const nextUsage = resolveScraperUsageSummary(nextHealth);
             if (
               prev &&
               prev.state === nextHealth.state &&
               prev.paused === nextHealth.paused &&
               prev.version === nextHealth.version &&
               prev.queueDepth === nextHealth.queueDepth &&
-              prev.usage?.hourlyUsed === nextHealth.usage?.hourlyUsed &&
-              prev.usage?.hourlyLimit === nextHealth.usage?.hourlyLimit &&
-              prev.usage?.dailyUsed === nextHealth.usage?.dailyUsed &&
-              prev.usage?.dailyLimit === nextHealth.usage?.dailyLimit &&
+              prevUsage?.hourlyUsed === nextUsage?.hourlyUsed &&
+              prevUsage?.hourlyLimit === nextUsage?.hourlyLimit &&
+              prevUsage?.dailyUsed === nextUsage?.dailyUsed &&
+              prevUsage?.dailyLimit === nextUsage?.dailyLimit &&
               prev.routingMode === nextHealth.routingMode &&
               prev.googleFailbackToKayak === nextHealth.googleFailbackToKayak &&
               prev.engines?.google?.state === nextHealth.engines?.google?.state &&
               prev.engines?.kayak?.state === nextHealth.engines?.kayak?.state &&
               prev.engines?.google?.usage?.hourlyUsed === nextHealth.engines?.google?.usage?.hourlyUsed &&
-              prev.engines?.kayak?.usage?.hourlyUsed === nextHealth.engines?.kayak?.usage?.hourlyUsed
+              prev.engines?.google?.usage?.dailyUsed === nextHealth.engines?.google?.usage?.dailyUsed &&
+              prev.engines?.kayak?.usage?.hourlyUsed === nextHealth.engines?.kayak?.usage?.hourlyUsed &&
+              prev.engines?.kayak?.usage?.dailyUsed === nextHealth.engines?.kayak?.usage?.dailyUsed
             ) {
               return prev;
             }
@@ -233,6 +238,8 @@ function QuotaRibbon({
 
   if (!settings) return null;
 
+  const scraperUsage = resolveScraperUsageSummary(scraperHealth);
+
   const allSources: QuotaSourceItem[] = [
     {
       key: 'serpapi',
@@ -273,10 +280,10 @@ function QuotaRibbon({
       pauseKey: 'openfareScraperPaused',
       used: settings.openfareScraperUsed,
       quota: 0,
-      hourlyUsed: scraperHealth?.usage?.hourlyUsed,
-      hourlyLimit: scraperHealth?.usage?.hourlyLimit,
-      dailyUsed: scraperHealth?.usage?.dailyUsed,
-      dailyLimit: scraperHealth?.usage?.dailyLimit,
+      hourlyUsed: scraperUsage?.hourlyUsed,
+      hourlyLimit: scraperUsage?.hourlyLimit,
+      dailyUsed: scraperUsage?.dailyUsed,
+      dailyLimit: scraperUsage?.dailyLimit,
       queueDepth: scraperHealth?.queueDepth,
       healthLoading: isHealthLoading && scraperHealth === null,
       resetDate: null,

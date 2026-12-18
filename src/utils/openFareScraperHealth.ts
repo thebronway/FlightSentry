@@ -19,6 +19,18 @@ export interface EnginePacingTelemetry {
   settleDelayMs: number;
 }
 
+export interface ScraperAnnouncementItem {
+  id: string;
+  active: boolean;
+  severity: 'info' | 'warning';
+  title: string;
+  message: string;
+  linkUrl?: string | null;
+  linkText?: string | null;
+  maxVersion?: string | null;
+  expiresAt?: string | null;
+}
+
 export interface EngineHealthTelemetry {
   state: ScraperHealthState;
   circuitBreakerActive: boolean;
@@ -35,13 +47,14 @@ export interface ScraperHealthResponse {
   apiVersion: string;
   latestVersion?: string | null;
   updateAvailable?: boolean;
+  announcements?: ScraperAnnouncementItem[];
   paused: boolean;
-  circuitBreakerActive: boolean;
-  rateLimited: boolean;
+  circuitBreakerActive?: boolean;
+  rateLimited?: boolean;
   statusReason: string | null;
   retryAfter: string | null;
   queueDepth: number;
-  usage: UsageQuotaStats;
+  usage?: UsageQuotaStats;
   routingMode?: ScraperRoutingMode;
   googleFailbackToKayak?: boolean;
   pacing?: {
@@ -244,6 +257,96 @@ export function computeScraperTimeoutMs(
   const estimatedMs = 20_000 + navCount * perNavExecutionBudgetMs + queueAllowanceMs;
 
   return Math.max(MIN_SCRAPER_TIMEOUT_MS, Math.min(MAX_SCRAPER_TIMEOUT_MS, estimatedMs));
+}
+
+export function isValidUsageQuotaStats(
+  usage?: UsageQuotaStats | null
+): usage is UsageQuotaStats {
+  return Boolean(
+    usage &&
+      typeof usage.hourlyUsed === 'number' &&
+      typeof usage.hourlyLimit === 'number' &&
+      typeof usage.dailyUsed === 'number' &&
+      typeof usage.dailyLimit === 'number'
+  );
+}
+
+export function resolveScraperUsageSummary(
+  health?: ScraperHealthResponse | null
+): UsageQuotaStats | null {
+  if (!health) return null;
+  if (isValidUsageQuotaStats(health.usage)) {
+    return health.usage;
+  }
+  if (health.engines) {
+    const eligible = getEligibleEngines(health);
+    let hourlyUsed = 0;
+    let hourlyLimit = 0;
+    let dailyUsed = 0;
+    let dailyLimit = 0;
+    let found = false;
+
+    for (const key of eligible) {
+      const engUsage = health.engines[key]?.usage;
+      if (isValidUsageQuotaStats(engUsage)) {
+        hourlyUsed += engUsage.hourlyUsed;
+        hourlyLimit += engUsage.hourlyLimit;
+        dailyUsed += engUsage.dailyUsed;
+        dailyLimit += engUsage.dailyLimit;
+        found = true;
+      }
+    }
+
+    if (found) {
+      return { hourlyUsed, hourlyLimit, dailyUsed, dailyLimit };
+    }
+  }
+  return null;
+}
+
+export function getCooldownEngines(
+  health?: ScraperHealthResponse | null
+): ScraperEngineKey[] {
+  if (!health?.engines) return [];
+  return (['google', 'kayak'] as const).filter((key) => {
+    const eng = health.engines?.[key];
+    return Boolean(eng && (eng.circuitBreakerActive || eng.state === 'cooldown'));
+  });
+}
+
+export function resolveScraperCircuitBreakerActive(
+  health?: ScraperHealthResponse | null
+): boolean {
+  if (!health) return false;
+  if (typeof health.circuitBreakerActive === 'boolean') {
+    return health.circuitBreakerActive;
+  }
+  if (health.state === 'cooldown' || health.status === 'cooldown') {
+    return true;
+  }
+  const eligible = getEligibleEngines(health);
+  const eligibleEngines = eligible
+    .map((key) => health.engines?.[key])
+    .filter((eng): eng is EngineHealthTelemetry => Boolean(eng));
+  return (
+    eligibleEngines.length > 0 &&
+    eligibleEngines.every((eng) => !isEngineReady(eng)) &&
+    eligibleEngines.some((eng) => eng.circuitBreakerActive || eng.state === 'cooldown')
+  );
+}
+
+export function resolveScraperRateLimited(
+  health?: ScraperHealthResponse | null
+): boolean {
+  if (!health) return false;
+  if (typeof health.rateLimited === 'boolean') {
+    return health.rateLimited;
+  }
+  if (health.state === 'rate_limited' || health.status === 'rate_limited') {
+    return true;
+  }
+  const readiness = evaluateScraperReadiness(health);
+  return !readiness.ready && readiness.status === 'rate_limited';
 }
 
 export function formatRoutingModeLabel(mode?: ScraperRoutingMode | null): string {

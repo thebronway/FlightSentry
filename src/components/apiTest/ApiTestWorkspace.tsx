@@ -12,6 +12,7 @@ import KayakIcon from '@/components/common/KayakIcon';
 import { ALL_TEST_PROVIDERS, ApiTestFormState, ProviderOverrideDraft, ProviderOverridesState } from './types';
 import TestQueryForm from './TestQueryForm';
 import ProviderSelectionGrid from './ProviderSelectionGrid';
+import DevTesterNav from '@/components/common/DevTesterNav';
 import ProviderResultCards from './ProviderResultCards';
 import ParityComparisonPanel from './ParityComparisonPanel';
 import RawPayloadViewer from './RawPayloadViewer';
@@ -230,6 +231,8 @@ export default function ApiTestWorkspace({
 
   return (
     <div className="space-y-6">
+      <DevTesterNav active="api-test" />
+
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

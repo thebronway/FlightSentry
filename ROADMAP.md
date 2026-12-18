@@ -1,14 +1,14 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-17*  
-*Current Version: v1.1.7*
+*Current Version: v1.1.8*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
 
-### Release v1.1.8: Round-Trip History Tables, Paired Slice Persistence & Conversion Support
+### Release v1.1.9: Round-Trip History Tables, Paired Slice Persistence & Conversion Support
 - **Complete Round-Trip Return-Flight Details Across History Tables & Chart Tooltips**
   - *Problem:* On round-trip watches and bookings, the Carrier Breakdown matrix, Recorded Price Check rows, and interactive chart hover tooltips display only outbound flight numbers, outbound times, and outbound airports—omitting return dates, return carriers and flight numbers, return departure and arrival times (with overnight day offsets), return physical airports, return stops and layovers, and per-person versus group total pricing. Specific flight-number checks without route-alternative monitoring also omit itinerary metadata from price history (discarding paired return-slice details), and carrier/stop diversity deduplication keys only inspect the outbound slice, dropping distinct return options that share the same outbound flight and fare.
   - *Proposed Solution:*
@@ -20,7 +20,7 @@ This document tracks planned security hardening, stability fixes, component dedu
     1. Add return-flight candidate pre-filling, return nonstop and connecting-leg inputs, and server-side validation to the flight conversion workflow and Public API whenever converting a round-trip route watch.
     2. Enforce maximum stops, redeye exclusion, maximum layover duration, excluded connecting hubs, and included/excluded airline rules across both outbound and return slices on round-trip queries.
 
-### Release v1.1.9: Upstream Data-Source API Contract Hardening & Dev Tester Round-Trip Parity
+### Release v1.1.10: Upstream Data-Source API Contract Hardening & Dev Tester Round-Trip Parity
 - **Align Third-Party & Self-Hosted Provider Requests Strictly With Upstream API Specifications**
   - *Problem:* Auditing provider integrations against official upstream documentation uncovered several request-contract mismatches: (1) SearchApi.io requests use legacy parameter names for excluded connecting hubs and maximum flight duration (instead of the documented names and 1,800-minute ceiling), omit maximum layover duration and US country localization, pass the API key in the query string instead of an authorization header, and miss Basic Economy filter-degradation flags on international Standard Economy searches when explicit checked bags are requested; (2) SerpAPI requests omit US country localization when excluding Basic Economy (which is only supported on US domestic routes), omit layover-duration and deep-search parameters, and evaluate checked-bag degradation against the `+1` Standard-fare bag proxy rather than the user's explicit checked-bag count; (3) two-step round-trip specific-flight lookups on both third-party APIs omit the return carrier from the initial airline filter on mixed-carrier trips and drop route alternatives during the second-step token lookup; and (4) expanding a 25-carrier alliance such as Star Alliance can exceed OpenFareScraper's 20-airline request array limit with an HTTP 400 error, round-trip failback timeouts undercount browser navigations, and the minimum enforced OpenFareScraper version remains below the `v0.6.6+` `v1` schema threshold.
   - *Proposed Solution:*
@@ -33,7 +33,7 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Proposed Solution:*
     1. Add return carrier and return flight-number controls to the developer provider test form whenever Round-Trip mode is selected, and thread those fields into synthetic test queries and parity comparisons.
 
-### Release v1.1.10: Degraded-Baseline Alert Parity, Flex-Pinning Benchmarks & Email Queue Passenger Scaling
+### Release v1.1.11: Degraded-Baseline Alert Parity, Flex-Pinning Benchmarks & Email Queue Passenger Scaling
 - **Apples-to-Apples Degraded-Baseline Price-Drop Alerts & Flex-Date Pinning Benchmarks**
   - *Problem:* Price-drop evaluation compares a check's degraded-filter warnings against an empty baseline list rather than the initial baseline check's own degraded filters, permanently suppressing automated drop alerts on watched routes where every check shares the same limitation (such as KAYAK or international Standard Economy without bag estimation). In addition, pinning a flexible multi-date route watch down to a single exact date updates the current fare for that date without realigning the initial baseline benchmark if the old baseline came from a cheaper discarded date.
   - *Proposed Solution:*
@@ -44,7 +44,7 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Proposed Solution:*
     1. Add an explicit adult passenger count field (`1–9`, defaulting to the matched flight's passenger count or the instance default) across staged Email Queue items, the queue edit modal, live net base-fare previews, and booking application so previewed and saved per-person benchmarks match.
 
-### Release v1.1.11: Co-Terminal Open-Jaw Round-Trips (`LHR → FLR` / `FLR → LCY`)
+### Release v1.1.12: Co-Terminal Open-Jaw Round-Trips (`LHR → FLR` / `FLR → LCY`)
 - **Co-Terminal Round-Trip Flight Tracking & Email Scanner PNR Pairing**
   - *Problem:* Airlines frequently sell round-trip tickets that depart from one metropolitan airport and return to a sister co-terminal in the same metro area (for example, outbound `LHR → FLR` and return `FLR → LCY`), but specific-flight validation currently rejects multi-airport codes unless route-alternative monitoring is enabled, the flight form has no optional return-airport override, and Email Scanner round-trip PNR pairing fails to pair outbound and inbound legs when two distinct sister airports in the same metropolitan cluster are used.
   - *Proposed Solution:*
@@ -53,7 +53,7 @@ This document tracks planned security hardening, stability fixes, component dedu
     3. Teach co-location matching and Email Scanner PNR pairing to recognize sister airports within the same metropolitan or regional cluster so co-terminal confirmation emails pair into a single round-trip booking automatically.
     4. Coordinate cross-repository support in OpenFareScraper for asymmetric return-slice airport filtering on unpinned route watches.
 
-### Release v1.1.12: Primary Fare Engine Architecture, Credit-Aware Backup Failover & Per-Channel Notification Routing
+### Release v1.1.13: Primary Fare Engine Architecture, Credit-Aware Backup Failover & Per-Channel Notification Routing
 - **Primary Fare Engine + Credit-Aware Backup Data Sources (Retiring Legacy Rotation Modes)**
   - *Problem:* The Data Sources settings page and query router still treat self-hosted OpenFareScraper and third-party Google Flights wrappers (SearchApi.io and SerpAPI) as interchangeable peers using legacy rotation modes (`Round-Robin`, `Balanced Usage`, `Exhaust Quota`), manual priority-order arrows, and a "Prioritize Scraper First" toggle. In practice, rotating routine checks onto third-party APIs degrades international fare coverage, checked-bag parity, codeshare matching, seller provenance, and single-request flexible date windows—while cluttering the UI and leaving no clean architectural slot for a future hosted first-party scraper service.
   - *Proposed Solution:*
@@ -66,7 +66,7 @@ This document tracks planned security hardening, stability fixes, component dedu
     1. Add per-channel notification category toggles to each configured channel (**Price & Rebook Alerts**, **Email Review Queue**, **Backup Source Failover**, and **App & Security Updates**) with sensible defaults and portable backup/migration support.
     2. Implement state-transition failover alerting with cooldown suppression: dispatch a single alert when checks transition from the Primary Engine onto a backup data source (reporting the primary failure reason, backup source selected, and remaining backup credits), suppress repeat pings during an active cooldown window unless backup credits cross a low-quota threshold, and send an optional recovery summary once the Primary Engine resumes serving checks.
 
-### Release v1.1.13: Tiered Update & Security Advisories, Remote OpenFareScraper Version Policy & Update Alerts
+### Release v1.1.14: Tiered Update & Security Advisories, Remote OpenFareScraper Version Policy & Update Alerts
 - **Remote GitHub Release Manifest, Security Update Banners & Update Notifications**
   - *Problem:* FlightSentry currently detects updates solely by parsing version headings from the remote changelog, providing no way to distinguish routine feature releases from recommended scraper-compatibility updates or critical security advisories—nor can marking only the latest release as a security update protect instances still running an older vulnerable version after a subsequent minor patch ships. Users also only discover updates if they open the web UI rather than receiving an alert on their preferred ops channel.
   - *Proposed Solution:*
@@ -77,7 +77,7 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Proposed Solution:*
     1. Include OpenFareScraper version policy fields in the GitHub release manifest—using compiled constants as the air-gapped/offline fallback—while cleanly separating **Recommended OpenFareScraper Version** (global non-blocking `amber` update prompt), **API Contract Minimum Version** (scoped to the API contract required by the running FlightSentry build so older compatible pairs are never retroactively broken), and **Security Minimum Version** (reserved strictly for genuine scraper security advisories).
 
-### Release v1.1.14: One-Time Schedule & Metadata Enrichment for Manual and Points Flights
+### Release v1.1.15: One-Time Schedule & Metadata Enrichment for Manual and Points Flights
 - **On-Demand Flight Times, Overnight Offsets & Codeshare Schedule Lookup Without Polling Fares**
   - *Problem:* Manual Mode and Points & Miles flights bypass automated fare checks, and free zero-quota callsign route databases only resolve airport pairs rather than future seasonal timetables—leaving takeoff times, landing times, and overnight (`+1`) arrival indicators blank unless the booking came from an email import or the user types every timestamp manually.
   - *Proposed Solution:*

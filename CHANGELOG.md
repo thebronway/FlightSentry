@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-17*  
-*Current Version: v1.1.7*
+*Current Version: v1.1.8*
 
 ## Changelog
+
+### Release v1.1.8
+- Aligned OpenFareScraper integration with `v0.7.1` by updating `OPENFARESCRAPER_MIN_VERSION` and `OPENFARESCRAPER_RECOMMENDED_VERSION` to `0.7.1`, deriving rolling hourly/daily quota and circuit-breaker telemetry from `engines.google` and `engines.kayak` (`resolveScraperUsageSummary`, `getCooldownEngines`, `resolveScraperCircuitBreakerActive`, `resolveScraperRateLimited` in `src/utils/openFareScraperHealth.ts`), and surfacing `latestVersion` / `updateAvailable` in `SelfHostedScraperCard` and `GET /api/v1/system/status` (fixing SSR `TypeError` crashes on undefined top-level `usage.hourlyUsed` across Settings and `QuotaRibbon`).
+- Updated `src/services/providers/openFareScraper.ts` and `AdapterExecutionOptions` (`src/types/flight.ts`) to support explicit `provider` engine pinning (`google` / `kayak`), optional `includeScraperRawPayload` control, strict `ScrapeLegInput[]` serialization, OFS `maxItems: 20` airline-filter caps, and round-trip navigation timeout scaling.
+- Added the `ENABLE_API_TESTER=true`-gated **Dev OpenFareScraper Diagnostic Suite** at `/ofs-test` backed by `POST /api/dev/ofs-test`, `devOfsTestRequestSchema`, and `src/services/providers/ofsTester/` (splitting client-safe presets/assertions in `index.ts` from server-only `runner.ts` in `server.ts`), featuring 4 query-budget tiers (**Quick Smoke: 3**, **Standard: 6**, **Extended: 10**, **Full Matrix: 16**), sequential `AbortController` execution, pre-flight `/api/v1/health` contract auditing, inter-query cooldowns, temporary credential overrides, optional quota tallying, and expandable Assertions / Itineraries / Redacted Raw JSON drawers.
+- Added `DevTesterNav` (`src/components/common/DevTesterNav.tsx`) across `/api-test`, `/ofs-test`, and `/email-test` for switching between developer diagnostic workspaces.
+- Updated `tests/fixtures/openfarescraper-openapi.json`, `tests/providers/openFareScraperContract.test.ts`, `tests/providers/openFareScraperHealth.test.ts`, and `tests/utils/openFareScraperVersion.test.ts` to `v0.7.1`, and added `tests/providers/ofsTester.test.ts`.
 
 ### Release v1.1.7
 - Added per-segment airport and schedule isolation in multi-leg heuristic email parsing, coalesced sequential same-PNR connecting legs (including overnight layovers) ahead of round-trip PNR pairing via `connectingCoalescer.ts`, and added `operatingPnr` plus per-leg `pnr` support across SQLite schema/shadow-DB migrations, backups, Public API serialization, flight services, and Email Queue review/edit/alert flows (auto-deriving top-level `operatingPnr` from connecting legs and hiding duplicate Partner PNR inputs/badges when multi-leg is active).

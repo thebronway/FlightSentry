@@ -10,6 +10,7 @@ import { parseConfiguredPointsCurrencies } from '@/services/emailScanner/pointsM
 import { requirePublicApiAuth } from '@/services/auth/apiGuard';
 import { internalServerError, publicApiJson } from '@/services/publicApi/response';
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
+import { resolveScraperCircuitBreakerActive, resolveScraperRateLimited, resolveScraperUsageSummary } from '@/utils/openFareScraperHealth';
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
 
 export const dynamic = 'force-dynamic';
@@ -100,12 +101,13 @@ export async function GET(req: NextRequest) {
         ]);
 
         const versionEval = evaluateOpenFareScraperVersion(liveHealth.version);
-        const hourlyUsed = liveHealth.usage?.hourlyUsed ?? 0;
-        const hourlyLimit = liveHealth.usage?.hourlyLimit ?? 0;
+        const resolvedUsage = resolveScraperUsageSummary(liveHealth);
+        const hourlyUsed = resolvedUsage?.hourlyUsed ?? 0;
+        const hourlyLimit = resolvedUsage?.hourlyLimit ?? 0;
         const hourlyRemaining =
           hourlyLimit > 0 ? Math.max(0, hourlyLimit - hourlyUsed) : null;
-        const dailyUsed = liveHealth.usage?.dailyUsed ?? 0;
-        const dailyLimit = liveHealth.usage?.dailyLimit ?? 0;
+        const dailyUsed = resolvedUsage?.dailyUsed ?? 0;
+        const dailyLimit = resolvedUsage?.dailyLimit ?? 0;
         const dailyRemaining =
           dailyLimit > 0 ? Math.max(0, dailyLimit - dailyUsed) : null;
 
@@ -151,14 +153,19 @@ export async function GET(req: NextRequest) {
           state: liveHealth.state,
           status: liveHealth.status,
           remotePaused: liveHealth.paused === true || liveHealth.state === 'paused',
-          circuitBreakerActive: liveHealth.circuitBreakerActive === true,
-          rateLimited: liveHealth.rateLimited === true,
+          circuitBreakerActive: resolveScraperCircuitBreakerActive(liveHealth),
+          rateLimited: resolveScraperRateLimited(liveHealth),
           statusReason: liveHealth.statusReason
             ? redactScraperSecrets(liveHealth.statusReason)
             : null,
           retryAfter: liveHealth.retryAfter ?? null,
           queueDepth: liveHealth.queueDepth ?? 0,
           version: liveHealth.version,
+          latestVersion: liveHealth.latestVersion ?? null,
+          updateAvailable:
+            typeof liveHealth.updateAvailable === 'boolean'
+              ? liveHealth.updateAvailable
+              : null,
           versionStatus: versionEval.status,
           versionMessage: versionEval.message,
           routingMode: liveHealth.routingMode ?? null,
@@ -199,6 +206,8 @@ export async function GET(req: NextRequest) {
           retryAfter: null,
           queueDepth: null,
           version: null,
+          latestVersion: null,
+          updateAvailable: null,
           versionStatus: null,
           versionMessage: null,
           routingMode: null,

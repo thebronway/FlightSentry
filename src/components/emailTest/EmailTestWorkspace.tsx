@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { FlaskConical, AlertCircle } from 'lucide-react';
 import EmlSourceInput from '@/components/emailImport/EmlSourceInput';
 import ParsedEmailPreview from '@/components/emailImport/ParsedEmailPreview';
+import DevTesterNav from '@/components/common/DevTesterNav';
 import { EmlPreviewResponse } from '@/components/emailImport/types';
 import { readJsonResponse } from '@/utils/httpResponse';
 import EmailDiagnosticTracePanel from './EmailDiagnosticTracePanel';
@@ -41,6 +42,8 @@ export default function EmailTestWorkspace() {
 
   return (
     <div className="space-y-6">
+      <DevTesterNav active="email-test" />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5">

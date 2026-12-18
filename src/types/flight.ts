@@ -134,6 +134,8 @@ export interface AdapterExecutionOptions {
   onRawPayload?: (raw: unknown) => void;
   minDepartureDate?: string;
   meteredFlexMultiCreditEnabled?: boolean;
+  scraperProviderOverride?: 'google' | 'kayak';
+  includeScraperRawPayload?: boolean;
 }
 
 export interface RouteSegment {
