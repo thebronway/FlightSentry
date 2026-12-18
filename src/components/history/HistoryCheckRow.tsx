@@ -9,6 +9,7 @@ import { formatTimeInTimezone } from '@/utils/date';
 import { isHistoryRecordDirectlyIgnored, isItineraryIgnored } from '@/utils/ignoredItineraries';
 import AirlineBadge from '../common/AirlineBadge';
 import DegradedFilterBadge from '../common/DegradedFilterBadge';
+import RoundTripSlices from '../common/RoundTripSlices';
 import RoutePairPills from '../common/RoutePairPills';
 import Tooltip from '../common/Tooltip';
 import GoogleIcon from '../common/GoogleIcon';
@@ -16,7 +17,9 @@ import KayakIcon from '../common/KayakIcon';
 import { getGoogleFlightsUrl } from '@/utils/airline';
 import { getKayakFlightsUrl } from '@/utils/kayakUrl';
 import { extractItineraryDepartureDate } from '@/utils/flexDates';
+import { findRecordItinerary } from '@/utils/itinerarySlices';
 import { computeCheckStopPrices } from '@/utils/routeIntelligence';
+import { matchesRoundTripSelection, RoundTripSelection } from '@/utils/roundTripPairs';
 import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 import HistoryCheckBadges from './HistoryCheckBadges';
 import HistoryCheckItinerariesList from './HistoryCheckItinerariesList';
@@ -33,6 +36,7 @@ interface Props {
   showStopComparison?: boolean;
   canWatchFlight?: boolean;
   ignoreBusy?: boolean;
+  roundTripSelection?: RoundTripSelection | null;
   onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
   onUnignoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
   onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
@@ -50,6 +54,7 @@ export default function HistoryCheckRow({
   showStopComparison = false,
   canWatchFlight = false,
   ignoreBusy = false,
+  roundTripSelection = null,
   onIgnoreFlight,
   onUnignoreFlight,
   onWatchFlight,
@@ -57,10 +62,16 @@ export default function HistoryCheckRow({
   const [expanded, setExpanded] = useState(false);
   const sourceRecord = rawRecord || record;
   const rawItineraries = parseItineraryMetadata(sourceRecord.metadata);
+  // `record` is already scoped to the active stops view and selected flex date
+  const viewItineraries = parseItineraryMetadata(record.metadata);
   const ignoredCountInCheck =
     ignoredRules.length > 0
-      ? rawItineraries.filter((it) => isItineraryIgnored(it, ignoredRules)).length
+      ? viewItineraries.filter((it) => isItineraryIgnored(it, ignoredRules)).length
       : 0;
+  const activeCountInCheck = viewItineraries.length - ignoredCountInCheck;
+
+  const pairItineraries = viewItineraries.filter((it) => matchesRoundTripSelection(it, roundTripSelection));
+  const activePairCount = pairItineraries.filter((it) => !isItineraryIgnored(it, ignoredRules)).length;
 
   const isSourceDirectlyIgnored =
     ignoredRules.length > 0 &&
@@ -103,25 +114,16 @@ export default function HistoryCheckRow({
   let checkDestination = flight.destination || '';
   let checkDepartureDate = flight.departureDate;
   const displayMeta = parseItineraryMetadata(displayRecord.metadata);
-  const metaToInspect = displayMeta.length > 0 ? displayMeta : rawItineraries;
-  if (metaToInspect.length > 0) {
-    const matchingIt =
-      metaToInspect.find(
-        (it) =>
-          it.origin &&
-          it.destination &&
-          (it.price === displayRecord.price ||
-            (displayRecord.airline && it.airline === displayRecord.airline))
-      ) || metaToInspect[0];
-    if (matchingIt?.origin && matchingIt?.destination) {
+  const metaToInspect = displayMeta.length > 0 ? displayMeta : viewItineraries;
+  const matchingIt = findRecordItinerary(displayRecord, metaToInspect, flight);
+  if (matchingIt) {
+    if (matchingIt.origin && matchingIt.destination) {
       checkOrigin = matchingIt.origin;
       checkDestination = matchingIt.destination;
     }
-    if (matchingIt) {
-      const resolvedDate = extractItineraryDepartureDate(matchingIt, flight.departureDate);
-      if (resolvedDate) {
-        checkDepartureDate = resolvedDate;
-      }
+    const resolvedDate = extractItineraryDepartureDate(matchingIt, flight.departureDate);
+    if (resolvedDate) {
+      checkDepartureDate = resolvedDate;
     }
   }
 
@@ -166,6 +168,10 @@ export default function HistoryCheckRow({
     sourceRecord.status === 'Success' &&
     rawItineraries.length === 0 &&
     Boolean(displayRecord.airline && displayRecord.flightNumber);
+
+  // A specific-flight check that stored only the tracked flight has nothing to ignore or switch to
+  const isTrackedFlightOnly =
+    flight.searchMode === 'FlightNumber' && rawItineraries.length === 1;
 
   return (
     <div className={isFullyIgnoredCheck ? 'bg-gunmetal-card/50 opacity-70' : ''}>
@@ -243,6 +249,13 @@ export default function HistoryCheckRow({
               </span>
             </span>
           )}
+          <RoundTripSlices
+            itinerary={matchingIt}
+            departureDate={flight.departureDate}
+            returnDate={flight.returnDate}
+            timeFormat={timeFormat}
+            className="w-full"
+          />
         </div>
 
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
@@ -272,17 +285,16 @@ export default function HistoryCheckRow({
               align="right"
             />
 
-            {rawItineraries.length > 0 && (
+            {viewItineraries.length > 0 && (
               <button
                 type="button"
                 onClick={() => setExpanded((prev) => !prev)}
                 className="min-h-[44px] sm:min-h-[26px] px-2.5 sm:px-2 py-1 sm:py-0.5 rounded border text-xs sm:text-[10px] font-semibold bg-gunmetal-canvas hover:bg-gunmetal-border border-gunmetal-border text-sky-300 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <span>
-                  {rawItineraries.length} {rawItineraries.length === 1 ? 'flight' : 'flights'}
-                  {ignoredCountInCheck > 0 && !originalWinnerIgnored && !isFullyIgnoredCheck
-                    ? ` (${ignoredCountInCheck} ignored)`
-                    : ''}
+                  {roundTripSelection ? `${activePairCount} of ` : ''}
+                  {activeCountInCheck} {activeCountInCheck === 1 ? 'flight' : 'flights'}
+                  {ignoredCountInCheck > 0 ? ` (${ignoredCountInCheck} ignored)` : ''}
                 </span>
                 <ChevronDown
                   className={`w-3 h-3 transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
@@ -352,15 +364,16 @@ export default function HistoryCheckRow({
         </div>
       </div>
 
-      {expanded && rawItineraries.length > 0 && (
+      {expanded && viewItineraries.length > 0 && (
         <HistoryCheckItinerariesList
-          itineraries={rawItineraries}
+          itineraries={pairItineraries}
+          isPairFiltered={Boolean(roundTripSelection)}
           flight={flight}
           ignoredRules={ignoredRules}
           timeFormat={timeFormat}
-          canWatchFlight={canWatchFlight}
+          canWatchFlight={canWatchFlight && !isTrackedFlightOnly}
           busy={ignoreBusy}
-          onIgnoreFlight={onIgnoreFlight}
+          onIgnoreFlight={isTrackedFlightOnly ? undefined : onIgnoreFlight}
           onUnignoreFlight={onUnignoreFlight}
           onWatchFlight={onWatchFlight}
         />

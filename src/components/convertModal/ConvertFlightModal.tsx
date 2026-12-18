@@ -12,10 +12,12 @@ import ConnectingLegsSection from '../flightModal/ConnectingLegsSection';
 import SearchPreferencesSection from '../flightModal/SearchPreferencesSection';
 import RouteCorridorCoLocationSection from '../flightModal/RouteCorridorCoLocationSection';
 import MonitoredFlightCandidates from './MonitoredFlightCandidates';
+import ConvertReturnSection from './ConvertReturnSection';
+import type { PairedFlightFields } from './convertFlightDetails';
 import ConvertPurchaseInfoCard from './ConvertPurchaseInfoCard';
 import { useConvertFlightState } from './useConvertFlightState';
 
-export interface ConvertPreselectedCandidate {
+export interface ConvertPreselectedCandidate extends PairedFlightFields {
   airline: string;
   flightNumber: string;
   price?: number;
@@ -64,6 +66,7 @@ export default function ConvertFlightModal({
     flightNumber,
     setFlightNumber,
     legs,
+    returnState,
     pnr,
     setPnr,
     currency,
@@ -160,7 +163,8 @@ export default function ConvertFlightModal({
                 {isFlightWatchMode ? 'Watch Specific Flight' : 'Convert to Booked'}
               </h2>
               <p className="text-xs text-gunmetal-muted truncate">
-                {flight.origin} → {flight.destination} · {flight.departureDate}
+                {flight.origin} {returnState.isRoundTrip ? '⇄' : '→'} {flight.destination} · {flight.departureDate}
+                {returnState.isRoundTrip ? ` – ${flight.returnDate}` : ''}
               </p>
             </div>
           </div>
@@ -322,6 +326,10 @@ export default function ConvertFlightModal({
               </div>
             )}
           </div>
+
+          {returnState.isRoundTrip && flight.returnDate && (
+            <ConvertReturnSection state={returnState} returnDate={flight.returnDate} />
+          )}
 
           {isFlightWatchMode ? (
             <div className="bg-gunmetal-canvas/60 border border-gunmetal-border rounded-xl p-4 sm:p-5 space-y-4">

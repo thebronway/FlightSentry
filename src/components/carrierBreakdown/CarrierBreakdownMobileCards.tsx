@@ -3,9 +3,13 @@
 import { IgnoredItineraryRule } from '@/types';
 import { CarrierMatrixRow } from '@/utils/routeIntelligence';
 import { formatCurrency } from '@/utils/format';
+import { hasReturnSlice } from '@/utils/itinerarySlices';
 import { Award, ChevronDown, ArrowUp, ArrowDown, Compass, EyeOff } from 'lucide-react';
 import RoutePairPills from '../common/RoutePairPills';
 import ScraperEngineTag from '../common/ScraperEngineTag';
+import GroupTotal from '../common/GroupTotal';
+import RoundTripSlices, { RoundTripContext } from '../common/RoundTripSlices';
+import { buildPairedFlightFields } from '../convertModal/convertFlightDetails';
 import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 
 export type CarrierSortField = 'price' | 'airline';
@@ -14,6 +18,8 @@ export type CarrierSortOrder = 'asc' | 'desc';
 interface Props {
   sortedRows: CarrierMatrixRow[];
   currency?: string | null;
+  passengers?: number;
+  roundTrip?: RoundTripContext;
   expandedAirlines: Record<string, boolean>;
   sortField: CarrierSortField;
   sortOrder: CarrierSortOrder;
@@ -27,6 +33,8 @@ interface Props {
 export default function CarrierBreakdownMobileCards({
   sortedRows,
   currency,
+  passengers,
+  roundTrip,
   expandedAirlines,
   sortField,
   sortOrder,
@@ -107,6 +115,7 @@ export default function CarrierBreakdownMobileCards({
                   <span className="font-black text-base text-slate-100 font-mono block">
                     {formatCurrency(row.currentLowestPrice, currency)}
                   </span>
+                  <GroupTotal price={row.currentLowestPrice} passengers={passengers} currency={currency} className="block" />
                   {row.deltaStatus === 'dropped' ? (
                     <span className="text-[11px] font-bold text-emerald-400 font-mono">
                       ▼ {formatCurrency(Math.abs(row.priceDelta), currency)}
@@ -137,13 +146,14 @@ export default function CarrierBreakdownMobileCards({
                 </span>
               </div>
 
-              {row.scheduleDetail && (
+              <RoundTripSlices itinerary={row.itinerary} {...roundTrip} />
+              {!hasReturnSlice(row.itinerary) && row.scheduleDetail && (
                 <div className="text-[11px] text-gunmetal-muted">
                   {row.scheduleDetail}
                 </div>
               )}
 
-              {(row.provider || row.bookingProvider || (row.codeshares && row.codeshares.length > 0)) && (
+              {(row.provider || row.bookingProvider || (!hasReturnSlice(row.itinerary) && row.codeshares && row.codeshares.length > 0)) && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <ScraperEngineTag engine={row.provider} size="xs" align="left" />
                   {row.bookingProvider && (
@@ -157,7 +167,7 @@ export default function CarrierBreakdownMobileCards({
                       {row.bookingProviderTier === 'airlines' ? 'Airline' : 'OTA'}: {row.bookingProvider}
                     </span>
                   )}
-                  {row.codeshares && row.codeshares.length > 0 && (
+                  {!hasReturnSlice(row.itinerary) && row.codeshares && row.codeshares.length > 0 && (
                     <span
                       title={`Also marketed as: ${row.codeshares.join(', ')}`}
                       className="px-1.5 py-0.5 rounded border text-[10px] font-mono bg-gunmetal-canvas text-slate-300 border-gunmetal-border"
@@ -179,6 +189,7 @@ export default function CarrierBreakdownMobileCards({
                           airline: row.airline,
                           flightNumber: row.flightNumber!,
                           price: row.currentLowestPrice,
+                          ...buildPairedFlightFields(row.itinerary),
                           origin: row.origin || origRaw || undefined,
                           destination: row.destination || destRaw || undefined,
                         })
@@ -234,17 +245,20 @@ export default function CarrierBreakdownMobileCards({
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0">
                               <span className="font-mono font-semibold text-slate-200 block">{dep.flightIdentifier}</span>
-                              {dep.scheduleDetail && (
+                              {!hasReturnSlice(dep.itinerary) && dep.scheduleDetail && (
                                 <span className="text-[10px] text-gunmetal-muted block mt-0.5">{dep.scheduleDetail}</span>
                               )}
                             </div>
                             <div className="text-right font-mono flex-shrink-0">
                               <span className="font-bold text-slate-200 block">{formatCurrency(dep.price, currency)}</span>
+                              <GroupTotal price={dep.price} passengers={passengers} currency={currency} className="block" />
                               <span className="text-[10px] text-gunmetal-muted">
                                 +{formatCurrency(dep.price - row.currentLowestPrice, currency)}
                               </span>
                             </div>
                           </div>
+
+                          <RoundTripSlices itinerary={dep.itinerary} {...roundTrip} />
 
                           {dep.flightNumber && (onWatchFlight || onIgnoreFlight) && (
                             <div className="flex items-center gap-2 pt-1 border-t border-gunmetal-border/50">
@@ -256,6 +270,7 @@ export default function CarrierBreakdownMobileCards({
                                       airline: row.airline,
                                       flightNumber: dep.flightNumber!,
                                       price: dep.price,
+                                      ...buildPairedFlightFields(dep.itinerary),
                                       origin: dep.origin,
                                       destination: dep.destination,
                                     })

@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PriceHistory, Flight, IgnoredItineraryRule, TimeFormat } from '@/types';
 import { computeCarrierMatrix } from '@/utils/routeIntelligence';
+import { filterHistoryForRoundTrip, RoundTripSelection } from '@/utils/roundTripPairs';
 import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 import CarrierBreakdownMobileCards, { CarrierSortField, CarrierSortOrder } from './CarrierBreakdownMobileCards';
 import CarrierBreakdownDesktopTable from './CarrierBreakdownDesktopTable';
@@ -12,6 +13,7 @@ interface Props {
   flight?: Flight | null;
   timeFormat?: TimeFormat;
   canWatchFlight?: boolean;
+  roundTripSelection?: RoundTripSelection | null;
   onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
   onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
 }
@@ -21,11 +23,12 @@ export default function CarrierBreakdownTable({
   flight,
   timeFormat = '12h',
   canWatchFlight = false,
+  roundTripSelection = null,
   onIgnoreFlight,
   onWatchFlight,
 }: Props) {
   const defaultRoute = flight?.origin && flight?.destination ? `${flight.origin} → ${flight.destination}` : undefined;
-  const rows = useMemo(
+  const routeRows = useMemo(
     () =>
       computeCarrierMatrix(
         history,
@@ -36,26 +39,50 @@ export default function CarrierBreakdownTable({
       ),
     [history, defaultRoute, flight?.ignoredItineraries, timeFormat, flight?.departureDate]
   );
-  const [expandedAirlines, setExpandedAirlines] = useState<Record<string, boolean>>({});
-  const [allExpanded, setAllExpanded] = useState(false);
+  const rows = useMemo(() => {
+    if (!roundTripSelection) return routeRows;
+    const routeFloor = Math.min(...routeRows.map((r) => r.currentLowestPrice));
+    return computeCarrierMatrix(
+      filterHistoryForRoundTrip(history, roundTripSelection),
+      defaultRoute,
+      flight?.ignoredItineraries,
+      timeFormat,
+      flight?.departureDate
+    )
+      // Only carriers selling the chosen pair right now; the floor badge still refers to the whole route
+      .filter((r) => r.departures)
+      .map((r) => ({ ...r, isRouteFloor: r.currentLowestPrice <= routeFloor }));
+  }, [routeRows, roundTripSelection, history, defaultRoute, flight?.ignoredItineraries, timeFormat, flight?.departureDate]);
+  const roundTrip = { departureDate: flight?.departureDate, returnDate: flight?.returnDate, timeFormat };
+  const [expandOverrides, setExpandOverrides] = useState<Record<string, boolean>>({});
   const [sortField, setSortField] = useState<CarrierSortField>('price');
   const [sortOrder, setSortOrder] = useState<CarrierSortOrder>('asc');
 
+  useEffect(() => {
+    setExpandOverrides({});
+  }, [roundTripSelection]);
+
+  // A picked flight is already a short list, so its pairs start expanded
+  const expandedAirlines: Record<string, boolean> = {};
+  rows.forEach((r) => {
+    expandedAirlines[r.airline] = expandOverrides[r.airline] ?? Boolean(roundTripSelection);
+  });
+  const allExpanded = rows.every((r) => expandedAirlines[r.airline] || (r.departures?.length ?? 0) <= 1);
+
   const toggleExpand = (carrierCode: string) => {
-    setExpandedAirlines((prev) => ({
+    setExpandOverrides((prev) => ({
       ...prev,
-      [carrierCode]: !prev[carrierCode],
+      [carrierCode]: !expandedAirlines[carrierCode],
     }));
   };
 
   const toggleExpandAll = () => {
     const nextState = !allExpanded;
-    setAllExpanded(nextState);
     const updated: Record<string, boolean> = {};
     rows.forEach((r) => {
       updated[r.airline] = nextState;
     });
-    setExpandedAirlines(updated);
+    setExpandOverrides(updated);
   };
 
   const handleSort = (field: CarrierSortField) => {
@@ -118,6 +145,8 @@ export default function CarrierBreakdownTable({
       <CarrierBreakdownMobileCards
         sortedRows={sortedRows}
         currency={flight?.currency}
+        passengers={flight?.passengers}
+        roundTrip={roundTrip}
         expandedAirlines={expandedAirlines}
         sortField={sortField}
         sortOrder={sortOrder}
@@ -131,6 +160,8 @@ export default function CarrierBreakdownTable({
       <CarrierBreakdownDesktopTable
         sortedRows={sortedRows}
         currency={flight?.currency}
+        passengers={flight?.passengers}
+        roundTrip={roundTrip}
         expandedAirlines={expandedAirlines}
         sortField={sortField}
         sortOrder={sortOrder}

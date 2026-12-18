@@ -1,4 +1,4 @@
-import type { BookingProviderTier } from '@/types';
+import type { BookingProviderTier, RouteItinerary } from '@/types';
 
 export interface CarrierDepartureDetail {
   flightIdentifier: string;
@@ -18,6 +18,7 @@ export interface CarrierDepartureDetail {
   bookingProvider?: string;
   bookingProviderTier?: BookingProviderTier;
   codeshares?: string[];
+  itinerary?: RouteItinerary;
 }
 
 export interface CarrierMatrixRow {
@@ -42,6 +43,7 @@ export interface CarrierMatrixRow {
   bookingProvider?: string;
   bookingProviderTier?: BookingProviderTier;
   codeshares?: string[];
+  itinerary?: RouteItinerary;
   departures?: CarrierDepartureDetail[];
 }
 

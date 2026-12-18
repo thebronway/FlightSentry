@@ -2,8 +2,9 @@ import { Flight, RouteItinerary } from '../../types';
 import { DataSourceResult } from './datasource';
 import { normalizeAirlineCode, cleanFlightNumber, expandAlliancesToAirlines } from '../../utils/airline';
 import { normalizeScheduleTime, computeArrivalDayOffset } from '../../utils/scheduleTime';
-import { filterItinerariesBySearchPreferences } from '../../utils/routeIntelligence';
-import { parseFlightLegs, matchesTrackedFlightLegs, matchesCodeshareDesignator } from '../../utils/flightLegs';
+import { ensureItineraryIncluded, filterItinerariesBySearchPreferences } from '../../utils/routeIntelligence';
+import { parseFlightLegs } from '../../utils/flightLegs';
+import { matchesTrackedItinerary } from '../../utils/trackedItinerary';
 import { filterOutIgnoredItineraries } from '../../utils/ignoredItineraries';
 
 export interface MatchItinerariesOptions {
@@ -11,45 +12,17 @@ export interface MatchItinerariesOptions {
   rawItineraryCount?: number;
 }
 
-export function matchesSingleDirectionItinerary(
-  it: Pick<RouteItinerary, 'airline' | 'flightNumber' | 'legs' | 'codeshares'>,
-  targetAirline: string | null | undefined,
-  targetFlightNumber: string | null | undefined,
-  trackedLegsInput?: string | null
-): boolean {
-  const trackedLegs = parseFlightLegs(trackedLegsInput);
-  if (trackedLegs.length >= 2) {
-    if (!Array.isArray(it.legs) || it.legs.length !== trackedLegs.length) {
-      return false;
-    }
-    return matchesTrackedFlightLegs(it.legs, trackedLegs, it.codeshares);
-  }
-
-  const targetCode = normalizeAirlineCode(targetAirline || '', targetFlightNumber || undefined);
-  const targetNum = cleanFlightNumber(targetFlightNumber || '', targetCode);
-  if (!targetNum) return false;
-
-  const topMatchesAirline = targetCode && targetCode !== 'UN' ? it.airline === targetCode : true;
-  const topMatchesNum = Boolean(it.flightNumber) && it.flightNumber === targetNum;
-  if (topMatchesAirline && topMatchesNum) {
-    return true;
-  }
-
-  if (matchesCodeshareDesignator(it.codeshares, targetCode, targetNum)) {
-    return true;
-  }
-
-  if (Array.isArray(it.legs) && it.legs.length > 0) {
-    return it.legs.some((leg) => {
-      const legCode = normalizeAirlineCode(leg.airline || '', leg.flightNumber);
-      const legNum = cleanFlightNumber(leg.flightNumber || '', legCode);
-      const legMatchesAirline =
-        targetCode && targetCode !== 'UN' ? legCode === targetCode : true;
-      return legMatchesAirline && legNum === targetNum;
-    });
-  }
-
-  return false;
+/** Applies carrier inclusion/exclusion lists to the outbound and, when known, return carrier. */
+function filterByAirlineLists(
+  itineraries: RouteItinerary[],
+  flight: Pick<Flight, 'includedAirlines' | 'excludedAirlines'>
+): RouteItinerary[] {
+  const included = flight.includedAirlines ? expandAlliancesToAirlines(flight.includedAirlines) : null;
+  const excluded = flight.excludedAirlines ? expandAlliancesToAirlines(flight.excludedAirlines) : [];
+  return itineraries.filter((it) => {
+    const carriers = it.returnAirline ? [it.airline, it.returnAirline] : [it.airline];
+    return carriers.every((c) => (!included || included.includes(c)) && !excluded.includes(c));
+  });
 }
 
 export function matchAndFilterItineraries(
@@ -71,46 +44,21 @@ export function matchAndFilterItineraries(
     const targetNum = cleanFlightNumber(flight.flightNumber || '', targetCode);
 
     const sortedByPrice = [...parsedItineraries].sort((a, b) => a.price - b.price);
-    const targetItinerary = sortedByPrice.find((it) => {
-      const outboundMatched = matchesSingleDirectionItinerary(
+    const targetItinerary = sortedByPrice.find((it) =>
+      matchesTrackedItinerary(
         it,
-        flight.airline,
-        flight.flightNumber,
-        flight.legs
-      );
-      if (!outboundMatched) return false;
-
-      if (hasReturnTarget) {
-        const returnSlice: Pick<RouteItinerary, 'airline' | 'flightNumber' | 'legs' | 'codeshares'> = {
-          airline: it.returnAirline || '',
-          flightNumber: it.returnFlightNumber,
-          legs: it.returnLegs,
-          codeshares: it.returnCodeshares,
-        };
-        return matchesSingleDirectionItinerary(
-          returnSlice,
-          flight.returnAirline,
-          flight.returnFlightNumber,
-          flight.returnLegs
-        );
-      }
-
-      return true;
-    });
+        hasReturnTarget ? flight : { ...flight, returnAirline: null, returnFlightNumber: null, returnLegs: null }
+      )
+    );
 
     if (targetItinerary && targetItinerary.price > 0) {
-      let alternatives: RouteItinerary[] | undefined = undefined;
+      let alternatives: RouteItinerary[] = [];
       if (flight.monitorRouteAlternatives === 1) {
         const metadataPreferences = flight.maxStops === 0 ? { ...flight, maxStops: null } : flight;
-        alternatives = filterItinerariesBySearchPreferences(parsedItineraries, metadataPreferences);
-        if (flight.includedAirlines) {
-          const included = expandAlliancesToAirlines(flight.includedAirlines);
-          alternatives = alternatives.filter((it) => included.includes(it.airline));
-        }
-        if (flight.excludedAirlines) {
-          const excluded = expandAlliancesToAirlines(flight.excludedAirlines);
-          alternatives = alternatives.filter((it) => !excluded.includes(it.airline));
-        }
+        alternatives = filterByAirlineLists(
+          filterItinerariesBySearchPreferences(parsedItineraries, metadataPreferences),
+          flight
+        );
       }
 
       const rawDepTime =
@@ -143,7 +91,8 @@ export function matchAndFilterItineraries(
               ),
             }
           : {}),
-        itineraries: alternatives,
+        matchedItinerary: targetItinerary,
+        itineraries: ensureItineraryIncluded(alternatives, targetItinerary),
       };
     }
 
@@ -173,16 +122,7 @@ export function matchAndFilterItineraries(
         (it.airlineName?.toLowerCase().includes(target) ?? false)
     );
   }
-  if (flight.includedAirlines) {
-    const included = expandAlliancesToAirlines(flight.includedAirlines);
-    candidates = candidates.filter((it) => included.includes(it.airline));
-  }
-  if (flight.excludedAirlines) {
-    const excluded = expandAlliancesToAirlines(flight.excludedAirlines);
-    candidates = candidates.filter((it) => !excluded.includes(it.airline));
-  }
-
-  const carrierFiltered = candidates;
+  const carrierFiltered = filterByAirlineLists(candidates, flight);
   candidates = filterOutIgnoredItineraries(
     filterItinerariesBySearchPreferences(carrierFiltered, flight),
     flight.ignoredItineraries

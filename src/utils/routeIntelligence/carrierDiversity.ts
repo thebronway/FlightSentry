@@ -1,10 +1,11 @@
 import { RouteItinerary } from '@/types';
+import { buildItineraryKey } from './itineraryKey';
 
 /**
  * Selects up to `maxLimit` itineraries applying the carrier diversity algorithm.
  *
  * Behavior:
- * 1. Deduplicates candidate itineraries by (airline, flightNumber, departureTime, price).
+ * 1. Deduplicates candidate itineraries by outbound and return identity plus price (see `buildItineraryKey`).
  * 2. If diversityEnabled:
  *    - Groups valid candidate itineraries by operating carrier code (e.g. DL, AA, UA, WN).
  *    - Guarantees at least 1 lowest fare from every operating airline on the route.
@@ -27,7 +28,7 @@ export function selectDiverseItineraries(
 
   for (const it of itineraries) {
     if (typeof it.price !== 'number' || it.price <= 0) continue;
-    const key = `${(it.airline || '').toUpperCase()}|${it.flightNumber || ''}|${it.departureTime || ''}|${it.price}`;
+    const key = buildItineraryKey(it);
     if (!seen.has(key)) {
       seen.add(key);
       uniqueItineraries.push(it);
@@ -58,9 +59,6 @@ export function selectDiverseItineraries(
   const selected: RouteItinerary[] = [];
   const selectedKeys = new Set<string>();
 
-  const getItineraryKey = (it: RouteItinerary) =>
-    `${(it.airline || '').toUpperCase()}|${it.flightNumber || ''}|${it.departureTime || ''}|${it.price}`;
-
   // Step A: Guarantee at least 1 lowest fare from every operating airline
   // Sort carriers by their lowest fare so cheaper airlines take initial slots if carrier count exceeds limit
   const carrierCheapest = Object.entries(byCarrier)
@@ -70,19 +68,19 @@ export function selectDiverseItineraries(
   for (const item of carrierCheapest) {
     if (selected.length >= limit) break;
     selected.push(item.cheapest);
-    selectedKeys.add(getItineraryKey(item.cheapest));
+    selectedKeys.add(buildItineraryKey(item.cheapest));
   }
 
   // Step B: Allocate remaining slots to the next absolute cheapest flights across all carriers
   if (selected.length < limit) {
     const remainingCandidates = uniqueItineraries
-      .filter(it => !selectedKeys.has(getItineraryKey(it)))
+      .filter(it => !selectedKeys.has(buildItineraryKey(it)))
       .sort((a, b) => a.price - b.price);
 
     for (const it of remainingCandidates) {
       if (selected.length >= limit) break;
       selected.push(it);
-      selectedKeys.add(getItineraryKey(it));
+      selectedKeys.add(buildItineraryKey(it));
     }
   }
 

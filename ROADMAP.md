@@ -1,24 +1,12 @@
 # FlightSentry Roadmap
 
-*Last updated: 2026-12-17*  
-*Current Version: v1.1.8*
+*Last updated: 2026-12-18*  
+*Current Version: v1.1.9*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.9: Round-Trip History Tables, Paired Slice Persistence & Conversion Support
-- **Complete Round-Trip Return-Flight Details Across History Tables & Chart Tooltips**
-  - *Problem:* On round-trip watches and bookings, the Carrier Breakdown matrix, Recorded Price Check rows, and interactive chart hover tooltips display only outbound flight numbers, outbound times, and outbound airports—omitting return dates, return carriers and flight numbers, return departure and arrival times (with overnight day offsets), return physical airports, return stops and layovers, and per-person versus group total pricing. Specific flight-number checks without route-alternative monitoring also omit itinerary metadata from price history (discarding paired return-slice details), and carrier/stop diversity deduplication keys only inspect the outbound slice, dropping distinct return options that share the same outbound flight and fare.
-  - *Proposed Solution:*
-    1. Include return-slice identity, route, and departure time in itinerary deduplication keys, and persist the matched paired itinerary in price-check history metadata even on specific flight-number checks.
-    2. Extend carrier breakdown data structures and render stacked outbound and return (`OUT` / `RET`) flight numbers, dates, schedules (`+1`), stop/layover details, codeshares, and pricing across desktop and mobile Carrier Breakdown views, Recorded Price Check rows and expanded itinerary lists, and chart hover tooltips.
-- **Round-Trip Convert-to-Booked & Return-Slice Search Preference Filtering**
-  - *Problem:* Converting a round-trip route watch to a booked flight or a specific flight watch currently provides no return-leg inputs—leaving return carrier and return flight number unset, which breaks subsequent two-step round-trip checks and edits. In addition, post-search preference filtering only evaluates stops, layovers, redeyes, and carrier inclusions/exclusions on the outbound slice.
-  - *Proposed Solution:*
-    1. Add return-flight candidate pre-filling, return nonstop and connecting-leg inputs, and server-side validation to the flight conversion workflow and Public API whenever converting a round-trip route watch.
-    2. Enforce maximum stops, redeye exclusion, maximum layover duration, excluded connecting hubs, and included/excluded airline rules across both outbound and return slices on round-trip queries.
 
 ### Release v1.1.10: Upstream Data-Source API Contract Hardening & Dev Tester Round-Trip Parity
 - **Align Third-Party & Self-Hosted Provider Requests Strictly With Upstream API Specifications**
@@ -72,6 +60,10 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Proposed Solution:*
     1. Publish and sync a schema-validated static release manifest from GitHub every 24 hours (preserving silent offline fallback) supporting three update severity tiers: **Standard** (`emerald` banner, dismissible for 24 hours or per version), **Recommended** (`amber` banner, snoozable temporarily for important compatibility fixes), and **Security** (non-dismissible `rose` red banner driven by affected version ranges so any instance on or below a vulnerable version sees the advisory until upgraded past the fixed release, without disabling local app operation).
     2. Dispatch a one-time notification per release (or active security advisory) to any notification channel subscribed to **App & Security Updates**.
+- **Email Updates With Two Levels**
+  - *Problem:* Users cannot choose to be emailed about critical security updates without also being emailed about every regular release.
+  - *Proposed Solution:*
+    1. Add update emails with two separately selectable levels: **Critical Security Updates** and **Regular Updates**.
 - **Dynamic Remote OpenFareScraper Version Policy Without Retroactive Breakage**
   - *Problem:* Minimum and recommended OpenFareScraper version numbers are hardcoded inside FlightSentry's compiled source code, requiring a full FlightSentry release just to nudge users toward a newer OpenFareScraper build. However, blindly enforcing a single remote minimum scraper version from GitHub would retroactively block older, otherwise working FlightSentry + OpenFareScraper pairs when newer FlightSentry releases introduce new API requirements.
   - *Proposed Solution:*
@@ -100,6 +92,10 @@ This document tracks planned security hardening, stability fixes, component dedu
 
 ### Release v1.1.X: Field Test Remediations
 - Remediations
+- **Hydration Errors on Direct Flight Links**
+  - *Problem:* Opening a flight by direct link (`/dashboard/flights/<id>`) logs React hydration errors #418 and #422 in the browser console. The page recovers and displays correctly. Present since at least v1.1.8.
+  - *Proposed Solution:*
+    1. Make the first browser render match the server HTML, and open the flight's price history after hydration.
 
 ### Release v1.2.0: Public Release & Documentation Site Launch
 - README finalize (logos, organization, link to website, concise overview)

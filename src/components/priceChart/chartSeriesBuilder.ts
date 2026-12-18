@@ -37,6 +37,7 @@ export function buildCheckCarrierSummaries(
             destination: it.destination || undefined,
             departureTime: it.departureTime || undefined,
             flightCount: 1,
+            itinerary: it,
             departures: [depItem],
           };
         } else {
@@ -45,6 +46,7 @@ export function buildCheckCarrierSummaries(
           carrierMap[code].departures!.push(depItem);
           if (it.price < carrierMap[code].price) {
             carrierMap[code].price = it.price;
+            carrierMap[code].itinerary = it;
             carrierMap[code].flightNumber = it.flightNumber || carrierMap[code].flightNumber;
             carrierMap[code].origin = it.origin || carrierMap[code].origin;
             carrierMap[code].destination = it.destination || carrierMap[code].destination;

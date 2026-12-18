@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
-    "version": "1.1.8",
+    "version": "1.1.9",
     "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, managing the email review queue, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
@@ -638,7 +638,7 @@
           "Flight Actions"
         ],
         "summary": "Convert a Watching route or flight (Booked, Flight Watch, or Route Watch)",
-        "description": "Transitions a `Watching` flight in place to `Booked` (`targetMode: \"booked\"`), narrows a `Watching` route to a specific flight while keeping route alternatives active (`targetMode: \"flight_watch\"`), or reverts an unbooked `Watching` flight back to a route watch (`targetMode: \"route_watch\"`), preserving all historical price checks.",
+        "description": "Transitions a `Watching` flight in place to `Booked` (`targetMode: \"booked\"`), narrows a `Watching` route to a specific flight while keeping route alternatives active (`targetMode: \"flight_watch\"`), or reverts an unbooked `Watching` flight back to a route watch (`targetMode: \"route_watch\"`), preserving all historical price checks. Converting a round trip to `booked` or `flight_watch` requires return flight details unless the flight already tracks them.",
         "x-required-scope": "write",
         "parameters": [
           {
@@ -2426,6 +2426,34 @@
               "$ref": "#/components/schemas/TrackedFlightLeg"
             },
             "description": "Optional connecting flight legs (2–4 segments)."
+          },
+          "returnAirline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "B6",
+            "description": "2-character IATA carrier code for the return flight (round trips only; required unless returnLegs is supplied or the flight already tracks a return)."
+          },
+          "returnFlightNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "124",
+            "description": "Numeric flight number for the return flight (round trips only; required unless returnLegs is supplied or the flight already tracks a return)."
+          },
+          "returnLegs": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/TrackedFlightLeg"
+            },
+            "description": "Optional connecting return flight legs (2–4 segments, round trips only). Supplying returnAirline or returnFlightNumber without returnLegs replaces any saved return legs with a nonstop return."
           },
           "pnr": {
             "type": "string",

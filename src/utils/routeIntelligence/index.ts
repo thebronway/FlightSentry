@@ -1,5 +1,7 @@
 export * from './types';
 export * from './itineraryParser';
+export * from './itineraryKey';
+export * from './routeAlternatives';
 export * from './corridorCalculator';
 export * from './carrierMatrix';
 export * from './itineraryFilter';

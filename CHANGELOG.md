@@ -1,9 +1,20 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-17*  
-*Current Version: v1.1.8*
+*Last updated: 2026-12-18*  
+*Current Version: v1.1.9*
 
 ## Changelog
+
+### Release v1.1.9
+- Added return flight details (`OUT` / `RET` flight numbers, airports, dates, times with day offsets, stops, and codeshares) and per-person and group total prices to the Carrier Breakdown, Recorded Price Checks, and chart tooltips (`RoundTripSlices`, `GroupTotal`, `itinerarySlices.ts`). Tooltips show full details for the three cheapest carriers.
+- Added outbound and return pickers to the price history of round-trip route watches (`RoundTripFilterBar`, `useRoundTripFilter`, `roundTripPairs.ts`), which filter the Carrier Breakdown and the expanded Recorded Price Checks lists. Codeshares with the same airports and times are combined, and the filter does not change tracking or alerts.
+- Added return flight inputs (nonstop or 2–4 connecting legs) to the convert window, pre-filled from the selected option or the tracked return flight. `POST /api/v1/flights/{id}/convert` documents `returnAirline`, `returnFlightNumber`, and `returnLegs`, and returns HTTP 400 when a round trip has no return flight.
+- Fixed round-trip conversion in `convertFlight.ts` to use the fare and return times of the selected pair, clear saved return legs when a nonstop return is entered, and reject returns through a different airport when route alternatives are off.
+- Included the return flight in itinerary deduplication keys, and stored the matched itinerary on specific-flight checks that do not monitor route alternatives.
+- Applied maximum stops, redeye, layover duration, excluded connecting airport, and airline inclusion/exclusion rules to both directions of round trips.
+- Fixed price history for specific flights with route alternatives, which showed the cheapest alternative instead of the tracked flight in Recorded Price Checks, day spreads, the chart, and the all-time low (`trackedItinerary.ts`).
+- Fixed ignored flights and flights above the saved stop limit appearing in expanded Recorded Price Checks, airline badges, and convert options. Ignored flights in a check are now behind a **Show ignored** toggle.
+- Added unit tests for itinerary slices, round-trip pairs, tracked flight matching, visible itineraries, round-trip persistence, and round-trip conversion.
 
 ### Release v1.1.8
 - Aligned OpenFareScraper integration with `v0.7.1` by updating `OPENFARESCRAPER_MIN_VERSION` and `OPENFARESCRAPER_RECOMMENDED_VERSION` to `0.7.1`, deriving rolling hourly/daily quota and circuit-breaker telemetry from `engines.google` and `engines.kayak` (`resolveScraperUsageSummary`, `getCooldownEngines`, `resolveScraperCircuitBreakerActive`, `resolveScraperRateLimited` in `src/utils/openFareScraperHealth.ts`), and surfacing `latestVersion` / `updateAvailable` in `SelfHostedScraperCard` and `GET /api/v1/system/status` (fixing SSR `TypeError` crashes on undefined top-level `usage.hourlyUsed` across Settings and `QuotaRibbon`).

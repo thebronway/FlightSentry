@@ -5,7 +5,6 @@ import { Flight, Settings, TrackedFlightLeg } from '@/types';
 import { isPointsCurrency } from '@/utils/format';
 import { parsePointsCurrencies } from '@/utils/flightHelpers';
 import { isValidAirlineCode, resolveCarrierInput } from '@/utils/airline';
-import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
 import { PurchaseInputScale } from '@/utils/purchaseMath';
@@ -13,6 +12,8 @@ import { readJsonResponse } from '@/utils/httpResponse';
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { parseMonitoredCandidates, ConvertCandidateFlight } from './MonitoredFlightCandidates';
+import { buildCandidateKey, EMPTY_RETURN_DETAILS, resolveInitialReturnDetails, toReturnDetails, validateConnectingLegs } from './convertFlightDetails';
+import { useConvertReturnState } from './useConvertReturnState';
 import type { ConvertPreselectedCandidate } from './ConvertFlightModal';
 
 interface UseConvertFlightStateParams {
@@ -70,13 +71,19 @@ export function useConvertFlightState({
   const [maxTotalDurationMinutes, setMaxTotalDurationMinutes] = useState<number | null>(null);
   const [selectedCandidateKey, setSelectedCandidateKey] = useState<string | null>(null);
 
+  const returnState = useConvertReturnState(flight, () => {
+    setError(null);
+    setSelectedCandidateKey('custom');
+  });
+  const { load: loadReturnDetails } = returnState;
+
   const prevIsOpenRef = useRef(false);
   const prevFlightIdRef = useRef<number | undefined>(undefined);
   const initialSnapshotRef = useRef('');
 
   const candidateFlights = useMemo(
-    () => parseMonitoredCandidates(flight?.latestMetadata, flight?.ignoredItineraries),
-    [flight?.latestMetadata, flight?.ignoredItineraries]
+    () => parseMonitoredCandidates(flight?.latestMetadata, flight?.ignoredItineraries, flight?.maxStops),
+    [flight?.latestMetadata, flight?.ignoredItineraries, flight?.maxStops]
   );
 
   const handleSelectCandidate = (c: ConvertCandidateFlight) => {
@@ -90,6 +97,7 @@ export function useConvertFlightState({
     );
     setNonFareExtrasAmount('');
     setSelectedCandidateKey(c.key);
+    loadReturnDetails(toReturnDetails(c));
     if (c.legs && c.legs.length >= 2) {
       setItineraryType('layover');
       setLegs(normalizeLegsChain(c.legs));
@@ -106,6 +114,7 @@ export function useConvertFlightState({
   const handleSelectCustom = () => {
     setError(null);
     setSelectedCandidateKey('custom');
+    loadReturnDetails(EMPTY_RETURN_DETAILS);
     setItineraryType('nonstop');
     setLegs([]);
     setAirline('');
@@ -209,17 +218,17 @@ export function useConvertFlightState({
         if (initialCandidate && initialCandidate.airline && initialCandidate.flightNumber) {
           const cleanCandCarrier = initialCandidate.airline.trim().toUpperCase();
           const cleanCandNum = initialCandidate.flightNumber.trim().replace(/\D/g, '');
-          initItineraryType = 'nonstop';
-          initLegs = [];
-          initAirline = cleanCandCarrier;
-          initFlightNumber = cleanCandNum;
+          const candidateLegs = initialCandidate.legs ?? [];
+          initItineraryType = candidateLegs.length >= 2 ? 'layover' : 'nonstop';
+          initLegs = candidateLegs.length >= 2 ? normalizeLegsChain(candidateLegs) : [];
+          initAirline = initLegs[0]?.airline || cleanCandCarrier;
+          initFlightNumber = initLegs[0]?.flightNumber || cleanCandNum;
           initPurchasePrice =
             initialCandidate.price && initialCandidate.price > 0
               ? String(Math.round(initialCandidate.price * scaleMultiplier * 100) / 100)
               : '';
-          const matchedCand = candidateFlights.find(
-            (c) => !c.legs && c.airline === cleanCandCarrier && c.flightNumber === cleanCandNum
-          );
+          const candidateKey = buildCandidateKey({ ...initialCandidate, airline: initAirline, flightNumber: initFlightNumber });
+          const matchedCand = candidateFlights.find((c) => c.key === candidateKey);
           setSelectedCandidateKey(matchedCand ? matchedCand.key : 'custom');
         } else if (existingLegs.length >= 2) {
           initItineraryType = 'layover';
@@ -271,6 +280,8 @@ export function useConvertFlightState({
             ? flight.maxTotalDurationMinutes
             : null;
 
+        const initReturnDetails = resolveInitialReturnDetails(flight, initialCandidate);
+        loadReturnDetails(initReturnDetails);
         setItineraryType(initItineraryType);
         setLegs(initLegs);
         setAirline(initAirline);
@@ -307,6 +318,7 @@ export function useConvertFlightState({
           airline: initAirline,
           flightNumber: initFlightNumber,
           legs: initLegs,
+          returnDetails: initReturnDetails,
           pnr: initPnr,
           currency: initCurrency,
           taxesAmount: initTaxesAmount,
@@ -328,7 +340,7 @@ export function useConvertFlightState({
 
     prevIsOpenRef.current = isOpen;
     prevFlightIdRef.current = flight?.id;
-  }, [isOpen, flight, timezone, fiatCurrency, initialTargetMode, initialCandidate, candidateFlights]);
+  }, [isOpen, flight, timezone, fiatCurrency, initialTargetMode, initialCandidate, candidateFlights, loadReturnDetails]);
 
   useEffect(() => {
     if (settings) {
@@ -373,6 +385,7 @@ export function useConvertFlightState({
         airline,
         flightNumber,
         legs,
+        returnDetails: returnState.details,
         pnr,
         currency,
         taxesAmount,
@@ -400,6 +413,7 @@ export function useConvertFlightState({
       airline,
       flightNumber,
       legs,
+      returnState.details,
       pnr,
       currency,
       taxesAmount,
@@ -419,8 +433,8 @@ export function useConvertFlightState({
   );
 
   const isDirty = useMemo(
-    () => hasUnsavedSnapshotChanges(isOpen, initialSnapshotRef.current, currentSnapshot, [draftAirline]),
-    [isOpen, currentSnapshot, draftAirline]
+    () => hasUnsavedSnapshotChanges(isOpen, initialSnapshotRef.current, currentSnapshot, [draftAirline, returnState.draftAirline]),
+    [isOpen, currentSnapshot, draftAirline, returnState.draftAirline]
   );
 
   const {
@@ -491,37 +505,9 @@ export function useConvertFlightState({
     const resolvedAirline = resolveCarrierInput(airline, draftAirline);
 
     if (isLayoverMode) {
-      for (let i = 0; i < legs.length; i++) {
-        const leg = legs[i];
-        const legLabel = `Leg ${i + 1}`;
-        if (!isValidAirlineCode(leg.airline)) {
-          setError(`${legLabel}: Carrier must be a valid 2-character IATA airline code (e.g. DL, B6).`);
-          setLoading(false);
-          return;
-        }
-        if (!leg.flightNumber || !/^\d+$/.test(leg.flightNumber.trim())) {
-          setError(`${legLabel}: Numeric flight number is required.`);
-          setLoading(false);
-          return;
-        }
-        if (!/^[A-Z]{3}$/.test(leg.origin) || isMetroCode(leg.origin)) {
-          setError(`${legLabel}: Origin must be a single 3-letter IATA airport code.`);
-          setLoading(false);
-          return;
-        }
-        if (!/^[A-Z]{3}$/.test(leg.destination) || isMetroCode(leg.destination)) {
-          setError(`${legLabel}: Destination must be a single 3-letter IATA airport code.`);
-          setLoading(false);
-          return;
-        }
-        if (leg.origin === leg.destination) {
-          setError(`${legLabel}: Origin and destination airports must be different.`);
-          setLoading(false);
-          return;
-        }
-      }
-      if (legs[0].origin === legs[legs.length - 1].destination) {
-        setError('Initial origin and final destination airports must be different.');
+      const legsError = validateConnectingLegs(legs);
+      if (legsError) {
+        setError(legsError);
         setLoading(false);
         return;
       }
@@ -543,15 +529,24 @@ export function useConvertFlightState({
       }
     }
 
+    const returnError = returnState.validate();
+    if (returnError) {
+      setError(returnError);
+      setLoading(false);
+      return;
+    }
+
+    // A round trip's return may use another airport of the same city, so keep the full route scope
+    const keepsRouteScope = returnState.isRoundTrip && monitorRouteAlternatives && !isPoints;
     const serializedLegs = isLayoverMode ? serializeFlightLegs(legs) : null;
     const payloadAirline = isLayoverMode ? legs[0].airline.trim().toUpperCase() : resolvedAirline;
     const payloadFlightNumber = isLayoverMode
       ? legs[0].flightNumber.trim()
       : flightNumber.trim();
-    const payloadOrigin = isLayoverMode
+    const payloadOrigin = isLayoverMode && !keepsRouteScope
       ? legs[0].origin
       : origin.trim().toUpperCase();
-    const payloadDestination = isLayoverMode
+    const payloadDestination = isLayoverMode && !keepsRouteScope
       ? legs[legs.length - 1].destination
       : destination.trim().toUpperCase();
 
@@ -584,6 +579,7 @@ export function useConvertFlightState({
           airline: payloadAirline,
           flightNumber: payloadFlightNumber,
           legs: serializedLegs,
+          ...returnState.buildPayload(),
           currency: isBookedMode ? currency || fiatCurrency : flight.currency || fiatCurrency,
           monitorRouteAlternatives: isPoints ? 0 : (monitorRouteAlternatives ? 1 : 0),
           origin: payloadOrigin,
@@ -642,6 +638,7 @@ export function useConvertFlightState({
     flightNumber,
     setFlightNumber,
     legs,
+    returnState,
     pnr,
     setPnr,
     currency,

@@ -1,4 +1,4 @@
-import { PriceHistory, SearchMode, TimeFormat } from '@/types';
+import { PriceHistory, RouteItinerary, SearchMode, TimeFormat } from '@/types';
 import { StopPriceBreakdown } from '@/utils/routeIntelligence';
 
 export interface PriceChartProps {
@@ -15,6 +15,10 @@ export interface PriceChartProps {
   flightMaxStops?: number | null;
   flexCompareDates?: string[];
   flexAnchorDate?: string;
+  passengers?: number;
+  departureDate?: string;
+  returnDate?: string | null;
+  returnFlightNumber?: string | null;
 }
 
 export interface FlexDateCheckSummary {
@@ -52,6 +56,7 @@ export interface CarrierCheckSummary {
   destination?: string;
   departureTime?: string;
   flightCount: number;
+  itinerary?: RouteItinerary;
   departures?: CarrierDeparture[];
 }
 

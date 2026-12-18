@@ -2,14 +2,15 @@
 
 import { Fragment } from 'react';
 import { ArrowRight, Pencil } from 'lucide-react';
-import { RouteItinerary, RouteSegment, TrackedFlightLeg } from '@/types';
+import { TrackedFlightLeg } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { cleanDisplayTime } from '@/utils/scheduleTime';
-import { normalizeSingleTrackedLeg, getLayoverAirports } from '@/utils/flightLegs';
-import { isItineraryIgnored } from '@/utils/ignoredItineraries';
+import { getLayoverAirports } from '@/utils/flightLegs';
+import { getVisibleLatestItineraries } from '@/utils/visibleItineraries';
 import AirlineBadge from '../common/AirlineBadge';
+import { buildCandidateKey, buildPairedFlightFields, PairedFlightFields, toTrackedLegs } from './convertFlightDetails';
 
-export interface ConvertCandidateFlight {
+export interface ConvertCandidateFlight extends PairedFlightFields {
   key: string;
   airline: string;
   flightNumber?: string;
@@ -18,60 +19,25 @@ export interface ConvertCandidateFlight {
   stops?: number;
   isNonstop?: boolean;
   layoverAirports?: string[];
-  legs?: TrackedFlightLeg[];
 }
 
 export function parseMonitoredCandidates(
   latestMetadata?: string | null,
-  ignoredItineraries?: string | null
+  ignoredItineraries?: string | null,
+  maxStops?: number | null
 ): ConvertCandidateFlight[] {
   if (!latestMetadata) return [];
   try {
-    const parsed = JSON.parse(latestMetadata);
-    if (!Array.isArray(parsed)) return [];
-
     const byKey = new Map<string, ConvertCandidateFlight>();
 
-    for (const rawIt of parsed as RouteItinerary[]) {
-      if (isItineraryIgnored(rawIt, ignoredItineraries)) continue;
+    for (const rawIt of getVisibleLatestItineraries({ latestMetadata, ignoredItineraries, maxStops })) {
       const code = (rawIt.airline || '').trim().toUpperCase();
       const fNum = (rawIt.flightNumber || '').trim();
       const price = typeof rawIt.price === 'number' ? rawIt.price : 0;
       if (!code || price <= 0) continue;
 
-      let validTrackedLegs: TrackedFlightLeg[] | undefined;
-      if (Array.isArray(rawIt.legs) && rawIt.legs.length >= 2) {
-        const normalized: TrackedFlightLeg[] = [];
-        let allValid = true;
-        for (const seg of rawIt.legs as RouteSegment[]) {
-          const leg = normalizeSingleTrackedLeg({
-            airline: seg.airline,
-            flightNumber: seg.flightNumber,
-            origin: seg.origin,
-            destination: seg.destination,
-          });
-          if (!leg) {
-            allValid = false;
-            break;
-          }
-          normalized.push(leg);
-        }
-        if (allValid && normalized.length >= 2) {
-          for (let i = 0; i < normalized.length - 1; i++) {
-            if (normalized[i].destination !== normalized[i + 1].origin) {
-              allValid = false;
-              break;
-            }
-          }
-        }
-        if (allValid && normalized.length >= 2) {
-          validTrackedLegs = normalized;
-        }
-      }
-
-      const key = validTrackedLegs
-        ? validTrackedLegs.map(l => `${l.airline}${l.flightNumber}`).join('+')
-        : `${code}-${fNum || 'var'}`;
+      const validTrackedLegs = toTrackedLegs(rawIt.legs);
+      const pairedFields = buildPairedFlightFields(rawIt);
 
       const layovers = validTrackedLegs
         ? getLayoverAirports(validTrackedLegs)
@@ -85,10 +51,15 @@ export function parseMonitoredCandidates(
         ? rawIt.stops
         : 0;
 
+      const airline = validTrackedLegs ? validTrackedLegs[0].airline : code;
+      const flightNumber = validTrackedLegs ? validTrackedLegs[0].flightNumber : fNum || undefined;
+      const key = buildCandidateKey({ ...pairedFields, airline, flightNumber, legs: validTrackedLegs });
+
       const candidate: ConvertCandidateFlight = {
+        ...pairedFields,
         key,
-        airline: validTrackedLegs ? validTrackedLegs[0].airline : code,
-        flightNumber: validTrackedLegs ? validTrackedLegs[0].flightNumber : fNum || undefined,
+        airline,
+        flightNumber,
         price,
         departureTime: rawIt.departureTime,
         stops,
@@ -109,6 +80,20 @@ export function parseMonitoredCandidates(
   } catch {
     return [];
   }
+}
+
+function FlightBadges({ airline, flightNumber, legs }: { airline: string; flightNumber?: string; legs?: TrackedFlightLeg[] }) {
+  const flights = legs && legs.length >= 2 ? legs : [{ airline, flightNumber }];
+  return (
+    <div className="flex flex-wrap items-center gap-1 min-w-0">
+      {flights.map((f, idx) => (
+        <Fragment key={`${f.airline}-${f.flightNumber}-${idx}`}>
+          {idx > 0 && <ArrowRight className="w-2.5 h-2.5 text-gunmetal-muted flex-shrink-0" />}
+          <AirlineBadge code={f.airline} flightNumber={f.flightNumber} size="xs" align="left" />
+        </Fragment>
+      ))}
+    </div>
+  );
 }
 
 interface Props {
@@ -170,34 +155,18 @@ export default function MonitoredFlightCandidates({
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1 min-w-0">
-                  {c.legs && c.legs.length >= 2 ? (
-                    c.legs.map((leg, legIdx) => (
-                      <Fragment key={`${leg.airline}-${leg.flightNumber}-${legIdx}`}>
-                        {legIdx > 0 && (
-                          <ArrowRight className="w-2.5 h-2.5 text-gunmetal-muted flex-shrink-0" />
-                        )}
-                        <AirlineBadge
-                          code={leg.airline}
-                          flightNumber={leg.flightNumber}
-                          size="xs"
-                          align="left"
-                        />
-                      </Fragment>
-                    ))
-                  ) : (
-                    <AirlineBadge
-                      code={c.airline}
-                      flightNumber={c.flightNumber}
-                      size="xs"
-                      align="left"
-                    />
-                  )}
-                </div>
+                <FlightBadges airline={c.airline} flightNumber={c.flightNumber} legs={c.legs} />
                 <span className="font-black text-sm text-slate-100 font-mono flex-shrink-0">
                   {formatCurrency(c.price, currency)}
                 </span>
               </div>
+
+              {c.returnAirline && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold font-mono text-sky-400">RET</span>
+                  <FlightBadges airline={c.returnAirline} flightNumber={c.returnFlightNumber} legs={c.returnLegs} />
+                </div>
+              )}
 
               <div className="flex items-center justify-between gap-2 text-[11px] text-gunmetal-muted">
                 <span className="truncate">{stopsLabel}</span>

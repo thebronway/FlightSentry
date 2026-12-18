@@ -8,7 +8,14 @@ import { formatShortFlexDate } from '@/utils/flexDates';
 import { formatShortDateInTimezone, formatTimeInTimezone } from '@/utils/date';
 import { getAirlineColor, getAirlineName } from '@/utils/airline';
 import { formatScheduleTime } from '@/utils/scheduleTime';
+import { parseItineraryMetadata } from '@/utils/flightHelpers';
+import { findRecordItinerary, hasReturnSlice } from '@/utils/itinerarySlices';
+import GroupTotal from '../common/GroupTotal';
+import RoundTripSlices from '../common/RoundTripSlices';
 import { ArrowRight, X } from 'lucide-react';
+
+// Keeps the tooltip short enough for phones; remaining carriers show their outbound summary only
+const MAX_DETAILED_CARRIERS = 3;
 
 interface Props {
   activeRecord: PriceHistory;
@@ -29,6 +36,10 @@ interface Props {
   onDismiss?: () => void;
   showStopComparison?: boolean;
   activeStopBreakdown?: StopPriceBreakdown | null;
+  passengers?: number;
+  departureDate?: string;
+  returnDate?: string | null;
+  returnFlightNumber?: string | null;
 }
 
 export default function ChartScrubberTooltip({
@@ -50,7 +61,13 @@ export default function ChartScrubberTooltip({
   onDismiss,
   showStopComparison = false,
   activeStopBreakdown,
+  passengers,
+  departureDate,
+  returnDate,
+  returnFlightNumber,
 }: Props) {
+  const roundTrip = { departureDate, returnDate, timeFormat };
+  const recordItinerary = findRecordItinerary(activeRecord, parseItineraryMetadata(activeRecord.metadata), { returnFlightNumber });
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<{ left: number; top: number; ready: boolean }>({
     left: 12,
@@ -209,16 +226,18 @@ export default function ChartScrubberTooltip({
             .map((s, idx) => {
               const isFloor = idx === 0;
               const formattedTime = formatScheduleTime(s.departureTime, timeFormat);
+              const showSlices = idx < MAX_DETAILED_CARRIERS && hasReturnSlice(s.itinerary);
 
               return (
                 <div
                   key={s.airline}
-                  className={`flex items-center justify-between gap-2.5 text-xs px-2 py-1.5 rounded transition-colors ${
+                  className={`text-xs px-2 py-1.5 rounded transition-colors ${
                     isFloor
                       ? 'bg-emerald-950/50 border border-emerald-800/50 font-bold'
                       : 'hover:bg-gunmetal-canvas'
                   }`}
                 >
+                  <div className="flex items-center justify-between gap-2.5">
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     <span
                       className="w-2.5 h-2.5 rounded-full flex-shrink-0"
@@ -230,14 +249,14 @@ export default function ChartScrubberTooltip({
                         #{s.flightNumber}
                       </span>
                     )}
-                    {s.origin && s.destination && (
+                    {!showSlices && s.origin && s.destination && (
                       <span className="inline-flex items-center gap-0.5 text-[10px] text-sky-400 font-mono font-medium">
                         <span>{s.origin}</span>
                         <ArrowRight className="w-2.5 h-2.5 text-gunmetal-muted flex-shrink-0" />
                         <span>{s.destination}</span>
                       </span>
                     )}
-                    {formattedTime && (
+                    {!showSlices && formattedTime && (
                       <span className="text-[10px] text-gunmetal-muted">
                         {formattedTime}
                       </span>
@@ -258,6 +277,9 @@ export default function ChartScrubberTooltip({
                       </span>
                     )}
                   </div>
+                  </div>
+                  <GroupTotal price={s.price} passengers={passengers} currency={currency} />
+                  {showSlices && <RoundTripSlices itinerary={s.itinerary} {...roundTrip} className="mt-1 font-normal" />}
                 </div>
               );
             })}
@@ -278,6 +300,7 @@ export default function ChartScrubberTooltip({
                 : benchmarkLabel}
             </span>
           </div>
+          <GroupTotal price={activeRecord.price} passengers={passengers} currency={currency} />
           {activeRecord.airline && (
             <div className="text-[10px] text-gunmetal-muted flex items-center gap-1.5">
               <span
@@ -288,6 +311,7 @@ export default function ChartScrubberTooltip({
               {activeRecord.flightNumber && <span>#{activeRecord.flightNumber}</span>}
             </div>
           )}
+          <RoundTripSlices itinerary={recordItinerary} {...roundTrip} />
         </div>
       )}
     </div>

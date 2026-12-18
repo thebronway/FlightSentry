@@ -1,13 +1,18 @@
 'use client';
 
+import { useState } from 'react';
 import { Compass, Eye, EyeOff } from 'lucide-react';
 import { Flight, IgnoredItineraryRule, RouteItinerary, TimeFormat } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { isItineraryIgnored } from '@/utils/ignoredItineraries';
+import { hasReturnSlice } from '@/utils/itinerarySlices';
 import { formatScheduleTime } from '@/utils/scheduleTime';
 import AirlineBadge from '../common/AirlineBadge';
+import GroupTotal from '../common/GroupTotal';
+import RoundTripSlices from '../common/RoundTripSlices';
 import RoutePairPills from '../common/RoutePairPills';
 import ScraperEngineTag from '../common/ScraperEngineTag';
+import { buildPairedFlightFields } from '../convertModal/convertFlightDetails';
 import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 
 interface Props {
@@ -17,6 +22,7 @@ interface Props {
   timeFormat?: TimeFormat;
   canWatchFlight?: boolean;
   busy?: boolean;
+  isPairFiltered?: boolean;
   onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
   onUnignoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
   onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
@@ -29,25 +35,53 @@ export default function HistoryCheckItinerariesList({
   timeFormat = '12h',
   canWatchFlight = false,
   busy = false,
+  isPairFiltered = false,
   onIgnoreFlight,
   onUnignoreFlight,
   onWatchFlight,
 }: Props) {
-  if (itineraries.length === 0) return null;
+  const [showIgnored, setShowIgnored] = useState(false);
+
+  if (itineraries.length === 0) {
+    if (!isPairFiltered) return null;
+    return (
+      <p className="px-3.5 sm:px-4 py-3 bg-gunmetal-card/50 border-t border-gunmetal-border/60 text-xs text-gunmetal-muted">
+        The selected flights were not in this check.
+      </p>
+    );
+  }
 
   const sorted = [...itineraries]
     .filter((it) => typeof it.price === 'number' && it.price > 0)
     .sort((a, b) => a.price - b.price);
+  const active = sorted.filter((it) => !isItineraryIgnored(it, ignoredRules));
+  const ignoredCount = sorted.length - active.length;
+  const visible = showIgnored ? sorted : active;
 
   return (
     <div className="px-3.5 sm:px-4 pb-3 pt-1.5 bg-gunmetal-card/50 border-t border-gunmetal-border/60 space-y-1.5">
-      <span className="block text-[10px] font-bold uppercase tracking-wider text-gunmetal-muted">
-        Captured Flights in This Check ({sorted.length})
-      </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-gunmetal-muted">
+          {isPairFiltered ? 'Selected' : 'Captured'} Flights in This Check ({active.length})
+        </span>
+        {ignoredCount > 0 && (
+          <button
+            type="button"
+            aria-expanded={showIgnored}
+            onClick={() => setShowIgnored((prev) => !prev)}
+            className="min-h-[44px] sm:min-h-[28px] px-2.5 py-1 rounded bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs sm:text-[11px] font-semibold text-amber-200 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
+          >
+            {showIgnored ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+            <span>{showIgnored ? 'Hide' : 'Show'} ignored ({ignoredCount})</span>
+          </button>
+        )}
+      </div>
 
+      {visible.length > 0 && (
       <div className="divide-y divide-gunmetal-border/50 border border-gunmetal-border/80 rounded-lg bg-gunmetal-canvas/50 overflow-hidden">
-        {sorted.map((it, idx) => {
+        {visible.map((it, idx) => {
           const ignored = isItineraryIgnored(it, ignoredRules);
+          const isRoundTrip = hasReturnSlice(it);
           const depTime = formatScheduleTime(it.departureTime, timeFormat);
           const arrTime = formatScheduleTime(it.arrivalTime, timeFormat);
           const stopsText =
@@ -96,23 +130,20 @@ export default function HistoryCheckItinerariesList({
                   {formatCurrency(it.price, flight.currency)}
                 </span>
 
-                <span className="text-[11px] text-gunmetal-muted font-mono">
-                  {it.returnAirline ? 'OUT: ' : ''}
-                  {stopsText}
-                  {depTime ? ` · ${depTime}${arrTime ? ` → ${arrTime}` : ''}` : ''}
-                </span>
+                <GroupTotal price={it.price} passengers={flight.passengers} currency={flight.currency} />
 
-                {it.returnAirline && (
-                  <span className="w-full text-[11px] text-slate-300 font-mono pl-1">
-                    RET: {it.returnAirline}
-                    {it.returnFlightNumber ? ` ${it.returnFlightNumber}` : ''}
-                    {it.returnDepartureTime
-                      ? ` · ${formatScheduleTime(it.returnDepartureTime, timeFormat) || it.returnDepartureTime}${
-                          it.returnArrivalTime
-                            ? ` → ${formatScheduleTime(it.returnArrivalTime, timeFormat) || it.returnArrivalTime}`
-                            : ''
-                        }`
-                      : ''}
+                {isRoundTrip ? (
+                  <RoundTripSlices
+                    itinerary={it}
+                    departureDate={flight.departureDate}
+                    returnDate={flight.returnDate}
+                    timeFormat={timeFormat}
+                    className="w-full"
+                  />
+                ) : (
+                  <span className="text-[11px] text-gunmetal-muted font-mono">
+                    {stopsText}
+                    {depTime ? ` · ${depTime}${arrTime ? ` → ${arrTime}` : ''}` : ''}
                   </span>
                 )}
 
@@ -135,7 +166,7 @@ export default function HistoryCheckItinerariesList({
                   </span>
                 )}
 
-                {it.codeshares && it.codeshares.length > 0 && (
+                {!isRoundTrip && it.codeshares && it.codeshares.length > 0 && (
                   <span
                     title={`Also marketed as: ${it.codeshares.join(', ')}`}
                     className="px-1.5 py-0.5 rounded border text-[10px] font-mono bg-gunmetal-card text-slate-300 border-gunmetal-border"
@@ -163,6 +194,7 @@ export default function HistoryCheckItinerariesList({
                           airline: ruleCarrier,
                           flightNumber: ruleFlightNum,
                           price: it.price,
+                          ...buildPairedFlightFields(it),
                           origin: ruleOrigin || undefined,
                           destination: ruleDest || undefined,
                         })
@@ -215,6 +247,7 @@ export default function HistoryCheckItinerariesList({
           );
         })}
       </div>
+      )}
     </div>
   );
 }

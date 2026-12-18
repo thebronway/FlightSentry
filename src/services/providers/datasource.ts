@@ -10,7 +10,7 @@ import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimat
 import { getTodayDateString } from '../../utils/date';
 import { expandFlexDateWindow, formatFlexDateSpan, normalizeDepartureFlexDays } from '../../utils/flexDates';
 import { redactProviderSecrets } from './secretRedaction';
-import { ensureStopCategoryRepresentation } from '../../utils/routeIntelligence';
+import { ensureItineraryIncluded, ensureStopCategoryRepresentation } from '../../utils/routeIntelligence';
 import { beginSearchTelemetry, finishSearchTelemetry, formatProviderLabel, recordSearchAttempt, recordSearchFailover } from '../searchTelemetry';
 import { getOrderedProviders } from '../../utils/settingsHelpers';
 
@@ -30,6 +30,7 @@ export interface DataSourceResult {
   matchedReturnArrivalDayOffset?: number | null;
   creditsUsed?: number;
   itineraries?: RouteItinerary[];
+  matchedItinerary?: RouteItinerary; // Tracked flight's own itinerary; always retained in stored history
   degradedFilters?: DegradedFilterType[];
   standardFareEstimated?: boolean;
   scraperEngine?: ScraperEngine | null;
@@ -162,11 +163,14 @@ export const executeSearchStrategy = async (
     if (result.status === 'Success' && result.itineraries && result.itineraries.length > 0) {
       const maxStored = settings.maxStoredItineraries ?? 12;
       const diversityActive = settings.carrierDiversityEnabled !== 0;
-      result.itineraries = ensureStopCategoryRepresentation(
-        result.itineraries,
-        maxStored,
-        diversityActive,
-        flight.ignoredItineraries
+      result.itineraries = ensureItineraryIncluded(
+        ensureStopCategoryRepresentation(
+          result.itineraries,
+          maxStored,
+          diversityActive,
+          flight.ignoredItineraries
+        ),
+        result.matchedItinerary
       );
     }
 

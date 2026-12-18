@@ -1,6 +1,7 @@
 import db from './index';
 import { Flight } from '../types';
 import { historyDb } from './history';
+import { getTrackedTarget } from '../utils/trackedItinerary';
 import { parseIgnoredItineraries, projectHistoryExcludingIgnored } from '../utils/ignoredItineraries';
 
 function applyIgnoredStatsAdjustment(flight: Flight): Flight {
@@ -14,6 +15,7 @@ function applyIgnoredStatsAdjustment(flight: Flight): Flight {
   const projected = projectHistoryExcludingIgnored(rawHistory, rules, {
     origin: flight.origin,
     destination: flight.destination,
+    trackedTarget: getTrackedTarget(flight),
   });
   const prices = projected
     .filter((h) => (h.status === 'Success' || h.status === 'Booked') && typeof h.price === 'number' && h.price > 0)

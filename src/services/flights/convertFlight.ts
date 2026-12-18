@@ -2,15 +2,16 @@ import db from '@/db';
 import { flightDb } from '@/db/flights';
 import { historyDb } from '@/db/history';
 import { settingsDb } from '@/db/settings';
-import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from '@/utils/airline';
+import { isValidAirlineCode } from '@/utils/airline';
 import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { parseItineraryMetadata } from '@/utils/flightHelpers';
-import { matchesCodeshareDesignator, matchesTrackedFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
+import { parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
+import { findTrackedItinerary } from '@/utils/trackedItinerary';
 import { projectHistoryExcludingIgnored, removeIgnoredRule } from '@/utils/ignoredItineraries';
 import { calculateNextCheck } from '@/utils/queue';
 import { computeArrivalDayOffset, normalizeScheduleTime } from '@/utils/scheduleTime';
-import { Flight, RouteItinerary, TrackedFlightLeg } from '@/types';
+import { Flight, TrackedFlightLeg } from '@/types';
 import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { FlightServiceError } from './errors';
 import { isFlightPointsCurrency, normalizePointsTaxes, resolveServiceBookingAmounts } from './helpers';
@@ -50,43 +51,27 @@ export interface ConvertFlightInput {
   maxTotalDurationMinutes?: number | null;
 }
 
-function findMatchingLatestItinerary(
-  latestMetadata: string | null | undefined,
-  cleanAirline: string,
-  cleanFlightNum: string | null,
-  normalizedLegs: TrackedFlightLeg[] | null
-): RouteItinerary | null {
-  const itineraries = parseItineraryMetadata(latestMetadata);
-  if (itineraries.length === 0) return null;
+function isPhysicalAirport(code?: string | null): boolean {
+  const clean = (code || '').trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(clean) && !isMetroCode(clean);
+}
 
-  const sorted = [...itineraries]
-    .filter((it) => typeof it.price === 'number' && it.price > 0)
-    .sort((a, b) => a.price - b.price);
-
-  return (
-    sorted.find((it) => {
-      if (normalizedLegs && normalizedLegs.length >= 2) {
-        return (
-          Array.isArray(it.legs) &&
-          it.legs.length === normalizedLegs.length &&
-          matchesTrackedFlightLegs(it.legs, normalizedLegs, it.codeshares)
-        );
-      }
-      if (!cleanFlightNum) return false;
-      const topCarrier = normalizeAirlineCode(it.airline || '', it.flightNumber);
-      const topNum = cleanFlightNumber(it.flightNumber || '', topCarrier);
-      if (topCarrier === cleanAirline && topNum === cleanFlightNum) return true;
-      if (matchesCodeshareDesignator(it.codeshares, cleanAirline, cleanFlightNum)) return true;
-      if (Array.isArray(it.legs) && it.legs.length > 0) {
-        return it.legs.some((leg) => {
-          const legCarrier = normalizeAirlineCode(leg.airline || '', leg.flightNumber);
-          const legNum = cleanFlightNumber(leg.flightNumber || '', legCarrier);
-          return legCarrier === cleanAirline && legNum === cleanFlightNum;
-        });
-      }
-      return false;
-    }) || null
-  );
+/** A search limited to one airport pair cannot find a return that uses a different airport. */
+function assertReturnUsesSameAirports(
+  monitorAlternatives: 0 | 1,
+  origin: string | null | undefined,
+  destination: string | null | undefined,
+  returnOrigin: string | null | undefined,
+  returnDestination: string | null | undefined
+): void {
+  if (monitorAlternatives === 1) return;
+  if ((returnOrigin && returnOrigin !== destination) || (returnDestination && returnDestination !== origin)) {
+    throw new FlightServiceError(
+      400,
+      'bad_request',
+      `This return flies ${returnOrigin || destination} to ${returnDestination || origin}, not ${destination} to ${origin}. Keep monitorRouteAlternatives on to track flights that use different airports.`
+    );
+  }
 }
 
 function assertSinglePhysicalAirportIfNoAlternatives(
@@ -95,16 +80,14 @@ function assertSinglePhysicalAirportIfNoAlternatives(
   destination?: string | null
 ): void {
   if (monitorAlternatives === 1) return;
-  const orig = (origin || '').trim().toUpperCase();
-  const dest = (destination || '').trim().toUpperCase();
-  if (!/^[A-Z]{3}$/.test(orig) || isMetroCode(orig)) {
+  if (!isPhysicalAirport(origin)) {
     throw new FlightServiceError(
       400,
       'bad_request',
       'Origin must be a single 3-letter IATA airport code unless monitorRouteAlternatives is 1.'
     );
   }
-  if (!/^[A-Z]{3}$/.test(dest) || isMetroCode(dest)) {
+  if (!isPhysicalAirport(destination)) {
     throw new FlightServiceError(
       400,
       'bad_request',
@@ -242,21 +225,21 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
     isRoundTrip && Array.isArray(input.returnLegs) && input.returnLegs.length >= 2
       ? input.returnLegs
       : null;
-  const serializedReturnLegs = serializeFlightLegs(normalizedReturnLegs);
-  const cleanReturnAirline = isRoundTrip
-    ? normalizedReturnLegs
-      ? normalizedReturnLegs[0].airline.trim().toUpperCase()
-      : input.returnAirline
-      ? input.returnAirline.trim().toUpperCase()
-      : existing.returnAirline ?? null
-    : null;
-  const cleanReturnFlightNum = isRoundTrip
-    ? normalizedReturnLegs
-      ? normalizedReturnLegs[0].flightNumber.trim()
-      : input.returnFlightNumber
-      ? input.returnFlightNumber.trim()
-      : existing.returnFlightNumber ?? null
-    : null;
+  // Without new return details, an already tracked return flight (and its legs) is kept as it is
+  const hasReturnInput = Boolean(normalizedReturnLegs || input.returnAirline || input.returnFlightNumber);
+  const cleanReturnAirline = !isRoundTrip
+    ? null
+    : (normalizedReturnLegs?.[0].airline || input.returnAirline || existing.returnAirline || '').trim().toUpperCase() ||
+      null;
+  const cleanReturnFlightNum = !isRoundTrip
+    ? null
+    : (normalizedReturnLegs?.[0].flightNumber || input.returnFlightNumber || existing.returnFlightNumber || '').trim() ||
+      null;
+  const nextReturnLegs = !isRoundTrip
+    ? null
+    : hasReturnInput
+    ? serializeFlightLegs(normalizedReturnLegs)
+    : existing.returnLegs ?? null;
   const cleanAirline = normalizedLegs
     ? normalizedLegs[0].airline.trim().toUpperCase()
     : (input.airline || '').trim().toUpperCase();
@@ -274,6 +257,14 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
     );
   }
 
+  if (isRoundTrip && (!isValidAirlineCode(cleanReturnAirline || '') || !cleanReturnFlightNum)) {
+    throw new FlightServiceError(
+      400,
+      'bad_request',
+      'Return carrier and flight number (or returnLegs) are required to convert a round-trip flight.'
+    );
+  }
+
   const effectiveCurrency = input.currency || existing.currency;
   const isPoints = isFlightPointsCurrency(effectiveCurrency, settings);
   const effectiveIsManual: 0 | 1 = isPoints ? 1 : (existing.isManual ?? 0);
@@ -287,12 +278,14 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
         : 0
       : 1;
 
-  const matchedItinerary = findMatchingLatestItinerary(
-    existing.latestMetadata,
-    cleanAirline,
-    cleanFlightNum,
-    normalizedLegs
-  );
+  const matchedItinerary = findTrackedItinerary(parseItineraryMetadata(existing.latestMetadata), {
+    airline: cleanAirline,
+    flightNumber: cleanFlightNum,
+    legs: normalizedLegs,
+    returnAirline: cleanReturnAirline,
+    returnFlightNumber: cleanReturnFlightNum,
+    returnLegs: nextReturnLegs,
+  });
 
   // Preserve co-location scope (e.g. WAS) when monitorRouteAlternatives is active;
   // otherwise resolve to physical 3-letter airport codes.
@@ -302,9 +295,9 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
         (normalizedLegs ? normalizedLegs[0].origin : matchedItinerary?.origin ?? null)
       : normalizedLegs
       ? normalizedLegs[0].origin
-      : input.origin
-      ? input.origin.trim().toUpperCase()
-      : matchedItinerary?.origin || existing.origin;
+      : isPhysicalAirport(input.origin)
+      ? input.origin!.trim().toUpperCase()
+      : matchedItinerary?.origin || input.origin?.trim().toUpperCase() || existing.origin;
 
   const effectiveDestination =
     effectiveMonitorRouteAlt === 1
@@ -314,15 +307,26 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
           : matchedItinerary?.destination ?? null)
       : normalizedLegs
       ? normalizedLegs[normalizedLegs.length - 1].destination
-      : input.destination
-      ? input.destination.trim().toUpperCase()
-      : matchedItinerary?.destination || existing.destination;
+      : isPhysicalAirport(input.destination)
+      ? input.destination!.trim().toUpperCase()
+      : matchedItinerary?.destination || input.destination?.trim().toUpperCase() || existing.destination;
 
   assertSinglePhysicalAirportIfNoAlternatives(
     effectiveMonitorRouteAlt,
     effectiveOrigin,
     effectiveDestination
   );
+  // Manual flights are never searched, so their airports cannot conflict
+  if (isRoundTrip && effectiveIsManual === 0) {
+    const firstReturnLeg = normalizedReturnLegs?.[0] ?? matchedItinerary?.returnLegs?.[0];
+    assertReturnUsesSameAirports(
+      effectiveMonitorRouteAlt,
+      effectiveOrigin,
+      effectiveDestination,
+      firstReturnLeg?.origin || matchedItinerary?.returnOrigin,
+      normalizedReturnLegs?.[normalizedReturnLegs.length - 1].destination || matchedItinerary?.returnDestination
+    );
+  }
 
   // Un-ignore any previously ignored flight rules that match the newly tracked flight or legs
   let cleanedIgnoredRules = removeIgnoredRule(existing.ignoredItineraries, {
@@ -337,8 +341,9 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
       });
     }
   }
-  if (normalizedReturnLegs) {
-    for (const leg of normalizedReturnLegs) {
+  const trackedReturnLegs = parseFlightLegs(nextReturnLegs);
+  if (trackedReturnLegs.length >= 2) {
+    for (const leg of trackedReturnLegs) {
       cleanedIgnoredRules = removeIgnoredRule(cleanedIgnoredRules, {
         airline: leg.airline,
         flightNumber: leg.flightNumber,
@@ -351,6 +356,26 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
     });
   }
   const serializedCleanedIgnored = JSON.stringify(cleanedIgnoredRules);
+
+  const rawReturnDep = matchedItinerary?.returnDepartureTime || matchedItinerary?.returnLegs?.[0]?.departureTime;
+  const rawReturnArr =
+    matchedItinerary?.returnArrivalTime ||
+    matchedItinerary?.returnLegs?.[matchedItinerary.returnLegs.length - 1]?.arrivalTime;
+  // Saved return times only stay valid while the same return flight is tracked
+  const keepsReturnFlight =
+    cleanReturnAirline === existing.returnAirline && cleanReturnFlightNum === existing.returnFlightNumber;
+  const returnDetails = {
+    returnAirline: cleanReturnAirline,
+    returnFlightNumber: cleanReturnFlightNum,
+    returnLegs: nextReturnLegs,
+    returnDepartureTime:
+      normalizeScheduleTime(rawReturnDep) ?? (keepsReturnFlight ? existing.returnDepartureTime ?? null : null),
+    returnArrivalTime:
+      normalizeScheduleTime(rawReturnArr) ?? (keepsReturnFlight ? existing.returnArrivalTime ?? null : null),
+    returnArrivalDayOffset:
+      computeArrivalDayOffset(rawReturnDep, rawReturnArr, existing.returnDate) ??
+      (keepsReturnFlight ? existing.returnArrivalDayOffset ?? null : null),
+  };
 
   // --- MODE 2: WATCH SPECIFIC FLIGHT (IN-PLACE NARROWING) ---
   if (targetMode === 'flight_watch') {
@@ -397,9 +422,7 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
         bookingAirline: cleanAirline,
         flightNumber: cleanFlightNum,
         legs: serializedLegs,
-        returnAirline: cleanReturnAirline,
-        returnFlightNumber: cleanReturnFlightNum,
-        returnLegs: serializedReturnLegs ?? (isRoundTrip ? existing.returnLegs ?? null : null),
+        ...returnDetails,
         ignoredItineraries: serializedCleanedIgnored,
         origin: effectiveOrigin,
         destination: effectiveDestination,
@@ -498,9 +521,7 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
       bookingAirline: existing.bookingAirline || cleanAirline,
       flightNumber: cleanFlightNum,
       legs: serializedLegs,
-      returnAirline: cleanReturnAirline,
-      returnFlightNumber: cleanReturnFlightNum,
-      returnLegs: serializedReturnLegs ?? (isRoundTrip ? existing.returnLegs ?? null : null),
+      ...returnDetails,
       ignoredItineraries: serializedCleanedIgnored,
       pnr: cleanPnr,
       searchMode,
@@ -534,6 +555,13 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
         milestone: isPoints ? 'Purchased Flight (Points)' : 'Purchased Flight',
         pnr: cleanPnr,
         legs: normalizedLegs || undefined,
+        ...(isRoundTrip
+          ? {
+              returnAirline: cleanReturnAirline,
+              returnFlightNumber: cleanReturnFlightNum,
+              returnLegs: nextReturnLegs ? parseFlightLegs(nextReturnLegs) : undefined,
+            }
+          : {}),
         nonFareExtrasAmount: bookedNonFareExtras,
         taxesAmount,
         taxesCurrency,

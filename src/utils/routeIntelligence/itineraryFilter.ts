@@ -1,5 +1,6 @@
 import { RouteItinerary } from '@/types';
 import { normalizeScheduleTime } from '@/utils/scheduleTime';
+import { getItineraryStopCount } from './stopFilter';
 
 export interface SearchPreferenceOptions {
   earliestDeparture?: string | null;
@@ -69,6 +70,11 @@ export function isRedeyeFlight(
   return false;
 }
 
+/**
+ * Applies stops, layover, hub, and redeye rules to both directions of a round trip.
+ * The departure window and total duration apply to the outbound slice only. Missing slice
+ * data never excludes an itinerary.
+ */
 export function filterItinerariesBySearchPreferences(
   itineraries: RouteItinerary[],
   preferences: SearchPreferenceOptions
@@ -108,23 +114,22 @@ export function filterItinerariesBySearchPreferences(
 
   return itineraries.filter(it => {
     // 1. Max stops filter
-    if (hasStopsFilter) {
-      const stops = it.stops !== undefined ? it.stops : (it.isNonstop ? 0 : 0);
-      if (stops > (maxStops as number)) {
-        return false;
-      }
+    if (hasStopsFilter && getItineraryStopCount(it) > (maxStops as number)) {
+      return false;
     }
 
     // 2. Excluded connecting airports
-    if (excludedConns.length > 0 && it.layoverAirports && it.layoverAirports.length > 0) {
-      if (it.layoverAirports.some(code => excludedConns.includes(code.toUpperCase()))) {
+    if (excludedConns.length > 0) {
+      const hubs = [...(it.layoverAirports || []), ...(it.returnLayoverAirports || [])];
+      if (hubs.some(code => excludedConns.includes(code.toUpperCase()))) {
         return false;
       }
     }
 
     // 3. Max layover duration filter
-    if (hasLayoverFilter && it.maxLayoverMinutes !== undefined && it.maxLayoverMinutes !== null) {
-      if (it.maxLayoverMinutes > (maxLayoverMinutes as number)) {
+    if (hasLayoverFilter) {
+      const longestLayover = Math.max(it.maxLayoverMinutes ?? 0, it.returnMaxLayoverMinutes ?? 0);
+      if (longestLayover > (maxLayoverMinutes as number)) {
         return false;
       }
     }
@@ -139,7 +144,12 @@ export function filterItinerariesBySearchPreferences(
       }
     }
 
-    // 5. Departure time window and redeye checks
+    // 5. Return-slice redeye check (outbound redeyes are checked below)
+    if (shouldFilterRedeye && isRedeyeFlight(it.returnDepartureTime, it.returnArrivalTime)) {
+      return false;
+    }
+
+    // 6. Outbound departure time window and redeye checks
     const depMins = parseTimeMinutes(it.departureTime);
 
     // If departure time is absent from raw itinerary, keep it to prevent accidental false exclusions

@@ -2,6 +2,7 @@
 
 import { Flight, PriceHistory, Settings } from '@/types';
 import { Layers } from 'lucide-react';
+import { hasRouteAlternatives } from '@/utils/routeIntelligence';
 import PriceChart from '../priceChart/PriceChart';
 
 interface Props {
@@ -29,8 +30,7 @@ export default function HistoryChartSection({
   flexCompareDates,
   flexAnchorDate,
 }: Props) {
-  const canOverlayRouteFloor =
-    isFlightNumMode && (flight.monitorRouteAlternatives === 1 || history.some(h => Boolean(h.metadata)));
+  const canOverlayRouteFloor = isFlightNumMode && hasRouteAlternatives(flight, history);
 
   return (
     <div>
@@ -74,6 +74,10 @@ export default function HistoryChartSection({
         flightMaxStops={flight.maxStops}
         flexCompareDates={flexCompareDates}
         flexAnchorDate={flexAnchorDate}
+        passengers={flight.passengers}
+        departureDate={flight.departureDate}
+        returnDate={flight.returnDate}
+        returnFlightNumber={flight.returnFlightNumber}
       />
     </div>
   );

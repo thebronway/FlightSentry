@@ -2,6 +2,7 @@ import { DepartureFlexDays, DepartureFlexDirection, Flight, IgnoredItineraryRule
 import { extractIsoDatePrefix } from '@/utils/date';
 import { parseItineraryMetadata } from '@/utils/flightHelpers';
 import { filterOutIgnoredItineraries } from '@/utils/ignoredItineraries';
+import { getVisibleLatestItineraries } from '@/utils/visibleItineraries';
 
 export const FLEX_DATE_SERIES_COLORS = [
   '#38bdf8', // sky-400
@@ -197,7 +198,7 @@ export interface WinningFlexDateSummary {
 export function resolveWinningFlexDate(
   flight: Pick<
     Flight,
-    'departureDate' | 'departureFlexDays' | 'tripType' | 'searchMode' | 'latestMetadata' | 'ignoredItineraries' | 'currentPrice'
+    'departureDate' | 'departureFlexDays' | 'tripType' | 'searchMode' | 'latestMetadata' | 'ignoredItineraries' | 'maxStops' | 'currentPrice'
   >
 ): WinningFlexDateSummary | null {
   const flex = normalizeDepartureFlexDays(flight.departureFlexDays, {
@@ -206,11 +207,8 @@ export function resolveWinningFlexDate(
   });
   if (flex === 0) return null;
 
-  const itineraries = filterOutIgnoredItineraries(
-    parseItineraryMetadata(flight.latestMetadata).filter(
-      (it) => typeof it.price === 'number' && it.price > 0
-    ),
-    flight.ignoredItineraries
+  const itineraries = getVisibleLatestItineraries(flight).filter(
+    (it) => typeof it.price === 'number' && it.price > 0
   );
   if (itineraries.length === 0) return null;
 
@@ -245,7 +243,7 @@ export function resolveWinningFlexDate(
 export function resolveEffectiveVerificationDate(
   flight: Pick<
     Flight,
-    'departureDate' | 'departureFlexDays' | 'tripType' | 'searchMode' | 'latestMetadata' | 'ignoredItineraries' | 'currentPrice'
+    'departureDate' | 'departureFlexDays' | 'tripType' | 'searchMode' | 'latestMetadata' | 'ignoredItineraries' | 'maxStops' | 'currentPrice'
   >
 ): string {
   const winning = resolveWinningFlexDate(flight);

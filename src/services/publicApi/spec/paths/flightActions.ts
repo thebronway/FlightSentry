@@ -95,7 +95,7 @@ export const flightActionPaths: Record<string, Record<string, unknown>> = {
       tags: ['Flight Actions'],
       summary: 'Convert a Watching route or flight (Booked, Flight Watch, or Route Watch)',
       description:
-        'Transitions a `Watching` flight in place to `Booked` (`targetMode: "booked"`), narrows a `Watching` route to a specific flight while keeping route alternatives active (`targetMode: "flight_watch"`), or reverts an unbooked `Watching` flight back to a route watch (`targetMode: "route_watch"`), preserving all historical price checks.',
+        'Transitions a `Watching` flight in place to `Booked` (`targetMode: "booked"`), narrows a `Watching` route to a specific flight while keeping route alternatives active (`targetMode: "flight_watch"`), or reverts an unbooked `Watching` flight back to a route watch (`targetMode: "route_watch"`), preserving all historical price checks. Converting a round trip to `booked` or `flight_watch` requires return flight details unless the flight already tracks them.',
       'x-required-scope': 'write',
       parameters: [
         {

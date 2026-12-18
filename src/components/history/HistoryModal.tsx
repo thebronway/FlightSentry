@@ -6,11 +6,12 @@ import { useFlightActions } from '@/hooks/useFlightActions';
 import RouteCorridorSummary from './RouteCorridorSummary';
 import CarrierBreakdownTable from '../carrierBreakdown/CarrierBreakdownTable';
 import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
-import { computeRouteCorridor, computeStopComparisonMetrics, filterHistoryForStopView, StopViewMode } from '@/utils/routeIntelligence';
+import { computeRouteCorridor, computeStopComparisonMetrics, filterHistoryForStopView, hasRouteAlternatives, StopViewMode } from '@/utils/routeIntelligence';
 import { isBookedFlight } from '@/utils/flightHelpers';
 import { isPointsCurrency } from '@/utils/format';
 import { computeFlexDateMatrix, expandFlexDateWindow, formatShortFlexDate, normalizeDepartureFlexDays, projectHistoryForFlexDate } from '@/utils/flexDates';
 import { parseIgnoredItineraries } from '@/utils/ignoredItineraries';
+import { getTrackedTarget } from '@/utils/trackedItinerary';
 import { readJsonResponse } from '@/utils/httpResponse';
 import { buildDayGroups, useFlightHistory } from './useFlightHistory';
 import HistoryModalHeader from './HistoryModalHeader';
@@ -18,6 +19,8 @@ import HistoryMetadataStrip from './HistoryMetadataStrip';
 import HistoryStopFilterBar from './HistoryStopFilterBar';
 import HistoryFlexDatePillBar from './HistoryFlexDatePillBar';
 import FlexDateComparisonMatrix from './FlexDateComparisonMatrix';
+import RoundTripFilterBar from './RoundTripFilterBar';
+import { useRoundTripFilter } from './useRoundTripFilter';
 import HistoryIgnoredFlightsBar from './HistoryIgnoredFlightsBar';
 import FlightStatBadges from './FlightStatBadges';
 import HistoryChartSection from './HistoryChartSection';
@@ -295,7 +298,14 @@ export default function HistoryModal({
   );
 
   const isNonstopSaved = flight?.maxStops === 0;
-  const activeStopViewMode: StopViewMode = isNonstopSaved
+  const canToggleStops = useMemo(
+    () => Boolean(flight && hasRouteAlternatives(flight, history)),
+    [flight, history]
+  );
+  // Without route options to compare, the stops view must not hide the tracked flight itself
+  const activeStopViewMode: StopViewMode = !canToggleStops
+    ? 'all-stops'
+    : isNonstopSaved
     ? (previewOppositeStops ? 'all-stops' : 'nonstop-only')
     : (previewOppositeStops ? 'nonstop-only' : 'all-stops');
 
@@ -314,9 +324,14 @@ export default function HistoryModal({
       activeStopViewMode,
       flight.maxStops,
       flight.ignoredItineraries,
-      { origin: flight.origin, destination: flight.destination }
+      {
+        origin: flight.origin,
+        destination: flight.destination,
+        // The route overlay compares the whole route, so only it keeps each check's cheapest fare
+        trackedTarget: overlayRouteFloor ? null : getTrackedTarget(flight),
+      }
     );
-  }, [history, activeStopViewMode, flight]);
+  }, [history, activeStopViewMode, flight, overlayRouteFloor]);
 
   const isFlexWindowActive = activeFlexDays > 0 && flexDates.length > 1;
   const isScopedToSingleFlexDate = isFlexWindowActive && selectedFlexDate !== 'all';
@@ -341,6 +356,8 @@ export default function HistoryModal({
     );
   }, [flight, isScopedToSingleFlexDate, filteredHistory, selectedFlexDate]);
 
+  const roundTripFilter = useRoundTripFilter(flight, activeScopedHistory);
+
   const projectedHistoryById = useMemo(() => {
     const map: Record<number, PriceHistory> = {};
     activeScopedHistory.forEach(item => {
@@ -351,7 +368,9 @@ export default function HistoryModal({
 
   const rawStopFilteredHistory = useMemo(() => {
     if (!flight) return [];
-    const base = filterHistoryForStopView(history, activeStopViewMode, flight.maxStops);
+    const base = filterHistoryForStopView(history, activeStopViewMode, flight.maxStops, null, {
+      trackedTarget: getTrackedTarget(flight),
+    });
     if (!isScopedToSingleFlexDate) return base;
     return projectHistoryForFlexDate(base, selectedFlexDate, null, flight.departureDate);
   }, [history, activeStopViewMode, flight, isScopedToSingleFlexDate, selectedFlexDate]);
@@ -382,9 +401,6 @@ export default function HistoryModal({
   const handleWatchCandidate = (candidate: ConvertPreselectedCandidate) => {
     onOpenConvert?.(flight, 'flight_watch', candidate);
   };
-
-  const canToggleStops =
-    isRouteMode || flight.monitorRouteAlternatives === 1 || history.some(h => Boolean(h.metadata));
 
   const selectedFlexRow = isScopedToSingleFlexDate
     ? flexDateMatrixRows.find((r) => r.date === selectedFlexDate) || null
@@ -520,6 +536,14 @@ export default function HistoryModal({
             />
           )}
 
+          {roundTripFilter.isAvailable && (
+            <RoundTripFilterBar
+              filter={roundTripFilter}
+              currency={flight.currency || settings?.currency}
+              timeFormat={settings?.timeFormat || '12h'}
+            />
+          )}
+
           {(isRouteMode || overlayRouteFloor) &&
             (!isFlexWindowActive || selectedFlexDate !== 'all') && (
               <CarrierBreakdownTable
@@ -531,6 +555,7 @@ export default function HistoryModal({
                 }
                 timeFormat={settings?.timeFormat || '12h'}
                 canWatchFlight={canWatchSpecificFlight}
+                roundTripSelection={roundTripFilter.activeSelection}
                 onIgnoreFlight={handleIgnoreFlight}
                 onWatchFlight={canWatchSpecificFlight ? handleWatchCandidate : undefined}
               />
@@ -558,6 +583,7 @@ export default function HistoryModal({
             showStopComparison={previewOppositeStops}
             canWatchFlight={canWatchSpecificFlight}
             ignoreBusy={isMutatingIgnore}
+            roundTripSelection={roundTripFilter.activeSelection}
             onIgnoreFlight={handleIgnoreFlight}
             onUnignoreFlight={handleUnignoreFlight}
             onWatchFlight={canWatchSpecificFlight ? handleWatchCandidate : undefined}

@@ -2,6 +2,7 @@ import { IgnoredItineraryRule, RouteItinerary } from '@/types';
 import { extractItineraryDepartureDate } from '@/utils/flexDates';
 import { isItineraryIgnored, parseIgnoredItineraries } from '@/utils/ignoredItineraries';
 import { selectDiverseItineraries } from './carrierDiversity';
+import { buildItineraryKey } from './itineraryKey';
 import { isNonstopItinerary, isConnectingItinerary } from './stopFilter';
 
 const MAX_RETAINED_IGNORED_PER_CHECK = 8;
@@ -18,16 +19,13 @@ export function ensureStopCategoryRepresentation(
     ? ignoredRulesInput
     : parseIgnoredItineraries(ignoredRulesInput);
 
-  const getKey = (it: RouteItinerary) =>
-    `${(it.airline || '').toUpperCase()}|${it.flightNumber || ''}|${it.departureDate || ''}|${it.departureTime || ''}|${it.price}`;
-
   const seen = new Set<string>();
   const activeUnique: RouteItinerary[] = [];
   const ignoredUnique: RouteItinerary[] = [];
 
   for (const it of itineraries) {
     if (typeof it.price !== 'number' || it.price <= 0) continue;
-    const key = getKey(it);
+    const key = buildItineraryKey(it);
     if (seen.has(key)) continue;
     seen.add(key);
 

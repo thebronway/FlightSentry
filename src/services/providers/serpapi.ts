@@ -4,7 +4,8 @@ import { normalizeAirlineCode, expandAlliancesToAirlines } from '../../utils/air
 import { resolveToApiAirportCodes } from '../../utils/coLocations';
 import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
 import { redactProviderSecrets } from './secretRedaction';
-import { matchAndFilterItineraries, matchesSingleDirectionItinerary } from './itineraryMatcher';
+import { matchesSingleDirectionItinerary } from '../../utils/trackedItinerary';
+import { matchAndFilterItineraries } from './itineraryMatcher';
 import { synthesizeMeteredDegradedFilters } from '../../utils/degradedFilters';
 import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
 import { expandFlexDateWindow, normalizeDepartureFlexDays } from '../../utils/flexDates';

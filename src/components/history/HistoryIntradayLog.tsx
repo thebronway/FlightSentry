@@ -3,6 +3,7 @@
 import { Flight, IgnoredItineraryRule, PriceHistory, Settings } from '@/types';
 import { DayGroup } from './types';
 import { formatCurrency } from '@/utils/format';
+import type { RoundTripSelection } from '@/utils/roundTripPairs';
 import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
 import HistoryCheckRow from './HistoryCheckRow';
 
@@ -18,6 +19,7 @@ interface Props {
   showStopComparison?: boolean;
   canWatchFlight?: boolean;
   ignoreBusy?: boolean;
+  roundTripSelection?: RoundTripSelection | null;
   onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
   onUnignoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
   onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
@@ -35,6 +37,7 @@ export default function HistoryIntradayLog({
   showStopComparison = false,
   canWatchFlight = false,
   ignoreBusy = false,
+  roundTripSelection = null,
   onIgnoreFlight,
   onUnignoreFlight,
   onWatchFlight,
@@ -104,6 +107,7 @@ export default function HistoryIntradayLog({
                     showStopComparison={showStopComparison}
                     canWatchFlight={canWatchFlight}
                     ignoreBusy={ignoreBusy}
+                    roundTripSelection={roundTripSelection}
                     onIgnoreFlight={onIgnoreFlight}
                     onUnignoreFlight={onUnignoreFlight}
                     onWatchFlight={onWatchFlight}

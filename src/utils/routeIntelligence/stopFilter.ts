@@ -1,12 +1,26 @@
 import { IgnoredItineraryRule, PriceHistory, RouteItinerary } from '@/types';
 import { projectHistoryExcludingIgnored } from '@/utils/ignoredItineraries';
+import { findTrackedItinerary, resolveCheckWinner, TrackedItineraryTarget } from '@/utils/trackedItinerary';
 import { parseHistoryItineraries } from './itineraryParser';
 
 export type StopViewMode = 'nonstop-only' | 'all-stops';
 
+function resolveSliceStops(stops?: number, isNonstop?: boolean): number {
+  if (typeof stops === 'number') return stops;
+  return isNonstop === false ? 1 : 0;
+}
+
+/** Highest stop count across the outbound and (when present) return slices. */
+export function getItineraryStopCount(it: RouteItinerary): number {
+  return Math.max(
+    resolveSliceStops(it.stops, it.isNonstop),
+    resolveSliceStops(it.returnStops, it.returnIsNonstop)
+  );
+}
+
+/** A round-trip itinerary is nonstop only when both directions are nonstop. */
 export function isNonstopItinerary(it: RouteItinerary): boolean {
-  if (typeof it.stops === 'number') return it.stops === 0;
-  return it.isNonstop !== false;
+  return getItineraryStopCount(it) === 0;
 }
 
 export function isConnectingItinerary(it: RouteItinerary): boolean {
@@ -28,7 +42,7 @@ export function filterHistoryForStopView(
   viewMode: StopViewMode,
   flightMaxStops?: number | null,
   ignoredRulesInput?: string | IgnoredItineraryRule[] | null,
-  flightContext?: { origin?: string | null; destination?: string | null }
+  flightContext?: { origin?: string | null; destination?: string | null; trackedTarget?: TrackedItineraryTarget | null }
 ): PriceHistory[] {
   const activeHistory = projectHistoryExcludingIgnored(history, ignoredRulesInput, flightContext);
   const result: PriceHistory[] = [];
@@ -48,21 +62,22 @@ export function filterHistoryForStopView(
       continue;
     }
 
-    const matching = filterItinerariesByStopView(itineraries, viewMode).filter(
-      it => typeof it.price === 'number' && it.price > 0
+    // The tracked flight stays visible even when the stops view would hide it
+    const target = flightContext?.trackedTarget;
+    const tracked = target ? findTrackedItinerary(itineraries, target) : null;
+    const inView = new Set(filterItinerariesByStopView(itineraries, viewMode));
+    const matching = itineraries.filter(
+      it => (it === tracked || inView.has(it)) && typeof it.price === 'number' && it.price > 0
     );
     if (matching.length === 0) {
       continue;
     }
 
     const sortedMatching = [...matching].sort((a, b) => a.price - b.price);
-    const cheapest = sortedMatching[0];
 
     result.push({
       ...record,
-      price: cheapest.price,
-      airline: cheapest.airline || record.airline,
-      flightNumber: cheapest.flightNumber || record.flightNumber,
+      ...resolveCheckWinner(record, itineraries, sortedMatching, flightContext?.trackedTarget),
       metadata: JSON.stringify(sortedMatching),
     });
   }

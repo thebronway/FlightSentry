@@ -2,6 +2,7 @@ import { IgnoredItineraryRule, PriceHistory, RouteItinerary } from '@/types';
 import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from './airline';
 import { isMetroCode } from './coLocations';
 import { parseItineraryMetadata } from './flightHelpers';
+import { resolveCheckWinner, TrackedItineraryTarget } from './trackedItinerary';
 
 const MAX_IGNORED_RULES = 100;
 
@@ -251,13 +252,14 @@ export function isHistoryRecordDirectlyIgnored(
 
 /**
  * Projects a flight's `PriceHistory[]` for charts, carrier breakdowns, stop metrics, and corridor stats
- * by removing ignored itineraries from each check and recalculating each `Success` check's winning price/flight.
+ * by removing ignored itineraries from each check and recalculating each `Success` check's winning price/flight
+ * (the tracked flight's own fare when `trackedTarget` is given, otherwise the cheapest).
  * Raw `PriceHistory[]` remains untouched in SQLite for Recorded Price Checks.
  */
 export function projectHistoryExcludingIgnored(
   history: PriceHistory[],
   rulesInput?: string | IgnoredItineraryRule[] | null,
-  flightContext?: { origin?: string | null; destination?: string | null }
+  flightContext?: { origin?: string | null; destination?: string | null; trackedTarget?: TrackedItineraryTarget | null }
 ): PriceHistory[] {
   const rules = Array.isArray(rulesInput) ? rulesInput : parseIgnoredItineraries(rulesInput);
   if (rules.length === 0 || history.length === 0) return history;
@@ -280,12 +282,9 @@ export function projectHistoryExcludingIgnored(
         continue;
       }
 
-      const winner = validNonIgnored[0];
       projected.push({
         ...record,
-        price: winner.price,
-        airline: winner.airline || record.airline,
-        flightNumber: winner.flightNumber || null,
+        ...resolveCheckWinner(record, itineraries, validNonIgnored, flightContext?.trackedTarget),
         metadata: JSON.stringify(validNonIgnored),
       });
       continue;

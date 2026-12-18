@@ -22,6 +22,10 @@ export default function PriceChart({
   flightMaxStops,
   flexCompareDates,
   flexAnchorDate,
+  passengers,
+  departureDate,
+  returnDate,
+  returnFlightNumber,
 }: PriceChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -441,6 +445,10 @@ export default function PriceChart({
             }}
             showStopComparison={showStopComparison}
             activeStopBreakdown={activeStopBreakdown}
+            passengers={passengers}
+            departureDate={departureDate}
+            returnDate={returnDate}
+            returnFlightNumber={returnFlightNumber}
           />
         )}
       </div>
