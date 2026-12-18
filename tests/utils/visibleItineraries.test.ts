@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseMonitoredCandidates } from '@/components/convertModal/MonitoredFlightCandidates';
+import { parseMonitoredCandidates } from '@/components/convertModal/monitoredCandidates';
 import { getCurrentPriceAirline, getOperatingAirlines } from '@/utils/airline';
 import { resolveWinningFlexDate } from '@/utils/flexDates';
 import { getVisibleLatestItineraries } from '@/utils/visibleItineraries';

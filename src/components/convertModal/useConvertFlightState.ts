@@ -11,7 +11,7 @@ import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { readJsonResponse } from '@/utils/httpResponse';
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
-import { parseMonitoredCandidates, ConvertCandidateFlight } from './MonitoredFlightCandidates';
+import { parseMonitoredCandidates, ConvertCandidateFlight } from './monitoredCandidates';
 import { buildCandidateKey, EMPTY_RETURN_DETAILS, resolveInitialReturnDetails, toReturnDetails, validateConnectingLegs } from './convertFlightDetails';
 import { useConvertReturnState } from './useConvertReturnState';
 import type { ConvertPreselectedCandidate } from './ConvertFlightModal';

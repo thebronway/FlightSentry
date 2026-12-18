@@ -96,6 +96,12 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Problem:* Opening a flight by direct link (`/dashboard/flights/<id>`) logs React hydration errors #418 and #422 in the browser console. The page recovers and displays correctly. Present since at least v1.1.8.
   - *Proposed Solution:*
     1. Make the first browser render match the server HTML, and open the flight's price history after hydration.
+- **Merge Conflicts in `docs/openapi.json` on Every Push (FlightSentry & OpenFareScraper)**
+  - *Problem:* The `export-openapi.yml` workflow commits a regenerated `docs/openapi.json` to `main` after a push. On the next push, `gitpush.sh` and `gpush.sh` run `git pull --rebase --autostash`, and restoring the local copy of the same generated file conflicts. Git still exits successfully, so `git add .` commits the conflict markers. OpenFareScraper v0.7.6 was published with an invalid spec this way. Each conflict also leaves an `autostash` entry behind.
+  - *Proposed Solution:*
+    1. In both repositories, change the workflow to check that the committed spec is valid and current instead of committing to `main`. `scripts/test.sh` already regenerates it locally.
+    2. Make both push scripts stop before `git add` when the pull leaves unmerged files.
+    3. Review the leftover `autostash` entries in both repositories, and drop them once confirmed unneeded.
 
 ### Release v1.2.0: Public Release & Documentation Site Launch
 - README finalize (logos, organization, link to website, concise overview)

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildCandidateKey, buildPairedFlightFields, resolveInitialReturnDetails, validateConnectingLegs } from '@/components/convertModal/convertFlightDetails';
-import { parseMonitoredCandidates } from '@/components/convertModal/MonitoredFlightCandidates';
+import { parseMonitoredCandidates } from '@/components/convertModal/monitoredCandidates';
 import type { Flight, PriceHistory, RouteItinerary } from '@/types';
 import { projectHistoryExcludingIgnored } from '@/utils/ignoredItineraries';
 import { filterHistoryForStopView } from '@/utils/routeIntelligence';
