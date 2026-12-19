@@ -405,7 +405,7 @@ export default function ManualPriceEntryModal({
                       setError(null);
                     }
                   }}
-                  className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark] font-mono"
+                  className="block w-full min-w-0 max-w-full appearance-none min-h-[44px] sm:min-h-[38px] px-3 py-2 text-xs rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark] font-mono"
                 />
               </div>
             </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useHydrated } from '@/hooks/useHydrated';
 import { acquireModalLock, releaseModalLock } from './modalState';
 
 const useIsomorphicLayoutEffect =
@@ -47,6 +48,8 @@ export default function ModalShell({
   panelClassName = '',
   children,
 }: ModalShellProps) {
+  const isHydrated = useHydrated();
+
   useIsomorphicLayoutEffect(() => {
     if (!isOpen) return;
     acquireModalLock();
@@ -66,7 +69,7 @@ export default function ModalShell({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose, disableEscape]);
 
-  if (!isOpen || typeof document === 'undefined') return null;
+  if (!isOpen || !isHydrated) return null;
 
   const tierStyle = TIER_CLASSES[tier];
   const isNestedModal = zIndexClass !== 'z-50';

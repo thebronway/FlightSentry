@@ -26,29 +26,29 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
   {
     id: 'watching-routes-and-flights',
     badge: 'Watch',
-    title: 'Watching Routes vs. Specific Flights & Multi-Leg Layovers',
+    title: 'Watch a Route or a Specific Flight',
     summary:
-      'Start by choosing whether you are shopping an entire city pair or monitoring a specific nonstop or connecting itinerary.',
+      'Watch a whole route while you are still deciding, or follow one flight you already have in mind.',
     accent: 'sky',
     highlights: [
       {
-        title: 'Watching a Route, Flexible Dates & Ignoring Outliers',
+        title: 'Watch a Route',
         detail:
-          'Monitors all eligible carriers across city pairs, Metro Area Codes (WAS, NYC, CHI), Regional Clusters (LAX+, DFW+), and optional one-way flexible date windows (±, +, or - 1 to 3 days) with side-by-side date comparison and 1-click date pinning. Ignore outlier flights in Price History to exclude them from alerts and charts.',
+          'See prices from every airline between two places. You can use a city code such as NYC to include all its airports, and check up to 3 days either side of your date on one-way trips. Ignore any flight you would never take, and it stops affecting prices and alerts.',
       },
       {
-        title: 'Watching a Specific Flight or Pinning from a Route',
+        title: 'Watch One Flight',
         detail:
-          'Track a single flight or up to 4 connecting legs on one card, or use "Watch Specific Flight" on any watched route to show one flight\'s price upfront while continuing to monitor route alternatives (and revert to Route Watch anytime).',
+          'Follow a single flight, or a connection with up to 4 legs. You can also start with a route and pick "Watch Specific Flight" later. FlightSentry can keep watching the other flights on that route, and you can switch back anytime.',
       },
       {
-        title: 'Cash, Manual & Points/Miles Modes',
+        title: 'Enter Prices Yourself',
         detail:
-          'Automated cash checks pull live fares from your configured providers. Points/Miles and Manual Mode flights let you log observed fares and cash taxes/fees manually without consuming API quota.',
+          'FlightSentry can only check cash fares automatically. For points, miles or private fares, log the prices you find. This never uses your search quota.',
       },
     ],
     proTip:
-      'Set your preferred default cabin class, fare tier, max stops, redeye filter, and airline inclusions/exclusions once in Settings → Search Preferences so every new flight inherits them automatically.',
+      'Set your usual cabin, stops and airlines once in Settings → Search Preferences. Every new flight starts with them.',
     actions: [
       { label: 'Add a Flight', href: '/dashboard/flights/new' },
       { label: 'Search Preferences', href: '/settings/search-preferences' },
@@ -58,29 +58,29 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
   {
     id: 'convert-to-booked-and-rebooking',
     badge: 'Book & Save',
-    title: '1-Click Convert to Booked & Post-Purchase Rebooking Credits',
+    title: 'Book, Then Keep Saving',
     summary:
-      'When you buy a ticket, convert your watched flight in place to lock in your purchase benchmark and catch post-purchase fare drops.',
+      'After you buy a ticket, mark the flight as booked. FlightSentry keeps checking in case the fare drops.',
     accent: 'emerald',
     highlights: [
       {
-        title: 'Preserve History & Separate Non-Fare Extras',
+        title: 'Mark It as Booked',
         detail:
-          'Converting to Booked keeps every historical check intact, records your total receipt paid alongside optional non-fare extras (seats, priority boarding, bundles) so drop alerts benchmark strictly against net base airfare.',
+          'Enter what you paid, and your price history stays in place. If the total included extras such as seats or priority boarding, enter those too, so later fares are compared with the fare alone.',
       },
       {
-        title: 'Rebooking Credit Alerts',
+        title: 'Get Alerts When the Fare Drops',
         detail:
-          'Whenever the live fare drops below what you paid (by your configured $ or % threshold), FlightSentry alerts you via Discord, Slack, Generic Webhook, or SMTP email with direct History and Google Flights links.',
+          'If the fare falls below what you paid by the amount or percentage you set, FlightSentry sends an alert by Discord, Slack, webhook or email.',
       },
       {
-        title: 'Log Rebooks & Track Lifetime Savings',
+        title: 'Record Your Savings',
         detail:
-          'After rebooking with your airline for a travel credit or points refund, use "Log Rebook" to record the new lower price. Your original purchase price stays locked while FlightSentry tracks your cumulative Rebook Savings.',
+          'If your airline gives you a credit or refund for the lower fare, use "Log Rebook" to save the new price. FlightSentry keeps your original price and adds up what you have saved.',
       },
     ],
     proTip:
-      'Keep "Also Monitor Route Alternatives" enabled when converting to Booked so you can see if a competing airline or nearby airport drops even lower than your booked flight.',
+      'Leave "Also Monitor Route Alternatives" on when you book. You will see if another airline or a nearby airport gets cheaper.',
     actions: [
       { label: 'Open Dashboard', href: '/dashboard' },
       { label: 'Configure Alerts', href: '/settings/notifications' },
@@ -89,61 +89,61 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
   {
     id: 'multi-source-quota-pooling',
     badge: 'Data Sources',
-    title: 'Multi-Source Quota Pooling & Query Routing Strategies',
+    title: 'Choose Where Prices Come From',
     summary:
-      'Combine self-hosted scraping with free-tier metered APIs so FlightSentry rotates quotas and fails over seamlessly.',
+      'FlightSentry needs at least one data source to check prices. With more than one, checks continue when a source is unavailable.',
     accent: 'amber',
     highlights: [
       {
-        title: 'OpenFareScraper + Metered APIs',
+        title: 'Use OpenFareScraper With a Backup',
         detail:
-          'Pair OpenFareScraper (rolling hourly/daily limits) with SerpAPI and/or SearchApi.io. Enable "Always run scraper first" to preserve metered API credits while keeping metered providers ready for automatic failover.',
+          'OpenFareScraper is free and runs on your own server. Add SerpAPI or SearchApi.io as a backup, and turn on "Always run scraper first" to save your paid or limited searches.',
       },
       {
-        title: 'Three Routing Strategies',
+        title: 'Share Searches Between Sources',
         detail:
-          'Choose Round-Robin (atomic SQLite rotation), Balanced Usage (routes to the provider with the lowest % quota consumed), or Exhaust Quota (uses your #1 ranked provider before falling over).',
+          'Round-Robin takes turns. Balanced Usage picks the source with the smallest share of its quota used. Exhaust Quota uses your top source until it runs out, then moves to the next.',
       },
       {
-        title: 'Isolated Scraper Cooldowns',
+        title: 'What Happens When OpenFareScraper Stops',
         detail:
-          'If OpenFareScraper returns HTTP 429 (cooldown/rate limit) or HTTP 503 (remotely paused), FlightSentry immediately fails over to active metered APIs without tripping the 4–8h global circuit breaker.',
+          'If OpenFareScraper is paused or has reached a limit, FlightSentry uses your next source right away. Your other checks are not held up.',
       },
     ],
     proTip:
-      'Use the zero-quota "Test" buttons in Settings → Data Sources to verify API keys and OpenFareScraper version compatibility without spending search credits.',
+      'Use the "Test" buttons in Settings → Data Sources to check your keys. Testing does not use any searches.',
     actions: [
       { label: 'Data Sources Settings', href: '/settings/data-sources' },
-      { label: 'OpenFareScraper Setup', href: DOCS_LINKS.openFareScraperRepo, external: true },
+      { label: 'OpenFareScraper Setup', href: DOCS_LINKS.openFareScraperGettingStarted, external: true },
       { label: 'Quota & Failover FAQs', href: '/help#data-sources-quotas' },
     ],
   },
   {
     id: 'smart-proximity-scheduling',
     badge: 'Scheduling',
-    title: 'Smart Proximity Scheduling & Queue Cadences',
+    title: 'Decide How Often Prices Are Checked',
     summary:
-      'Conserve API tokens automatically by checking distant trips infrequently and ramping up check frequency as departure approaches.',
+      'FlightSentry checks distant trips less often and checks more as departure gets closer, which saves searches.',
     accent: 'sky',
     highlights: [
       {
-        title: 'Three Departure Proximity Windows',
+        title: 'Set a Pace for Each Stage',
         detail:
-          'Configure global cadences for Far Out (>90 days), Standard (14–90 days), and Final Stretch (<14 days). Setting any window to "Do not check (Paused)" keeps flights dormant until they enter the next active window.',
+          'Choose how often to check flights that are more than 90 days away, 14 to 90 days away, and less than 14 days away. You can also turn checks off for a stage. They start again when the flight reaches the next one.',
       },
       {
-        title: 'Daily Check Start Time & Timezone',
+        title: 'Pick a Daily Start Time',
         detail:
-          'All check intervals anchor to your Daily Check Start Time in your container TZ timezone. Multi-day intervals run at that anchor time; sub-24h intervals cycle evenly from it with light jitter.',
+          'Checks are timed from your Daily Check Start Time, in the time zone set for your container. If you check several times a day, the checks are spread evenly from that time.',
       },
       {
-        title: 'Per-Flight Overrides & Past Retention',
+        title: 'Adjust a Single Flight',
         detail:
-          'Override cadences on individual high-priority flights, inspect the live queue in "Upcoming Scheduled Tasks", and automatically archive departed flights with optional retention cleanup.',
+          'Give an important flight its own schedule. You can see what is next in "Upcoming Scheduled Tasks". Flights are archived after they depart, and you can have old ones deleted automatically.',
       },
     ],
     proTip:
-      'Verify that your Docker container TZ environment variable matches your local timezone under Settings → General so daily check anchors and history day groupings align with your clock.',
+      'If checks run at the wrong time of day, look at the time zone in Settings → General. It comes from the TZ setting in your Docker container.',
     actions: [
       { label: 'Scheduling Settings', href: '/settings/scheduling' },
       { label: 'General & Timezone', href: '/settings/general' },
@@ -152,29 +152,29 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
   {
     id: 'email-scanner-and-review-queue',
     badge: 'Email Import',
-    title: 'IMAP Email Scanner, .eml Import & the Review Queue',
+    title: 'Import Bookings From Email',
     summary:
-      'Automatically detect airline booking confirmations, rebooks, schedule changes, and cancellations—always staged for your approval first.',
+      'FlightSentry can find bookings, changes and cancellations in your email. Nothing changes until you approve it.',
     accent: 'purple',
     highlights: [
       {
-        title: 'Privacy-First, New-Mail-Only IMAP Polling',
+        title: 'Connect Your Inbox',
         detail:
-          'Connect one or more IMAP inboxes with AES-256-GCM encrypted credentials. FlightSentry records each folder\'s UIDNEXT cursor on setup so historical mail is skipped, and parses raw email bodies strictly in memory.',
+          'Add one or more IMAP accounts. FlightSentry only reads email that arrives after you connect, does not save the messages, and encrypts your password.',
       },
       {
-        title: '3-Tier Parser & Manual .eml Upload',
+        title: 'Add Older Emails',
         detail:
-          'Extracts itineraries via Schema.org JSON-LD/Microdata, .ics calendar attachments, and DOM-segmented heuristics (supporting forwarded emails and Points/Miles + taxes). You can also upload saved .eml files manually.',
+          'To import a booking from before you connected, save the email as an .eml file and upload it. Forwarded emails and points bookings work too.',
       },
       {
-        title: 'Human-in-the-Loop Review Queue',
+        title: 'Review Before Anything Changes',
         detail:
-          'Every detected event waits in the Dashboard Email Queue where you can review, edit, approve, or deny it. Matching watched flights convert to Booked in place; matching booked flights detect rebooks and savings.',
+          'Each booking waits in the Email Queue for you to edit, approve or deny. If you were already watching that flight, approving it marks the flight as booked. If it was already booked, FlightSentry records the rebooking and any savings.',
       },
     ],
     proTip:
-      'Set your App Base URL in Settings → Email Scanner so Discord, Slack, and SMTP alerts include clickable deep links directly to each queued item.',
+      'Set your App Base URL in Settings → Email Scanner. Alerts will then link straight to the booking that needs review.',
     actions: [
       { label: 'Email Scanner Settings', href: '/settings/email-scanner' },
       { label: 'Open Email Queue', href: '/dashboard/email-queue' },

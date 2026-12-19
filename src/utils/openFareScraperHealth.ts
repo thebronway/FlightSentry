@@ -37,6 +37,8 @@ export interface EngineHealthTelemetry {
   rateLimited: boolean;
   statusReason: string | null;
   retryAfter: string | null;
+  consecutiveErrors: number;
+  degraded: boolean;
   usage: UsageQuotaStats;
 }
 

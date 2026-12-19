@@ -4,6 +4,7 @@ import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Server } from 'lucide-react';
 import { OfsAssertionStatus, OfsHealthDiagnosticResponse } from '@/services/providers/ofsTester';
 import { formatRoutingModeLabel, getCooldownEngines, resolveScraperCircuitBreakerActive, resolveScraperUsageSummary } from '@/utils/openFareScraperHealth';
+import { OPENFARESCRAPER_MIN_VERSION } from '@/utils/openFareScraperVersion';
 
 interface OfsHealthAuditCardProps {
   report: OfsHealthDiagnosticResponse;
@@ -43,7 +44,7 @@ export default function OfsHealthAuditCard({ report }: OfsHealthAuditCardProps) 
         <div className="flex flex-wrap items-center gap-2">
           <Server className="w-4 h-4 text-sky-400" />
           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-100">
-            Pre-Flight Health &amp; v0.7.1 Contract Audit
+            Pre-Flight Health &amp; v{OPENFARESCRAPER_MIN_VERSION} Contract Audit
           </h2>
           <span className={`px-2 py-0.5 rounded border text-[11px] font-mono font-bold ${overall.badge}`}>
             {overall.label}

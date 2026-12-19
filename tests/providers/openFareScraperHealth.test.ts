@@ -4,7 +4,7 @@ import { computeScraperBalancedUsageRatio, computeScraperTimeoutMs, evaluateScra
 const baseDualHealth: ScraperHealthResponse = {
   status: 'ok',
   state: 'ready',
-  version: '0.7.1',
+  version: '0.7.7',
   apiVersion: 'v1',
   paused: false,
   statusReason: null,
@@ -23,6 +23,8 @@ const baseDualHealth: ScraperHealthResponse = {
       rateLimited: false,
       statusReason: null,
       retryAfter: null,
+      consecutiveErrors: 0,
+      degraded: false,
       usage: { hourlyUsed: 4, hourlyLimit: 10, dailyUsed: 20, dailyLimit: 50 },
     },
     kayak: {
@@ -31,6 +33,8 @@ const baseDualHealth: ScraperHealthResponse = {
       rateLimited: false,
       statusReason: null,
       retryAfter: null,
+      consecutiveErrors: 0,
+      degraded: false,
       usage: { hourlyUsed: 0, hourlyLimit: 10, dailyUsed: 0, dailyLimit: 50 },
     },
   },

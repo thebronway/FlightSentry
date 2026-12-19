@@ -167,7 +167,7 @@ export default function BookingDetailsSection({
               max={maxBookingDate}
               value={bookingDate}
               onChange={e => onBookingDateChange(e.target.value)}
-              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
+              className="block w-full min-w-0 max-w-full appearance-none min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
             />
             <span className="text-[11px] text-gunmetal-muted block mt-1">
               Date ticket was booked (supports past dates).
@@ -295,7 +295,7 @@ export default function BookingDetailsSection({
                 max={maxBookingDate}
                 value={bookingDate}
                 onChange={e => onBookingDateChange(e.target.value)}
-                className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
+                className="block w-full min-w-0 max-w-full appearance-none min-h-[44px] sm:min-h-[38px] px-3 py-2 text-sm rounded-md bg-gunmetal-canvas text-slate-200 border border-gunmetal-border focus:border-slate-500 focus:outline-none [color-scheme:dark]"
               />
               <span className="text-[11px] text-gunmetal-muted block mt-1">
                 Date ticket was booked (supports past dates).

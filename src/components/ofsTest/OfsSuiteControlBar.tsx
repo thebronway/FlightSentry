@@ -175,7 +175,7 @@ export default function OfsSuiteControlBar({
               disabled={busy}
               value={anchorDate}
               onChange={(e) => e.target.value && onAnchorDateChange(e.target.value)}
-              className="w-full min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-md bg-gunmetal-canvas border border-gunmetal-border text-sm font-mono text-slate-100 focus:outline-none focus:border-sky-500 disabled:opacity-50"
+              className="block w-full min-w-0 max-w-full appearance-none min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-md bg-gunmetal-canvas border border-gunmetal-border text-sm font-mono text-slate-100 focus:outline-none focus:border-sky-500 disabled:opacity-50"
             />
           </div>
 

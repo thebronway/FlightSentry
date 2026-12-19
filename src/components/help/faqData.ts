@@ -29,25 +29,25 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
     id: 'tracking-pricing',
     label: 'Tracking & Pricing',
     accent: 'sky',
-    description: 'Points/Miles rules, Manual vs. Paused states, fare tiers, and currency behavior.',
+    description: 'Points and miles, pausing, fare types, extras and currency.',
   },
   {
     id: 'airports-routes',
     label: 'Airports, Routes & Auto-Detection',
     accent: 'emerald',
-    description: 'Zero-quota flight lookups, metro co-locations, regional clusters, and route alternatives.',
+    description: 'Flight number lookup, city codes and nearby airports.',
   },
   {
     id: 'data-sources-quotas',
     label: 'Data Sources & Quotas',
     accent: 'amber',
-    description: 'OpenFareScraper failover isolation, quota reset modes, and manual usage adjustments.',
+    description: 'Backup sources, search limits and usage counts.',
   },
   {
     id: 'email-security',
     label: 'Email Scanner & Security',
     accent: 'purple',
-    description: 'IMAP UIDNEXT privacy, 6-field parser gates, Passkeys over LAN, reverse proxies, and API keys.',
+    description: 'Email import, passkeys, reverse proxies and API keys.',
   },
 ];
 
@@ -56,13 +56,13 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'points-manual-only',
     category: 'tracking-pricing',
-    question: 'Why are Points / Miles flights manual-only, and how do taxes & fees work?',
+    question: 'Why do I have to enter points and miles prices myself?',
     answer:
-      'Flight search APIs and Google Flights scrapers only index standard cash fares—they do not expose dynamic airline award charts or real-time mileage pricing. Because of this, Points / Miles flights automatically run in Manual Tracking Mode with automated polling disabled so they never waste your API quota.',
+      'Flight search services only show cash fares, not award prices. FlightSentry therefore never checks points flights automatically, and they use none of your search quota.',
     details: [
-      'Configure your loyalty programs (e.g., AAdvantage miles, TrueBlue points) under Settings → General, or use the generic PTS option.',
-      'For Booked points flights, you can record cash Taxes & Fees separately in your instance fiat currency (e.g., $5.60 USD) alongside the points redeemed.',
-      'Use "Log Manual Price Entry" or "Log Flight Rebook" from the Dashboard or History modal to track award price drops and points refunds.',
+      'Add your programs, such as AAdvantage miles, in Settings → General. You can also use the generic PTS option.',
+      'For booked flights, you can record the cash taxes and fees separately from the points.',
+      'When an award price changes, log the new price from the Dashboard or Price History.',
     ],
     keywords: ['points', 'miles', 'award', 'manual', 'taxes', 'fees', 'pts', 'loyalty'],
     link: { label: 'Manage Points Currencies', href: '/settings/general' },
@@ -70,25 +70,26 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'manual-vs-paused',
     category: 'tracking-pricing',
-    question: 'What is the difference between Manual Mode and a Paused flight?',
+    question: 'What is the difference between Manual and Paused?',
     answer:
-      'Both stop automated background price checks, but they serve different purposes. Manual Mode is a permanent tracking mode for flights you update by hand (such as Points/Miles or private/charter fares), whereas Paused is a temporary hold on an automated cash flight.',
+      'Manual is for flights whose prices you always enter yourself. Paused is a temporary stop for a flight that FlightSentry normally checks.',
     details: [
-      'Manual Mode flights hide automated alert thresholds and cannot be resumed with the card Play button unless you edit the flight back to automated Cash mode.',
-      'Paused flights retain their automated configuration and can be paused or resumed anytime with 1 click on the card or condensed row.',
-      'Both Manual and Paused flights are still automatically archived to Past status once their departure date passes.',
+      'You can resume a paused flight with one click, and its settings are kept.',
+      'To get automatic checks on a manual flight, edit it and switch it to a cash fare.',
+      'Both kinds move to Past after the departure date.',
     ],
     keywords: ['manual', 'paused', 'play', 'resume', 'automated', 'polling', 'stopped'],
   },
   {
     id: 'standard-vs-basic-economy',
     category: 'tracking-pricing',
-    question: 'How does Standard (No Basic) vs. Basic Economy filtering work?',
+    question: 'How do I leave out Basic Economy fares?',
     answer:
-      'When Cabin Class is set to Economy and Fare Tier is set to Standard, FlightSentry passes the native "exclude basic economy" filter to SerpAPI, SearchApi.io, OpenFareScraper, and generated Google Flights deep links.',
+      'Choose Economy as the cabin and Standard as the fare type. FlightSentry then asks your data sources to leave out Basic Economy.',
     details: [
-      'Selecting Basic / Unbundled includes restrictive Basic Economy fares in the lowest-price calculation.',
-      'For Premium Economy, Business, and First Class, the exclude-basic flag is omitted automatically because Basic Economy only applies to Economy cabins.',
+      'Choose Basic to include those cheaper, more restricted fares.',
+      'This setting only matters in Economy. Other cabins have no Basic fares.',
+      'Some sources cannot filter every route. FlightSentry marks a price when a filter could not be applied.',
     ],
     keywords: ['basic economy', 'standard', 'fare tier', 'unbundled', 'cabin', 'google flights'],
     link: { label: 'Default Search Preferences', href: '/settings/search-preferences' },
@@ -96,25 +97,25 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'ignored-flights-and-watch-specific-flight',
     category: 'tracking-pricing',
-    question: 'How does Ignoring a flight work, and how can I pin a specific flight from a watched route?',
+    question: 'How do I ignore a flight, or focus on just one?',
     answer:
-      'Clicking Ignore on a flight in Carrier Breakdown or Recorded Price Checks excludes that carrier and flight number (scoped to its departure airport on co-location searches) from current prices, drop/surge notifications, trend charts, and corridor metrics while preserving the check in Recorded Price Checks.',
+      'In Price History, select Ignore on any flight you do not want. It stops affecting prices, alerts and charts, and you can restore it anytime.',
     details: [
-      'Expand the Ignored Flights section above Recorded Price Checks (or expand a check\'s flight list) anytime to view takeoff/landing times and restore ignored flights.',
-      'To focus a watched route onto one flight without losing route monitoring, click "Watch" on any flight in Price History (or "Watch Flight" in the header) to switch the card to that flight while keeping "Also Monitor Route Alternatives" active.',
-      'Unbooked Flight Watches can be switched back to a full Route Watch anytime via "Revert to Route" in the Price History header.',
+      'To focus on one flight, select "Watch" next to it. FlightSentry can keep watching the rest of the route.',
+      'To go back to the whole route, select "Revert to Route" in Price History. This works until you mark the flight as booked.',
     ],
     keywords: ['ignore', 'ignored', 'hide', 'restore', 'unignore', 'watch flight', 'pin', 'revert to route', 'co-location'],
   },
   {
     id: 'flexible-multi-date-windows',
     category: 'tracking-pricing',
-    question: 'How do flexible multi-date departure windows work with OpenFareScraper vs. metered APIs?',
+    question: 'Can I check several departure dates at once?',
     answer:
-      'One-way Route watches support flexible departure windows (±, +, or - 1 to 3 days — up to 7 dates) on a single card. OpenFareScraper sweeps all dates in one request (with ~3–6s anti-bot pacing between dates on Google Flights), while metered API failovers (SerpAPI and SearchApi.io) default to checking only your primary anchor date (1 credit) to protect your quota.',
+      'Yes, for one-way routes. You can include up to 3 days before and after your date, for up to 7 dates on one card.',
     details: [
-      'If you want SerpAPI or SearchApi.io failovers to sweep every date in the window (1 credit per date), enable "Allow Multi-Credit Flexible Date Failover on Metered APIs" under Settings → Data Sources.',
-      'Open Price History to compare daily floor trends in "All Dates (Compare)", click any date pill to inspect that day\'s carriers and logs, or click "Pin This Date" to lock the watch to a single exact date.',
+      'OpenFareScraper checks every date in one request.',
+      'SerpAPI and SearchApi.io check only your main date by default, because each extra date uses another credit. You can change this in Settings → Data Sources.',
+      'In Price History, compare all the dates, or select "Pin This Date" to keep just one.',
     ],
     keywords: ['flexible', 'flex', 'multi-date', 'dates', 'pin', 'window', 'credits', 'failover', 'jitter'],
     link: { label: 'Data Sources Settings', href: '/settings/data-sources' },
@@ -122,24 +123,24 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'non-fare-extras-base-benchmark',
     category: 'tracking-pricing',
-    question: 'How does "Non-Fare Extras Included" prevent false price-drop alerts on booked flights?',
+    question: 'Why should I enter extras such as seats and bags separately?',
     answer:
-      'Flight search providers only return standard base airfare without optional checkout add-ons such as extra-legroom seats, advance seat selection, priority boarding, or fare bundles. Recording optional Non-Fare Extras deducts those add-ons from your receipt total (`Total Receipt − Extras`) so automated rebooking drop alerts compare live base fares strictly against the base airfare you actually paid.',
+      'Data sources only report the basic fare. If your total includes extras such as seat selection, the fare will always look cheaper than what you paid, and you will get false alerts.',
     details: [
-      'When tracking 2+ adult passengers, you can enter your full group receipt total and total extras directly; FlightSentry normalizes the tracked base-fare benchmark per person automatically.',
-      'Your full receipt total and extras deduction remain visible on a muted secondary line across flight cards, condensed table rows, and Price History.',
+      'Enter your full total and the cost of the extras. FlightSentry subtracts the extras and compares fares with the rest.',
+      'For two or more travelers, you can enter the group total. FlightSentry works out the price per person.',
+      'Your full total still appears on the flight.',
     ],
     keywords: ['extras', 'seat', 'ancillary', 'base fare', 'receipt', 'bundle', 'priority boarding', 'benchmark', 'paid'],
   },
   {
     id: 'currency-switch-no-fx',
     category: 'tracking-pricing',
-    question: 'Why does switching Display Currency not convert historical prices?',
+    question: 'Why are my old prices not converted when I change currency?',
     answer:
-      'FlightSentry stores recorded fares, baselines, and purchase prices as raw numeric values without applying foreign-exchange (FX) conversions. Changing your instance currency immediately updates the symbol displayed and tells upstream providers to return future quotes in the new currency.',
+      'FlightSentry does not convert between currencies. New prices arrive in the new currency, but older prices keep their original numbers and only the symbol changes.',
     details: [
-      'Historical checks retain their original numbers so past audit records are never silently rewritten by fluctuating exchange rates.',
-      'If you have active flights when switching currencies, the first live check in the new currency may trigger a false drop or surge alert due to the exchange-rate difference.',
+      'The first check after a switch may send a false alert, because it compares prices in two currencies.',
     ],
     keywords: ['currency', 'usd', 'eur', 'gbp', 'fx', 'exchange rate', 'convert', 'history'],
     link: { label: 'Display Currency Settings', href: '/settings/general' },
@@ -149,37 +150,37 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'zero-quota-route-lookup',
     category: 'airports-routes',
-    question: 'How does zero-quota route auto-detection work, and can I override "Potential Route Mismatch"?',
+    question: 'How does FlightSentry know the route for my flight number?',
     answer:
-      'When you enter a carrier and flight number, FlightSentry queries public keyless aviation databases (HexDB v2 and ADSBDB) without spending any of your flight-search API quota. Because public callsign databases are not 100% exhaustive, you can always enter or keep your own origin and destination.',
+      'It looks the flight up in free public databases (HexDB and ADSBDB). This does not use your search quota.',
     details: [
-      'Airlines frequently reuse flight numbers across seasonal routes, multi-leg flights, or newly launched city pairs, which can cause public schedules to lag behind.',
-      'If a "Potential Route Mismatch" banner appears but your ticket matches the airports you typed, you can safely ignore the notice and save your entered airports.',
-      'When a flight number operates multiple legs, FlightSentry displays clickable route pills so you can pick the exact leg you are flying.',
+      'These databases can be out of date, because airlines reuse flight numbers.',
+      'If you see "Potential Route Mismatch" but your ticket matches what you entered, you can ignore the message and save.',
+      'If the flight has several legs, pick the one you are taking.',
     ],
     keywords: ['hexdb', 'adsbdb', 'lookup', 'auto-detect', 'mismatch', 'potential route mismatch', 'seasonal', 'flight number'],
   },
   {
     id: 'metro-vs-regional-clusters',
     category: 'airports-routes',
-    question: 'What is the difference between IATA Metro codes (WAS, NYC) and Regional Clusters (LAX+, DFW+)?',
+    question: 'What is the difference between codes like NYC and LAX+?',
     answer:
-      'Official IATA Metropolitan Area Codes (like WAS, NYC, CHI, LON, PAR, TYO) are standardized 3-letter codes representing all commercial airports in a metro area. Regional Clusters (like LAX+, DFW+, MIA+, SFO+, IAH+) are multi-airport comma lists for metro regions that do not have a single official 3-letter IATA code.',
+      'Both cover several airports in one area. NYC is an official city code. LAX+ is a group FlightSentry made for an area that has no official code.',
     details: [
-      'FlightSentry automatically expands metro codes into their constituent physical airports (e.g., WAS → DCA, IAD, BWI) when querying upstream search providers.',
-      'Hover over any highlighted cluster pill on the Dashboard or History modal to see the exact constituent airports included.',
+      'FlightSentry searches every airport in the group. For example, WAS covers DCA, IAD and BWI.',
+      'Hover over the code on the Dashboard or in Price History to see which airports are included.',
     ],
     keywords: ['metro', 'co-location', 'colocation', 'was', 'nyc', 'lax+', 'dfw+', 'cluster', 'multi-airport'],
   },
   {
     id: 'single-airport-vs-route-alternatives',
     category: 'airports-routes',
-    question: 'Why are Flight Number modes limited to a single airport unless Route Alternatives is enabled?',
+    question: 'Why can I only enter one airport for a specific flight?',
     answer:
-      'A specific flight number departs from one physical airport and arrives at one physical airport. Restricting Watching Flight and Booked Flight inputs to single 3-letter IATA codes prevents accidental metro-code mismatches when matching your exact flight.',
+      'A flight number always leaves from one airport and arrives at one airport, so FlightSentry needs the exact pair to find it.',
     details: [
-      'Enable "Also Monitor Route Alternatives" on a watched or booked flight to unlock the Alternative Route Scope selector and expand competing-flight monitoring to the full metro area or regional cluster.',
-      'Watching Route mode always supports single airports, official metro codes, and comma-separated regional lists.',
+      'To compare flights from nearby airports too, turn on "Also Monitor Route Alternatives" and choose how wide to search.',
+      'When you watch a route, you can always enter several airports.',
     ],
     keywords: ['single airport', 'route alternatives', 'dual tracking', 'flight number', 'corridor', 'scope'],
   },
@@ -188,12 +189,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'scraper-failover-circuit-breaker',
     category: 'data-sources-quotas',
-    question: 'How do OpenFareScraper 429/503 cooldowns fail over without tripping the global circuit breaker?',
+    question: 'What happens when OpenFareScraper is paused or reaches its limit?',
     answer:
-      'OpenFareScraper manages its own rolling hourly/daily limits, remote pause state (HTTP 503), and anti-bot cooldowns (HTTP 429). FlightSentry isolates these responses from its global 4–8 hour circuit breaker so checks immediately fail over to your active metered APIs (SerpAPI or SearchApi.io).',
+      'FlightSentry uses your next data source right away. If you have no other source, it tries again at the next scheduled check.',
     details: [
-      'The global 4–8 hour circuit breaker only triggers when a metered API provider returns HTTP 429 (Rate Limited).',
-      'Pairing OpenFareScraper (with "Always run scraper first" enabled) alongside at least one metered API gives you free scraping by default with automatic backup during cooldowns.',
+      'If SerpAPI or SearchApi.io says you have sent too many requests (HTTP 429), FlightSentry stops all checks for 4 to 8 hours. A limit in OpenFareScraper does not cause this.',
+      'For free checks with a backup, turn on "Always run scraper first" and add one other source.',
     ],
     keywords: ['openfarescraper', '429', '503', 'cooldown', 'circuit breaker', 'failover', 'rate limit', 'paused'],
     link: { label: 'Data Sources Settings', href: '/settings/data-sources' },
@@ -201,12 +202,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'monthly-vs-onetime-quotas',
     category: 'data-sources-quotas',
-    question: 'How do Monthly Recurring reset days vs. One-Time Credit pools work?',
+    question: 'Should I choose a monthly quota or one-time credits?',
     answer:
-      'Each metered provider can be configured as either Monthly Recurring (e.g., SerpAPI\'s monthly allowance) or One-Time Credits (e.g., SearchApi.io\'s fixed free trial credits).',
+      'Match your plan. Choose Monthly Recurring if your searches renew each month, as with SerpAPI. Choose One-Time Credits if you have a fixed number, as with the SearchApi.io free trial.',
     details: [
-      'Monthly Recurring pools automatically reset to 0 on your chosen day of the month (1st–31st), clamping cleanly to the last day of shorter months like February.',
-      'One-Time Credit pools never auto-reset, ensuring FlightSentry stops querying that provider once its fixed allowance is exhausted.',
+      'Monthly counts return to 0 on the day you choose. In shorter months, that is the last day of the month.',
+      'One-time credits never reset. FlightSentry stops using the source when they run out.',
     ],
     keywords: ['quota', 'monthly', 'one-time', 'reset day', 'serpapi', 'searchapi', 'credits'],
     link: { label: 'Configure Quotas', href: '/settings/data-sources' },
@@ -214,12 +215,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'manual-quota-adjustments',
     category: 'data-sources-quotas',
-    question: 'When should I use Manual Quota Adjustments on a metered provider?',
+    question: 'What if I also use my API key somewhere else?',
     answer:
-      'If you also use your SerpAPI or SearchApi.io key outside of FlightSentry (or started mid-month with some credits already spent), you can set the exact "Queries Used" count or click "Log +1 Query" in Settings → Data Sources.',
+      'FlightSentry only counts its own searches. To correct the count, change "Queries Used" or select "Log +1 Query" in Settings → Data Sources.',
     details: [
-      'Manual adjustments immediately update the Dashboard Quota Ribbon and record a "Manual" audit entry in that provider\'s Query Logs.',
-      'Note: Clicking the "Test" button on SerpAPI or SearchApi.io uses their zero-quota account endpoint and does not increment your search usage.',
+      'Your change shows on the Dashboard right away and is recorded in the source logs.',
+      'The "Test" button does not use a search.',
     ],
     keywords: ['manual', 'quota', 'adjust', 'queries used', 'log +1', 'test'],
     link: { label: 'Data Sources Settings', href: '/settings/data-sources' },
@@ -229,13 +230,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'imap-uidnext-and-privacy',
     category: 'email-security',
-    question: 'Why does the IMAP Email Scanner skip older emails, and are my emails stored on disk?',
+    question: 'Does FlightSentry read my old emails or save them?',
     answer:
-      'When you add an IMAP account, FlightSentry probes the folder and records its current UIDNEXT cursor so only newly arriving emails are scanned. Raw email bodies are parsed strictly in memory and are never written to disk or stored in SQLite.',
+      'No. It only reads email that arrives after you connect your inbox, and it does not save the messages.',
     details: [
-      'Skipping historical mail prevents flooding your Review Queue with years of past travel receipts.',
-      'If you want to import an older booking confirmation, save it as an .eml file and upload it via Settings → Email Scanner → Manual .eml File Import.',
-      'IMAP passwords are encrypted at rest using AES-256-GCM.',
+      'To import an older booking, save the email as an .eml file and upload it in Settings → Email Scanner.',
+      'Your email password is encrypted.',
     ],
     keywords: ['imap', 'uidnext', 'historical', 'privacy', 'memory', 'eml', 'encrypted', 'email'],
     link: { label: 'Email Scanner Settings', href: '/settings/email-scanner' },
@@ -243,13 +243,13 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'email-six-field-completeness',
     category: 'email-security',
-    question: 'Why was an airline email skipped by the Email Scanner?',
+    question: 'Why did the Email Scanner skip an airline email?',
     answer:
-      'To keep your Review Queue free of marketing promos and false positives, FlightSentry enforces strict sender and completeness gates before staging any email event.',
+      'FlightSentry only imports emails that clearly contain a booking. This keeps ads and newsletters out of your queue.',
     details: [
-      'Heuristic parsing only runs on recognized US/international airline and OTA domains (unless the email contains structured Schema.org FlightReservation markup or an .ics calendar attachment).',
-      'Every extracted event must pass a 6-field completeness gate: Origin, Destination, Departure Date, Airline, Flight Number, and PNR (Price is optional).',
-      'Check the "Recent Scan Audit Trail" table in Settings → Email Scanner to see the exact reason any message was queued, marked duplicate, or skipped.',
+      'The email must include the origin, destination, date, airline, flight number and confirmation code. The price is optional.',
+      'It must come from an airline or travel site that FlightSentry knows, unless it contains standard booking data or a calendar file.',
+      'To see why an email was skipped, check "Recent Scan Audit Trail" in Settings → Email Scanner.',
     ],
     keywords: ['skipped', 'email', '6-field', 'completeness', 'ota', 'sender', 'audit', 'parser'],
     link: { label: 'View Scan Audit Trail', href: '/settings/email-scanner' },
@@ -257,12 +257,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'passkeys-https-lan-ip',
     category: 'email-security',
-    question: 'Why do WebAuthn Passkeys reject raw LAN IP addresses (e.g., http://192.168.x.x)?',
+    question: 'Why do passkeys not work when I use an IP address?',
     answer:
-      'The browser WebAuthn specification strictly prohibits passkey registration and sign-in on raw IP addresses (even over HTTPS) and on plain HTTP origins other than localhost.',
+      'Browsers only allow passkeys on a secure address with a name, such as https://flights.example.com. They do not work on an address like http://192.168.1.10.',
     details: [
-      'To use Touch ID, Face ID, YubiKeys, or password-manager passkeys, access FlightSentry via https://<your-domain> (such as a reverse proxy with TLS, a .local mDNS hostname, or Tailscale MagicDNS) or http://localhost.',
-      'Username and password sign-in continues to work normally over plain HTTP LAN IPs.',
+      'Use a domain name with HTTPS, for example through a reverse proxy or Tailscale. http://localhost also works.',
+      'Your username and password still work on an IP address.',
     ],
     keywords: ['passkey', 'webauthn', 'https', 'lan', 'ip', '192.168', 'localhost', 'touch id', 'yubikey'],
     link: { label: 'Security Settings', href: '/settings/security' },
@@ -270,25 +270,25 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'trust-proxy-env',
     category: 'email-security',
-    question: 'When should I enable TRUST_PROXY=true in my container environment?',
+    question: 'When should I set TRUST_PROXY=true?',
     answer:
-      'Set TRUST_PROXY=true in your Docker environment only when FlightSentry is running behind a trusted reverse proxy (such as Nginx, Caddy, Traefik, or Cloudflare Tunnel) that sets X-Forwarded-For, X-Forwarded-Host, and X-Forwarded-Proto headers.',
+      'Only when FlightSentry is behind a reverse proxy that you control, such as Nginx, Caddy, Traefik or Cloudflare Tunnel.',
     details: [
-      'By default, TRUST_PROXY is false so untrusted direct clients cannot spoof forwarded headers to bypass login rate limits or manipulate WebAuthn Relying Party host resolution.',
-      'When behind a reverse proxy, enabling TRUST_PROXY=true ensures accurate client IP rate limiting, secure session cookies, and proper Passkey domain detection.',
+      'With a proxy, this setting lets FlightSentry see the real visitor and address. Sign-in limits, secure cookies and passkeys depend on it.',
+      'Without a proxy, leave it off. Otherwise, visitors could fake their address and get around sign-in limits.',
     ],
     keywords: ['trust_proxy', 'reverse proxy', 'nginx', 'caddy', 'traefik', 'x-forwarded', 'docker', 'env'],
   },
   {
     id: 'scoped-public-api-keys',
     category: 'email-security',
-    question: 'How do scoped /api/v1/* API keys work?',
+    question: 'How do API keys work?',
     answer:
-      'Public API keys (prefixed fss_live_...) authenticate external integrations—such as Home Assistant, Homepage, TRMNL, n8n, or Apple Shortcuts—against /api/v1/* endpoints via Authorization: Bearer <key> or X-API-Key.',
+      'An API key lets another tool, such as Home Assistant or n8n, use your FlightSentry data. Send it with each request as Authorization: Bearer <key> or X-API-Key.',
     details: [
-      'Keys are always required for /api/v1/* even when browser login is disabled, and cannot be used to access internal /api/* web UI routes.',
-      'Choose the lowest scope needed: read (widgets & status), write (create/update/check flights & approve email queue), or admin (destructive past-flight cleanup).',
-      'FlightSentry stores only a SHA-256 hash of each key, enforces per-key sliding-window rate limits (default 120 req/min), and lets you revoke keys immediately.',
+      'Choose the lowest access level you need: read to view data, write to change flights, or admin to also delete past flights.',
+      'A key is always required, even if you have not turned on sign-in.',
+      'Each key can make 120 requests a minute by default. You can revoke a key at any time.',
     ],
     keywords: ['api key', 'fss_live', 'v1', 'scope', 'read', 'write', 'admin', 'bearer', 'rate limit', 'home assistant'],
     link: { label: 'Open Public API Reference', href: '/api-docs' },

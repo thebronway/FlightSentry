@@ -142,7 +142,7 @@ export default function TestQueryForm({
             required
             value={form.departureDate}
             onChange={(e) => onChange('departureDate', e.target.value)}
-            className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-100 font-mono focus:outline-none focus:border-slate-500 text-sm"
+            className="block w-full min-w-0 max-w-full appearance-none min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-100 font-mono focus:outline-none focus:border-slate-500 text-sm"
           />
         </div>
 
@@ -163,7 +163,7 @@ export default function TestQueryForm({
               min={form.departureDate}
               value={form.returnDate}
               onChange={(e) => onChange('returnDate', e.target.value)}
-              className="w-full min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-100 font-mono focus:outline-none focus:border-slate-500 text-sm"
+              className="block w-full min-w-0 max-w-full appearance-none min-h-[44px] sm:min-h-[38px] border border-gunmetal-border px-3 py-2 rounded-md bg-gunmetal-canvas text-slate-100 font-mono focus:outline-none focus:border-slate-500 text-sm"
             />
           </div>
         ) : (

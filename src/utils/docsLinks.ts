@@ -1,17 +1,17 @@
-/**
- * Centralized external documentation and project links.
- * Update DOCS_BASE_URL when the public documentation site launches in v1.1.0.
- */
-export const DOCS_BASE_URL = 'https://github.com/thebronway/FlightSentry';
-export const OPENFARESCRAPER_DOCS_URL = 'https://github.com/thebronway/OpenFareScraper';
+const WEBSITE_URL = 'https://flightsentry.app';
+const REPO_URL = 'https://github.com/thebronway/FlightSentry';
 
 export const DOCS_LINKS = {
-  home: DOCS_BASE_URL,
-  readme: `${DOCS_BASE_URL}#readme`,
-  changelog: `${DOCS_BASE_URL}/blob/main/CHANGELOG.md`,
-  issues: `${DOCS_BASE_URL}/issues`,
+  website: `${WEBSITE_URL}/flightsentry/`,
+  docs: `${WEBSITE_URL}/docs/flightsentry/`,
+  gettingStarted: `${WEBSITE_URL}/docs/getting-started/flightsentry/`,
+  apiDocs: `${WEBSITE_URL}/docs/api/flightsentry/`,
+  openFareScraperGettingStarted: `${WEBSITE_URL}/docs/getting-started/openfarescraper/`,
+  repo: REPO_URL,
+  changelog: `${REPO_URL}/blob/main/CHANGELOG.md`,
+  issues: `${REPO_URL}/issues`,
   dockerHub: 'https://hub.docker.com/r/thebronway/flightsentry',
-  openFareScraperRepo: OPENFARESCRAPER_DOCS_URL,
+  openFareScraperRepo: 'https://github.com/thebronway/OpenFareScraper',
   openFareScraperDockerHub: 'https://hub.docker.com/r/thebronway/openfarescraper',
   developerWebsite: 'https://brian.conway.im/',
   support: 'https://buymeacoffee.com/brianconway',

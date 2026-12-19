@@ -79,14 +79,13 @@ export default function Footer({ initialLatestVersion = null }: FooterProps) {
 
           <div className="flex flex-wrap justify-center md:justify-end items-center gap-x-6 gap-y-2">
             <a 
-              href={DOCS_LINKS.developerWebsite} 
+              href={DOCS_LINKS.website} 
               target="_blank" 
               rel="noopener noreferrer" 
-              title="Developer's Website & Projects"
-              className="hover:text-emerald-400 transition-colors flex items-center gap-1.5 font-medium"
+              className="hover:text-sky-400 transition-colors flex items-center gap-1.5 font-medium"
             >
               <Globe className="w-4 h-4" />
-              <span>Developer&apos;s Website</span>
+              <span>FlightSentry Website</span>
             </a>
             <a 
               href={DOCS_LINKS.support} 

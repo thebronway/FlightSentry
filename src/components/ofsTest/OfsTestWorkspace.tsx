@@ -8,6 +8,7 @@ import { readJsonResponse } from '@/utils/httpResponse';
 import OfsCaseRowCard, { OfsCaseRunState } from './OfsCaseRowCard';
 import OfsHealthAuditCard from './OfsHealthAuditCard';
 import OfsSuiteControlBar, { OfsRunSummaryStats } from './OfsSuiteControlBar';
+import { OPENFARESCRAPER_MIN_VERSION } from '@/utils/openFareScraperVersion';
 
 interface OfsTestWorkspaceProps {
   currency: string;
@@ -299,7 +300,7 @@ export default function OfsTestWorkspace({
             </span>
           </div>
           <p className="text-xs sm:text-sm text-gunmetal-muted mt-1">
-            Sequential end-to-end diagnostic runner for OpenFareScraper <span className="font-mono text-slate-300">v0.7.1+</span> across Google Flights &amp; KAYAK engines, baggage proxies, round-trip slices, flexible windows, cabin tiers, and schema guards.
+            Sequential end-to-end diagnostic runner for OpenFareScraper <span className="font-mono text-slate-300">v{OPENFARESCRAPER_MIN_VERSION}+</span> across Google Flights &amp; KAYAK engines, baggage proxies, round-trip slices, flexible windows, cabin tiers, and schema guards.
           </p>
         </div>
       </div>

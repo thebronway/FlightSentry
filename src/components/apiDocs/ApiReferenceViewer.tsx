@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, BookOpen, HelpCircle, Search, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, BookOpen, ExternalLink, HelpCircle, Search, ShieldCheck } from 'lucide-react';
+import { DOCS_LINKS } from '@/utils/docsLinks';
 import { ApiEndpointDoc } from './types';
 import ApiAuthBar from './ApiAuthBar';
 import EndpointCard from './EndpointCard';
@@ -67,7 +68,7 @@ export default function ApiReferenceViewer({ specVersion, endpoints }: Props) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center lg:flex-shrink-0">
           <Link
             href="/help#email-security"
             className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1.5 transition-colors"
@@ -82,6 +83,15 @@ export default function ApiReferenceViewer({ specVersion, endpoints }: Props) {
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Settings</span>
           </Link>
+          <a
+            href={DOCS_LINKS.apiDocs}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg bg-slate-800/75 hover:bg-slate-700/85 border border-slate-500/80 hover:border-slate-400 text-xs sm:text-sm font-semibold text-slate-100 hover:text-white shadow-sm inline-flex items-center gap-1.5 transition-colors"
+          >
+            <span>Full Documentation</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
         </div>
       </div>
 

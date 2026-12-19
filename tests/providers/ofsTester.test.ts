@@ -24,12 +24,12 @@ import type {
 import { devOfsTestRequestSchema } from '@/utils/validation';
 import { GET as ofsTestGet, POST as ofsTestPost } from '@/app/api/dev/ofs-test/route';
 
-const v071Health: ScraperHealthResponse = {
+const v077Health: ScraperHealthResponse = {
   status: 'ok',
   state: 'ready',
-  version: '0.7.1',
+  version: '0.7.7',
   apiVersion: 'v1',
-  latestVersion: '0.7.1',
+  latestVersion: '0.7.7',
   updateAvailable: false,
   announcements: [],
   paused: false,
@@ -49,6 +49,8 @@ const v071Health: ScraperHealthResponse = {
       rateLimited: false,
       statusReason: null,
       retryAfter: null,
+      consecutiveErrors: 0,
+      degraded: false,
       usage: { hourlyUsed: 1, hourlyLimit: 10, dailyUsed: 4, dailyLimit: 50 },
     },
     kayak: {
@@ -57,6 +59,8 @@ const v071Health: ScraperHealthResponse = {
       rateLimited: false,
       statusReason: null,
       retryAfter: null,
+      consecutiveErrors: 0,
+      degraded: false,
       usage: { hourlyUsed: 0, hourlyLimit: 10, dailyUsed: 1, dailyLimit: 50 },
     },
   },
@@ -97,8 +101,8 @@ describe('ofsTester presets, assertions, barrel safety & /api/dev/ofs-test gate'
     expect(indexSource).not.toContain('better-sqlite3');
   });
 
-  it('evaluates v0.7.1 health and scrape assertions accurately', () => {
-    const healthAssertions = evaluateOfsHealthAssertions(v071Health);
+  it('evaluates v0.7.7 health and scrape assertions accurately', () => {
+    const healthAssertions = evaluateOfsHealthAssertions(v077Health);
     expect(summarizeAssertionStatus(healthAssertions)).toBe('pass');
 
     const catalog = buildOfsPresetCatalog('2027-06-10');

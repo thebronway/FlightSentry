@@ -1,7 +1,7 @@
 import { DataSourceResult } from '@/services/providers/datasource';
 import { ScraperQueryResponse } from '@/services/providers/openFareScraper';
 import { evaluateScraperReadiness, isValidUsageQuotaStats, resolveScraperUsageSummary, ScraperHealthResponse } from '@/utils/openFareScraperHealth';
-import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
+import { evaluateOpenFareScraperVersion, OPENFARESCRAPER_MIN_VERSION } from '@/utils/openFareScraperVersion';
 import { OfsAssertionItem, OfsAssertionStatus, OfsTestCaseInput } from './types';
 
 export function summarizeAssertionStatus(assertions: OfsAssertionItem[]): OfsAssertionStatus {
@@ -28,7 +28,7 @@ export function evaluateOfsHealthAssertions(
 
   assertions.push({
     id: 'health-v1-contract',
-    label: 'OpenAPI v0.7.1 Health Contract',
+    label: `OpenAPI v${OPENFARESCRAPER_MIN_VERSION} Health Contract`,
     status: health.apiVersion === 'v1' && hasValidEngines && hasValidPacing ? 'pass' : 'fail',
     detail:
       health.apiVersion === 'v1' && hasValidEngines && hasValidPacing
@@ -110,7 +110,7 @@ export function evaluateOfsScrapeAssertions(params: {
 
   assertions.push({
     id: 'scrape-v1-envelope',
-    label: 'OFS v0.7.1 Scrape Envelope & Meta',
+    label: `OFS v${OPENFARESCRAPER_MIN_VERSION} Scrape Envelope & Meta`,
     status: hasValidEnvelope ? 'pass' : 'fail',
     detail: hasValidEnvelope
       ? `HTTP envelope valid (provider=${rawBody!.meta.provider || 'n/a'}, navs=${rawBody!.meta.navigationsRun}, jitter=${rawBody!.meta.jitterMs ?? 0}ms)`

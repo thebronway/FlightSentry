@@ -1,11 +1,9 @@
 # AI Acknowledgment
 
-This project was coded with the help of AI tools. 
+FlightSentry was developed with the assistance of AI coding tools.
 
-This means I used AI assistants to help brainstorm, draft boilerplate, and generate initial code to get the project moving efficiently. 
+**How AI was used:** drafting code, interface styling, and helping to identify bugs and design issues.
 
-However, I did not just copy, paste, and deploy. Every line of code in this repository has been read, reviewed, and hand-tested by me. 
+**Human oversight:** the maintainer is responsible for the architecture, and for reviewing, debugging and manually testing the code. AI-assisted code is reviewed and tested before release.
 
-**The Breakdown:**
-* **AI's role:** Generating initial code drafts, accelerating development, and assist in identifying bugs and poor design.  And to deal with the CSS. I hate CSS.
-* **My role:** System architecture, logic verification, debugging, manual testing, and taking ultimate responsibility for the codebase.
+The maintainer takes full responsibility for this project. Please report any problems through [GitHub Issues](https://github.com/thebronway/FlightSentry/issues).

@@ -171,13 +171,24 @@ export default function AppVersionSupportCard({
           </Link>
 
           <a
-            href={DOCS_LINKS.home}
+            href={DOCS_LINKS.docs}
             target="_blank"
             rel="noopener noreferrer"
             className="min-h-[44px] p-3 rounded-md bg-gunmetal-canvas border border-gunmetal-border hover:border-slate-500 hover:bg-gunmetal-border/40 transition-colors flex items-center gap-2.5 text-xs font-semibold text-slate-200"
           >
             <BookOpen className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-            <span>External Docs</span>
+            <span>Full Documentation</span>
+            <ExternalLink className="w-3 h-3 text-gunmetal-muted ml-auto" />
+          </a>
+
+          <a
+            href={DOCS_LINKS.website}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[44px] p-3 rounded-md bg-gunmetal-canvas border border-gunmetal-border hover:border-slate-500 hover:bg-gunmetal-border/40 transition-colors flex items-center gap-2.5 text-xs font-semibold text-slate-200 group"
+          >
+            <Globe className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
+            <span>FlightSentry Website</span>
             <ExternalLink className="w-3 h-3 text-gunmetal-muted ml-auto" />
           </a>
 

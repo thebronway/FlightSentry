@@ -1,9 +1,21 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-18*  
-*Current Version: v1.1.9*
+*Current Version: v1.1.10*
 
 ## Changelog
+
+### Release v1.1.10
+- **Breaking:** Raised `OPENFARESCRAPER_MIN_VERSION` and `OPENFARESCRAPER_RECOMMENDED_VERSION` to `0.7.7`. Older OpenFareScraper versions are blocked, and checks use the other configured data sources.
+- Updated `tests/fixtures/openfarescraper-openapi.json` to `v0.7.7`, added `consecutiveErrors` and `degraded` to `EngineHealthTelemetry`, and changed the `/ofs-test` labels to read the version from `openFareScraperVersion.ts`.
+- Fixed React hydration errors (418 and 422) when a flight, the add and edit forms, the Email Queue, or the setup wizard is opened by its URL. `ModalShell` now waits for hydration (`src/hooks/useHydrated.ts`).
+- Fixed overlapping dates under the price history chart. Only labels that fit are shown, always including the first and last (`chartDateLabels.ts`).
+- Fixed time, date, and date-time fields overflowing their boxes on mobile.
+- Changed `.github/workflows/export-openapi.yml` to check that `docs/openapi.json` is current instead of committing to `main`, and added the same check to `.github/workflows/docker-publish.yml`.
+- Rewrote the Guide and Help & FAQ text in plain language (`guideData.ts`, `faqData.ts`).
+- Added links to `flightsentry.app` in `README.md`, the footer, **Settings → General**, `/guide`, `/help`, and `/api-docs`, set in `src/utils/docsLinks.ts`. The footer website link replaces the developer's website link.
+- Rewrote `AIACKNOWLEDGMENT.md`.
+- Added unit tests for chart date labels and documentation links, and updated the OpenFareScraper version, health, and contract tests.
 
 ### Release v1.1.9
 - Added return flight details (`OUT` / `RET` flight numbers, airports, dates, times with day offsets, stops, and codeshares) and per-person and group total prices to the Carrier Breakdown, Recorded Price Checks, and chart tooltips (`RoundTripSlices`, `GroupTotal`, `itinerarySlices.ts`). Tooltips show full details for the three cheapest carriers.

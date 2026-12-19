@@ -3,6 +3,7 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { PriceChartProps } from './types';
 import { usePriceChartScales } from './usePriceChartScales';
+import { selectDateLabelIndices } from './chartDateLabels';
 import CarrierFilterPills from './CarrierFilterPills';
 import ChartScrubberTooltip from './ChartScrubberTooltip';
 import { formatCurrency } from '@/utils/format';
@@ -126,6 +127,9 @@ export default function PriceChart({
       </div>
     );
   }
+
+  const dateLabels = sorted.map((record) => formatShortDateInTimezone(record.checkedAt, timezone));
+  const dateLabelIndices = selectDateLabelIndices(dateLabels, xCoords);
 
   return (
     <div className="space-y-3">
@@ -386,11 +390,7 @@ export default function PriceChart({
           ))}
 
           {sorted.map((record, i) => {
-            const prevRecord = i > 0 ? sorted[i - 1] : null;
-            const currDate = formatShortDateInTimezone(record.checkedAt, timezone);
-            const prevDate = prevRecord ? formatShortDateInTimezone(prevRecord.checkedAt, timezone) : null;
-
-            if (i === 0 || i === sorted.length - 1 || currDate !== prevDate) {
+            if (dateLabelIndices.has(i)) {
               return (
                 <text
                   key={record.id}
@@ -401,7 +401,7 @@ export default function PriceChart({
                   textAnchor="middle"
                   fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
                 >
-                  {currDate}
+                  {dateLabels[i]}
                 </text>
               );
             }

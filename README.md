@@ -1,7 +1,7 @@
 # FlightSentry
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-v1.1.9-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.1.10-blue.svg)
 ![Docker](https://img.shields.io/docker/pulls/thebronway/flightsentry?logo=docker)
 
 ### A self-hosted flight price tracker that monitors flight prices and sends alerts when fares drop.
@@ -11,6 +11,8 @@ Built with Next.js, Node.js, SQLite, and Docker.
 
 FlightSentry tracks prices for specific flight numbers or entire routes and sends alerts when fares drop. It connects to multiple flight search data sources / APIs, pools free query allowances, and checks prices on an automated schedule designed to preserve API usage.
 
+**Website:** [flightsentry.app/flightsentry](https://flightsentry.app/flightsentry/)  
+**Documentation:** [Getting Started](https://flightsentry.app/docs/getting-started/flightsentry/) | [Docs](https://flightsentry.app/docs/flightsentry/) | [API Reference](https://flightsentry.app/docs/api/flightsentry/)  
 **GitHub:** [thebronway/FlightSentry](https://github.com/thebronway/FlightSentry) | [Report a Bug or Request a Feature](https://github.com/thebronway/FlightSentry/issues)  
 **Docker Hub:** [thebronway/flightsentry](https://hub.docker.com/r/thebronway/flightsentry)  
 **Roadmap:** See planned features in the [Project Roadmap](./ROADMAP.md).  
