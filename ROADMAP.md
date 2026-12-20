@@ -1,24 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-19*  
-*Current Version: v1.1.11*
+*Current Version: v1.1.12*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.12: Development Environment & Test Data
-*Details to be planned together before any work starts.*
-- **Separate Development Environment**
-  - *Problem:* Changes are built and tested on the production instance, so testing can muddle real data.
-  - *Proposed Solution:*
-    1. Run a development instance with its own database, apart from production.
-    2. Give each instance its own domain through nginx.
-- **Test Data**
-  - *Problem:* A new instance has nothing realistic to test against.
-  - *Proposed Solution:*
-    1. Generate a restore file with a large set of fake data for the development instance.
 
 ### Release v1.1.13: Main Data Source & Backups
 - **Replace the Rotation Modes**

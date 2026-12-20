@@ -1,6 +1,6 @@
 # FlightSentry Maintenance Runbook
 
-*Last updated: 2026-12-16*
+*Last updated: 2026-12-19*
 
 All commands run inside Docker (`node:20-alpine`) to match the production container runtime. Do not run local `npm` commands on the host.
 
@@ -10,7 +10,7 @@ All commands run inside Docker (`node:20-alpine`) to match the production contai
   ```sh
   ./scripts/test.sh
   ```
-- Run tests, rebuild the Docker image (`npm ci`), and restart the container:
+- Run tests, rebuild the Docker image (`npm ci`), and restart the **production** container:
   ```sh
   ./scripts/build.sh
   ```
@@ -18,6 +18,24 @@ All commands run inside Docker (`node:20-alpine`) to match the production contai
   ```sh
   curl -s http://127.0.0.1:4000/api/health
   ```
+
+## Development Instance
+
+The development instance runs beside production on port `4010`, with its own database, encryption key, and logins in `data-dev/` (`docker-compose.dev.yml`). It starts without a password, so keep it on a private network.
+
+- Run tests, rebuild, and restart development only:
+  ```sh
+  ./scripts/build-dev.sh
+  ```
+- Stop it (its data is kept):
+  ```sh
+  docker compose -f docker-compose.dev.yml down
+  ```
+- Generate a restore file of made-up flights, with dates relative to today:
+  ```sh
+  ./scripts/generate-test-data.sh
+  ```
+  Restore the file from `data-dev/test-data/` in **Settings → Backup & Data**. **Restoring replaces every flight in the instance, so never restore this file in production.** It pauses price checks and turns off data sources, notifications, and email scanning. To add a test case, edit `scripts/test-data/scenarios.ts`.
 
 ## How to Update Packages
 

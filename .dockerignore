@@ -9,6 +9,7 @@ npm-debug.log
 !.env.example
 
 data
+data-dev
 config
 tests
 vitest.config.ts

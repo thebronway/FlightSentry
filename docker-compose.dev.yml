@@ -1,0 +1,20 @@
+# Development instance. Runs beside production with its own image, port and database.
+name: flightsentry-dev
+
+services:
+  flightsentry-dev:
+    image: flightsentry:dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: flightsentry-dev
+    ports:
+      - "4010:4010"
+    volumes:
+      - ./data-dev:/app/data
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-UTC}
+      PORT: "4010"
+      TRUST_PROXY: "true"
+      ENABLE_API_TESTER: "true"

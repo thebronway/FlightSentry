@@ -1,9 +1,15 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-19*  
-*Current Version: v1.1.11*
+*Current Version: v1.1.12*
 
 ## Changelog
+
+### Release v1.1.12
+- Added a development instance that runs beside production with its own container, image, port (`4010`), and database in `data-dev/` (`docker-compose.dev.yml`). `./scripts/build-dev.sh` tests, rebuilds, and health-checks it without touching production.
+- Added `./scripts/generate-test-data.sh`, which writes a restore file of 60 made-up flights with price history to `data-dev/test-data/`. Dates are relative to the day it is run. The file contains no credentials, and restoring it pauses price checks and turns off data sources, notifications, and email scanning.
+- Added development instance and test data instructions to `MAINTENANCE.md`.
+- Added unit tests for the test data file.
 
 ### Release v1.1.11
 - Fixed blocked price-drop alerts when the starting price had the same unapplied filter as the new price (`baselineFilters.ts`). Booked flights still compare against the price paid.
