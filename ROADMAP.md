@@ -1,6 +1,6 @@
 # FlightSentry Roadmap
 
-*Last updated: 2026-12-19*  
+*Last updated: 2026-12-20*  
 *Current Version: v1.1.13*
 
 ## Overview
@@ -27,11 +27,17 @@ This document tracks planned security hardening, stability fixes, component dedu
 - **Choose Alerts per Channel**
   - *Problem:* Every enabled channel (Discord, Slack, webhook and email) receives every notification.
   - *Proposed Solution:*
-    1. Add toggles to each channel for **Price & Rebook Alerts**, **Email Queue**, **Backup Source in Use** and **App Updates**. Include them in backups.
+    1. Add toggles to each channel for **Price & Rebook Alerts**, **Email Queue**, **Backup Source in Use**, **OpenFareScraper Problems** and **App Updates**. Include them in backups.
 - **Backup Source Alerts**
   - *Problem:* Nothing tells the user when checks start using limited backup credits.
   - *Proposed Solution:*
     1. Send one alert when checks switch to a backup, with the reason, the backup in use and its remaining credits. Alert again only if credits run low, with an optional message when the main source recovers.
+- **OpenFareScraper Problem Alerts**
+  - *Problem:* Nothing tells the user when OpenFareScraper is unreachable or blocked, and FlightSentry only notices when a flight is due.
+  - *Proposed Solution:*
+    1. Check OpenFareScraper's health every few minutes, without running a search.
+    2. Send one alert when it stays unreachable, or when every search engine it can use is blocked, with an optional message when it recovers. Show short cooldowns in the app only.
+    3. If a backup source takes over for the same reason, send one combined alert instead of two.
 - **Update Alerts With Two Levels**
   - *Problem:* Users only learn about updates by opening the app, and cannot choose to hear about critical security updates alone.
   - *Proposed Solution:*
@@ -49,8 +55,35 @@ This document tracks planned security hardening, stability fixes, component dedu
     2. Add a **Different Return Airport** option to the add, edit and convert forms.
     3. Teach the Email Scanner to pair both directions when the airports are in the same area.
     4. Use the return-airport support added in OpenFareScraper v0.7.9, which must be released first.
+- **Missing Price Warning**
+  - *Problem:* When these trips are searched for any airline, KAYAK can leave out prices sold by the airline itself.
+  - *Proposed Solution:*
+    1. Show OpenFareScraper's warning with the results, and suggest searching for one airline by name. This needs OpenFareScraper v0.7.10.
 
-### Release v1.1.17: Fetch Flight Times
+### Release v1.1.17: Live Check Progress & Cancelling
+*Needs OpenFareScraper v0.7.12, which must be released first.*
+- **Show What a Check Is Doing**
+  - *Problem:* FlightSentry sends a search to OpenFareScraper and hears nothing until it ends. It has to estimate one timeout for the whole job, between 90 seconds and 5 minutes.
+  - *Proposed Solution:*
+    1. Show each step on the flight while it is being checked, such as waiting in the queue, searching day 2 of 3, or waiting between searches.
+    2. Time out when updates stop instead of estimating the whole job, with a generous overall limit. Keep the current timeout for older OpenFareScraper versions.
+    3. Keep the days that finished if a later one fails, and mark the check as incomplete. Never show a missing day as sold out.
+- **Cancel a Running Check**
+  - *Problem:* A long check started by mistake cannot be stopped.
+  - *Proposed Solution:*
+    1. Add a **Cancel** button that tells OpenFareScraper to stop the search, and show when it has stopped.
+    2. Do not count a cancelled check as a failure, retry it straight away or send it to a paid backup. The flight waits for its next normal check.
+
+### Release v1.1.18: OpenFareScraper Connection Alerts
+*Needs OpenFareScraper v0.7.13, which must be released first.*
+- **Alert When OpenFareScraper Changes Connection**
+  - *Problem:* OpenFareScraper will be able to switch to a backup proxy or relay, but it does not send notifications itself.
+  - *Proposed Solution:*
+    1. Read the connection status from OpenFareScraper's health check, and show the connection in use in **Settings → Data Sources**.
+    2. Send one alert when it switches to a backup connection, and one when a proxy or relay goes offline, with an optional message when it recovers. Use the **OpenFareScraper Problems** choice added in v1.1.15.
+    3. Treat every connection being blocked as the important alert, and combine it with any backup source alert.
+
+### Release v1.1.19: Fetch Flight Times
 - **Fill In Times for Manual and Points Flights**
   - *Problem:* Manual and points flights skip price checks, so their times stay blank unless they came from an email or were typed in.
   - *Proposed Solution:*
@@ -58,14 +91,14 @@ This document tracks planned security hardening, stability fixes, component dedu
     2. Use the main data source, or a backup with a note about the credits it will use.
     3. Never change the saved price, add price history or turn on recurring checks.
 
-### Release v1.1.18: Opt-In Flighty & Travel Itinerary Email Forwarding
+### Release v1.1.20: Opt-In Flighty & Travel Itinerary Email Forwarding
 - **Dual-Mode SMTP Forwarding of Raw Airline Confirmations to Flighty**
   - *Problem:* Services like Flighty import flights by receiving the original airline confirmation email from a sender address verified in the user's Flighty account, while Gmail blocks automatic forwarding filters to shared intake addresses (such as `track@my.flightyapp.com`) that cannot click destination-inbox verification links. Meanwhile, IMAP alone cannot transmit outbound mail, custom-domain relays (like AWS SES) fail DMARC checks if spoofing personal `@gmail.com` or `@icloud.com` addresses, and exporting a separate calendar feed would create duplicate calendar events alongside Flighty's own calendar sync.
   - *Proposed Solution:*
     1. Add opt-in travel-itinerary email forwarding under Email Scanner settings with an editable recipient address defaulting to `track@my.flightyapp.com` and two selectable outbound SMTP transport modes: **Reuse Global Notification SMTP** (for AWS SES or custom-domain senders, displaying the configured `From` address with a reminder to verify that address once inside Flighty) and **Use Matching Mailbox SMTP** (reusing the IMAP account's username and encrypted password with provider SMTP presets for Gmail, iCloud, Fastmail, and Outlook, plus custom host/port overrides, for native SPF/DKIM/DMARC alignment).
     2. Support two forwarding triggers without storing raw personal emails at rest in the database: **Forward on Queue Approval** *(Default — stores only IMAP message UID/folder metadata on the staged queue item, re-fetches that single raw MIME message over IMAP upon approval, and includes an upload-time forwarding checkbox for manual email file uploads)* and **Automatic on High-Confidence Scan** *(Opt-In — relays recognized bookings and schedule changes in memory during the IMAP scan)*, preserving the original airline HTML/MIME payload for downstream parsing.
 
-### Release v1.1.19: Deterministic One-Way vs. Round-Trip Split-Ticket Intelligence
+### Release v1.1.21: Deterministic One-Way vs. Round-Trip Split-Ticket Intelligence
 - **Linked One-Way & Round-Trip Fare Comparison Without an AI Backend**
   - *Problem:* Depending on the route and carrier mix, booking two separate one-way tickets can be cheaper than a single round-trip (common on domestic and mixed-carrier routes), while international round-trip fares are often substantially cheaper than two one-way fares combined. Users currently have to create duplicate watches manually, remember the extra API credit/scrape cost, and calculate `Outbound + Return` versus `Round-Trip` totals in their head.
   - *Proposed Solution:*
@@ -73,7 +106,7 @@ This document tracks planned security hardening, stability fixes, component dedu
     2. When one or both linked One-Way route watches use a flexible multi-date window (`±1` to `±3` days), anchor the paired Round-Trip comparison watch to the exact anchor departure dates and display an inline helper note explaining that the Round-Trip benchmarks the exact anchor dates while the One-Way watches scan the surrounding flex window.
     3. Link paired watches under a shared comparison group to render a live savings verdict badge on each card (comparing the combined `Outbound + Return` one-way total against the `Round-Trip` fare) and prompt to pause or archive the unbooked counterpart watch(es) in one click when converting the winning strategy to `Booked`.
 
-### Release v1.1.20: Optional AI / LLM Integration & Tier 4 Email Extraction
+### Release v1.1.22: Optional AI / LLM Integration & Tier 4 Email Extraction
 - **Global Self-Hosted & Cloud LLM Provider Configuration + Opt-In Email Scanner Tier 4**
   - *Problem:* While the 3-tier deterministic Email Scanner (`Schema.org` → `.ics` → DOM heuristics) is fast, private, and free, airline and OTA HTML layouts vary widely across global carriers and change without notice, causing unusual templates or foreign receipts to miss heuristic rules. Additionally, users have no central way to connect a self-hosted homelab LLM (Ollama, vLLM, llama.cpp, LM Studio) or cloud LLM API for optional intelligent extraction and assistive features.
   - *Proposed Solution:*
@@ -85,8 +118,8 @@ This document tracks planned security hardening, stability fixes, component dedu
     3. Build a Tier 4 structured JSON extractor (`src/services/emailScanner/llmParser.ts`) that sends stripped, sanitized plain text (redacting unrelated headers/scripts and bounding token length) with strict JSON schema output, passes every returned field through `aviationValidator.ts` (`isValidIataAirport`, `isValidAirlineCode`, `isValidPnrCode`) and `eventCorrelator.ts`, tags items with `parserSource: 'llm'`, surfaces the LLM prompt/decision trace on `/email-test`, and stages all results in the human-in-the-loop **Email Review Queue**.
     4. Lay modular groundwork (`src/services/llm/`) so the same global LLM client can power future opt-in features such as natural-language flight quick-entry in **+ Add Flight** and concise route-floor deal summaries in price alerts.
 
-### Release v1.1.21: Code Review & Dependabot
-*Each review item is its own phase. The result is a clear, concise plan for the fixes in v1.1.22, with no fixes made during the review.*
+### Release v1.1.23: Code Review & Dependabot
+*Each review item is its own phase. The result is a clear, concise plan for the fixes in v1.1.24, with no fixes made during the review.*
 - Look for hacks
 - Look for non-stable components
 - Look for monolithic files / lack of folder organization
@@ -98,10 +131,10 @@ This document tracks planned security hardening, stability fixes, component dedu
 - Look to clean up database alters, since no one has an old database
 - **Dependabot:** add `.github/dependabot.yml` with monthly, grouped `npm`, `docker` and `github-actions` updates, as OpenFareScraper already has.
 
-### Release v1.1.22: Code Review Fixes
-- Fix the findings from v1.1.21, split over more releases if needed.
+### Release v1.1.24: Code Review Fixes
+- Fix the findings from v1.1.23, split over more releases if needed.
 
-### Release v1.1.23: Next.js 16, React 19 & Zod 4
+### Release v1.1.25: Next.js 16, React 19 & Zod 4
 - **Upgrade the Core Frameworks**
   - *Problem:* The remaining 3 `npm audit` advisories (`next`, bundled `postcss`, and `zod`) require major-version upgrades.
   - *Proposed Solution:*
@@ -109,10 +142,10 @@ This document tracks planned security hardening, stability fixes, component dedu
     2. Upgrade `next` (`14.x` → `16.x`) with `react` and `react-dom` (`18.x` → `19.x`), and migrate `cookies()`, `headers()`, `params` and `searchParams` calls to async.
     3. Recheck direct links for the React errors fixed in v1.1.10.
 
-### Release v1.1.24: Remaining Major Upgrades
+### Release v1.1.26: Remaining Major Upgrades
 - Upgrade `tailwindcss` 4, `better-sqlite3` 12, `imapflow` 2, `lucide-react` 1 and `typescript` 7, one at a time with tests after each.
 
-### Release v1.1.25: Field Testing & Fixes
+### Release v1.1.27: Field Testing & Fixes
 - Run FlightSentry and OpenFareScraper together for several days, alongside OpenFareScraper v0.9.X, and fix what comes up.
 
 ### Release v1.2.0: Public Release & Documentation Site Launch
