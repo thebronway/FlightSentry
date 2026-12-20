@@ -292,8 +292,9 @@ export function updateFlight(
       patch;
 
     // When pinning a flexible multi-date watch to a specific date (flex -> 0), recalculate
-    // currentPrice immediately from stored history for that date if available.
+    // currentPrice and the starting price immediately from stored history for that date if available.
     let pinnedCurrentPrice: number | undefined;
+    let pinnedBaselinePrice: number | undefined;
     if (
       (existing.departureFlexDays ?? 0) > 0 &&
       effectiveDepartureFlexDays === 0 &&
@@ -304,13 +305,13 @@ export function updateFlight(
         rawHistory,
         effectiveDepartureDate,
         existing.ignoredItineraries,
-        existing.departureDate
+        existing.departureDate,
+        patch.maxStops !== undefined ? patch.maxStops : existing.maxStops
       );
-      const latestForDate = dateHistory.find(
-        (h) => h.status === 'Success' && typeof h.price === 'number' && h.price > 0
-      );
-      if (latestForDate) {
-        pinnedCurrentPrice = latestForDate.price;
+      // Newest first, and only successful checks with a fare for the pinned date
+      if (dateHistory.length > 0) {
+        pinnedCurrentPrice = dateHistory[0].price;
+        pinnedBaselinePrice = dateHistory[dateHistory.length - 1].price;
       }
     }
 
@@ -336,7 +337,10 @@ export function updateFlight(
       ...(pinnedCurrentPrice !== undefined ? { currentPrice: pinnedCurrentPrice } : {}),
       departureFlexDays: effectiveDepartureFlexDays,
       departureFlexDirection: effectiveDepartureFlexDirection,
-      baselinePrice: resolvedBaseline,
+      baselinePrice:
+        mode === 'patch' && patch.baselinePrice
+          ? patch.baselinePrice
+          : pinnedBaselinePrice ?? resolvedBaseline,
       purchasePrice: newPurchasePrice,
       nonFareExtrasAmount: nextNonFareExtrasAmount,
       origin: effectiveOrigin ?? null,

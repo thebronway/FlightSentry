@@ -42,6 +42,7 @@ export async function GET(req: NextRequest) {
         flights: activeFlights,
         pointsCurrencies,
         defaultCurrency: settings?.currency || 'USD',
+        defaultPassengers: settings?.defaultPassengers ?? 1,
       },
       {
         headers: {

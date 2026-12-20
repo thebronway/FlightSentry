@@ -1,9 +1,19 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-18*  
-*Current Version: v1.1.10*
+*Last updated: 2026-12-19*  
+*Current Version: v1.1.11*
 
 ## Changelog
+
+### Release v1.1.11
+- Fixed blocked price-drop alerts when the starting price had the same unapplied filter as the new price (`baselineFilters.ts`). Booked flights still compare against the price paid.
+- Fixed pinning a flexible-date watch keeping the old starting price. It is now the earliest recorded price for the pinned date, and pinned prices respect the watch's stop limit.
+- Added an **Adult Passengers** selector to the Email Queue edit window for new bookings, and `passengers` (1–9) to `POST /api/v1/email-queue/{id}/approve`.
+- SerpAPI: send `gl=us` with the Basic Economy exclusion on US and Canada routes (confirmed with live searches), send the maximum layover, and show the checked-bag warning only when bags were requested.
+- SearchApi: use the documented names for excluded connecting airports, maximum duration and maximum layover, send the API key in the `Authorization` header, replace `show_hidden` with `show_hidden_flights` and `expanded_search` (more flights are returned), raise the request timeout to 60 seconds, and show the Basic Economy warning on international searches with checked bags.
+- SerpAPI and SearchApi: specific round trips include both airlines in the first search and keep monitored route alternatives.
+- Updated filter warning text and the SerpAPI description in **Settings → Data Sources**.
+- Added unit tests for starting-price filters, date pinning, Email Queue passengers, SerpAPI and SearchApi requests, and round-trip airlines.
 
 ### Release v1.1.10
 - **Breaking:** Raised `OPENFARESCRAPER_MIN_VERSION` and `OPENFARESCRAPER_RECOMMENDED_VERSION` to `0.7.7`. Older OpenFareScraper versions are blocked, and checks use the other configured data sources.

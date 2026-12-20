@@ -1,7 +1,7 @@
 # FlightSentry
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-v1.1.10-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.1.11-blue.svg)
 ![Docker](https://img.shields.io/docker/pulls/thebronway/flightsentry?logo=docker)
 
 ### A self-hosted flight price tracker that monitors flight prices and sends alerts when fares drop.
@@ -47,8 +47,8 @@ Pairing `OpenFareScraper` with at least one API provider ensures uninterrupted p
 | Provider | Free Tier / Cost | Supported Features | Limitations & Trade-Offs |
 | :--- | :--- | :--- | :--- |
 | **[OpenFareScraper](https://github.com/thebronway/OpenFareScraper)** | Free (self-hosted) | Dual-engine Google Flights + KAYAK routing with automatic failback, native Basic Economy exclusion (Google US/CA), carry-on & checked bag filters, per-person pricing, codeshare deduplication, seller provenance (Airline vs. OTA), single-request round-trips & flex windows | Anti-bot pacing & serial queue latency (30–120+s on multi-nav), KAYAK lacks native Basic Economy exclusion (flagged as degraded), rolling hourly/daily caps & per-engine cooldowns |
-| **[SearchApi.io](https://www.searchapi.io/)** | 100 free searches (one-time) | Fast managed Google Flights API, native Basic Economy exclusion, carry-on & checked bag filters, zero local browser overhead | Specific round-trip matches consume 2 credits; flexible multi-date sweeps require 1 credit per date |
-| **[SerpAPI](https://serpapi.com/)** | 250 free searches / month | Fast managed Google Flights API, native Basic Economy exclusion, carry-on bag filtering, stable failover partner | No checked-bag filter parameter (flagged as degraded when checked bags requested); specific round-trip matches consume 2 credits; flexible multi-date sweeps require 1 credit per date |
+| **[SearchApi.io](https://www.searchapi.io/)** | 100 free searches (one-time) | Fast managed Google Flights API, Basic Economy exclusion on US & Canada routes, carry-on & checked bag filters, zero local browser overhead | Specific round-trip matches consume 2 credits; flexible multi-date sweeps require 1 credit per date |
+| **[SerpAPI](https://serpapi.com/)** | 250 free searches / month | Fast managed Google Flights API, Basic Economy exclusion on US & Canada routes, carry-on bag filtering, stable failover partner | No checked-bag filter parameter (flagged as degraded when checked bags requested); specific round-trip matches consume 2 credits; flexible multi-date sweeps require 1 credit per date |
 
 ### Future Supported Data Sources
 - TBD

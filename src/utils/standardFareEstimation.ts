@@ -158,3 +158,17 @@ export function resolveEffectiveBaggageForQuery(
     isInternationalRoute,
   };
 }
+
+/**
+ * True for Standard Economy searches where SearchApi cannot exclude Basic Economy fares and the
+ * one-bag Standard fare estimate is not used in its place.
+ */
+export function isBasicUnfilteredOnSearchApi(flight: EffectiveBaggageInput): boolean {
+  const baggage = resolveEffectiveBaggageForQuery(flight);
+  return (
+    (flight.cabinClass || 'economy') === 'economy' &&
+    flight.fareTier === 'Standard' &&
+    baggage.isInternationalRoute &&
+    !baggage.standardFareEstimated
+  );
+}

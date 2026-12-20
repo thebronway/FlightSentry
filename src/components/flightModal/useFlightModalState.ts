@@ -631,7 +631,7 @@ export function useFlightModalState({
         const degraded = parseDegradedFilters(checkParsed.data?.degradedFilters);
         if (degraded.length > 0) {
           onWarning?.(
-            `Filter warning: ${formatDegradedFiltersSummary(degraded)}. Automated drop alerts were suppressed for this check.`
+            `Filter warning: ${formatDegradedFiltersSummary(degraded)}. Drop alerts are held back unless the starting price had the same limitation.`
           );
         }
       }

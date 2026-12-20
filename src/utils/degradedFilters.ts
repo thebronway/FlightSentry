@@ -19,19 +19,19 @@ export const DEGRADED_FILTER_META: Record<DegradedFilterType, DegradedFilterMeta
     shortLabel: 'Basic Economy not excluded',
     title: 'Basic Economy Filter Not Applied',
     description:
-      'The serving engine could not natively exclude Basic Economy fares on this query. Returned fares may include restrictive unbundled Basic tickets, so automated price-drop alerts were suppressed.',
+      'The serving engine could not natively exclude Basic Economy fares on this query. Returned fares may include restrictive unbundled Basic tickets, so price-drop alerts are held back unless the starting price had the same limitation.',
   },
   carry_on_bags: {
     shortLabel: 'Carry-on bag filter unavailable',
     title: 'Carry-On Bag Filter Not Applied',
     description:
-      'The serving engine could not apply the requested carry-on bag filter on this query. Returned fares may exclude carry-on baggage fees, so automated price-drop alerts were suppressed.',
+      'The serving engine could not apply the requested carry-on bag filter on this query. Returned fares may exclude carry-on baggage fees, so price-drop alerts are held back unless the starting price had the same limitation.',
   },
   checked_bags: {
     shortLabel: 'Checked bag filter unavailable',
     title: 'Checked Bag Filter Not Applied',
     description:
-      'The serving engine does not support or could not apply checked-bag filtering on this query. Returned fares may exclude checked baggage fees, so automated price-drop alerts were suppressed.',
+      'The serving engine does not support or could not apply checked-bag filtering on this query. Returned fares may exclude checked baggage fees, so price-drop alerts are held back unless the starting price had the same limitation.',
   },
 };
 

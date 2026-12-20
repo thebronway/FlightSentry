@@ -2,6 +2,7 @@ import { DepartureFlexDays, DepartureFlexDirection, Flight, IgnoredItineraryRule
 import { extractIsoDatePrefix } from '@/utils/date';
 import { parseItineraryMetadata } from '@/utils/flightHelpers';
 import { filterOutIgnoredItineraries } from '@/utils/ignoredItineraries';
+import { getItineraryStopCount } from '@/utils/routeIntelligence/stopFilter';
 import { getVisibleLatestItineraries } from '@/utils/visibleItineraries';
 
 export const FLEX_DATE_SERIES_COLORS = [
@@ -253,12 +254,14 @@ export function resolveEffectiveVerificationDate(
 /**
  * Projects a flight's PriceHistory[] down to itineraries departing on `targetDate`,
  * recalculating each Success check's winning price, airline, and flightNumber.
+ * Pass `maxStops` to leave out flights above a watch's stop limit, which nonstop watches store for comparison.
  */
 export function projectHistoryForFlexDate(
   history: PriceHistory[],
   targetDate: string,
   ignoredRulesInput?: string | IgnoredItineraryRule[] | null,
-  fallbackAnchorDate?: string | null
+  fallbackAnchorDate?: string | null,
+  maxStops?: number | null
 ): PriceHistory[] {
   const cleanTarget = extractIsoDatePrefix(targetDate);
   if (!cleanTarget || history.length === 0) return history;
@@ -278,6 +281,7 @@ export function projectHistoryForFlexDate(
 
     const matching = rawItineraries
       .filter((it) => extractItineraryDepartureDate(it, fallbackAnchorDate) === cleanTarget)
+      .filter((it) => typeof maxStops !== 'number' || getItineraryStopCount(it) <= maxStops)
       .sort((a, b) => a.price - b.price);
 
     if (matching.length === 0) continue;

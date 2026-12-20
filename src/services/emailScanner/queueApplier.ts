@@ -56,6 +56,8 @@ export type EmailQueueItemOverrides = Partial<
   > & {
     legs?: string | TrackedFlightLeg[] | null;
     returnLegs?: string | TrackedFlightLeg[] | null;
+    /** Used only when the booking creates a new flight; matched flights keep their own count. */
+    passengers?: number;
   }
 >;
 
@@ -73,7 +75,7 @@ export function applyEmailQueueItem(
     }
 
     if (overrides && Object.keys(overrides).length > 0) {
-      const { legs, returnLegs, ...restOverrides } = overrides;
+      const { legs, returnLegs, passengers: _passengers, ...restOverrides } = overrides;
       const serializedOutLegs = legs !== undefined ? serializeFlightLegs(legs) : undefined;
       const serializedRetLegs =
         returnLegs !== undefined ? serializeFlightLegs(returnLegs) : undefined;
@@ -108,7 +110,7 @@ export function applyEmailQueueItem(
     const settings = settingsDb.get();
 
     if (item.eventType === 'new_booking') {
-      return applyNewBookingEvent(queueItemId, item, settings);
+      return applyNewBookingEvent(queueItemId, item, settings, overrides?.passengers);
     }
     if (item.eventType === 'rebook') {
       return applyRebookEvent(queueItemId, item);

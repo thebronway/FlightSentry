@@ -178,6 +178,30 @@ describe('evaluatePrice', () => {
     expect(mockSendDropAlert).not.toHaveBeenCalled();
   });
 
+  it('sends a drop alert when the starting price had the same unapplied filter', async () => {
+    await evaluatePrice(baseFlight, 220, baseSettings, {
+      degradedFilters: ['exclude_basic_economy'],
+      baselineDegradedFilters: ['exclude_basic_economy'],
+    });
+    expect(mockSendDropAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it('suppresses the drop alert when the new price has an additional unapplied filter', async () => {
+    await evaluatePrice(baseFlight, 220, baseSettings, {
+      degradedFilters: ['exclude_basic_economy', 'checked_bags'],
+      baselineDegradedFilters: ['exclude_basic_economy'],
+    });
+    expect(mockSendDropAlert).not.toHaveBeenCalled();
+  });
+
+  it('keeps suppressing degraded drops for booked flights, which compare against the price paid', async () => {
+    await evaluatePrice({ ...baseFlight, purchasePrice: 300 }, 220, baseSettings, {
+      degradedFilters: ['exclude_basic_economy'],
+      baselineDegradedFilters: ['exclude_basic_economy'],
+    });
+    expect(mockSendDropAlert).not.toHaveBeenCalled();
+  });
+
   it('evaluates booked rebooking drop thresholds strictly against net base airfare (not inflated by nonFareExtrasAmount)', async () => {
     // Receipt was $410 ($350 base airfare + $60 seat upgrade); stored purchasePrice is 350, minDropDollar = 20
     const bookedWithExtras: Flight = {

@@ -27,6 +27,7 @@ export default function EmailQueueModal({
   const [flights, setFlights] = useState<ActiveFlightSummary[]>([]);
   const [pointsCurrencies, setPointsCurrencies] = useState<string[]>([]);
   const [defaultFiatCurrency, setDefaultFiatCurrency] = useState<string>('USD');
+  const [defaultPassengers, setDefaultPassengers] = useState(1);
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [busyIds, setBusyIds] = useState<number[]>([]);
@@ -46,6 +47,9 @@ export default function EmailQueueModal({
         setPointsCurrencies(Array.isArray(data.pointsCurrencies) ? data.pointsCurrencies : []);
         if (typeof data.defaultCurrency === 'string' && data.defaultCurrency) {
           setDefaultFiatCurrency(data.defaultCurrency);
+        }
+        if (typeof data.defaultPassengers === 'number') {
+          setDefaultPassengers(data.defaultPassengers);
         }
         setSelectedIds((prev) =>
           prev.filter((id) => loadedItems.some((it) => it.id === id))
@@ -335,6 +339,7 @@ export default function EmailQueueModal({
         flights={flights}
         pointsCurrencies={pointsCurrencies}
         defaultFiatCurrency={defaultFiatCurrency}
+        defaultPassengers={defaultPassengers}
         onClose={() => setEditingItem(null)}
         onApplied={(appliedId) => {
           setItems((prev) => prev.filter((it) => it.id !== appliedId));

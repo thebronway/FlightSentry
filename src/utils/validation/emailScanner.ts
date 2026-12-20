@@ -175,6 +175,12 @@ export const emailQueueItemEditSchema = z.object({
     .nullable()
     .or(z.literal('')),
   matchedFlightId: z.number().int().positive().optional().nullable(),
+  passengers: z
+    .number()
+    .int()
+    .min(1, 'Passengers must be between 1 and 9')
+    .max(9, 'Passengers must be between 1 and 9')
+    .optional(),
 }).superRefine((data, ctx) => {
   if (
     data.isPoints !== 1 &&

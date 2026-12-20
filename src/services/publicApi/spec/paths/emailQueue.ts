@@ -32,7 +32,18 @@ export const emailQueuePaths: Record<string, Record<string, unknown>> = {
         required: false,
         content: {
           'application/json': {
-            schema: { type: 'object' },
+            schema: {
+              type: 'object',
+              properties: {
+                passengers: {
+                  type: 'integer',
+                  minimum: 1,
+                  maximum: 9,
+                  description:
+                    'Passengers covered by the total paid when the booking creates a new flight. Defaults to the default passenger setting. Ignored when the item is matched to a tracked flight.',
+                },
+              },
+            },
             example: {},
           },
         },

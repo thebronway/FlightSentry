@@ -2,15 +2,18 @@ import { DataSourceResult } from './datasource';
 import { Flight, AdapterExecutionOptions } from '../../types';
 import { normalizeAirlineCode, expandAlliancesToAirlines } from '../../utils/airline';
 import { resolveToApiAirportCodes } from '../../utils/coLocations';
-import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
+import { getTrackedFlightCarriers } from '../../utils/flightLegs';
 import { redactProviderSecrets } from './secretRedaction';
 import { matchesSingleDirectionItinerary } from '../../utils/trackedItinerary';
 import { matchAndFilterItineraries } from './itineraryMatcher';
 import { synthesizeMeteredDegradedFilters } from '../../utils/degradedFilters';
-import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
+import { isBasicUnfilteredOnSearchApi, resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
 import { expandFlexDateWindow, normalizeDepartureFlexDays } from '../../utils/flexDates';
 import { computeArrivalDayOffset, normalizeScheduleTime } from '../../utils/scheduleTime';
 import { GoogleFlightsJsonResponse, mapGoogleFlightsOptions } from './googleFlightsJsonMapper';
+
+/** Searches that include hidden flights regularly take around 20 seconds. */
+const REQUEST_TIMEOUT_MS = 60_000;
 
 export const checkSearchApiPrice = async (
   flight: Flight,
@@ -118,6 +121,7 @@ export const checkSearchApiPrice = async (
 
   try {
     const url = new URL('https://www.searchapi.io/api/v1/search');
+    const headers = { Authorization: `Bearer ${apiKey}` };
     url.searchParams.append('engine', 'google_flights');
     if (!flight.origin || !flight.destination) {
       console.error(`SearchApi.io validation failed: Origin and Destination are required. (Flight ID: ${flight.id})`);
@@ -137,7 +141,6 @@ export const checkSearchApiPrice = async (
     }
     url.searchParams.append('currency', currency || 'USD');
     url.searchParams.append('hl', 'en');
-    url.searchParams.append('api_key', apiKey);
 
     const searchApiCabinMap: Record<string, string> = {
       economy: 'economy',
@@ -149,7 +152,9 @@ export const checkSearchApiPrice = async (
     const baggage = resolveEffectiveBaggageForQuery(flight);
 
     url.searchParams.append('travel_class', resolvedCabin);
-    url.searchParams.append('show_hidden', 'true');
+    // show_hidden_flights has no effect without expanded_search
+    url.searchParams.append('show_hidden_flights', 'true');
+    url.searchParams.append('expanded_search', 'true');
 
     if (baggage.passengers > 1) {
       url.searchParams.append('adults', String(baggage.passengers));
@@ -204,29 +209,26 @@ export const checkSearchApiPrice = async (
       }
 
       if (flight.excludedConnectingAirports) {
-        url.searchParams.append('exclude_conns', flight.excludedConnectingAirports.replace(/\s+/g, ''));
+        url.searchParams.append('excluded_connecting_airports', flight.excludedConnectingAirports.replace(/\s+/g, ''));
       }
       if (flight.maxTotalDurationMinutes) {
-        url.searchParams.append('max_duration', String(flight.maxTotalDurationMinutes));
+        url.searchParams.append('max_flight_duration', String(flight.maxTotalDurationMinutes));
+      }
+      if (flight.maxLayoverMinutes) {
+        // SearchApi.io accepts at most 1,800 minutes
+        url.searchParams.append('layover_duration_max', String(Math.min(flight.maxLayoverMinutes, 1800)));
       }
     } else if (flight.searchMode === 'FlightNumber' && flight.monitorRouteAlternatives !== 1) {
-      const trackedLegs = parseFlightLegs(flight.legs);
-      if (trackedLegs.length >= 2) {
-        const legCarriers = getLegUniqueCarriers(trackedLegs);
-        if (legCarriers.length > 0) {
-          url.searchParams.append('included_airlines', legCarriers.join(','));
-        }
-      } else if (flight.airline) {
-        const normalizedTarget = normalizeAirlineCode(flight.airline, flight.flightNumber || undefined);
-        if (normalizedTarget && normalizedTarget !== 'UN') {
-          url.searchParams.append('included_airlines', normalizedTarget);
-        }
+      const carriers = getTrackedFlightCarriers(flight);
+      if (carriers.length > 0) {
+        url.searchParams.append('included_airlines', carriers.join(','));
       }
     }
 
     console.log(`[SearchApi] Querying ${flight.origin} -> ${flight.destination} on ${flight.departureDate}`);
     const response = await fetch(url.toString(), {
-      signal: AbortSignal.timeout(25_000),
+      headers,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
 
     if (response.status === 429) {
@@ -285,13 +287,7 @@ export const checkSearchApiPrice = async (
       carryOnBags: baggage.carryOnBags,
       checkedBags: baggage.effectiveCheckedBags,
     });
-    if (
-      baggage.isInternationalRoute &&
-      resolvedCabin === 'economy' &&
-      flight.fareTier === 'Standard' &&
-      !baggage.standardFareEstimated &&
-      baggage.explicitCheckedBags === 0
-    ) {
+    if (isBasicUnfilteredOnSearchApi(flight)) {
       degradedFilters.push('exclude_basic_economy');
     }
 
@@ -320,7 +316,8 @@ export const checkSearchApiPrice = async (
       retUrl.searchParams.set('departure_token', outboundMatch.departureToken);
 
       const retRes = await fetch(retUrl.toString(), {
-        signal: AbortSignal.timeout(25_000),
+        headers,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (retRes.status === 429) {
         return {
@@ -399,6 +396,16 @@ export const checkSearchApiPrice = async (
         returnLegs: returnMatch.legs,
       };
 
+      // Alternatives come from the first search, so they have no return flight details
+      const itineraries =
+        flight.monitorRouteAlternatives === 1
+          ? matchAndFilterItineraries(
+              flight,
+              [combinedItinerary, ...parsedItineraries.filter((it) => it !== outboundMatch)],
+              { providerLabel: 'SearchApi.io' }
+            ).itineraries ?? [combinedItinerary]
+          : [combinedItinerary];
+
       return {
         price: returnMatch.price,
         status: 'Success',
@@ -411,7 +418,7 @@ export const checkSearchApiPrice = async (
         matchedReturnDepartureTime: normalizeScheduleTime(rawRetDep),
         matchedReturnArrivalTime: normalizeScheduleTime(rawRetArr),
         matchedReturnArrivalDayOffset: computeArrivalDayOffset(rawRetDep, rawRetArr, flight.returnDate),
-        itineraries: [combinedItinerary],
+        itineraries,
         ...(degradedFilters.length > 0 ? { degradedFilters } : {}),
         ...(baggage.standardFareEstimated ? { standardFareEstimated: true } : {}),
       };

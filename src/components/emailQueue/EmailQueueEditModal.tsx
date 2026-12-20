@@ -18,6 +18,7 @@ interface Props {
   flights: ActiveFlightSummary[];
   pointsCurrencies: string[];
   defaultFiatCurrency: string;
+  defaultPassengers: number;
   onClose: () => void;
   onApplied: (queueItemId: number) => void;
 }
@@ -28,6 +29,7 @@ export default function EmailQueueEditModal({
   flights,
   pointsCurrencies,
   defaultFiatCurrency,
+  defaultPassengers,
   onClose,
   onApplied,
 }: Props) {
@@ -87,6 +89,8 @@ export default function EmailQueueEditModal({
     setCurrency,
     taxesAmount,
     setTaxesAmount,
+    passengers,
+    setPassengers,
     cabinClass,
     setCabinClass,
     fareTier,
@@ -106,6 +110,7 @@ export default function EmailQueueEditModal({
     item,
     pointsCurrencies,
     defaultFiatCurrency,
+    defaultPassengers,
     onClose,
     onApplied,
   });
@@ -486,7 +491,12 @@ export default function EmailQueueEditModal({
               passengers={
                 matchedFlightId
                   ? flights.find((f) => String(f.id) === matchedFlightId)?.passengers ?? 1
+                  : eventType === 'new_booking'
+                  ? passengers
                   : 1
+              }
+              onPassengersChange={
+                eventType === 'new_booking' && !matchedFlightId ? setPassengers : undefined
               }
               currency={currency}
               taxesAmount={taxesAmount}

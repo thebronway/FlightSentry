@@ -5,6 +5,7 @@ const mockGetById = vi.fn();
 const mockUpdateScheduleTimes = vi.fn();
 const mockUpdateNextCheckAt = vi.fn();
 const mockInsertHistory = vi.fn();
+const mockGetHistory = vi.fn();
 const mockUpdateSettings = vi.fn();
 const mockIncrementApiUsage = vi.fn();
 const mockEvaluatePrice = vi.fn();
@@ -20,6 +21,7 @@ vi.mock('@/db/flights', () => ({
 vi.mock('@/db/history', () => ({
   historyDb: {
     insert: (...args: unknown[]) => mockInsertHistory(...args),
+    getByFlightId: (...args: unknown[]) => mockGetHistory(...args),
   },
 }));
 
@@ -66,6 +68,41 @@ describe('finalizeFlightCheck', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetById.mockReturnValue(baseFlight);
+    mockGetHistory.mockReturnValue([]);
+  });
+
+  it('passes the starting check\'s unapplied filters to the alert evaluation', async () => {
+    mockGetHistory.mockReturnValue([
+      { status: 'Success', price: 320, degradedFilters: null },
+      { status: 'Success', price: 300, degradedFilters: '["checked_bags"]' },
+    ]);
+
+    await finalizeFlightCheck(baseFlight, baseSettings, {
+      status: 'Success',
+      price: 250,
+      sourceUsed: 'serpapi',
+      degradedFilters: ['checked_bags'],
+    });
+
+    expect(mockEvaluatePrice).toHaveBeenCalledWith(
+      baseFlight,
+      250,
+      baseSettings,
+      expect.objectContaining({
+        degradedFilters: ['checked_bags'],
+        baselineDegradedFilters: ['checked_bags'],
+      })
+    );
+  });
+
+  it('does not read history when every filter was applied', async () => {
+    await finalizeFlightCheck(baseFlight, baseSettings, {
+      status: 'Success',
+      price: 250,
+      sourceUsed: 'serpapi',
+    });
+
+    expect(mockGetHistory).not.toHaveBeenCalled();
   });
 
   it('triggers circuit breaker for metered RateLimited responses without incrementing quota', async () => {

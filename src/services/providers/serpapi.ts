@@ -2,7 +2,7 @@ import { Flight, AdapterExecutionOptions } from '../../types';
 import { DataSourceResult } from './datasource';
 import { normalizeAirlineCode, expandAlliancesToAirlines } from '../../utils/airline';
 import { resolveToApiAirportCodes } from '../../utils/coLocations';
-import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
+import { getTrackedFlightCarriers } from '../../utils/flightLegs';
 import { redactProviderSecrets } from './secretRedaction';
 import { matchesSingleDirectionItinerary } from '../../utils/trackedItinerary';
 import { matchAndFilterItineraries } from './itineraryMatcher';
@@ -161,6 +161,9 @@ export const checkFlightPrice = async (
       resolvedCabin === '1' &&
       !baggage.isInternationalRoute
     ) {
+      // SerpAPI only accepts exclude_basic together with gl=us and Economy. Its docs say US domestic only,
+      // but live searches confirmed it also works on US-Canada and Puerto Rico routes.
+      url.searchParams.append('gl', 'us');
       url.searchParams.append('exclude_basic', 'true');
     }
 
@@ -196,18 +199,14 @@ export const checkFlightPrice = async (
       if (flight.maxTotalDurationMinutes) {
         url.searchParams.append('max_duration', String(flight.maxTotalDurationMinutes));
       }
+      if (flight.maxLayoverMinutes) {
+        // SerpAPI takes a "min,max" range in minutes
+        url.searchParams.append('layover_duration', `0,${flight.maxLayoverMinutes}`);
+      }
     } else if (flight.searchMode === 'FlightNumber' && flight.monitorRouteAlternatives !== 1) {
-      const trackedLegs = parseFlightLegs(flight.legs);
-      if (trackedLegs.length >= 2) {
-        const legCarriers = getLegUniqueCarriers(trackedLegs);
-        if (legCarriers.length > 0) {
-          url.searchParams.append('include_airlines', legCarriers.join(','));
-        }
-      } else if (flight.airline) {
-        const normalizedTarget = normalizeAirlineCode(flight.airline, flight.flightNumber || undefined);
-        if (normalizedTarget && normalizedTarget !== 'UN') {
-          url.searchParams.append('include_airlines', normalizedTarget);
-        }
+      const carriers = getTrackedFlightCarriers(flight);
+      if (carriers.length > 0) {
+        url.searchParams.append('include_airlines', carriers.join(','));
       }
     }
 
@@ -263,7 +262,7 @@ export const checkFlightPrice = async (
       cabinClass: flight.cabinClass,
       fareTier: flight.fareTier,
       carryOnBags: baggage.carryOnBags,
-      checkedBags: baggage.effectiveCheckedBags,
+      checkedBags: baggage.explicitCheckedBags,
     });
     if (
       baggage.isInternationalRoute &&
@@ -374,6 +373,16 @@ export const checkFlightPrice = async (
         returnLegs: returnMatch.legs,
       };
 
+      // Alternatives come from the first search, so they have no return flight details
+      const itineraries =
+        flight.monitorRouteAlternatives === 1
+          ? matchAndFilterItineraries(
+              flight,
+              [combinedItinerary, ...parsedItineraries.filter((it) => it !== outboundMatch)],
+              { providerLabel: 'SerpAPI' }
+            ).itineraries ?? [combinedItinerary]
+          : [combinedItinerary];
+
       return {
         price: returnMatch.price,
         status: 'Success',
@@ -386,7 +395,7 @@ export const checkFlightPrice = async (
         matchedReturnDepartureTime: normalizeScheduleTime(rawRetDep),
         matchedReturnArrivalTime: normalizeScheduleTime(rawRetArr),
         matchedReturnArrivalDayOffset: computeArrivalDayOffset(rawRetDep, rawRetArr, flight.returnDate),
-        itineraries: [combinedItinerary],
+        itineraries,
         ...(degradedFilters.length > 0 ? { degradedFilters } : {}),
       };
     }

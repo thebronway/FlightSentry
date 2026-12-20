@@ -1,4 +1,4 @@
-import { TrackedFlightLeg } from '@/types';
+import { Flight, TrackedFlightLeg } from '@/types';
 import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from './airline';
 
 export function normalizeSingleTrackedLeg(raw: Partial<TrackedFlightLeg>): TrackedFlightLeg | null {
@@ -91,6 +91,26 @@ export function getLegUniqueCarriers(legs: TrackedFlightLeg[]): string[] {
     }
   }
   return unique;
+}
+
+/** Airlines of a specific flight, including the return flight of a round trip. */
+export function getTrackedFlightCarriers(
+  flight: Pick<
+    Flight,
+    'airline' | 'flightNumber' | 'legs' | 'tripType' | 'returnAirline' | 'returnFlightNumber' | 'returnLegs'
+  >
+): string[] {
+  const getCarriers = (airline?: string | null, flightNumber?: string | null, legs?: string | null) => {
+    const trackedLegs = parseFlightLegs(legs);
+    if (trackedLegs.length >= 2) return getLegUniqueCarriers(trackedLegs);
+    const code = airline ? normalizeAirlineCode(airline, flightNumber || undefined) : '';
+    return code && code !== 'UN' ? [code] : [];
+  };
+  const outbound = getCarriers(flight.airline, flight.flightNumber, flight.legs);
+  // Without a known outbound airline, filtering by the return airline alone would hide the outbound flight
+  if (outbound.length === 0 || flight.tripType !== 'round_trip') return outbound;
+  const inbound = getCarriers(flight.returnAirline, flight.returnFlightNumber, flight.returnLegs);
+  return Array.from(new Set([...outbound, ...inbound]));
 }
 
 export function deriveOperatingPnrFromLegs(

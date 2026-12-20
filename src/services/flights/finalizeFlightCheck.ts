@@ -7,6 +7,7 @@ import { calculateNextCheck } from '@/utils/queue';
 import { normalizeDegradedFilters, serializeDegradedFilters } from '@/utils/degradedFilters';
 import { normalizeScraperEngine } from '@/utils/scraperEngine';
 import { DegradedFilterType, Flight, ScraperEngine, Settings } from '@/types';
+import { resolveBaselineDegradedFilters } from './baselineFilters';
 
 export interface FinalizeFlightCheckResult {
   rateLimitedCircuitBreaker: boolean;
@@ -74,6 +75,8 @@ export async function finalizeFlightCheck(
       flightNumber: result.leadingFlightNumber,
       metadata: result.itineraries ? JSON.stringify(result.itineraries) : null,
       degradedFilters,
+      baselineDegradedFilters:
+        degradedFilters.length > 0 ? resolveBaselineDegradedFilters(flight) : [],
       standardFareEstimated,
       sourceUsed: result.sourceUsed,
       scraperEngine,

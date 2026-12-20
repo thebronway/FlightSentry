@@ -13,6 +13,8 @@ interface EmailQueuePaymentSectionProps {
   price: string;
   nonFareExtrasAmount: string;
   passengers?: number;
+  /** Shows the passenger selector; omit it when a matched flight sets the count. */
+  onPassengersChange?: (val: number) => void;
   currency: string;
   taxesAmount: string;
   pointsCurrencies: string[];
@@ -34,6 +36,7 @@ export default function EmailQueuePaymentSection({
   price,
   nonFareExtrasAmount,
   passengers = 1,
+  onPassengersChange,
   currency,
   taxesAmount,
   pointsCurrencies,
@@ -83,6 +86,26 @@ export default function EmailQueuePaymentSection({
         </div>
       </div>
 
+      {onPassengersChange && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">
+              Adult Passengers
+            </label>
+            <SettingsSelect
+              value={String(pax)}
+              onChange={(e) => onPassengersChange(parseInt(e.target.value, 10))}
+            >
+              {Array.from({ length: 9 }, (_, i) => i + 1).map((count) => (
+                <option key={count} value={String(count)} className="bg-gunmetal-card text-slate-200">
+                  {count} {count === 1 ? 'Adult' : 'Adults'}
+                </option>
+              ))}
+            </SettingsSelect>
+          </div>
+        </div>
+      )}
+
       {isPoints ? (
         <>
           <div className={`grid grid-cols-1 sm:grid-cols-2 ${hidePartnerPnr ? 'lg:grid-cols-4' : 'lg:grid-cols-5'} gap-3`}>
@@ -118,7 +141,7 @@ export default function EmailQueuePaymentSection({
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Points Redeemed
+                {pax > 1 ? `Total Points (${pax} Adults)` : 'Points Redeemed'}
               </label>
               <input
                 type="number"

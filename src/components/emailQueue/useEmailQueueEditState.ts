@@ -15,6 +15,7 @@ interface UseEmailQueueEditStateParams {
   item: EmailQueueItem | null;
   pointsCurrencies: string[];
   defaultFiatCurrency: string;
+  defaultPassengers: number;
   onClose: () => void;
   onApplied: (queueItemId: number) => void;
 }
@@ -24,6 +25,7 @@ export function useEmailQueueEditState({
   item,
   pointsCurrencies,
   defaultFiatCurrency,
+  defaultPassengers,
   onClose,
   onApplied,
 }: UseEmailQueueEditStateParams) {
@@ -51,6 +53,7 @@ export function useEmailQueueEditState({
   const [nonFareExtrasAmount, setNonFareExtrasAmount] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [taxesAmount, setTaxesAmount] = useState('');
+  const [passengers, setPassengers] = useState(1);
   const [cabinClass, setCabinClass] = useState<CabinClass>('economy');
   const [fareTier, setFareTier] = useState<FareTier>('Standard');
 
@@ -137,6 +140,7 @@ export function useEmailQueueEditState({
     setNonFareExtrasAmount(initNonFareExtras);
     setCurrency(initCurrency);
     setTaxesAmount(initTaxesAmount);
+    setPassengers(defaultPassengers);
     setCabinClass(initCabinClass);
     setFareTier(initFareTier);
 
@@ -165,10 +169,11 @@ export function useEmailQueueEditState({
       nonFareExtrasAmount: initNonFareExtras,
       currency: initCurrency,
       taxesAmount: initTaxesAmount,
+      passengers: defaultPassengers,
       cabinClass: initCabinClass,
       fareTier: initFareTier,
     });
-  }, [isOpen, item, pointsCurrencies, defaultFiatCurrency]);
+  }, [isOpen, item, pointsCurrencies, defaultFiatCurrency, defaultPassengers]);
 
   const currentSnapshot = useMemo(
     () =>
@@ -197,6 +202,7 @@ export function useEmailQueueEditState({
         nonFareExtrasAmount,
         currency,
         taxesAmount,
+        passengers,
         cabinClass,
         fareTier,
       }),
@@ -225,6 +231,7 @@ export function useEmailQueueEditState({
       nonFareExtrasAmount,
       currency,
       taxesAmount,
+      passengers,
       cabinClass,
       fareTier,
     ]
@@ -447,6 +454,7 @@ export function useEmailQueueEditState({
         body: JSON.stringify({
           eventType,
           matchedFlightId: parsedFlightId,
+          ...(eventType === 'new_booking' && !parsedFlightId ? { passengers } : {}),
           origin: origin.trim().toUpperCase(),
           destination: destination.trim().toUpperCase(),
           airline: airline.trim().toUpperCase(),
@@ -547,6 +555,8 @@ export function useEmailQueueEditState({
     setCurrency,
     taxesAmount,
     setTaxesAmount,
+    passengers,
+    setPassengers,
     cabinClass,
     setCabinClass,
     fareTier,

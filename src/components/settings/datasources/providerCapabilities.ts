@@ -104,7 +104,7 @@ export const PROVIDER_CAPABILITIES: Record<CapabilityProviderKey, ProviderCapabi
       {
         title: 'Native Basic Economy & Carry-On Filtering',
         detail:
-          'Supports Standard (No Basic) Economy exclusion and carry-on bag filtering natively on Google Flights with fast API latency.',
+          'Excludes Basic Economy on routes within the US and Canada, and supports carry-on bag filtering with fast API latency.',
       },
       {
         title: 'Monthly Recurring Free Tier',
@@ -118,6 +118,11 @@ export const PROVIDER_CAPABILITIES: Record<CapabilityProviderKey, ProviderCapabi
       },
     ],
     limitations: [
+      {
+        title: 'Basic Economy Exclusion Is US & Canada Only',
+        detail:
+          'On all other routes, Standard Economy checks are flagged because Basic fares may be included. Drop alerts are held back unless the starting price had the same limitation.',
+      },
       {
         title: 'No Checked-Bag Filter Parameter',
         detail:

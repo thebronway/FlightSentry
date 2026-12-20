@@ -13,7 +13,8 @@ import type { ApplyQueueItemResult } from '../queueApplier';
 export function applyNewBookingEvent(
   queueItemId: number,
   item: EmailQueueItem,
-  settings: Settings
+  settings: Settings,
+  passengers?: number
 ): ApplyQueueItemResult {
   const parsedLegs = parseFlightLegs(item.legs);
   const serializedLegs = serializeFlightLegs(parsedLegs);
@@ -248,11 +249,11 @@ export function applyNewBookingEvent(
     }
   }
 
-  const defaultPax = settings.defaultPassengers ?? 1;
+  const newFlightPax = passengers ?? settings.defaultPassengers ?? 1;
   const normalizedNewAmounts = normalizeBookingAmounts({
     isPoints: isPointsBooking,
-    passengers: defaultPax,
-    inputScale: defaultPax > 1 ? 'group_total' : 'per_person',
+    passengers: newFlightPax,
+    inputScale: newFlightPax > 1 ? 'group_total' : 'per_person',
     totalPaid: item.price,
     nonFareExtras: item.nonFareExtrasAmount,
   });
@@ -284,7 +285,7 @@ export function applyNewBookingEvent(
     operatingPnr: cleanOperatingPnr,
     fareTier,
     cabinClass,
-    passengers: defaultPax,
+    passengers: newFlightPax,
     carryOnBags: settings.defaultCarryOnBags ?? 0,
     checkedBags: settings.defaultCheckedBags ?? 0,
     estimateStandardWithBag: settings.defaultEstimateStandardWithBag ?? 1,
