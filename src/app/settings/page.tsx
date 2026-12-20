@@ -1,6 +1,9 @@
 import { redirect } from 'next/navigation';
-import { DEFAULT_SETTINGS_TAB } from '@/components/settings/settingsTabs';
+import { requireServerAuth } from '@/services/auth/serverSession';
+import { hasConfiguredDataSource } from '@/services/settings/dataSourceConfigured';
+import { getSettingsLandingTab } from '@/utils/settingsLink';
 
 export default function SettingsPage() {
-  redirect(`/settings/${DEFAULT_SETTINGS_TAB}`);
+  requireServerAuth('/settings');
+  redirect(`/settings/${getSettingsLandingTab(hasConfiguredDataSource())}`);
 }

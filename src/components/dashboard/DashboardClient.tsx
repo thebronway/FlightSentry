@@ -10,6 +10,8 @@ import FlightCardCondensed from '@/components/flightCardCondensed/FlightCardCond
 import QuotaRibbon from '@/components/quotaRibbon/QuotaRibbon';
 import { ChevronRight, AlertTriangle, Play } from 'lucide-react';
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
+import { rememberSavedSettings, resolveInitialSettings } from '@/utils/savedSettingsMemory';
+import { announceDataSources } from '@/utils/settingsLink';
 import { isBookedFlight } from '@/utils/flightHelpers';
 import { reconcileFlightsList } from '@/utils/flightMemoCompare';
 import { formatDegradedFiltersSummary, parseDegradedFilters } from '@/utils/degradedFilters';
@@ -51,7 +53,8 @@ export default function DashboardClient({
 }: DashboardClientProps) {
   const [flights, setFlights] = useState<Flight[]>(initialFlights ?? []);
   const [flightsLoaded, setFlightsLoaded] = useState<boolean>(initialFlights !== undefined);
-  const [settings, setSettings] = useState<Settings | null>(initialSettings);
+  const [openedSettings] = useState<Settings | null>(() => resolveInitialSettings(initialSettings));
+  const [settings, setSettings] = useState<Settings | null>(openedSettings);
   const [settingsSynced, setSettingsSynced] = useState<boolean>(Boolean(initialSettings));
   const [convertingFlight, setConvertingFlight] = useState<Flight | null>(null);
   const [convertTargetMode, setConvertTargetMode] = useState<'booked' | 'flight_watch'>('booked');
@@ -199,12 +202,9 @@ export default function DashboardClient({
   }, [handleRefreshAll]);
 
   useEffect(() => {
-    if (initialFlights === undefined) {
-      void fetchFlights();
-    }
-    if (!initialSettings) {
-      void fetchSettings();
-    }
+    // The preloaded data may be out of date, so always check for changes when the dashboard opens
+    void fetchFlights();
+    void fetchSettings();
 
     const handleOpenQueueEvent = () => {
       setQueueRefreshKey(prev => prev + 1);
@@ -214,7 +214,7 @@ export default function DashboardClient({
     return () => {
       window.removeEventListener('flightsentry:open-email-queue', handleOpenQueueEvent);
     };
-  }, [initialFlights, initialSettings, fetchFlights, fetchSettings]);
+  }, [fetchFlights, fetchSettings]);
 
   const {
     routeModal,
@@ -294,6 +294,13 @@ export default function DashboardClient({
   );
 
   const dsStatus = useMemo(() => getDataSourceStatus(settings), [settings]);
+
+  // The settings the page opened with may be out of date, so only share settings received since
+  useEffect(() => {
+    if (!settings || settings === openedSettings) return;
+    rememberSavedSettings(settings);
+    announceDataSources(settings);
+  }, [settings, openedSettings]);
 
   const handleUnpauseAll = async () => {
     if (!settings) return;

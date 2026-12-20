@@ -1,9 +1,16 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-19*  
-*Current Version: v1.1.12*
+*Current Version: v1.1.13*
 
 ## Changelog
+
+### Release v1.1.13
+- Fixed saved settings looking reverted after leaving **Settings** and returning. For example, a newly enabled data source showed as disabled although it was saved as enabled.
+- Fixed the dashboard still showing "No data sources configured" after a data source was set up.
+- Fixed the dashboard flight list missing recent changes when returning from another page. It now checks for changes each time it opens.
+- The **Settings** link and `/settings` open **Data Sources** when no data source is enabled with its credentials. Otherwise they open **General**.
+- Added unit tests for saved settings and the Settings link.
 
 ### Release v1.1.12
 - Added a development instance that runs beside production with its own container, image, port (`4010`), and database in `data-dev/` (`docker-compose.dev.yml`). `./scripts/build-dev.sh` tests, rebuilds, and health-checks it without touching production.

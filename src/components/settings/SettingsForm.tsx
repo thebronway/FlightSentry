@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Settings as SettingsType } from '@/types';
 import { diffSettingsPatch, normalizeStrategyOrder } from '@/utils/settingsHelpers';
+import { rememberSavedSettings, resolveInitialSettings, shouldApplyFetchedSettings } from '@/utils/savedSettingsMemory';
+import { announceDataSources } from '@/utils/settingsLink';
 import { useToast } from '@/hooks/useToast';
 import { useWizardUrlState } from '@/hooks/useWizardUrlState';
 import FloatingToast from '@/components/common/FloatingToast';
@@ -33,7 +35,12 @@ export default function SettingsForm({
   const params = useParams<{ tab?: string }>();
   const resolvedTab = normalizeSettingsTab(params?.tab) ?? initialTab;
 
-  const [settings, setSettings] = useState<SettingsType | null>(initialData?.settings ?? null);
+  const [openedSettings] = useState<SettingsType | null>(() =>
+    resolveInitialSettings(initialData?.settings ?? null)
+  );
+  const [settings, setSettings] = useState<SettingsType | null>(openedSettings);
+  const currentSettingsRef = useRef<SettingsType | null>(settings);
+  currentSettingsRef.current = settings;
   const [activeTab, setActiveTab] = useState<SettingsTabId>(resolvedTab);
   const {
     isOpen: showOnboarding,
@@ -76,7 +83,14 @@ export default function SettingsForm({
   const { toast, showToast, dismissToast, pauseToastTimer, resumeToastTimer } = useToast();
 
   const statusTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-  const lastSavedRef = useRef<SettingsType | null>(initialData?.settings ?? null);
+  const lastSavedRef = useRef<SettingsType | null>(openedSettings);
+
+  const applySavedSettings = (saved: SettingsType) => {
+    setSettings(saved);
+    lastSavedRef.current = saved;
+    rememberSavedSettings(saved);
+    announceDataSources(saved);
+  };
 
   useEffect(() => {
     return () => {
@@ -100,7 +114,7 @@ export default function SettingsForm({
   };
 
   useEffect(() => {
-    if (initialData?.settings) return;
+    let cancelled = false;
     fetch('/api/settings', { cache: 'no-store' })
       .then(res => {
         if (res.status === 401) {
@@ -112,11 +126,18 @@ export default function SettingsForm({
         return res.json();
       })
       .then(data => {
-        if (!data) return;
+        if (!data || cancelled) return;
         const full = { ...data, dataSourceStrategy: normalizeStrategyOrder(data.dataSourceStrategy) };
-        setSettings(full);
-        lastSavedRef.current = full;
+        if (shouldApplyFetchedSettings(openedSettings, currentSettingsRef.current, full)) {
+          applySavedSettings(full);
+        }
+      })
+      .catch(() => {
+        // Keep showing the preloaded settings on transient network errors
       });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const persistSettings = async (updatedSettings: SettingsType): Promise<boolean> => {
@@ -134,8 +155,7 @@ export default function SettingsForm({
       });
       if (res.ok) {
         const saved = await res.json();
-        setSettings(saved);
-        lastSavedRef.current = saved;
+        applySavedSettings(saved);
         return true;
       }
       const data = await res.json().catch(() => ({}));
@@ -202,8 +222,7 @@ export default function SettingsForm({
       }
       const data = await res.json();
       if (res.ok) {
-        setSettings(data);
-        lastSavedRef.current = data;
+        applySavedSettings(data);
         setProviderStatus(prev => ({
           ...prev,
           [provider]: { type: 'success', message: 'Saved!' },
@@ -357,8 +376,7 @@ export default function SettingsForm({
               ...updated,
               dataSourceStrategy: normalizeStrategyOrder(updated.dataSourceStrategy),
             };
-            setSettings(normalized);
-            lastSavedRef.current = normalized;
+            applySavedSettings(normalized);
           }}
           onNotify={showToast}
         />
@@ -373,8 +391,7 @@ export default function SettingsForm({
         initialAuthStatus={initialData?.security?.status ?? null}
         initialPastSummary={initialData?.pastFlightsSummary}
         onSettingsUpdated={(updated) => {
-          setSettings(updated);
-          lastSavedRef.current = updated;
+          applySavedSettings(updated);
         }}
         onBackupRestored={() => {
           setCachedScraperHealth(null);
@@ -382,8 +399,7 @@ export default function SettingsForm({
         onStepChange={setWizardStep}
         onDismiss={(updated) => {
           if (updated) {
-            setSettings(updated);
-            lastSavedRef.current = updated;
+            applySavedSettings(updated);
           }
           closeWizard();
         }}
@@ -393,8 +409,7 @@ export default function SettingsForm({
         }}
         onComplete={(updated) => {
           if (updated) {
-            setSettings(updated);
-            lastSavedRef.current = updated;
+            applySavedSettings(updated);
           }
           closeWizard({ replace: true });
           router.push('/dashboard');

@@ -7,17 +7,20 @@ import { Settings, LayoutDashboard, Mail, LogOut, HelpCircle } from 'lucide-reac
 import { usePathname, useRouter } from 'next/navigation';
 import { isAnyModalOpen, subscribeModalState } from '@/components/common/modalState';
 import { navigateDashboardModalUrl } from '@/components/dashboard/useDashboardRouteModal';
+import { DATA_SOURCES_CHANGED_EVENT, DataSourcesChangedDetail, getSettingsLandingTab } from '@/utils/settingsLink';
 
 interface NavbarProps {
   initialAuthEnabled?: boolean;
+  initialHasDataSource?: boolean;
 }
 
-export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
+export default function Navbar({ initialAuthEnabled = false, initialHasDataSource = true }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const isLoginPage = pathname === '/login';
   const [pendingQueueCount, setPendingQueueCount] = useState(0);
   const [authEnabled, setAuthEnabled] = useState(initialAuthEnabled);
+  const [hasDataSource, setHasDataSource] = useState(initialHasDataSource);
   const [signingOut, setSigningOut] = useState(false);
   const deferredQueueRefreshRef = useRef(false);
 
@@ -92,6 +95,14 @@ export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
     };
   }, [isLoginPage, fetchAuthStatus, fetchQueueCount]);
 
+  useEffect(() => {
+    const handleDataSourcesChanged = (event: Event) => {
+      setHasDataSource((event as CustomEvent<DataSourcesChangedDetail>).detail.configured);
+    };
+    window.addEventListener(DATA_SOURCES_CHANGED_EVENT, handleDataSourcesChanged);
+    return () => window.removeEventListener(DATA_SOURCES_CHANGED_EVENT, handleDataSourcesChanged);
+  }, []);
+
   const handleOpenEmailQueue = () => {
     if (typeof window !== 'undefined' && window.location.pathname === '/dashboard/email-queue') {
       window.dispatchEvent(new CustomEvent('flightsentry:open-email-queue'));
@@ -150,7 +161,7 @@ export default function Navbar({ initialAuthEnabled = false }: NavbarProps) {
             <span className="hidden sm:inline">Dashboard</span>
           </Link>
           <Link 
-              href="/settings/general" 
+              href={`/settings/${getSettingsLandingTab(hasDataSource)}`} 
               title="Settings"
               className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] sm:min-w-0 flex items-center justify-center space-x-1.5 px-3 py-2 rounded-md text-sm font-medium transition-colors ${pathname.startsWith('/settings') ? 'bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm' : 'text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-border/60 border border-transparent hover:border-slate-600/70'}`}
           >
