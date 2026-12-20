@@ -131,6 +131,7 @@ export interface ScraperQueryResponse {
     failbackUsed?: boolean;
     failbackReasons?: string[];
     degradedFilters?: Array<'exclude_basic_economy' | 'carry_on_bags' | 'checked_bags'>;
+    warnings?: string[];
     jitterMs?: number;
     navigationsRun?: number;
     passengers?: number;

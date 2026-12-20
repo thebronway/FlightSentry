@@ -267,6 +267,7 @@ const mockScrapeBody: ScraperQueryResponse = {
     failbackUsed: false,
     failbackReasons: [],
     degradedFilters: ['exclude_basic_economy'],
+    warnings: [],
     jitterMs: 0,
     navigationsRun: 1,
     passengers: 2,
