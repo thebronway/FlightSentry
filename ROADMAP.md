@@ -1,6 +1,6 @@
 # FlightSentry Roadmap
 
-*Last updated: 2026-12-20*  
+*Last updated: 2026-12-21*  
 *Current Version: v1.1.13*
 
 ## Overview
@@ -75,7 +75,7 @@ This document tracks planned security hardening, stability fixes, component dedu
     2. Do not count a cancelled check as a failure, retry it straight away or send it to a paid backup. The flight waits for its next normal check.
 
 ### Release v1.1.18: Live Check Cards, Retries & Search Times
-*Needs OpenFareScraper v0.7.14, which must be released first. Builds on v1.1.17.*
+*Needs OpenFareScraper v0.7.15, which must be released first. Builds on v1.1.17.*
 - **Match OpenFareScraper's Search Toast**
   - *Problem:* OpenFareScraper v0.7.14 reworked its Live Test Scrape toast after testing, and FlightSentry's search progress popup should look and behave the same.
   - *Proposed Solution:*
@@ -94,7 +94,13 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Proposed Solution:*
     1. Use `expectedMs`, `expectedStepMs` and `expectedWaitMs` from each check, and `typicalSearchMs` from OpenFareScraper's health check, for progress bars and for the time shown for queued and multi-day checks.
     2. Show the usual check time for each engine in **Settings → Data Sources**.
-    3. Refresh the copy of OpenFareScraper's API spec, and raise the recommended OpenFareScraper version to v0.7.14.
+    3. Refresh the copy of OpenFareScraper's API spec, and raise the recommended OpenFareScraper version to v0.7.15.
+- **Connections That Change Airports**
+  - *Problem:* OpenFareScraper v0.7.15 returns trips where a connection changes airports, such as landing at LGA and leaving from EWR, and marks them with `airportChanges`. FlightSentry drops the legs of these trips when it saves them (`parseFlightLegs`), rejects them in its leg validation, and does not tell the user about the change.
+  - *Proposed Solution:*
+    1. Allow a leg to leave from a different airport than the previous leg landed at, in tracked flights, the add, edit and convert forms, the Email Queue, backups and the Public API.
+    2. Keep `airportChanges` with each check's itineraries, and show it on results, price history and tracked flights, for example **Change airports: LGA → EWR**.
+    3. Add unit tests using a real LGA → EWR trip.
 
 ### Release v1.1.19: OpenFareScraper Connection Alerts
 *Needs OpenFareScraper v0.7.13, which must be released first.*
