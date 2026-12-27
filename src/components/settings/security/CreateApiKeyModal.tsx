@@ -23,12 +23,12 @@ const SCOPE_OPTIONS: Array<{
   {
     value: 'read',
     label: 'Read Only (read)',
-    description: 'View tracked flights, price history, email queue, and system status. Recommended for Home Assistant, Homepage, and TRMNL widgets.',
+    description: 'View tracked flights, price history, the Inbox, and system status. Recommended for Home Assistant, Homepage, and TRMNL widgets.',
   },
   {
     value: 'write',
     label: 'Read & Write (write)',
-    description: 'Create, update, delete, convert, rebook, and trigger live price checks on tracked flights, and approve or deny email queue items.',
+    description: 'Create, update, delete, convert, rebook, and trigger live price checks on tracked flights, and approve or deny Inbox items.',
   },
   {
     value: 'admin',

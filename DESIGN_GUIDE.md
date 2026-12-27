@@ -216,7 +216,7 @@ All modals render via the shared `ModalShell` (`src/components/common/ModalShell
 | :--- | :--- | :--- | :--- | :--- |
 | **Tier 1: Confirmation / Alert** | `max-w-md w-full` | Centered floating card (`p-4` outer gutter, `rounded-xl`) | Compact header + short message + right-aligned `Cancel` & action buttons | Delete confirmation, disable auth, currency switch warning, unsaved changes prompt. |
 | **Tier 2: Focused Form / Logs** | `max-w-2xl w-full` | **Full-screen (`p-0 w-full h-full rounded-none`)** -> `sm:h-auto sm:max-h-[90vh] sm:rounded-2xl` | Sticky header (`border-b`) + scrollable body (`flex-1 overflow-y-auto`) + sticky footer (`border-t`) | Create API key, add/edit IMAP account, edit queue item, data source logs viewer. |
-| **Tier 3: Complex Workspace** | `max-w-4xl lg:max-w-5xl xl:max-w-6xl w-full` | **Full-screen (`p-0 w-full h-full rounded-none`)** -> `sm:h-auto sm:max-h-[90vh] sm:rounded-2xl` | Sticky header + independent scrollable body (`[overflow-anchor:none]`) + sticky footer | Add/Edit Flight, Price History & Charts, Convert to Booked, Email Review Queue, Onboarding Wizard. |
+| **Tier 3: Complex Workspace** | `max-w-4xl lg:max-w-5xl xl:max-w-6xl w-full` | **Full-screen (`p-0 w-full h-full rounded-none`)** -> `sm:h-auto sm:max-h-[90vh] sm:rounded-2xl` | Sticky header + independent scrollable body (`[overflow-anchor:none]`) + sticky footer | Add/Edit Flight, Price History & Charts, Convert to Booked, Inbox, Onboarding Wizard. |
 
 #### Modal Anatomy Rules
 - **Header (`px-4 sm:px-6 py-4 border-b border-gunmetal-border bg-gunmetal-card`):** Title on the left (`text-base sm:text-lg font-bold text-slate-100`) with optional 1-line subtitle (`text-xs text-gunmetal-muted`); `44px` close `X` button on the right.

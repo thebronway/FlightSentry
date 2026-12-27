@@ -36,6 +36,10 @@ vi.mock('@/services/evaluator', () => ({
   evaluatePrice: (...args: unknown[]) => mockEvaluatePrice(...args),
 }));
 
+vi.mock('@/services/scheduleChanges', () => ({
+  applyScheduleTracking: async (flight: unknown, result: unknown) => ({ flight, result }),
+}));
+
 vi.mock('@/utils/queue', () => ({
   calculateNextCheck: () => '2026-12-10T11:00:00.000Z',
 }));

@@ -12,6 +12,7 @@ interface Props {
   flight: Flight | null;
   onClose: () => void;
   onSuccess: () => void;
+  zIndexClass?: string;
 }
 
 export default function DeleteConfirmationModal({
@@ -19,6 +20,7 @@ export default function DeleteConfirmationModal({
   flight,
   onClose,
   onSuccess,
+  zIndexClass,
 }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +62,7 @@ export default function DeleteConfirmationModal({
       isOpen={isOpen}
       onClose={onClose}
       tier="tier1"
+      zIndexClass={zIndexClass}
       disableEscape={loading}
     >
         {/* Header */}

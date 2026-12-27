@@ -6,6 +6,7 @@ import { systemSchemas } from './schemas/system';
 import { flightPaths } from './paths/flights';
 import { flightActionPaths } from './paths/flightActions';
 import { emailQueuePaths } from './paths/emailQueue';
+import { scheduleAlertPaths } from './paths/scheduleAlerts';
 import { systemPaths } from './paths/system';
 
 export type { OpenApiDocument } from './types';
@@ -19,7 +20,7 @@ export function buildOpenApiSpec(serverUrl = 'http://localhost:4000'): OpenApiDo
       title: 'FlightSentry Public API',
       version: packageInfo.version,
       description:
-        'Versioned REST API for querying tracked flights, logging fares, triggering live price checks, managing the email review queue, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`.',
+        'Versioned REST API for querying tracked flights, logging fares, triggering live price checks, reviewing the Inbox, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`.',
     },
     servers: [
       {
@@ -38,8 +39,13 @@ export function buildOpenApiSpec(serverUrl = 'http://localhost:4000'): OpenApiDo
         description: 'Trigger live price checks, log manual history, convert to Booked, rebook, and run maintenance tasks.',
       },
       {
-        name: 'Email Queue',
-        description: 'Inspect and approve or deny parsed airline booking, schedule change, and cancellation emails.',
+        name: 'Inbox Emails',
+        description:
+          'Inspect and approve or deny Inbox items parsed from airline booking, schedule change, and cancellation emails. The paths keep their earlier `email-queue` name.',
+      },
+      {
+        name: 'Schedule Changes',
+        description: 'Review tracked flights that price checks found renumbered, no longer listed or retimed.',
       },
       {
         name: 'System',
@@ -50,6 +56,7 @@ export function buildOpenApiSpec(serverUrl = 'http://localhost:4000'): OpenApiDo
       ...flightPaths,
       ...flightActionPaths,
       ...emailQueuePaths,
+      ...scheduleAlertPaths,
       ...systemPaths,
     },
     components: {

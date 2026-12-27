@@ -14,6 +14,7 @@ export interface BackupPayload {
   imapAccounts?: Array<Record<string, unknown>>;
   flights?: Array<Record<string, unknown>>;
   priceHistory?: Array<Record<string, unknown>>;
+  scheduleAlerts?: Array<Record<string, unknown>>;
 }
 
 export interface BackupImportSummary {
@@ -22,6 +23,7 @@ export interface BackupImportSummary {
   imapAccountsImported: number;
   flightsImported: number;
   priceHistoryImported: number;
+  scheduleAlertsImported: number;
   strippedUnknownFields: number;
   warnings: string[];
 }

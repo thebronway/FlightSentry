@@ -18,11 +18,18 @@ export function shouldAutoOpenHistoryForNewFlight(
 }
 
 export const DASHBOARD_URL_CHANGE_EVENT = 'flightsentry:dashboard-url-change';
+export const INBOX_PATH = '/dashboard/inbox';
+/** The Inbox was called the Email Queue before v1.1.14; old links and notifications still use this path. */
+export const LEGACY_EMAIL_QUEUE_PATH = '/dashboard/email-queue';
+
+export function inboxUrl(itemId?: number | null): string {
+  return itemId ? `${INBOX_PATH}?itemId=${itemId}` : INBOX_PATH;
+}
 
 export type DashboardRouteModalState =
   | { type: 'none' }
   | { type: 'new' }
-  | { type: 'email-queue'; highlightedItemId: number | null }
+  | { type: 'inbox'; highlightedItemId: number | null }
   | { type: 'edit'; flightId: number; returnToHistory?: boolean }
   | { type: 'history'; flightId: number }
   | { type: 'invalid' };
@@ -34,7 +41,7 @@ export function parseDashboardRouteModal(
   if (pathname === '/dashboard/flights/new') {
     return { type: 'new' };
   }
-  if (pathname === '/dashboard/email-queue') {
+  if (pathname === INBOX_PATH || pathname === LEGACY_EMAIL_QUEUE_PATH) {
     const params =
       search instanceof URLSearchParams
         ? search
@@ -42,7 +49,7 @@ export function parseDashboardRouteModal(
     const rawItemId = params.get('itemId') || params.get('queueItemId');
     const parsedItemId = rawItemId && /^\d+$/.test(rawItemId) ? parseInt(rawItemId, 10) : NaN;
     return {
-      type: 'email-queue',
+      type: 'inbox',
       highlightedItemId: !Number.isNaN(parsedItemId) && parsedItemId > 0 ? parsedItemId : null,
     };
   }
@@ -152,18 +159,18 @@ export function useDashboardRouteModal({
 
   const { pathname, search } = urlSnapshot;
 
-  // Support legacy ?emailQueue=1 query param by redirecting cleanly to /dashboard/email-queue
+  // Support the legacy ?emailQueue=1 query param and /dashboard/email-queue path by redirecting to the Inbox
   useEffect(() => {
     const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
-    if (pathname === '/dashboard' && params.get('emailQueue') === '1') {
+    if (
+      (pathname === '/dashboard' && params.get('emailQueue') === '1') ||
+      pathname === LEGACY_EMAIL_QUEUE_PATH
+    ) {
       const rawItemId = params.get('queueItemId') || params.get('itemId');
-      const parsedItemId = rawItemId ? parseInt(rawItemId, 10) : NaN;
-      navigateDashboardModalUrl(
-        !Number.isNaN(parsedItemId) && parsedItemId > 0
-          ? `/dashboard/email-queue?itemId=${parsedItemId}`
-          : '/dashboard/email-queue',
-        { replace: true }
-      );
+      const parsedItemId = rawItemId && /^\d+$/.test(rawItemId) ? parseInt(rawItemId, 10) : NaN;
+      navigateDashboardModalUrl(inboxUrl(!Number.isNaN(parsedItemId) && parsedItemId > 0 ? parsedItemId : null), {
+        replace: true,
+      });
     }
   }, [pathname, search]);
 

@@ -7,6 +7,7 @@ import EmlSourceInput from '@/components/emailImport/EmlSourceInput';
 import { readJsonResponse } from '@/utils/httpResponse';
 import ParsedEmailPreview from '@/components/emailImport/ParsedEmailPreview';
 import { EmlPreviewResponse } from '@/components/emailImport/types';
+import { notifyInboxUpdated } from '@/components/inbox/inboxEvents';
 
 interface EmlImportCardProps {
   onNotify?: (message: string, type?: 'success' | 'error') => void;
@@ -65,22 +66,22 @@ export default function EmlImportCard({ onNotify, onImported }: EmlImportCardPro
           fileName: preview.fileName,
         }),
       });
-      const parsed = await readJsonResponse(res, 'Failed to stage events to Email Queue.');
+      const parsed = await readJsonResponse(res, 'Failed to add events to the Inbox.');
       if (!parsed.ok || !parsed.data) {
-        setError(parsed.errorMessage || 'Failed to stage events to Email Queue.');
+        setError(parsed.errorMessage || 'Failed to add events to the Inbox.');
         return;
       }
 
       const queuedCount = Number(parsed.data.queuedCount || 0);
       const msg =
         queuedCount > 0
-          ? `Staged ${queuedCount} flight event(s) to the Email Review Queue.`
-          : 'No new events staged (already present in queue or tracked flights).';
+          ? `Staged ${queuedCount} flight event(s) to the Inbox.`
+          : 'No new events staged (already in the Inbox or tracked flights).';
       if (onNotify) {
         onNotify(msg, queuedCount > 0 ? 'success' : 'error');
       }
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('flightsentry:email-queue-updated'));
+        notifyInboxUpdated();
       }
       if (onImported) {
         onImported();
@@ -102,7 +103,7 @@ export default function EmlImportCard({ onNotify, onImported }: EmlImportCardPro
           <span>Manual .eml File Import &amp; Preview</span>
         </h3>
         <p className="text-xs text-gunmetal-muted mt-0.5">
-          Upload a saved airline <span className="font-mono text-slate-300">.eml</span> email to preview extracted legs, fares, and dates before staging it into the Dashboard Email Review Queue.
+          Upload a saved airline <span className="font-mono text-slate-300">.eml</span> email to preview extracted legs, fares, and dates before adding it to the Inbox.
         </p>
       </div>
 
@@ -137,7 +138,7 @@ export default function EmlImportCard({ onNotify, onImported }: EmlImportCardPro
                 className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-950/60 hover:bg-emerald-900/75 border border-emerald-700/80 text-emerald-200 hover:text-white inline-flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{staging ? 'Staging...' : 'Stage to Email Queue'}</span>
+                <span>{staging ? 'Staging...' : 'Add to Inbox'}</span>
               </button>
             ) : null
           }

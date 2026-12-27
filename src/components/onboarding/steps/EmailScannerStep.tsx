@@ -48,10 +48,10 @@ export default function EmailScannerStep({
     <div className="space-y-4">
       <div className="p-3.5 rounded-xl bg-sky-950/25 border border-sky-800/50 text-xs text-sky-200/90 leading-relaxed space-y-1">
         <p className="font-bold text-sky-100">
-          How the IMAP Email Scanner &amp; Review Queue Work
+          How the IMAP Email Scanner &amp; Inbox Work
         </p>
         <p>
-          FlightSentry connects read-only to configured IMAP inboxes (Gmail, Outlook, iCloud, Fastmail, or self-hosted) to detect newly arriving airline confirmations, schedule changes, and cancellations, including Points &amp; Miles bookings with cash taxes/fees. Raw emails are parsed strictly in memory, historical inbox messages are never backfilled, and every detected event waits in your Dashboard <strong>Email Queue</strong> for your approval before touching any flight.
+          FlightSentry connects read-only to configured IMAP inboxes (Gmail, Outlook, iCloud, Fastmail, or self-hosted) to detect newly arriving airline confirmations, schedule changes, and cancellations, including Points &amp; Miles bookings with cash taxes/fees. Raw emails are parsed strictly in memory, historical inbox messages are never backfilled, and every detected event waits in your <strong>Inbox</strong> for your approval before touching any flight.
         </p>
       </div>
 

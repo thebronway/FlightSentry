@@ -1,9 +1,22 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-19*  
-*Current Version: v1.1.13*
+*Last updated: 2026-12-27*  
+*Current Version: v1.1.14*
 
 ## Changelog
+
+### Release v1.1.14
+- Fixed a flight missing from the results being reported as sold out. When OpenFareScraper returns the full Google Flights list (one-way, one date, no `google_results_incomplete` warning) and the tracked flight is not in it, the check is recorded as not listed, and SerpAPI and SearchApi are not used to verify it (`flightListCompleteness.ts`).
+- Added schedule change detection for specific flights watched with **Monitor alternatives** and for one-date route watches (`src/services/scheduleChanges/`). After 2 not-listed checks in a row, FlightSentry compares the airline's flights on the route with the last list where the flight was found. It reports the flight as renumbered, with the likely replacement, or as no longer listed. Booked flights are also reported when their times change.
+- When a flight ignored on a route watch is renumbered, the replacement is ignored too and the lowest price is worked out again on the same check. The move can be undone in **Price History**.
+- Added a schedule change notification, a badge on the flight card, and a review panel in **Price History** to switch to the replacement or another flight, stop tracking, delete the flight, or dismiss the change. Switching keeps price history. For booked flights, the panel links any matching schedule-change email.
+- Renamed the **Email Queue** to **Inbox**. It lists schedule changes from price checks beside email items, marked **From price check** and **From email**, with a matching email shown under its alert. The navbar count includes both. The address is `/dashboard/inbox`; `/dashboard/email-queue` links still work. Text that meant an email account now says **Mailbox**.
+- Public API: added `GET /api/v1/schedule-alerts`, `POST /api/v1/schedule-alerts/{id}/accept` and `POST /api/v1/schedule-alerts/{id}/dismiss` under a new **Schedule Changes** tag. The **Email Queue** tag is now **Inbox Emails**. Its paths are unchanged.
+- Added the `flight_schedule_baselines` and `flight_schedule_alerts` tables, created by the automatic migration on startup. Alerts are included in backups.
+- Renamed `src/components/emailQueue/` to `src/components/inbox/`. The `email_queue` table and `/api/email-queue` routes keep their names.
+- Updated `tests/fixtures/openfarescraper-openapi.json` to OpenFareScraper v0.7.16.
+- Added a FAQ entry on renumbered, retimed and cancelled flights.
+- Added unit tests for not-listed checks, schedule change pairing and tracking, alert actions, alert backups, and Inbox links.
 
 ### Release v1.1.13
 - Fixed saved settings looking reverted after leaving **Settings** and returning. For example, a newly enabled data source showed as disabled although it was saved as enabled.

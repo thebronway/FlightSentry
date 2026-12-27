@@ -22,6 +22,7 @@ import FlexDateComparisonMatrix from './FlexDateComparisonMatrix';
 import RoundTripFilterBar from './RoundTripFilterBar';
 import { useRoundTripFilter } from './useRoundTripFilter';
 import HistoryIgnoredFlightsBar from './HistoryIgnoredFlightsBar';
+import HistoryScheduleChangePanel from './HistoryScheduleChangePanel';
 import FlightStatBadges from './FlightStatBadges';
 import HistoryChartSection from './HistoryChartSection';
 import HistoryIntradayLog from './HistoryIntradayLog';
@@ -42,6 +43,7 @@ interface Props {
     candidate?: ConvertPreselectedCandidate | null
   ) => void;
   onUpdateFlight?: (updatedFlight?: Flight) => void;
+  onDeleteFlight?: (flight: Flight) => void;
   onNotify?: (message: string, type?: 'success' | 'error' | 'warning') => void;
 }
 
@@ -54,6 +56,7 @@ export default function HistoryModal({
   onEditFlight,
   onOpenConvert,
   onUpdateFlight,
+  onDeleteFlight,
   onNotify,
 }: Props) {
   const [overlayRouteFloor, setOverlayRouteFloor] = useState(false);
@@ -453,6 +456,19 @@ export default function HistoryModal({
         />
 
         <div className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-5 sm:space-y-6 min-h-0">
+          <HistoryScheduleChangePanel
+            flight={flight}
+            settings={settings}
+            refreshKey={`${refreshTrigger}|${flight.pendingScheduleAlertKind ?? ''}|${flight.flightNumber ?? ''}|${flight.ignoredItineraries ?? ''}`}
+            onFlightChanged={(updated) => {
+              loadHistory(flight.id, true);
+              onUpdateFlight?.(updated);
+            }}
+            onStopTracking={() => void toggleStatus(flight)}
+            onDeleteFlight={onDeleteFlight ? () => onDeleteFlight(flight) : undefined}
+            onNotify={onNotify}
+          />
+
           <HistoryMetadataStrip flight={flight} settings={settings} />
 
           {canToggleStops && (

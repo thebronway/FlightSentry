@@ -1,6 +1,6 @@
 'use client';
 
-import { Mail, Plane, Calendar, Clock, Check, Pencil, Trash2, XCircle, Link2, AlertCircle, Coins, RotateCcw } from 'lucide-react';
+import { Mail, Plane, Radar, Calendar, Clock, Check, Pencil, Trash2, XCircle, Link2, AlertCircle, Coins, RotateCcw } from 'lucide-react';
 import { EmailParserSource, EmailQueueItem } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
@@ -27,6 +27,7 @@ interface Props {
   matchedFlight: ActiveFlightSummary | null;
   selected: boolean;
   highlighted: boolean;
+  linkedToAlert?: boolean; // A price check found the same change; its alert sits just above
   busy: boolean;
   errorMessage?: string | null;
   onToggleSelect: (id: number) => void;
@@ -68,11 +69,12 @@ const EVENT_BADGES: Record<
   },
 };
 
-export default function EmailQueueItemCard({
+export default function InboxEmailCard({
   item,
   matchedFlight,
   selected,
   highlighted,
+  linkedToAlert = false,
   busy,
   errorMessage,
   onToggleSelect,
@@ -151,7 +153,7 @@ export default function EmailQueueItemCard({
           : 'bg-gunmetal-canvas/60 border-gunmetal-border'
       }`}
     >
-      {/* Top Row: Selection Checkbox, Badges & Inbox Source */}
+      {/* Top Row: Selection Checkbox, Badges & Mailbox Source */}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <label className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center -ml-2 sm:ml-0 cursor-pointer">
@@ -178,8 +180,16 @@ export default function EmailQueueItemCard({
 
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gunmetal-card border border-gunmetal-border text-[11px] font-semibold text-sky-300">
             <Mail className="w-3 h-3 text-sky-400" />
-            <span>{item.accountLabel}</span>
+            <span>From email</span>
+            <span className="text-gunmetal-muted font-normal">· {item.accountLabel}</span>
           </span>
+
+          {linkedToAlert && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gunmetal-card border border-gunmetal-border text-[11px] font-semibold text-slate-300">
+              <Radar className="w-3 h-3 text-gunmetal-muted" />
+              <span>Also found by price check</span>
+            </span>
+          )}
 
           <span className="px-2 py-0.5 rounded bg-gunmetal-card border border-gunmetal-border font-mono text-[10px] text-gunmetal-muted uppercase">
             {PARSER_SOURCE_LABELS[item.parserSource] || 'Heuristic'} · {item.confidence}

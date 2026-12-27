@@ -3,10 +3,11 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Settings, LayoutDashboard, Mail, LogOut, HelpCircle } from 'lucide-react';
+import { Settings, LayoutDashboard, Inbox, LogOut, HelpCircle } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { isAnyModalOpen, subscribeModalState } from '@/components/common/modalState';
-import { navigateDashboardModalUrl } from '@/components/dashboard/useDashboardRouteModal';
+import { INBOX_PATH, navigateDashboardModalUrl } from '@/components/dashboard/useDashboardRouteModal';
+import { INBOX_UPDATED_EVENT, OPEN_INBOX_EVENT } from '@/components/inbox/inboxEvents';
 import { DATA_SOURCES_CHANGED_EVENT, DataSourcesChangedDetail, getSettingsLandingTab } from '@/utils/settingsLink';
 
 interface NavbarProps {
@@ -40,10 +41,16 @@ export default function Navbar({ initialAuthEnabled = false, initialHasDataSourc
   const fetchQueueCount = useCallback(async () => {
     if (isLoginPage) return;
     try {
-      const res = await fetch('/api/email-queue', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        setPendingQueueCount(typeof data.count === 'number' ? data.count : 0);
+      // The Inbox holds email items and schedule changes found by price checks
+      const [emailRes, alertRes] = await Promise.all([
+        fetch('/api/email-queue', { cache: 'no-store' }),
+        fetch('/api/schedule-alerts', { cache: 'no-store' }),
+      ]);
+      if (emailRes.ok && alertRes.ok) {
+        const [emailData, alertData] = await Promise.all([emailRes.json(), alertRes.json()]);
+        const emailCount = typeof emailData.count === 'number' ? emailData.count : 0;
+        const alertCount = typeof alertData.pendingCount === 'number' ? alertData.pendingCount : 0;
+        setPendingQueueCount(emailCount + alertCount);
       }
     } catch {
       // Ignore transient network errors
@@ -77,7 +84,7 @@ export default function Navbar({ initialAuthEnabled = false, initialHasDataSourc
       }
     });
 
-    window.addEventListener('flightsentry:email-queue-updated', handleQueueUpdated);
+    window.addEventListener(INBOX_UPDATED_EVENT, handleQueueUpdated);
     window.addEventListener('flightsentry:auth-changed', handleAuthChanged);
     window.addEventListener('focus', handleFocusSync);
     const interval = setInterval(() => {
@@ -88,7 +95,7 @@ export default function Navbar({ initialAuthEnabled = false, initialHasDataSourc
 
     return () => {
       unsubscribeModal();
-      window.removeEventListener('flightsentry:email-queue-updated', handleQueueUpdated);
+      window.removeEventListener(INBOX_UPDATED_EVENT, handleQueueUpdated);
       window.removeEventListener('flightsentry:auth-changed', handleAuthChanged);
       window.removeEventListener('focus', handleFocusSync);
       clearInterval(interval);
@@ -104,12 +111,12 @@ export default function Navbar({ initialAuthEnabled = false, initialHasDataSourc
   }, []);
 
   const handleOpenEmailQueue = () => {
-    if (typeof window !== 'undefined' && window.location.pathname === '/dashboard/email-queue') {
-      window.dispatchEvent(new CustomEvent('flightsentry:open-email-queue'));
+    if (typeof window !== 'undefined' && window.location.pathname === INBOX_PATH) {
+      window.dispatchEvent(new CustomEvent(OPEN_INBOX_EVENT));
     } else if (pathname.startsWith('/dashboard')) {
-      navigateDashboardModalUrl('/dashboard/email-queue');
+      navigateDashboardModalUrl(INBOX_PATH);
     } else {
-      router.push('/dashboard/email-queue');
+      router.push(INBOX_PATH);
     }
   };
 
@@ -142,11 +149,11 @@ export default function Navbar({ initialAuthEnabled = false, initialHasDataSourc
             <button
               type="button"
               onClick={handleOpenEmailQueue}
-              title={`Review ${pendingQueueCount} pending email event(s)`}
+              title={`Review ${pendingQueueCount} Inbox item${pendingQueueCount === 1 ? '' : 's'}`}
               className="min-h-[44px] sm:min-h-[38px] flex items-center space-x-1.5 px-3 py-2 rounded-md text-sm font-semibold bg-sky-950/60 hover:bg-sky-900/70 text-sky-200 border border-sky-700/70 shadow-sm transition-colors cursor-pointer"
             >
-              <Mail className="w-4 h-4 text-sky-400" />
-              <span className="hidden md:inline">Email Queue</span>
+              <Inbox className="w-4 h-4 text-sky-400" />
+              <span className="hidden md:inline">Inbox</span>
               <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-sky-500 text-slate-950">
                 {pendingQueueCount}
               </span>

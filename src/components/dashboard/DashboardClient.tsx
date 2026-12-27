@@ -23,6 +23,7 @@ import DashboardToolbar, { FilterOption, SortOption, ViewMode } from './Dashboar
 import DashboardModals from './DashboardModals';
 import { useDashboardPreferences } from './useDashboardPreferences';
 import { navigateDashboardModalUrl, shouldAutoOpenHistoryForNewFlight, useDashboardRouteModal } from './useDashboardRouteModal';
+import { notifyInboxUpdated, OPEN_INBOX_EVENT } from '../inbox/inboxEvents';
 
 interface DashboardClientProps {
   children?: React.ReactNode;
@@ -98,7 +99,7 @@ export default function DashboardClient({
   } = useDashboardPreferences({ initialViewMode, initialFilterBy, initialSortBy });
   const [quotaRefreshTrigger, setQuotaRefreshTrigger] = useState(0);
   const [showPastFlights, setShowPastFlights] = useState(false);
-  const [queueRefreshKey, setQueueRefreshKey] = useState(0);
+  const [inboxRefreshKey, setInboxRefreshKey] = useState(0);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const {
     toast: actionToast,
@@ -194,11 +195,9 @@ export default function DashboardClient({
     [handleRefreshAll, settings, showActionToast]
   );
 
-  const handleEmailQueueMutated = useCallback(() => {
+  const handleInboxMutated = useCallback(() => {
     handleRefreshAll();
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('flightsentry:email-queue-updated'));
-    }
+    notifyInboxUpdated();
   }, [handleRefreshAll]);
 
   useEffect(() => {
@@ -206,13 +205,13 @@ export default function DashboardClient({
     void fetchFlights();
     void fetchSettings();
 
-    const handleOpenQueueEvent = () => {
-      setQueueRefreshKey(prev => prev + 1);
+    const handleOpenInboxEvent = () => {
+      setInboxRefreshKey(prev => prev + 1);
     };
-    window.addEventListener('flightsentry:open-email-queue', handleOpenQueueEvent);
+    window.addEventListener(OPEN_INBOX_EVENT, handleOpenInboxEvent);
 
     return () => {
-      window.removeEventListener('flightsentry:open-email-queue', handleOpenQueueEvent);
+      window.removeEventListener(OPEN_INBOX_EVENT, handleOpenInboxEvent);
     };
   }, [fetchFlights, fetchSettings]);
 
@@ -526,9 +525,9 @@ export default function DashboardClient({
         convertTargetMode={convertTargetMode}
         convertCandidate={convertCandidate}
         deletingFlight={deletingFlight}
-        isEmailQueueOpen={routeModal.type === 'email-queue'}
-        highlightedQueueItemId={routeModal.type === 'email-queue' ? routeModal.highlightedItemId : null}
-        queueRefreshKey={queueRefreshKey}
+        isInboxOpen={routeModal.type === 'inbox'}
+        highlightedInboxItemId={routeModal.type === 'inbox' ? routeModal.highlightedItemId : null}
+        inboxRefreshKey={inboxRefreshKey}
         historyRefreshKey={historyRefreshKey}
         isOnboardingOpen={isWizardOpen}
         onboardingStepId={wizardStepId}
@@ -540,7 +539,7 @@ export default function DashboardClient({
         onCloseFlightModal={handleCloseFlightModal}
         onRefreshAll={handleRefreshAll}
         onFlightModalSuccess={handleFlightModalSuccess}
-        onEmailQueueMutated={handleEmailQueueMutated}
+        onInboxMutated={handleInboxMutated}
         onEditFlight={handleEditFromHistory}
         onOpenConvert={handleOpenConvertModal}
         onNotify={showActionToast}
@@ -548,6 +547,7 @@ export default function DashboardClient({
         onCloseRebook={() => setRebookingFlight(null)}
         onCloseConvert={handleCloseConvertModal}
         onCloseDelete={() => setDeletingFlight(null)}
+        onDeleteFlight={setDeletingFlight}
         onSettingsUpdated={setSettings}
         onOnboardingStepChange={handleOnboardingStepChange}
         onOnboardingComplete={handleOnboardingComplete}

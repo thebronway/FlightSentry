@@ -182,7 +182,12 @@ export const flightDb = {
         ld.degradedFilters AS latestDegradedFilters,
         ld.standardFareEstimated AS latestStandardFareEstimated,
         ld.sourceUsed AS latestSourceUsed,
-        ld.scraperEngine AS latestScraperEngine
+        ld.scraperEngine AS latestScraperEngine,
+        (
+          SELECT sa.kind FROM flight_schedule_alerts sa
+          WHERE sa.flightId = f.id AND sa.state = 'pending'
+          ORDER BY sa.id DESC LIMIT 1
+        ) AS pendingScheduleAlertKind
       FROM flights f
       LEFT JOIN history_stats hs ON hs.flightId = f.id
       LEFT JOIN latest_meta lm ON lm.flightId = f.id
@@ -203,7 +208,12 @@ export const flightDb = {
         ld.degradedFilters AS latestDegradedFilters,
         ld.standardFareEstimated AS latestStandardFareEstimated,
         ld.sourceUsed AS latestSourceUsed,
-        ld.scraperEngine AS latestScraperEngine
+        ld.scraperEngine AS latestScraperEngine,
+        (
+          SELECT sa.kind FROM flight_schedule_alerts sa
+          WHERE sa.flightId = f.id AND sa.state = 'pending'
+          ORDER BY sa.id DESC LIMIT 1
+        ) AS pendingScheduleAlertKind
       FROM flights f
       LEFT JOIN (
         SELECT flightId, MIN(price) AS allTimeLow, MAX(price) AS allTimeHigh

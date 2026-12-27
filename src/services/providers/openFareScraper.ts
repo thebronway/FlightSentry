@@ -12,6 +12,7 @@ import { parseFlightLegs, getLegUniqueCarriers } from '../../utils/flightLegs';
 import { pinnedFetch } from '../ssrfDnsGuard';
 import { redactProviderSecrets } from './secretRedaction';
 import { matchAndFilterItineraries } from './itineraryMatcher';
+import { isConclusiveFlightList } from './flightListCompleteness';
 
 export type { EngineHealthTelemetry, EnginePacingTelemetry, ScraperAnnouncementItem, ScraperEngineKey, ScraperHealthResponse, ScraperRoutingMode, UsageQuotaStats } from '../../utils/openFareScraperHealth';
 
@@ -738,8 +739,10 @@ export const checkOpenFareScraperPrice = async (
   );
 
   // 5. Match specific flight number / multi-leg itinerary or filter route candidates
+  const listComplete = isConclusiveFlightList(flight, body?.meta);
   let matched = matchAndFilterItineraries(flight, parsedItineraries, {
     providerLabel: 'OpenFareScraper',
+    listComplete,
   });
   let effectiveDegradedRaw = body?.meta?.degradedFilters;
 
@@ -880,5 +883,6 @@ export const checkOpenFareScraperPrice = async (
     ...(effectiveFailbackReasons.length > 0 ? { failbackReasons: effectiveFailbackReasons } : {}),
     ...(degradedFilters.length > 0 ? { degradedFilters } : {}),
     ...(proxySucceeded ? { standardFareEstimated: true } : {}),
+    ...(listComplete ? { scheduleList: parsedItineraries } : {}),
   };
 };

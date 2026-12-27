@@ -63,8 +63,13 @@ export function exportBackupJson(scopes: BackupScopes): BackupPayload {
       .prepare('SELECT * FROM price_history ORDER BY id ASC')
       .all() as Array<Record<string, unknown>>;
 
+    const scheduleAlerts = db
+      .prepare('SELECT * FROM flight_schedule_alerts ORDER BY id ASC')
+      .all() as Array<Record<string, unknown>>;
+
     payload.flights = flights;
     payload.priceHistory = priceHistory;
+    payload.scheduleAlerts = scheduleAlerts;
   }
 
   return payload;

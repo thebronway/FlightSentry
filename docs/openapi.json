@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
-    "version": "1.1.13",
-    "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, managing the email review queue, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
+    "version": "1.1.14",
+    "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, reviewing the Inbox, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
     {
@@ -29,8 +29,12 @@
       "description": "Trigger live price checks, log manual history, convert to Booked, rebook, and run maintenance tasks."
     },
     {
-      "name": "Email Queue",
-      "description": "Inspect and approve or deny parsed airline booking, schedule change, and cancellation emails."
+      "name": "Inbox Emails",
+      "description": "Inspect and approve or deny Inbox items parsed from airline booking, schedule change, and cancellation emails. The paths keep their earlier `email-queue` name."
+    },
+    {
+      "name": "Schedule Changes",
+      "description": "Review tracked flights that price checks found renumbered, no longer listed or retimed."
     },
     {
       "name": "System",
@@ -899,14 +903,14 @@
     "/api/v1/email-queue": {
       "get": {
         "tags": [
-          "Email Queue"
+          "Inbox Emails"
         ],
         "summary": "List pending parsed email events",
         "description": "Returns all pending airline booking confirmation, schedule change, and cancellation items awaiting review.",
         "x-required-scope": "read",
         "responses": {
           "200": {
-            "description": "Pending email queue items."
+            "description": "Pending Inbox email items."
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -917,10 +921,10 @@
     "/api/v1/email-queue/{id}/approve": {
       "post": {
         "tags": [
-          "Email Queue"
+          "Inbox Emails"
         ],
         "summary": "Approve & apply a queued email event",
-        "description": "Approves a pending email queue item (with optional field overrides) and creates or updates the corresponding tracked flight.",
+        "description": "Approves a pending Inbox email item (with optional field overrides) and creates or updates the corresponding tracked flight.",
         "x-required-scope": "write",
         "parameters": [
           {
@@ -975,10 +979,10 @@
     "/api/v1/email-queue/{id}/deny": {
       "post": {
         "tags": [
-          "Email Queue"
+          "Inbox Emails"
         ],
         "summary": "Deny & dismiss a queued email event",
-        "description": "Marks a pending email queue item as denied without modifying tracked flights.",
+        "description": "Marks a pending Inbox email item as denied without modifying tracked flights.",
         "x-required-scope": "write",
         "parameters": [
           {
@@ -1007,6 +1011,139 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/schedule-alerts": {
+      "get": {
+        "tags": [
+          "Schedule Changes"
+        ],
+        "summary": "List pending schedule change alerts",
+        "description": "Returns tracked flights that price checks found renumbered (`renumbered`), no longer listed (`not_listed`) or, for booked flights, moved to new times (`retimed`). Alerts are raised after 2 checks in a row with the full Google Flights list. Each alert has the flight as last seen (`previous`), a likely replacement (`suggestion`, or null), the same airline's nearest flights (`options`), and `relatedEmailItemId` when a schedule change or cancellation email for the flight is waiting in the Inbox.",
+        "x-required-scope": "read",
+        "responses": {
+          "200": {
+            "description": "Pending schedule change alerts and their count."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/v1/schedule-alerts/{id}/accept": {
+      "post": {
+        "tags": [
+          "Schedule Changes"
+        ],
+        "summary": "Accept a schedule change alert",
+        "description": "For `renumbered` and `not_listed` alerts, switches the tracked flight to the suggested replacement, or to the flight named in the body, which must be the suggestion or one of the alert's `options`. Price history is kept. For `retimed` alerts, acknowledges the new times, which price checks already applied.",
+        "x-required-scope": "write",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "example": 1
+            },
+            "description": "Schedule change alert ID."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "airline",
+                  "flightNumber"
+                ],
+                "properties": {
+                  "airline": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9]{2}$",
+                    "example": "UA"
+                  },
+                  "flightNumber": {
+                    "type": "string",
+                    "pattern": "^\\d{1,5}$",
+                    "example": "1434"
+                  }
+                }
+              },
+              "example": {
+                "airline": "UA",
+                "flightNumber": "1434"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Alert accepted; the tracked flight now uses the chosen flight."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The alert was already accepted, dismissed or cleared."
+          }
+        }
+      }
+    },
+    "/api/v1/schedule-alerts/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "Schedule Changes"
+        ],
+        "summary": "Dismiss a schedule change alert",
+        "description": "Dismisses a pending alert without changing the tracked flight. A new alert is raised only if the finding changes, such as a replacement flight appearing.",
+        "x-required-scope": "write",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "example": 1
+            },
+            "description": "Schedule change alert ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alert dismissed."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The alert was already accepted, dismissed or cleared."
           }
         }
       }

@@ -10,7 +10,7 @@ import ConvertFlightModal, { ConvertPreselectedCandidate } from '@/components/co
 import DeleteConfirmationModal from '@/components/modals/DeleteConfirmationModal';
 import ManualPriceEntryModal from '@/components/history/ManualPriceEntryModal';
 import RebookFlightModal from '@/components/history/RebookFlightModal';
-import EmailQueueModal from '@/components/emailQueue/EmailQueueModal';
+import InboxModal from '@/components/inbox/InboxModal';
 import OnboardingModal from '@/components/onboarding/OnboardingModal';
 
 interface DashboardModalsProps {
@@ -24,9 +24,9 @@ interface DashboardModalsProps {
   convertTargetMode?: 'booked' | 'flight_watch';
   convertCandidate?: ConvertPreselectedCandidate | null;
   deletingFlight: Flight | null;
-  isEmailQueueOpen: boolean;
-  highlightedQueueItemId: number | null;
-  queueRefreshKey: number;
+  isInboxOpen: boolean;
+  highlightedInboxItemId: number | null;
+  inboxRefreshKey: number;
   historyRefreshKey?: number;
   isOnboardingOpen: boolean;
   onboardingStepId: OnboardingStepId;
@@ -38,7 +38,7 @@ interface DashboardModalsProps {
   onCloseFlightModal?: () => void;
   onRefreshAll: () => void;
   onFlightModalSuccess: (savedFlight?: Flight, isNew?: boolean) => boolean | void;
-  onEmailQueueMutated?: () => void;
+  onInboxMutated?: () => void;
   onEditFlight: (flight: Flight) => void;
   onOpenConvert: (
     flight: Flight,
@@ -50,6 +50,7 @@ interface DashboardModalsProps {
   onCloseRebook: () => void;
   onCloseConvert: () => void;
   onCloseDelete: () => void;
+  onDeleteFlight?: (flight: Flight) => void;
   onSettingsUpdated: (settings: Settings) => void;
   onOnboardingStepChange: (stepId: OnboardingStepId) => void;
   onOnboardingComplete: (updatedSettings?: Settings) => Promise<void> | void;
@@ -66,9 +67,9 @@ export default function DashboardModals({
   convertTargetMode = 'booked',
   convertCandidate = null,
   deletingFlight,
-  isEmailQueueOpen,
-  highlightedQueueItemId,
-  queueRefreshKey,
+  isInboxOpen,
+  highlightedInboxItemId,
+  inboxRefreshKey,
   historyRefreshKey = 0,
   isOnboardingOpen,
   onboardingStepId,
@@ -80,7 +81,7 @@ export default function DashboardModals({
   onCloseFlightModal,
   onRefreshAll,
   onFlightModalSuccess,
-  onEmailQueueMutated,
+  onInboxMutated,
   onEditFlight,
   onOpenConvert,
   onNotify,
@@ -88,6 +89,7 @@ export default function DashboardModals({
   onCloseRebook,
   onCloseConvert,
   onCloseDelete,
+  onDeleteFlight,
   onSettingsUpdated,
   onOnboardingStepChange,
   onOnboardingComplete,
@@ -97,12 +99,13 @@ export default function DashboardModals({
       <HistoryModal
         flight={activeHistoryFlight}
         settings={settings}
-        isSubModalOpen={Boolean(convertingFlight) || isFlightModalOpen}
+        isSubModalOpen={Boolean(convertingFlight) || isFlightModalOpen || Boolean(deletingFlight)}
         refreshTrigger={historyRefreshKey}
         onClose={onCloseRouteModal}
         onEditFlight={onEditFlight}
         onOpenConvert={onOpenConvert}
         onUpdateFlight={onRefreshAll}
+        onDeleteFlight={onDeleteFlight}
         onNotify={onNotify}
       />
 
@@ -144,16 +147,21 @@ export default function DashboardModals({
       <DeleteConfirmationModal
         isOpen={Boolean(deletingFlight)}
         flight={deletingFlight}
+        zIndexClass={activeHistoryFlight ? 'z-[60]' : 'z-50'}
         onClose={onCloseDelete}
-        onSuccess={onRefreshAll}
+        onSuccess={() => {
+          onRefreshAll();
+          if (activeHistoryFlight && activeHistoryFlight.id === deletingFlight?.id) onCloseRouteModal();
+        }}
       />
 
-      <EmailQueueModal
-        isOpen={isEmailQueueOpen}
-        highlightedItemId={highlightedQueueItemId}
-        refreshTrigger={queueRefreshKey}
+      <InboxModal
+        isOpen={isInboxOpen}
+        highlightedItemId={highlightedInboxItemId}
+        refreshTrigger={inboxRefreshKey}
+        settings={settings}
         onClose={onCloseRouteModal}
-        onQueueMutated={onEmailQueueMutated ?? onRefreshAll}
+        onQueueMutated={onInboxMutated ?? onRefreshAll}
       />
 
       <OnboardingModal

@@ -107,6 +107,20 @@ export const FAQ_ITEMS: FaqItem[] = [
     keywords: ['ignore', 'ignored', 'hide', 'restore', 'unignore', 'watch flight', 'pin', 'revert to route', 'co-location'],
   },
   {
+    id: 'renumbered-cancelled-flights',
+    category: 'tracking-pricing',
+    question: 'What happens when an airline renumbers, retimes or cancels my flight?',
+    answer:
+      'If your flight is missing from the full Google Flights list for 2 checks in a row, FlightSentry adds it to your Inbox instead of reporting it as sold out.',
+    details: [
+      'If a flight at nearly the same time appears, FlightSentry suggests it as the likely replacement. Select "Switch" to keep tracking it. Price history is kept.',
+      'For a booked flight, FlightSentry also tells you when the times change. A schedule change may let you change or cancel for free.',
+      'If a flight you ignored on a route watch is renumbered, FlightSentry ignores the new number too. You can undo this in Price History.',
+      'This needs OpenFareScraper and "Monitor alternatives" turned on, because only then does the check see every flight on the route.',
+    ],
+    keywords: ['renumbered', 'cancelled', 'canceled', 'schedule change', 'retimed', 'not listed', 'sold out', 'inbox'],
+  },
+  {
     id: 'flexible-multi-date-windows',
     category: 'tracking-pricing',
     question: 'Can I check several departure dates at once?',
@@ -232,7 +246,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: 'email-security',
     question: 'Does FlightSentry read my old emails or save them?',
     answer:
-      'No. It only reads email that arrives after you connect your inbox, and it does not save the messages.',
+      'No. It only reads email that arrives after you connect your mailbox, and it does not save the messages.',
     details: [
       'To import an older booking, save the email as an .eml file and upload it in Settings → Email Scanner.',
       'Your email password is encrypted.',
@@ -245,7 +259,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: 'email-security',
     question: 'Why did the Email Scanner skip an airline email?',
     answer:
-      'FlightSentry only imports emails that clearly contain a booking. This keeps ads and newsletters out of your queue.',
+      'FlightSentry only imports emails that clearly contain a booking. This keeps ads and newsletters out of your Inbox.',
     details: [
       'The email must include the origin, destination, date, airline, flight number and confirmation code. The price is optional.',
       'It must come from an airline or travel site that FlightSentry knows, unless it contains standard booking data or a calendar file.',

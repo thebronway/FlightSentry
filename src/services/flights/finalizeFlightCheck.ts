@@ -8,6 +8,7 @@ import { normalizeDegradedFilters, serializeDegradedFilters } from '@/utils/degr
 import { normalizeScraperEngine } from '@/utils/scraperEngine';
 import { DegradedFilterType, Flight, ScraperEngine, Settings } from '@/types';
 import { resolveBaselineDegradedFilters } from './baselineFilters';
+import { applyScheduleTracking } from '@/services/scheduleChanges';
 
 export interface FinalizeFlightCheckResult {
   rateLimitedCircuitBreaker: boolean;
@@ -36,6 +37,8 @@ export async function finalizeFlightCheck(
       scraperEngine: null,
     };
   }
+
+  ({ flight, result } = await applyScheduleTracking(flight, result, settings));
 
   const degradedFilters = normalizeDegradedFilters(result.degradedFilters);
   const standardFareEstimated = Boolean(result.standardFareEstimated);

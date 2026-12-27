@@ -36,6 +36,8 @@ export interface DataSourceResult {
   scraperEngine?: ScraperEngine | null;
   failbackUsed?: boolean;
   failbackReasons?: string[];
+  notListed?: boolean; // Tracked flight missing from a full flight list: not verified with paid sources
+  scheduleList?: RouteItinerary[]; // The full flight list, for schedule change tracking. Never stored.
   errorMessage?: string | null;
 }
 
@@ -373,7 +375,9 @@ export const executeSearchStrategy = async (
     }
 
     if (result.status === 'SoldOut') {
-      if (strategy === 'openfarescraper' && remainingMetered) {
+      if (strategy === 'openfarescraper' && result.notListed) {
+        console.warn(`[Router] Tracked flight is not listed in the full flight list. Skipping metered verification.`);
+      } else if (strategy === 'openfarescraper' && remainingMetered) {
         console.warn(`[Router] Self-hosted scraper reported SoldOut. Verifying with metered provider failover.`);
         previousStrategy = strategy;
         pendingFailoverReason = `${providerLabel} returned 0 flights — verifying with metered provider`;

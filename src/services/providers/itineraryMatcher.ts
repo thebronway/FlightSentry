@@ -10,6 +10,8 @@ import { filterOutIgnoredItineraries } from '../../utils/ignoredItineraries';
 export interface MatchItinerariesOptions {
   providerLabel: string;
   rawItineraryCount?: number;
+  /** The itineraries are the provider's full flight list, so a missing tracked flight is not listed. */
+  listComplete?: boolean;
 }
 
 /** Applies carrier inclusion/exclusion lists to the outbound and, when known, return carrier. */
@@ -105,9 +107,16 @@ export function matchAndFilterItineraries(
         ? ` / RET ${trackedReturnLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' + ')}`
         : ` / RET ${flight.returnAirline || ''} ${flight.returnFlightNumber || ''}`
       : '';
-    const fnMsg = `${providerLabel} returned ${reportedCount} itineraries, but flight ${legSummary}${returnSummary} was not found`;
+    const fnMsg = options.listComplete
+      ? `${providerLabel} returned the full list of ${reportedCount} itineraries, but flight ${legSummary}${returnSummary} is not listed`
+      : `${providerLabel} returned ${reportedCount} itineraries, but flight ${legSummary}${returnSummary} was not found`;
     console.warn(`[${providerLabel}] ${fnMsg}`);
-    return { price: null, status: 'SoldOut', errorMessage: fnMsg };
+    return {
+      price: null,
+      status: 'SoldOut',
+      ...(options.listComplete ? { notListed: true } : {}),
+      errorMessage: fnMsg,
+    };
   }
 
   // 2. Route Mode: apply carrier filters and search preferences

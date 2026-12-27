@@ -84,6 +84,7 @@ export function importBackupJson(rawPayload: unknown): BackupImportSummary {
     imapAccountsImported: 0,
     flightsImported: 0,
     priceHistoryImported: 0,
+    scheduleAlertsImported: 0,
     strippedUnknownFields: 0,
     warnings: [],
   };
@@ -92,6 +93,7 @@ export function importBackupJson(rawPayload: unknown): BackupImportSummary {
   const imapCols = getTableColumns('imap_accounts');
   const flightCols = getTableColumns('flights');
   const historyCols = getTableColumns('price_history');
+  const scheduleAlertCols = getTableColumns('flight_schedule_alerts');
 
   const tx = db.transaction(() => {
     // 1. Settings (lenient: strip unknown legacy keys, keep schema defaults for omitted columns)
@@ -390,6 +392,37 @@ export function importBackupJson(rawPayload: unknown): BackupImportSummary {
             `INSERT INTO price_history (${uniqueCols.join(', ')}) VALUES (${placeholders})`
           ).run(params);
           summary.priceHistoryImported += 1;
+        }
+      }
+
+      if (Array.isArray(rawPayload.scheduleAlerts)) {
+        for (const rawAlert of rawPayload.scheduleAlerts) {
+          if (!isPlainObject(rawAlert)) continue;
+          const oldFlightId = typeof rawAlert.flightId === 'number' ? rawAlert.flightId : null;
+          if (oldFlightId === null || !flightIdMap.has(oldFlightId)) continue;
+
+          const cols: string[] = ['flightId'];
+          const params: Record<string, unknown> = { flightId: flightIdMap.get(oldFlightId)! };
+          for (const [key, val] of Object.entries(rawAlert)) {
+            if (key === 'id' || key === 'flightId') continue;
+            if (!scheduleAlertCols.has(key)) {
+              summary.strippedUnknownFields += 1;
+              continue;
+            }
+            if (val === undefined) continue;
+            cols.push(key);
+            params[key] = val;
+          }
+
+          const placeholders = cols.map((c) => `@${c}`).join(', ');
+          try {
+            db.prepare(
+              `INSERT INTO flight_schedule_alerts (${cols.join(', ')}) VALUES (${placeholders})`
+            ).run(params);
+            summary.scheduleAlertsImported += 1;
+          } catch {
+            summary.warnings.push('Skipped a schedule change alert that could not be restored.');
+          }
         }
       }
     }

@@ -20,7 +20,7 @@ interface UseEmailQueueEditStateParams {
   onApplied: (queueItemId: number) => void;
 }
 
-export function useEmailQueueEditState({
+export function useInboxEmailEditState({
   isOpen,
   item,
   pointsCurrencies,

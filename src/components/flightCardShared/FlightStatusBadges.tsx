@@ -1,8 +1,14 @@
 'use client';
 
 import { Flight } from '@/types';
-import { Clock, ShoppingBag, Tag, Pause, Wrench } from 'lucide-react';
+import { Clock, ShoppingBag, Tag, Pause, Wrench, CalendarClock } from 'lucide-react';
 import { isPointsCurrency } from '@/utils/format';
+
+const SCHEDULE_ALERT_LABELS: Record<NonNullable<Flight['pendingScheduleAlertKind']>, string> = {
+  renumbered: 'Renumbered',
+  not_listed: 'Not Listed',
+  retimed: 'New Times',
+};
 
 interface FlightStatusBadgesProps {
   flight: Flight;
@@ -20,6 +26,7 @@ export default function FlightStatusBadges({
   const isPast = flight.status === 'Past';
   const isBooked = flight.status === 'Booked';
   const isManualMode = flight.isManual === 1 || isPointsCurrency(flight.currency);
+  const scheduleAlertKind = isPast ? null : flight.pendingScheduleAlertKind ?? null;
 
   const badgePadding = size === 'xs' ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-xs';
   const subBadgePadding = 'px-1.5 py-0.5 text-[10px]';
@@ -45,8 +52,16 @@ export default function FlightStatusBadges({
         </span>
       )}
 
-      {!isPast && (flight.isPaused === 1 || isManualMode) && (
+      {!isPast && (flight.isPaused === 1 || isManualMode || scheduleAlertKind) && (
         <div className="flex items-center gap-1">
+          {scheduleAlertKind && (
+            <span
+              title="Schedule change: open price history to review"
+              className={`bg-amber-950/60 text-amber-300 border border-amber-800/60 rounded font-semibold inline-flex items-center gap-1 ${subBadgePadding}`}
+            >
+              <CalendarClock className="w-2.5 h-2.5 text-amber-400" /> {SCHEDULE_ALERT_LABELS[scheduleAlertKind]}
+            </span>
+          )}
           {flight.isPaused === 1 && !isManualMode && (
             <span className={`bg-amber-950/60 text-amber-300 border border-amber-800/60 rounded font-semibold inline-flex items-center gap-1 ${subBadgePadding}`}>
               <Pause className="w-2.5 h-2.5 text-amber-400" /> Paused

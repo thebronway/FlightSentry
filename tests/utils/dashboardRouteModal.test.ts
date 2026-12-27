@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDashboardRouteModal, shouldAutoOpenHistoryForNewFlight } from '@/components/dashboard/useDashboardRouteModal';
+import { inboxUrl, parseDashboardRouteModal, shouldAutoOpenHistoryForNewFlight } from '@/components/dashboard/useDashboardRouteModal';
 
 describe('parseDashboardRouteModal', () => {
   it('returns none for /dashboard root', () => {
@@ -28,23 +28,18 @@ describe('parseDashboardRouteModal', () => {
     });
   });
 
-  it('parses /dashboard/email-queue with optional itemId or queueItemId', () => {
-    expect(parseDashboardRouteModal('/dashboard/email-queue')).toEqual({
-      type: 'email-queue',
-      highlightedItemId: null,
-    });
-    expect(parseDashboardRouteModal('/dashboard/email-queue', '?itemId=7')).toEqual({
-      type: 'email-queue',
-      highlightedItemId: 7,
-    });
-    expect(parseDashboardRouteModal('/dashboard/email-queue', '?queueItemId=19')).toEqual({
-      type: 'email-queue',
-      highlightedItemId: 19,
-    });
-    expect(parseDashboardRouteModal('/dashboard/email-queue', '?itemId=abc')).toEqual({
-      type: 'email-queue',
-      highlightedItemId: null,
-    });
+  it('parses /dashboard/inbox and the legacy /dashboard/email-queue with optional itemId or queueItemId', () => {
+    for (const path of ['/dashboard/inbox', '/dashboard/email-queue']) {
+      expect(parseDashboardRouteModal(path)).toEqual({ type: 'inbox', highlightedItemId: null });
+      expect(parseDashboardRouteModal(path, '?itemId=7')).toEqual({ type: 'inbox', highlightedItemId: 7 });
+      expect(parseDashboardRouteModal(path, '?queueItemId=19')).toEqual({ type: 'inbox', highlightedItemId: 19 });
+      expect(parseDashboardRouteModal(path, '?itemId=abc')).toEqual({ type: 'inbox', highlightedItemId: null });
+    }
+  });
+
+  it('builds Inbox links', () => {
+    expect(inboxUrl()).toBe('/dashboard/inbox');
+    expect(inboxUrl(12)).toBe('/dashboard/inbox?itemId=12');
   });
 
   it('flags malformed /dashboard/flights/* paths as invalid', () => {

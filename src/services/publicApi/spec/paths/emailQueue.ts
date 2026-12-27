@@ -1,23 +1,23 @@
 export const emailQueuePaths: Record<string, Record<string, unknown>> = {
   '/api/v1/email-queue': {
     get: {
-      tags: ['Email Queue'],
+      tags: ['Inbox Emails'],
       summary: 'List pending parsed email events',
       description:
         'Returns all pending airline booking confirmation, schedule change, and cancellation items awaiting review.',
       'x-required-scope': 'read',
       responses: {
-        '200': { description: 'Pending email queue items.' },
+        '200': { description: 'Pending Inbox email items.' },
         '401': { $ref: '#/components/responses/Unauthorized' },
       },
     },
   },
   '/api/v1/email-queue/{id}/approve': {
     post: {
-      tags: ['Email Queue'],
+      tags: ['Inbox Emails'],
       summary: 'Approve & apply a queued email event',
       description:
-        'Approves a pending email queue item (with optional field overrides) and creates or updates the corresponding tracked flight.',
+        'Approves a pending Inbox email item (with optional field overrides) and creates or updates the corresponding tracked flight.',
       'x-required-scope': 'write',
       parameters: [
         {
@@ -59,9 +59,9 @@ export const emailQueuePaths: Record<string, Record<string, unknown>> = {
   },
   '/api/v1/email-queue/{id}/deny': {
     post: {
-      tags: ['Email Queue'],
+      tags: ['Inbox Emails'],
       summary: 'Deny & dismiss a queued email event',
-      description: 'Marks a pending email queue item as denied without modifying tracked flights.',
+      description: 'Marks a pending Inbox email item as denied without modifying tracked flights.',
       'x-required-scope': 'write',
       parameters: [
         {

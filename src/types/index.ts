@@ -3,3 +3,4 @@ export * from './settings';
 export * from './emailScanner';
 export * from './auth';
 export * from './updates';
+export * from './scheduleChange';

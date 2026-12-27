@@ -22,8 +22,8 @@ export default function HomePage({ searchParams }: HomePageProps) {
     const cleanItemId = queueItemId && /^\d+$/.test(queueItemId) ? queueItemId : null;
     redirect(
       cleanItemId
-        ? `/dashboard/email-queue?itemId=${cleanItemId}`
-        : '/dashboard/email-queue'
+        ? `/dashboard/inbox?itemId=${cleanItemId}`
+        : '/dashboard/inbox'
     );
   }
   const queryString = params.toString();

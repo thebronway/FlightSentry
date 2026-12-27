@@ -104,7 +104,7 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
     title: 'IMAP Email Scanner & Queue',
     shortTitle: 'Email Scanner',
     subtitle:
-      'Optionally monitor IMAP inboxes for airline confirmations, schedule changes, and cancellations staged into your review queue.',
+      'Optionally monitor IMAP inboxes for airline confirmations, schedule changes, and cancellations staged in your Inbox.',
     settingsTab: 'email-scanner',
     settingsTabLabel: 'Settings → Email Scanner',
   },

@@ -1,4 +1,4 @@
-import { Flight, Settings, RouteItinerary, EmailQueueItem } from '@/types';
+import { Flight, Settings, RouteItinerary, EmailQueueItem, ScheduleAlert } from '@/types';
 import { ChannelDispatchResult } from './types';
 import { sendDiscordWebhook } from './channels/discord';
 import { sendSlackWebhook } from './channels/slack';
@@ -7,6 +7,7 @@ import { sendSmtpEmail } from './channels/smtp';
 import { formatPriceDropAlert } from './templates/priceDropAlert';
 import { formatPriceIncreaseAlert } from './templates/priceIncreaseAlert';
 import { formatEmailQueueAlert } from './templates/emailQueueAlert';
+import { formatScheduleChangeAlert } from './templates/scheduleChangeAlert';
 
 export * from './types';
 export * from './channels/discord';
@@ -16,6 +17,7 @@ export * from './channels/smtp';
 export * from './templates/priceDropAlert';
 export * from './templates/priceIncreaseAlert';
 export * from './templates/emailQueueAlert';
+export * from './templates/scheduleChangeAlert';
 
 export const sendNotification = async (
   settings: Settings,
@@ -156,5 +158,20 @@ export const sendEmailQueueAlert = async (
     settings.appBaseUrl,
     activeCurrency
   );
+  return sendNotification(settings, title, body, htmlBody);
+};
+
+export const sendScheduleChangeAlert = async (
+  settings: Settings,
+  flight: Flight,
+  alert: ScheduleAlert
+): Promise<boolean> => {
+  if (settings.notificationsEnabled === 0 || flight.disableNotifications === 1) return false;
+
+  const { title, body, htmlBody } = formatScheduleChangeAlert(flight, alert, {
+    appBaseUrl: settings.appBaseUrl,
+    currency: settings.currency || 'USD',
+    timeFormat: settings.timeFormat,
+  });
   return sendNotification(settings, title, body, htmlBody);
 };

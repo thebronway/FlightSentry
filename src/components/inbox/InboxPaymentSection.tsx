@@ -5,7 +5,7 @@ import { getCurrencySymbol } from '@/utils/format';
 import PurchaseBenchmarkSummaryBar from '../flightModal/PurchaseBenchmarkSummaryBar';
 import SettingsSelect from '../settings/shared/SettingsSelect';
 
-interface EmailQueuePaymentSectionProps {
+interface InboxPaymentSectionProps {
   isPoints: boolean;
   pnr: string;
   operatingPnr: string;
@@ -28,7 +28,7 @@ interface EmailQueuePaymentSectionProps {
   onTaxesAmountChange: (val: string) => void;
 }
 
-export default function EmailQueuePaymentSection({
+export default function InboxPaymentSection({
   isPoints,
   pnr,
   operatingPnr,
@@ -48,7 +48,7 @@ export default function EmailQueuePaymentSection({
   onNonFareExtrasAmountChange,
   onCurrencyChange,
   onTaxesAmountChange,
-}: EmailQueuePaymentSectionProps) {
+}: InboxPaymentSectionProps) {
   const pax = Math.max(1, passengers || 1);
   const effectiveFiat = currency || defaultFiatCurrency || 'USD';
 

@@ -316,3 +316,13 @@ export const manualPriceEntrySchema = z
       });
     }
   });
+
+/** Optional flight to switch to when accepting a schedule change alert. */
+export const scheduleAlertAcceptSchema = z
+  .object({
+    airline: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2}$/, 'airline must be a 2-character IATA code.'),
+    flightNumber: z.string().trim().regex(/^\d{1,5}$/, 'flightNumber must be 1 to 5 digits.'),
+  })
+  .strict()
+  .nullable()
+  .optional();

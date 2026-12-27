@@ -23,7 +23,7 @@ export function formatEmailQueueAlert(
   defaultCurrency: string = 'USD'
 ): EmailQueueAlertPayload {
   const baseUrl = resolveBaseUrl(appBaseUrl);
-  const queueReviewUrl = `${baseUrl}/dashboard/email-queue`;
+  const queueReviewUrl = `${baseUrl}/dashboard/inbox`;
 
   const isSingle = items.length === 1;
   const first = items[0];
@@ -52,12 +52,12 @@ export function formatEmailQueueAlert(
       outLegs.length >= 2
         ? [outLegs[0].origin, ...outLegs.map((l) => l.destination)].join(' → ')
         : `${item.origin || '???'} → ${item.destination || '???'}`;
-    const itemUrl = `${baseUrl}/dashboard/email-queue?itemId=${item.id}`;
+    const itemUrl = `${baseUrl}/dashboard/inbox?itemId=${item.id}`;
 
     if (!isSingle) {
-      body += `**${index + 1}. ${EVENT_TYPE_LABELS[item.eventType]}** — Inbox: \`${item.accountLabel}\`\n`;
+      body += `**${index + 1}. ${EVENT_TYPE_LABELS[item.eventType]}** — Mailbox: \`${item.accountLabel}\`\n`;
     } else {
-      body += `**Source Inbox:** \`${item.accountLabel}\`\n`;
+      body += `**Mailbox:** \`${item.accountLabel}\`\n`;
     }
 
     const isRoundTripItem = item.tripType === 'round_trip' && Boolean(item.returnDate);
@@ -104,7 +104,7 @@ export function formatEmailQueueAlert(
     body += `• 👉 [Review, Edit, or Deny Item](${itemUrl})\n\n`;
   });
 
-  body += `📥 [Open Full Email Review Queue](${queueReviewUrl})`;
+  body += `📥 [Open Inbox](${queueReviewUrl})`;
 
   // HTML Body (SMTP Email)
   let htmlBody = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">`;
@@ -130,12 +130,12 @@ export function formatEmailQueueAlert(
       outLegs.length >= 2
         ? escapeHtml([outLegs[0].origin, ...outLegs.map((l) => l.destination)].join(' → '))
         : `${escapeHtml(item.origin || '???')} &rarr; ${escapeHtml(item.destination || '???')}`;
-    const itemUrl = `${baseUrl}/dashboard/email-queue?itemId=${item.id}`;
+    const itemUrl = `${baseUrl}/dashboard/inbox?itemId=${item.id}`;
 
     htmlBody += `<div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; margin-bottom: 14px;">`;
     htmlBody += `<p style="margin: 0 0 6px 0; font-size: 13px; color: #0284c7; font-weight: 700;">${escapeHtml(
       EVENT_TYPE_LABELS[item.eventType]
-    )} &middot; Inbox: ${escapeHtml(item.accountLabel)}</p>`;
+    )} &middot; Mailbox: ${escapeHtml(item.accountLabel)}</p>`;
     const isRoundTripItem = item.tripType === 'round_trip' && Boolean(item.returnDate);
     if (isRoundTripItem) {
       const retIdent =
@@ -199,7 +199,7 @@ export function formatEmailQueueAlert(
 
   htmlBody += `<p style="margin-top: 20px;"><a href="${escapeHtml(
     queueReviewUrl
-  )}" style="background-color: #0f172a; color: #ffffff; padding: 10px 18px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">Open Email Review Queue</a></p>`;
+  )}" style="background-color: #0f172a; color: #ffffff; padding: 10px 18px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">Open Inbox</a></p>`;
   htmlBody += `</div>`;
 
   return { title, body, htmlBody };

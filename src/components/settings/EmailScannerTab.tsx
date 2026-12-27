@@ -11,6 +11,7 @@ import ImapAccountModal from './emailScanner/ImapAccountModal';
 import { ImapTestFeedback } from './emailScanner/ImapConnectionTestBanner';
 import EmlImportCard from './emailScanner/EmlImportCard';
 import EmailScanLogsCard from './emailScanner/EmailScanLogsCard';
+import { notifyInboxUpdated } from '@/components/inbox/inboxEvents';
 
 interface Props {
   settings: Settings;
@@ -176,7 +177,7 @@ export default function EmailScannerTab({
         setLastScanSummary(summary);
         if (onNotify) onNotify(summary, 'success');
         if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('flightsentry:email-queue-updated'));
+          notifyInboxUpdated();
         }
         setLogsRefreshKey((k) => k + 1);
         void fetchAccounts();
@@ -196,7 +197,7 @@ export default function EmailScannerTab({
     <div className="space-y-6 pt-2">
       <SettingsIntroBanner
         title="Multi-Account IMAP Email Scanner"
-        description="Connect one or more email inboxes via IMAP to automatically detect newly arriving airline confirmations, schedule changes, and cancellations. Detected events are staged in the Dashboard Email Queue for review before any flights are created or modified."
+        description="Connect one or more email inboxes via IMAP to automatically detect newly arriving airline confirmations, schedule changes, and cancellations. Detected events wait in the Inbox for review before any flights are created or modified."
       />
 
       <EmailScannerPollingCard
@@ -238,7 +239,7 @@ export default function EmailScannerTab({
               updated,
               'emailscanner',
               undefined,
-              `Email queue alerts ${checked ? 'enabled' : 'disabled'}`
+              `Email Scanner alerts ${checked ? 'enabled' : 'disabled'}`
             );
           }
         }}

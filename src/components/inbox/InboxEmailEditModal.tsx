@@ -8,9 +8,9 @@ import UnsavedChangesPrompt from '@/components/common/UnsavedChangesPrompt';
 import SettingsSelect from '../settings/shared/SettingsSelect';
 import ItineraryStructureToggle from '../flightModal/ItineraryStructureToggle';
 import ConnectingLegsSection from '../flightModal/ConnectingLegsSection';
-import { ActiveFlightSummary } from './EmailQueueItemCard';
-import EmailQueuePaymentSection from './EmailQueuePaymentSection';
-import { useEmailQueueEditState } from './useEmailQueueEditState';
+import { ActiveFlightSummary } from './InboxEmailCard';
+import InboxPaymentSection from './InboxPaymentSection';
+import { useInboxEmailEditState } from './useInboxEmailEditState';
 
 interface Props {
   isOpen: boolean;
@@ -23,7 +23,7 @@ interface Props {
   onApplied: (queueItemId: number) => void;
 }
 
-export default function EmailQueueEditModal({
+export default function InboxEmailEditModal({
   isOpen,
   item,
   flights,
@@ -105,7 +105,7 @@ export default function EmailQueueEditModal({
     confirmDiscard,
     cancelDiscard,
     handleSubmit,
-  } = useEmailQueueEditState({
+  } = useInboxEmailEditState({
     isOpen,
     item,
     pointsCurrencies,
@@ -478,7 +478,7 @@ export default function EmailQueueEditModal({
               </div>
             )}
 
-            <EmailQueuePaymentSection
+            <InboxPaymentSection
               isPoints={isPoints}
               pnr={pnr}
               operatingPnr={operatingPnr}

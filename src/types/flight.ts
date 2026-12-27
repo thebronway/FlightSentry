@@ -85,6 +85,7 @@ export interface Flight {
   latestStandardFareEstimated?: SqlBool | null;
   latestSourceUsed?: string | null;
   latestScraperEngine?: ScraperEngine | null;
+  pendingScheduleAlertKind?: 'renumbered' | 'retimed' | 'not_listed' | null; // Computed: newest pending schedule change alert
   earliestDeparture?: string | null; // HH:MM
   latestDeparture?: string | null; // HH:MM
   noRedeye: SqlBool;

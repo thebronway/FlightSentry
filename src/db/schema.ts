@@ -436,6 +436,34 @@ CREATE TABLE IF NOT EXISTS search_telemetry (
 CREATE INDEX IF NOT EXISTS idx_search_telemetry_updated
     ON search_telemetry(updatedAt DESC);
 
+CREATE TABLE IF NOT EXISTS flight_schedule_baselines (
+    flightId INTEGER PRIMARY KEY,
+    watchKey TEXT NOT NULL,
+    entries TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(entries)),
+    missCount INTEGER NOT NULL DEFAULT 0 CHECK (missCount >= 0),
+    capturedAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL,
+    FOREIGN KEY (flightId) REFERENCES flights(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS flight_schedule_alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    flightId INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('renumbered', 'retimed', 'not_listed', 'ignore_moved')),
+    previous TEXT NOT NULL CHECK (json_valid(previous)),
+    suggestion TEXT CHECK (suggestion IS NULL OR json_valid(suggestion)),
+    options TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(options)),
+    missCount INTEGER NOT NULL DEFAULT 0 CHECK (missCount >= 0),
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'accepted', 'dismissed', 'applied', 'cleared')),
+    createdAt TEXT NOT NULL,
+    updatedAt TEXT NOT NULL,
+    resolvedAt TEXT,
+    FOREIGN KEY (flightId) REFERENCES flights(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_flight_schedule_alerts_flight_state
+    ON flight_schedule_alerts(flightId, state, id DESC);
+
 CREATE TABLE IF NOT EXISTS flight_check_leases (
     flightId INTEGER PRIMARY KEY,
     owner TEXT NOT NULL,

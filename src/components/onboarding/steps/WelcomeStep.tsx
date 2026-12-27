@@ -33,7 +33,7 @@ const WORKFLOW_STEPS = [
     badge: '4. Import',
     title: 'Import Confirmations via Email',
     description:
-      'Optionally connect IMAP inboxes or upload .eml receipts to detect new bookings, schedule changes, and cancellations, staged in a review queue before changing any flights.',
+      'Optionally connect IMAP inboxes or upload .eml receipts to detect new bookings, schedule changes, and cancellations, staged in your Inbox before changing any flights.',
   },
 ];
 

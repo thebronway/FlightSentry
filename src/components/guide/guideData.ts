@@ -158,7 +158,7 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
     accent: 'purple',
     highlights: [
       {
-        title: 'Connect Your Inbox',
+        title: 'Connect Your Mailbox',
         detail:
           'Add one or more IMAP accounts. FlightSentry only reads email that arrives after you connect, does not save the messages, and encrypts your password.',
       },
@@ -170,14 +170,14 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
       {
         title: 'Review Before Anything Changes',
         detail:
-          'Each booking waits in the Email Queue for you to edit, approve or deny. If you were already watching that flight, approving it marks the flight as booked. If it was already booked, FlightSentry records the rebooking and any savings.',
+          'Each booking waits in the Inbox for you to edit, approve or deny. If you were already watching that flight, approving it marks the flight as booked. If it was already booked, FlightSentry records the rebooking and any savings.',
       },
     ],
     proTip:
       'Set your App Base URL in Settings → Email Scanner. Alerts will then link straight to the booking that needs review.',
     actions: [
       { label: 'Email Scanner Settings', href: '/settings/email-scanner' },
-      { label: 'Open Email Queue', href: '/dashboard/email-queue' },
+      { label: 'Open Inbox', href: '/dashboard/inbox' },
       { label: 'Email & Security FAQs', href: '/help#email-security' },
     ],
   },
