@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Compass, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Flight, IgnoredItineraryRule, RouteItinerary, TimeFormat } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { isItineraryIgnored } from '@/utils/ignoredItineraries';
@@ -9,11 +9,10 @@ import { hasReturnSlice } from '@/utils/itinerarySlices';
 import { formatScheduleTime } from '@/utils/scheduleTime';
 import AirlineBadge from '../common/AirlineBadge';
 import GroupTotal from '../common/GroupTotal';
-import RoundTripSlices from '../common/RoundTripSlices';
+import PickFlightButtons, { PickFlightHandler } from '../common/PickFlightButtons';
 import RoutePairPills from '../common/RoutePairPills';
 import ScraperEngineTag from '../common/ScraperEngineTag';
-import { buildPairedFlightFields } from '../convertModal/convertFlightDetails';
-import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
+import TripDetails from '../common/TripDetails';
 
 interface Props {
   itineraries: RouteItinerary[];
@@ -25,7 +24,7 @@ interface Props {
   isPairFiltered?: boolean;
   onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
   onUnignoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
-  onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
+  onPickFlight?: PickFlightHandler;
 }
 
 export default function HistoryCheckItinerariesList({
@@ -38,7 +37,7 @@ export default function HistoryCheckItinerariesList({
   isPairFiltered = false,
   onIgnoreFlight,
   onUnignoreFlight,
-  onWatchFlight,
+  onPickFlight,
 }: Props) {
   const [showIgnored, setShowIgnored] = useState(false);
 
@@ -132,20 +131,19 @@ export default function HistoryCheckItinerariesList({
 
                 <GroupTotal price={it.price} passengers={flight.passengers} currency={flight.currency} />
 
-                {isRoundTrip ? (
-                  <RoundTripSlices
-                    itinerary={it}
-                    departureDate={flight.departureDate}
-                    returnDate={flight.returnDate}
-                    timeFormat={timeFormat}
-                    className="w-full"
-                  />
-                ) : (
-                  <span className="text-[11px] text-gunmetal-muted font-mono">
-                    {stopsText}
-                    {depTime ? ` · ${depTime}${arrTime ? ` → ${arrTime}` : ''}` : ''}
-                  </span>
-                )}
+                <TripDetails
+                  itinerary={it}
+                  departureDate={flight.departureDate}
+                  returnDate={flight.returnDate}
+                  timeFormat={timeFormat}
+                  className="w-full"
+                  fallback={
+                    <span className="text-[11px] text-gunmetal-muted font-mono">
+                      {stopsText}
+                      {depTime ? ` · ${depTime}${arrTime ? ` → ${arrTime}` : ''}` : ''}
+                    </span>
+                  }
+                />
 
                 <ScraperEngineTag engine={it.provider} size="xs" align="left" />
 
@@ -185,25 +183,18 @@ export default function HistoryCheckItinerariesList({
 
               {ruleCarrier && ruleFlightNum && (
                 <div className="flex items-center gap-1.5 self-end sm:self-center flex-shrink-0">
-                  {!ignored && canWatchFlight && onWatchFlight && (
-                    <button
-                      type="button"
+                  {!ignored && canWatchFlight && onPickFlight && (
+                    <PickFlightButtons
+                      airline={ruleCarrier}
+                      flightNumber={ruleFlightNum}
+                      price={it.price}
+                      origin={ruleOrigin || undefined}
+                      destination={ruleDest || undefined}
+                      itinerary={it}
                       disabled={busy}
-                      onClick={() =>
-                        onWatchFlight({
-                          airline: ruleCarrier,
-                          flightNumber: ruleFlightNum,
-                          price: it.price,
-                          ...buildPairedFlightFields(it),
-                          origin: ruleOrigin || undefined,
-                          destination: ruleDest || undefined,
-                        })
-                      }
-                      className="min-h-[44px] sm:min-h-[28px] px-2.5 py-1 rounded bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs sm:text-[11px] font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1 transition-colors disabled:opacity-45 cursor-pointer"
-                    >
-                      <Compass className="w-3 h-3 text-sky-400" />
-                      <span>Watch</span>
-                    </button>
+                      buttonClassName="min-h-[44px] sm:min-h-[28px] px-2.5 py-1 rounded bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs sm:text-[11px] font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1 transition-colors disabled:opacity-45 cursor-pointer"
+                      onPick={onPickFlight}
+                    />
                   )}
 
                   {ignored && onUnignoreFlight ? (

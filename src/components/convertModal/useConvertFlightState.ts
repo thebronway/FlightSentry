@@ -1,18 +1,21 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Flight, Settings, TrackedFlightLeg } from '@/types';
+import { Flight, RouteItinerary, Settings, TrackedFlightLeg } from '@/types';
 import { isPointsCurrency } from '@/utils/format';
 import { parsePointsCurrencies } from '@/utils/flightHelpers';
 import { isValidAirlineCode, resolveCarrierInput } from '@/utils/airline';
 import { getTodayDateString } from '@/utils/date';
 import { parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
-import { PurchaseInputScale } from '@/utils/purchaseMath';
+import { expandFlexDateWindow, normalizeDepartureFlexDays } from '@/utils/flexDates';
+import { findTrackedItinerary, getTrackedTarget } from '@/utils/trackedItinerary';
+import { PurchaseInputScale, rescaleAmountInput } from '@/utils/purchaseMath';
 import { readJsonResponse } from '@/utils/httpResponse';
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { parseMonitoredCandidates, ConvertCandidateFlight } from './monitoredCandidates';
-import { buildCandidateKey, EMPTY_RETURN_DETAILS, resolveInitialReturnDetails, toReturnDetails, validateConnectingLegs } from './convertFlightDetails';
+import { buildCandidateKey, EMPTY_RETURN_DETAILS, isRoundTripFlight, resolveInitialReturnDetails, toReturnDetails, validateConnectingLegs } from './convertFlightDetails';
+import { buildStoredItinerary } from './storedItinerary';
 import { useConvertReturnState } from './useConvertReturnState';
 import type { ConvertPreselectedCandidate } from './ConvertFlightModal';
 
@@ -41,6 +44,8 @@ export function useConvertFlightState({
   const [purchasePrice, setPurchasePrice] = useState('');
   const [nonFareExtrasAmount, setNonFareExtrasAmount] = useState('');
   const [purchaseInputScale, setPurchaseInputScale] = useState<PurchaseInputScale>('per_person');
+  const [isPricePrefilled, setIsPricePrefilled] = useState(false);
+  const [departureDate, setDepartureDate] = useState('');
   const [bookingDate, setBookingDate] = useState('');
   const [airline, setAirline] = useState('');
   const [draftAirline, setDraftAirline] = useState('');
@@ -69,12 +74,13 @@ export function useConvertFlightState({
   const [maxLayoverMinutes, setMaxLayoverMinutes] = useState<number | null>(null);
   const [excludedConnectingAirports, setExcludedConnectingAirports] = useState('');
   const [maxTotalDurationMinutes, setMaxTotalDurationMinutes] = useState<number | null>(null);
+  const [step, setStep] = useState<'pick' | 'confirm'>('pick');
+  const [cameFromPicker, setCameFromPicker] = useState(false);
+  const [isManualEntry, setIsManualEntry] = useState(false);
   const [selectedCandidateKey, setSelectedCandidateKey] = useState<string | null>(null);
+  const [selectedItinerary, setSelectedItinerary] = useState<RouteItinerary | null>(null);
 
-  const returnState = useConvertReturnState(flight, () => {
-    setError(null);
-    setSelectedCandidateKey('custom');
-  });
+  const returnState = useConvertReturnState(flight, () => setError(null));
   const { load: loadReturnDetails } = returnState;
 
   const prevIsOpenRef = useRef(false);
@@ -86,42 +92,111 @@ export function useConvertFlightState({
     [flight?.latestMetadata, flight?.ignoredItineraries, flight?.maxStops]
   );
 
+  const flexDates = useMemo(() => {
+    const flexDays = flight ? normalizeDepartureFlexDays(flight.departureFlexDays, flight) : 0;
+    if (!flight || flexDays === 0) return [];
+    return expandFlexDateWindow(flight.departureDate, flexDays, {
+      direction: flight.departureFlexDirection,
+      minDate: getTodayDateString(timezone),
+    });
+  }, [flight, timezone]);
+
+  // Only a flexible-date watch can hold flights from more than one departure date
+  const resolveDepartureDate = (candidateDate?: string) =>
+    (flexDates.length > 0 && candidateDate) ||
+    flight?.departureDate ||
+    '';
+
+  // The watched fare is always per person, while a booked price follows the chosen receipt scale
+  const handleTargetModeChange = (nextMode: 'booked' | 'flight_watch') => {
+    if (nextMode === targetMode) return;
+    const scaleOf = (mode: 'booked' | 'flight_watch'): PurchaseInputScale =>
+      mode === 'booked' ? purchaseInputScale : 'per_person';
+    // Points paid is not a cash fare; blank uses the latest check
+    setPurchasePrice(
+      isPoints ? '' : rescaleAmountInput(purchasePrice, flight?.passengers, scaleOf(targetMode), scaleOf(nextMode))
+    );
+    setTargetMode(nextMode);
+  };
+
+  // A typed amount is what the receipt says, so only a pre-filled fare follows the scale
+  const handlePurchaseInputScaleChange = (nextScale: PurchaseInputScale) => {
+    if (isPricePrefilled) {
+      setPurchasePrice(rescaleAmountInput(purchasePrice, flight?.passengers, purchaseInputScale, nextScale));
+    }
+    setPurchaseInputScale(nextScale);
+  };
+
+  const handlePurchasePriceChange = (value: string) => {
+    setPurchasePrice(value);
+    setIsPricePrefilled(false);
+  };
+
+  const handleCurrencyChange = (nextCurrency: string) => {
+    const toPoints = isPointsCurrency(nextCurrency) || pointsCurrencies.includes(nextCurrency);
+    if (toPoints) setNonFareExtrasAmount('');
+    // A pre-filled cash fare is not a number of points
+    if (toPoints !== isPoints && isPricePrefilled) setPurchasePrice('');
+    setCurrency(nextCurrency);
+  };
+
   const handleSelectCandidate = (c: ConvertCandidateFlight) => {
     setError(null);
-    setDraftAirline('');
-    const pax = Math.max(1, flight?.passengers ?? 1);
-    setPurchasePrice(
-      targetMode === 'booked' && pax > 1 && purchaseInputScale === 'group_total'
-        ? String(Math.round(c.price * pax * 100) / 100)
-        : String(c.price)
-    );
-    setNonFareExtrasAmount('');
-    setSelectedCandidateKey(c.key);
-    loadReturnDetails(toReturnDetails(c));
-    if (c.legs && c.legs.length >= 2) {
-      setItineraryType('layover');
-      setLegs(normalizeLegsChain(c.legs));
-      setAirline(c.legs[0].airline);
-      setFlightNumber(c.legs[0].flightNumber);
-    } else {
-      setItineraryType('nonstop');
-      setLegs([]);
-      setAirline(c.airline);
-      setFlightNumber(c.flightNumber || '');
+    setStep('confirm');
+    setCameFromPicker(true);
+    if (c.key === selectedCandidateKey && !isManualEntry) return;
+
+    const hasTypedReceipt = targetMode === 'booked' && !isPricePrefilled && purchasePrice.trim() !== '';
+    if (!hasTypedReceipt) {
+      const scale = targetMode === 'booked' ? purchaseInputScale : 'per_person';
+      setPurchasePrice(isPoints ? '' : rescaleAmountInput(String(c.price), flight?.passengers, 'per_person', scale));
+      setNonFareExtrasAmount('');
+      setIsPricePrefilled(true);
     }
+    setDepartureDate(resolveDepartureDate(c.departureDate));
+    setDraftAirline('');
+    setSelectedCandidateKey(c.key);
+    setSelectedItinerary(c.itinerary);
+    const returnDetails = toReturnDetails(c);
+    loadReturnDetails(returnDetails);
+    // Details the check did not include have to be typed in
+    setIsManualEntry(!c.flightNumber || (isRoundTripFlight(flight) && !returnDetails.flightNumber));
+    const hasLegs = Boolean(c.legs && c.legs.length >= 2);
+    setItineraryType(hasLegs ? 'layover' : 'nonstop');
+    setLegs(hasLegs ? normalizeLegsChain(c.legs!) : []);
+    setAirline(c.airline);
+    setFlightNumber(c.flightNumber || '');
   };
 
   const handleSelectCustom = () => {
     setError(null);
-    setSelectedCandidateKey('custom');
+    setStep('confirm');
+    setCameFromPicker(true);
+    if (isManualEntry) return;
+    setIsManualEntry(true);
+    setSelectedCandidateKey(null);
+    setSelectedItinerary(null);
+    setDepartureDate(
+      flexDates.length > 0 && !flexDates.includes(flight?.departureDate || '') ? flexDates[0] : flight?.departureDate || ''
+    );
     loadReturnDetails(EMPTY_RETURN_DETAILS);
     setItineraryType('nonstop');
     setLegs([]);
     setAirline('');
     setDraftAirline('');
     setFlightNumber('');
-    setPurchasePrice('');
-    setNonFareExtrasAmount('');
+    if (isPricePrefilled) {
+      setPurchasePrice('');
+      setNonFareExtrasAmount('');
+      setIsPricePrefilled(false);
+    }
+  };
+
+  /** Back to the list, or straight to typing when the latest check has nothing to list. */
+  const handleChangeFlight = () => {
+    setError(null);
+    if (candidateFlights.length > 0) setStep('pick');
+    else setIsManualEntry(true);
   };
 
   const handleItineraryTypeChange = (nextType: 'nonstop' | 'layover') => {
@@ -153,7 +228,6 @@ export function useConvertFlightState({
 
   const handleUpdateLeg = (index: number, patch: Partial<TrackedFlightLeg>) => {
     setError(null);
-    setSelectedCandidateKey('custom');
     setLegs(prev => {
       const synced = patchConnectingLeg(prev, index, patch);
       if (synced[0]) {
@@ -166,13 +240,11 @@ export function useConvertFlightState({
 
   const handleAddLeg = () => {
     setError(null);
-    setSelectedCandidateKey('custom');
     setLegs(prev => appendConnectingLeg(prev));
   };
 
   const handleRemoveLeg = (index: number) => {
     setError(null);
-    setSelectedCandidateKey('custom');
     setLegs(prev => {
       if (prev.length <= 2) {
         const first = prev[0];
@@ -214,6 +286,11 @@ export function useConvertFlightState({
         let initAirline = '';
         let initFlightNumber = '';
         let initPurchasePrice = '';
+        let initItinerary: RouteItinerary | null = null;
+        const trackedTarget = getTrackedTarget(flight);
+        const trackedItinerary =
+          (trackedTarget && findTrackedItinerary(candidateFlights.map((c) => c.itinerary), trackedTarget)) ||
+          buildStoredItinerary(flight);
 
         if (initialCandidate && initialCandidate.airline && initialCandidate.flightNumber) {
           const cleanCandCarrier = initialCandidate.airline.trim().toUpperCase();
@@ -229,7 +306,8 @@ export function useConvertFlightState({
               : '';
           const candidateKey = buildCandidateKey({ ...initialCandidate, airline: initAirline, flightNumber: initFlightNumber });
           const matchedCand = candidateFlights.find((c) => c.key === candidateKey);
-          setSelectedCandidateKey(matchedCand ? matchedCand.key : 'custom');
+          setSelectedCandidateKey(matchedCand?.key ?? null);
+          initItinerary = initialCandidate.itinerary ?? matchedCand?.itinerary ?? null;
         } else if (existingLegs.length >= 2) {
           initItineraryType = 'layover';
           initLegs = normalizeLegsChain(existingLegs);
@@ -239,6 +317,7 @@ export function useConvertFlightState({
             isWatchedSpecificFlight && flight.currentPrice > 0
               ? String(Math.round(flight.currentPrice * scaleMultiplier * 100) / 100)
               : '';
+          initItinerary = trackedItinerary;
           setSelectedCandidateKey(null);
         } else if (isWatchedSpecificFlight) {
           initItineraryType = 'nonstop';
@@ -249,11 +328,13 @@ export function useConvertFlightState({
             isWatchedSpecificFlight && flight.currentPrice > 0
               ? String(Math.round(flight.currentPrice * scaleMultiplier * 100) / 100)
               : '';
+          initItinerary = trackedItinerary;
           setSelectedCandidateKey(null);
         } else {
           setSelectedCandidateKey(null);
         }
 
+        const initDepartureDate = resolveDepartureDate(initialCandidate?.departureDate);
         const initBookingDate = flight.bookingDate || todayStr;
         const initPnr = flight.pnr || '';
         const initCurrency = flight.currency || fiatCurrency || 'USD';
@@ -282,11 +363,20 @@ export function useConvertFlightState({
 
         const initReturnDetails = resolveInitialReturnDetails(flight, initialCandidate);
         loadReturnDetails(initReturnDetails);
+        const isFlightKnown =
+          Boolean(initItinerary && initFlightNumber) &&
+          (!isRoundTripFlight(flight) || Boolean(initReturnDetails.flightNumber));
+        setSelectedItinerary(initItinerary);
+        setCameFromPicker(false);
+        setStep(initFlightNumber || candidateFlights.length === 0 ? 'confirm' : 'pick');
+        setIsManualEntry(!isFlightKnown && (Boolean(initFlightNumber) || candidateFlights.length === 0));
         setItineraryType(initItineraryType);
         setLegs(initLegs);
         setAirline(initAirline);
         setFlightNumber(initFlightNumber);
         setPurchasePrice(initPurchasePrice);
+        setIsPricePrefilled(initPurchasePrice !== '');
+        setDepartureDate(initDepartureDate);
         setDraftAirline('');
         setBookingDate(initBookingDate);
         setPnr(initPnr);
@@ -314,6 +404,7 @@ export function useConvertFlightState({
           purchasePrice: initPurchasePrice,
           nonFareExtrasAmount: '',
           purchaseInputScale: defaultScale,
+          departureDate: initDepartureDate,
           bookingDate: initBookingDate,
           airline: initAirline,
           flightNumber: initFlightNumber,
@@ -381,6 +472,7 @@ export function useConvertFlightState({
         purchasePrice,
         nonFareExtrasAmount,
         purchaseInputScale,
+        departureDate,
         bookingDate,
         airline,
         flightNumber,
@@ -409,6 +501,7 @@ export function useConvertFlightState({
       purchasePrice,
       nonFareExtrasAmount,
       purchaseInputScale,
+      departureDate,
       bookingDate,
       airline,
       flightNumber,
@@ -523,7 +616,7 @@ export function useConvertFlightState({
         return;
       }
       if (!flightNumber.trim() || !/^\d+$/.test(flightNumber.trim())) {
-        setError('Flight number is required for booked flights.');
+        setError('Flight number is required.');
         setLoading(false);
         return;
       }
@@ -556,6 +649,7 @@ export function useConvertFlightState({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           targetMode,
+          departureDate: departureDate || null,
           ...(isBookedMode
             ? {
                 ...(isPoints
@@ -620,16 +714,24 @@ export function useConvertFlightState({
 
   return {
     targetMode,
-    setTargetMode,
+    setTargetMode: handleTargetModeChange,
+    departureDate,
+    setDepartureDate,
+    flexDates,
+    step,
+    cameFromPicker,
+    isManualEntry,
+    selectedItinerary,
+    handleChangeFlight,
     keepOriginalBaseline,
     setKeepOriginalBaseline,
     itineraryType,
     purchasePrice,
-    setPurchasePrice,
+    setPurchasePrice: handlePurchasePriceChange,
     nonFareExtrasAmount,
     setNonFareExtrasAmount,
     purchaseInputScale,
-    setPurchaseInputScale,
+    setPurchaseInputScale: handlePurchaseInputScaleChange,
     bookingDate,
     setBookingDate,
     airline,
@@ -642,7 +744,7 @@ export function useConvertFlightState({
     pnr,
     setPnr,
     currency,
-    setCurrency,
+    setCurrency: handleCurrencyChange,
     taxesAmount,
     setTaxesAmount,
     pointsCurrencies,
@@ -676,7 +778,6 @@ export function useConvertFlightState({
     maxTotalDurationMinutes,
     setMaxTotalDurationMinutes,
     selectedCandidateKey,
-    setSelectedCandidateKey,
     candidateFlights,
     handleSelectCandidate,
     handleSelectCustom,
@@ -692,3 +793,5 @@ export function useConvertFlightState({
     handleSubmit,
   };
 }
+
+export type ConvertFlightState = ReturnType<typeof useConvertFlightState>;

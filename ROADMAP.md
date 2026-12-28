@@ -1,38 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-28*  
-*Current Version: v1.1.17*
+*Current Version: v1.1.18*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.18: Clearer Watch & Convert to Booked
-*Phase 1 is planning only: review the current screens together, discuss the options and agree on the design before any code is written.*
-- **Phase 1: Planning & Design Decisions**
-  - *Problem:* Finding the right flight, then watching or booking it, is cluttered and confusing.
-  - *Proposed Solution:*
-    1. Walk through the current steps from price history and the flight card to **Watch Specific Flight** and **Convert to Booked**, and list what is confusing, repeated or missing.
-    2. Compare layouts for finding a flight and for the convert window, on desktop and phone. Aim for less clutter and more useful detail.
-    3. Decide what each flight must show, what can be hidden until needed, and whether watching and booking should stay in one window.
-    4. Agree on the design and the remaining phases.
-- **Make a Specific Flight Easy to Find**
-  - *Problem:* The convert window offers only the three cheapest flights from the latest check. Any other flight has to be found in price history or typed in.
-  - *Proposed Solution:*
-    1. Let the user find any flight from the latest check, for example by airline, flight number, time or stops. The design is decided in phase 1.
-- **Show the Whole Trip Before Watching or Booking**
-  - *Problem:* For a trip with a layover, the lists in price history show only the first flight number, and the convert window shows only the first departure time. The user cannot be sure it is the right trip.
-  - *Proposed Solution:*
-    1. Show every flight number, the departure and arrival times of each flight, and the layover airport and length wherever a flight can be picked, and again before confirming.
-- **Keep Every Flight of a Layover Trip**
-  - *Problem:* Selecting **Watch** on a one-way trip with a layover opens the convert window as a nonstop with only the first flight. `buildPairedFlightFields` passes the connecting flights for round trips only.
-  - *Proposed Solution:*
-    1. Pass every flight to the convert window for one-way trips too, for both watching and booking, and add unit tests.
-- **Generic Points Option**
-  - *Problem:* **Convert to Booked** lists only the points programs set up in Settings. The add flight form and the Inbox also offer a generic **PTS (Points)** option.
-  - *Proposed Solution:*
-    1. Add the generic points option to **Convert to Booked**.
 
 ### Release v1.1.19: Notification Choices & Update Alerts
 - **Refresh & Audit Current Notifications**

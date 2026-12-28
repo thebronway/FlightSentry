@@ -102,6 +102,7 @@ export const FAQ_ITEMS: FaqItem[] = [
       'In Price History, select Ignore on any flight you do not want. It stops affecting prices, alerts and charts, and you can restore it anytime.',
     details: [
       'To focus on one flight, select "Watch" next to it. FlightSentry can keep watching the rest of the route.',
+      'If you already bought it, select "Booked" instead and enter what you paid.',
       'To go back to the whole route, select "Revert to Route" in Price History. This works until you mark the flight as booked.',
     ],
     keywords: ['ignore', 'ignored', 'hide', 'restore', 'unignore', 'watch flight', 'pin', 'revert to route', 'co-location'],

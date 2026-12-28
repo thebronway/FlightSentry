@@ -5,13 +5,13 @@ import { IgnoredItineraryRule } from '@/types';
 import { CarrierMatrixRow } from '@/utils/routeIntelligence';
 import { formatCurrency } from '@/utils/format';
 import { hasReturnSlice } from '@/utils/itinerarySlices';
-import { Minus, Award, ChevronDown, ChevronsUpDown, ArrowUp, ArrowDown, Compass, EyeOff } from 'lucide-react';
+import { Minus, Award, ChevronDown, ChevronsUpDown, ArrowUp, ArrowDown, EyeOff } from 'lucide-react';
 import RoutePairPills from '../common/RoutePairPills';
 import ScraperEngineTag from '../common/ScraperEngineTag';
 import GroupTotal from '../common/GroupTotal';
-import RoundTripSlices, { RoundTripContext } from '../common/RoundTripSlices';
-import { buildPairedFlightFields } from '../convertModal/convertFlightDetails';
-import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
+import { RoundTripContext } from '../common/RoundTripSlices';
+import TripDetails from '../common/TripDetails';
+import PickFlightButtons, { PickFlightHandler } from '../common/PickFlightButtons';
 import type { CarrierSortField, CarrierSortOrder } from './CarrierBreakdownMobileCards';
 
 interface Props {
@@ -26,7 +26,7 @@ interface Props {
   onSort: (field: CarrierSortField) => void;
   onToggleExpand: (carrierCode: string) => void;
   onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
-  onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
+  onPickFlight?: PickFlightHandler;
 }
 
 export default function CarrierBreakdownDesktopTable({
@@ -41,9 +41,9 @@ export default function CarrierBreakdownDesktopTable({
   onSort,
   onToggleExpand,
   onIgnoreFlight,
-  onWatchFlight,
+  onPickFlight,
 }: Props) {
-  const showActionsCol = Boolean(onWatchFlight || onIgnoreFlight);
+  const showActionsCol = Boolean(onPickFlight || onIgnoreFlight);
   return (
     <div className="hidden md:block border border-gunmetal-border rounded-lg bg-gunmetal-card/80 overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
@@ -127,12 +127,16 @@ export default function CarrierBreakdownDesktopTable({
                         </button>
                       )}
                     </div>
-                    <RoundTripSlices itinerary={row.itinerary} {...roundTrip} className="mt-1" />
-                    {!hasReturnSlice(row.itinerary) && row.scheduleDetail && (
+                    <TripDetails
+                      itinerary={row.itinerary}
+                      {...roundTrip}
+                      className="mt-1"
+                      fallback={row.scheduleDetail && (
                       <div className="text-[11px] text-gunmetal-muted mt-0.5 whitespace-nowrap">
                         {row.scheduleDetail}
                       </div>
-                    )}
+                      )}
+                    />
                     {(row.provider || row.bookingProvider || (!hasReturnSlice(row.itinerary) && row.codeshares && row.codeshares.length > 0)) && (
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
                         <ScraperEngineTag engine={row.provider} size="xs" align="left" />
@@ -210,25 +214,17 @@ export default function CarrierBreakdownDesktopTable({
                     <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                       {row.flightNumber ? (
                         <div className="inline-flex items-center justify-end gap-1.5">
-                          {canWatchFlight && onWatchFlight && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onWatchFlight({
-                                  airline: row.airline,
-                                  flightNumber: row.flightNumber!,
-                                  price: row.currentLowestPrice,
-                                  ...buildPairedFlightFields(row.itinerary),
-                                  origin: row.origin,
-                                  destination: row.destination,
-                                })
-                              }
-                              title={`Pin ${row.airline} ${row.flightNumber} upfront while keeping route monitoring`}
-                              className="min-h-[32px] px-2.5 py-1 rounded bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-[11px] font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
-                            >
-                              <Compass className="w-3 h-3 text-sky-400" />
-                              <span>Watch</span>
-                            </button>
+                          {canWatchFlight && onPickFlight && (
+                            <PickFlightButtons
+                              airline={row.airline}
+                              flightNumber={row.flightNumber}
+                              price={row.currentLowestPrice}
+                              origin={row.origin}
+                              destination={row.destination}
+                              itinerary={row.itinerary}
+                              buttonClassName="min-h-[32px] px-2.5 py-1 rounded bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-[11px] font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              onPick={onPickFlight}
+                            />
                           )}
                           {onIgnoreFlight && (
                             <button
@@ -276,10 +272,14 @@ export default function CarrierBreakdownDesktopTable({
                             ) : null;
                           })()}
                         </div>
-                        <RoundTripSlices itinerary={dep.itinerary} {...roundTrip} className="mt-1" />
-                        {!hasReturnSlice(dep.itinerary) && dep.scheduleDetail && (
+                        <TripDetails
+                          itinerary={dep.itinerary}
+                          {...roundTrip}
+                          className="mt-1"
+                          fallback={dep.scheduleDetail && (
                           <div className="text-[10px] text-gunmetal-muted mt-0.5">{dep.scheduleDetail}</div>
-                        )}
+                          )}
+                        />
                         {(dep.provider || dep.bookingProvider || (!hasReturnSlice(dep.itinerary) && dep.codeshares && dep.codeshares.length > 0)) && (
                           <div className="flex flex-wrap items-center gap-1 mt-1">
                             <ScraperEngineTag engine={dep.provider} size="xs" align="left" />
@@ -319,25 +319,17 @@ export default function CarrierBreakdownDesktopTable({
                         <td className="py-2 px-3.5 text-right whitespace-nowrap">
                           {dep.flightNumber ? (
                             <div className="inline-flex items-center justify-end gap-1.5">
-                              {canWatchFlight && onWatchFlight && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onWatchFlight({
-                                      airline: row.airline,
-                                      flightNumber: dep.flightNumber!,
-                                      price: dep.price,
-                                      ...buildPairedFlightFields(dep.itinerary),
-                                      origin: dep.origin,
-                                      destination: dep.destination,
-                                    })
-                                  }
-                                  title={`Pin ${row.airline} ${dep.flightNumber} upfront`}
-                                  className="min-h-[28px] px-2 py-0.5 rounded bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-[10px] font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
-                                >
-                                  <Compass className="w-3 h-3 text-sky-400" />
-                                  <span>Watch</span>
-                                </button>
+                              {canWatchFlight && onPickFlight && (
+                                <PickFlightButtons
+                                  airline={row.airline}
+                                  flightNumber={dep.flightNumber}
+                                  price={dep.price}
+                                  origin={dep.origin}
+                                  destination={dep.destination}
+                                  itinerary={dep.itinerary}
+                                  buttonClassName="min-h-[28px] px-2 py-0.5 rounded bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-[10px] font-semibold text-slate-200 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                  onPick={onPickFlight}
+                                />
                               )}
                               {onIgnoreFlight && (
                                 <button

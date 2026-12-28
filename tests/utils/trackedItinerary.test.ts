@@ -63,6 +63,25 @@ describe('convert window return details', () => {
     expect(resolveInitialReturnDetails(flight)).toMatchObject({ airline: '', legs: [] });
   });
 
+  it('carries every flight and the date of a one-way layover trip', () => {
+    const oneWay: RouteItinerary = {
+      airline: 'DL', flightNumber: '1', price: 412, stops: 1, departureTime: '2027-03-05 18:00',
+      legs: [seg('DL', '1', 'JFK', 'AMS'), seg('KL', '1023', 'AMS', 'LHR')],
+    };
+    const fields = buildPairedFlightFields(oneWay);
+    expect(fields).toMatchObject({ departureDate: '2027-03-05', legs: [{ flightNumber: '1', destination: 'AMS' }, { airline: 'KL', flightNumber: '1023', destination: 'LHR' }] });
+    expect(fields.returnAirline).toBeUndefined();
+    const [option] = parseMonitoredCandidates(JSON.stringify([oneWay]));
+    expect(buildCandidateKey({ airline: 'DL', flightNumber: '1', ...fields })).toBe(option.key);
+  });
+
+  it('keeps the same flight on different dates as separate options', () => {
+    const options = parseMonitoredCandidates(JSON.stringify([
+      { ...tracked, departureDate: '2027-03-05' }, { ...tracked, price: 240, departureDate: '2027-03-06' },
+    ]));
+    expect(options.map((o) => [o.departureDate, o.price])).toEqual([['2027-03-06', 240], ['2027-03-05', 264]]);
+  });
+
   it('lists each return of one outbound as its own option and matches the picked one by key', () => {
     const nonstop: RouteItinerary = { ...tracked, price: 280, returnAirline: 'BA', returnFlightNumber: '521' };
     const options = parseMonitoredCandidates(JSON.stringify([connecting, nonstop]));

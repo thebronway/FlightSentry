@@ -1,7 +1,7 @@
 # FlightSentry
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-v1.1.17-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.1.18-blue.svg)
 ![Docker](https://img.shields.io/docker/pulls/thebronway/flightsentry?logo=docker)
 
 ### A self-hosted flight price tracker that monitors flight prices and sends alerts when fares drop.
@@ -27,7 +27,7 @@ FlightSentry tracks prices for specific flight numbers or entire routes and send
 - **Dashboard Views:** Toggle between full-card and condensed table views, with sorting by departure date, price, or route.
 - **Search Preferences:** Filter itineraries by departure time windows (earliest/latest in 15-minute increments) and exclude overnight redeye flights.
 - **Price Surge & Drop Alerts:** Monitor price drops, price increases, or both for prospective flights with custom dollar or percentage alert thresholds.
-- **Convert to Booked:** 1-click in-place transition from watching to booked status, including the return flight on round-trips, that preserves historical price trends and switches tracking to rebooking drop credits.
+- **Convert to Booked:** Pick the flight you bought from the latest check, with every connecting flight and layover shown, and enter what you paid. The in-place transition from watching to booked, including the return flight on round-trips, preserves historical price trends and switches tracking to rebooking drop credits.
 - **Custom Price Alerts:** Automated drop and surge alerts via Discord Webhook, Slack Webhook, Generic Webhook, or SMTP Email with independent channel toggles, isolated testing, and custom thresholds.
 - **Quota Modes & Resets:** Configure monthly recurring quota resets by day of the month (1st–31st) or one-time credit pools per API provider.
 - **Smart Scheduling:** Preserves API tokens by dynamically scaling check frequency based on departure date—flights closer to departure are checked more frequently, while distant flights are polled on longer intervals.

@@ -20,7 +20,7 @@ import { extractItineraryDepartureDate } from '@/utils/flexDates';
 import { findRecordItinerary } from '@/utils/itinerarySlices';
 import { computeCheckStopPrices } from '@/utils/routeIntelligence';
 import { matchesRoundTripSelection, RoundTripSelection } from '@/utils/roundTripPairs';
-import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
+import type { PickFlightHandler } from '../common/PickFlightButtons';
 import HistoryCheckBadges from './HistoryCheckBadges';
 import HistoryCheckItinerariesList from './HistoryCheckItinerariesList';
 
@@ -39,7 +39,7 @@ interface Props {
   roundTripSelection?: RoundTripSelection | null;
   onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
   onUnignoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
-  onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
+  onPickFlight?: PickFlightHandler;
 }
 
 export default function HistoryCheckRow({
@@ -57,7 +57,7 @@ export default function HistoryCheckRow({
   roundTripSelection = null,
   onIgnoreFlight,
   onUnignoreFlight,
-  onWatchFlight,
+  onPickFlight,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
   const sourceRecord = rawRecord || record;
@@ -375,7 +375,7 @@ export default function HistoryCheckRow({
           busy={ignoreBusy}
           onIgnoreFlight={isTrackedFlightOnly ? undefined : onIgnoreFlight}
           onUnignoreFlight={onUnignoreFlight}
-          onWatchFlight={onWatchFlight}
+          onPickFlight={onPickFlight}
         />
       )}
     </div>

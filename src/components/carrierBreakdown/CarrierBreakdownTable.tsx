@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { PriceHistory, Flight, IgnoredItineraryRule, TimeFormat } from '@/types';
 import { computeCarrierMatrix } from '@/utils/routeIntelligence';
 import { filterHistoryForRoundTrip, RoundTripSelection } from '@/utils/roundTripPairs';
-import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
+import type { PickFlightHandler } from '../common/PickFlightButtons';
 import CarrierBreakdownMobileCards, { CarrierSortField, CarrierSortOrder } from './CarrierBreakdownMobileCards';
 import CarrierBreakdownDesktopTable from './CarrierBreakdownDesktopTable';
 
@@ -15,7 +15,7 @@ interface Props {
   canWatchFlight?: boolean;
   roundTripSelection?: RoundTripSelection | null;
   onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
-  onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
+  onPickFlight?: PickFlightHandler;
 }
 
 export default function CarrierBreakdownTable({
@@ -25,7 +25,7 @@ export default function CarrierBreakdownTable({
   canWatchFlight = false,
   roundTripSelection = null,
   onIgnoreFlight,
-  onWatchFlight,
+  onPickFlight,
 }: Props) {
   const defaultRoute = flight?.origin && flight?.destination ? `${flight.origin} → ${flight.destination}` : undefined;
   const routeRows = useMemo(
@@ -154,7 +154,7 @@ export default function CarrierBreakdownTable({
         onSort={handleSort}
         onToggleExpand={toggleExpand}
         onIgnoreFlight={onIgnoreFlight}
-        onWatchFlight={onWatchFlight}
+        onPickFlight={onPickFlight}
       />
 
       <CarrierBreakdownDesktopTable
@@ -169,7 +169,7 @@ export default function CarrierBreakdownTable({
         onSort={handleSort}
         onToggleExpand={toggleExpand}
         onIgnoreFlight={onIgnoreFlight}
-        onWatchFlight={onWatchFlight}
+        onPickFlight={onPickFlight}
       />
     </div>
   );

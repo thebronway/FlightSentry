@@ -105,7 +105,8 @@ export default function ConvertPurchaseInfoCard({
               <option value={fiatCurrency}>
                 {fiatCurrency} ({getCurrencySymbol(fiatCurrency)})
               </option>
-              {pointsCurrencies.map(p => (
+              <option value="PTS">PTS (Points)</option>
+              {pointsCurrencies.filter(p => p !== 'PTS').map(p => (
                 <option key={p} value={p}>
                   {p} (Points)
                 </option>

@@ -6,6 +6,7 @@ import { useFlightActions } from '@/hooks/useFlightActions';
 import RouteCorridorSummary from './RouteCorridorSummary';
 import CarrierBreakdownTable from '../carrierBreakdown/CarrierBreakdownTable';
 import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
+import type { PickFlightHandler } from '../common/PickFlightButtons';
 import { computeRouteCorridor, computeStopComparisonMetrics, filterHistoryForStopView, hasRouteAlternatives, StopViewMode } from '@/utils/routeIntelligence';
 import { isBookedFlight } from '@/utils/flightHelpers';
 import { isPointsCurrency } from '@/utils/format';
@@ -401,8 +402,8 @@ export default function HistoryModal({
     !isPointsCurrency(flight.currency) &&
     Boolean(onOpenConvert);
 
-  const handleWatchCandidate = (candidate: ConvertPreselectedCandidate) => {
-    onOpenConvert?.(flight, 'flight_watch', candidate);
+  const handlePickFlight: PickFlightHandler = (candidate, mode) => {
+    onOpenConvert?.(flight, mode, candidate);
   };
 
   const selectedFlexRow = isScopedToSingleFlexDate
@@ -573,7 +574,7 @@ export default function HistoryModal({
                 canWatchFlight={canWatchSpecificFlight}
                 roundTripSelection={roundTripFilter.activeSelection}
                 onIgnoreFlight={handleIgnoreFlight}
-                onWatchFlight={canWatchSpecificFlight ? handleWatchCandidate : undefined}
+                onPickFlight={canWatchSpecificFlight ? handlePickFlight : undefined}
               />
             )}
 
@@ -602,7 +603,7 @@ export default function HistoryModal({
             roundTripSelection={roundTripFilter.activeSelection}
             onIgnoreFlight={handleIgnoreFlight}
             onUnignoreFlight={handleUnignoreFlight}
-            onWatchFlight={canWatchSpecificFlight ? handleWatchCandidate : undefined}
+            onPickFlight={canWatchSpecificFlight ? handlePickFlight : undefined}
           />
         </div>
       </ModalShell>

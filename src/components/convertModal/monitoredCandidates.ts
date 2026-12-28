@@ -1,18 +1,21 @@
-import { getLayoverAirports } from '@/utils/flightLegs';
+import type { RouteItinerary } from '@/types';
+import { getItineraryStopCount } from '@/utils/routeIntelligence/stopFilter';
 import { getVisibleLatestItineraries } from '@/utils/visibleItineraries';
-import { buildCandidateKey, buildPairedFlightFields, PairedFlightFields, toTrackedLegs } from './convertFlightDetails';
+import { buildCandidateKey, buildPairedFlightFields, getUntrackableTripReason, PairedFlightFields } from './convertFlightDetails';
 
 export interface ConvertCandidateFlight extends PairedFlightFields {
   key: string;
   airline: string;
   flightNumber?: string;
   price: number;
-  departureTime?: string;
-  stops?: number;
-  isNonstop?: boolean;
-  layoverAirports?: string[];
+  /** The most stops in either direction */
+  stops: number;
+  itinerary: RouteItinerary;
+  /** Why this trip is listed but cannot be picked */
+  blockedReason: string | null;
 }
 
+/** Every flight from the latest check that can be offered in the convert window, cheapest first. */
 export function parseMonitoredCandidates(
   latestMetadata?: string | null,
   ignoredItineraries?: string | null,
@@ -22,53 +25,36 @@ export function parseMonitoredCandidates(
   try {
     const byKey = new Map<string, ConvertCandidateFlight>();
 
-    for (const rawIt of getVisibleLatestItineraries({ latestMetadata, ignoredItineraries, maxStops })) {
-      const code = (rawIt.airline || '').trim().toUpperCase();
-      const fNum = (rawIt.flightNumber || '').trim();
-      const price = typeof rawIt.price === 'number' ? rawIt.price : 0;
+    for (const itinerary of getVisibleLatestItineraries({ latestMetadata, ignoredItineraries, maxStops })) {
+      const code = (itinerary.airline || '').trim().toUpperCase();
+      const price = typeof itinerary.price === 'number' ? itinerary.price : 0;
       if (!code || price <= 0) continue;
 
-      const validTrackedLegs = toTrackedLegs(rawIt.legs);
-      const pairedFields = buildPairedFlightFields(rawIt);
+      const pairedFields = buildPairedFlightFields(itinerary);
+      const airline = pairedFields.legs?.[0].airline ?? code;
+      const flightNumber = pairedFields.legs?.[0].flightNumber ?? ((itinerary.flightNumber || '').trim() || undefined);
+      const blockedReason = getUntrackableTripReason(itinerary);
+      const baseKey = buildCandidateKey({ ...pairedFields, airline, flightNumber });
+      // Trips that cannot be tracked have no usable legs, so their raw flights tell them apart
+      const key = blockedReason
+        ? `${baseKey}!${[...(itinerary.legs ?? []), ...(itinerary.returnLegs ?? [])].map((l) => `${l.airline}${l.flightNumber}`).join('+')}`
+        : baseKey;
 
-      const layovers = validTrackedLegs
-        ? getLayoverAirports(validTrackedLegs)
-        : Array.isArray(rawIt.layoverAirports) && rawIt.layoverAirports.length > 0
-        ? rawIt.layoverAirports.map(c => c.trim().toUpperCase()).filter(c => c.length === 3)
-        : undefined;
-
-      const stops = validTrackedLegs
-        ? validTrackedLegs.length - 1
-        : typeof rawIt.stops === 'number'
-        ? rawIt.stops
-        : 0;
-
-      const airline = validTrackedLegs ? validTrackedLegs[0].airline : code;
-      const flightNumber = validTrackedLegs ? validTrackedLegs[0].flightNumber : fNum || undefined;
-      const key = buildCandidateKey({ ...pairedFields, airline, flightNumber, legs: validTrackedLegs });
-
-      const candidate: ConvertCandidateFlight = {
+      const existing = byKey.get(key);
+      if (existing && existing.price <= price) continue;
+      byKey.set(key, {
         ...pairedFields,
         key,
         airline,
         flightNumber,
         price,
-        departureTime: rawIt.departureTime,
-        stops,
-        isNonstop: stops === 0,
-        layoverAirports: layovers,
-        legs: validTrackedLegs,
-      };
-
-      const existing = byKey.get(key);
-      if (!existing || candidate.price < existing.price) {
-        byKey.set(key, candidate);
-      }
+        stops: getItineraryStopCount(itinerary),
+        itinerary,
+        blockedReason,
+      });
     }
 
-    return Array.from(byKey.values())
-      .sort((a, b) => a.price - b.price)
-      .slice(0, 3);
+    return Array.from(byKey.values()).sort((a, b) => a.price - b.price);
   } catch {
     return [];
   }

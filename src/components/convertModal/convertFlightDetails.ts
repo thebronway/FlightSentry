@@ -1,6 +1,7 @@
 import { Flight, RouteItinerary, RouteSegment, TrackedFlightLeg } from '@/types';
 import { isValidAirlineCode } from '@/utils/airline';
 import { isMetroCode } from '@/utils/coLocations';
+import { extractItineraryDepartureDate } from '@/utils/flexDates';
 import { parseFlightLegs } from '@/utils/flightLegs';
 import { hasReturnSlice } from '@/utils/itinerarySlices';
 
@@ -12,6 +13,7 @@ export interface ReturnFlightDetails {
 }
 
 export interface PairedFlightFields {
+  departureDate?: string; // YYYY-MM-DD
   legs?: TrackedFlightLeg[];
   returnAirline?: string;
   returnFlightNumber?: string;
@@ -33,12 +35,28 @@ export function toTrackedLegs(segments?: RouteSegment[] | null): TrackedFlightLe
   return legs.length >= 2 ? legs : undefined;
 }
 
-/** Carries both directions of a round-trip itinerary into the convert window; empty for one-way. */
+/** Why a stored trip cannot be tracked flight by flight, or null when it can. */
+export function getUntrackableTripReason(it?: RouteItinerary | null): string | null {
+  for (const segments of [it?.legs, it && hasReturnSlice(it) ? it.returnLegs : null]) {
+    if (!segments || segments.length < 2 || toTrackedLegs(segments)) continue;
+    return segments.some((segment, i) => i > 0 && segment.origin !== segments[i - 1].destination)
+      ? 'Changes airports, so it cannot be tracked yet'
+      : 'Flight details are incomplete, so it cannot be tracked';
+  }
+  return null;
+}
+
+/** Carries an itinerary's date, connecting flights and return flight into the convert window. */
 export function buildPairedFlightFields(it?: RouteItinerary | null): PairedFlightFields {
-  if (!it || !hasReturnSlice(it)) return {};
+  if (!it) return {};
+  const outbound: PairedFlightFields = {
+    departureDate: extractItineraryDepartureDate(it) || undefined,
+    legs: toTrackedLegs(it.legs),
+  };
+  if (!hasReturnSlice(it)) return outbound;
   const returnLegs = toTrackedLegs(it.returnLegs);
   return {
-    legs: toTrackedLegs(it.legs),
+    ...outbound,
     returnAirline: returnLegs?.[0].airline || (it.returnAirline || '').trim().toUpperCase() || undefined,
     returnFlightNumber: returnLegs?.[0].flightNumber || (it.returnFlightNumber || '').trim() || undefined,
     returnLegs,
@@ -52,7 +70,10 @@ function buildDirectionKey(airline?: string, flightNumber?: string, legs?: Track
 
 export function buildCandidateKey(c: PairedFlightFields & { airline: string; flightNumber?: string }): string {
   const outbound = buildDirectionKey(c.airline, c.flightNumber, c.legs);
-  return c.returnAirline ? `${outbound}|${buildDirectionKey(c.returnAirline, c.returnFlightNumber, c.returnLegs)}` : outbound;
+  const flights = c.returnAirline
+    ? `${outbound}|${buildDirectionKey(c.returnAirline, c.returnFlightNumber, c.returnLegs)}`
+    : outbound;
+  return c.departureDate ? `${flights}@${c.departureDate}` : flights;
 }
 
 export function toReturnDetails(fields: PairedFlightFields): ReturnFlightDetails {

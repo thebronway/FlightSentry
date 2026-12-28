@@ -4,13 +4,13 @@ import { IgnoredItineraryRule } from '@/types';
 import { CarrierMatrixRow } from '@/utils/routeIntelligence';
 import { formatCurrency } from '@/utils/format';
 import { hasReturnSlice } from '@/utils/itinerarySlices';
-import { Award, ChevronDown, ArrowUp, ArrowDown, Compass, EyeOff } from 'lucide-react';
+import { Award, ChevronDown, ArrowUp, ArrowDown, EyeOff } from 'lucide-react';
 import RoutePairPills from '../common/RoutePairPills';
 import ScraperEngineTag from '../common/ScraperEngineTag';
 import GroupTotal from '../common/GroupTotal';
-import RoundTripSlices, { RoundTripContext } from '../common/RoundTripSlices';
-import { buildPairedFlightFields } from '../convertModal/convertFlightDetails';
-import type { ConvertPreselectedCandidate } from '../convertModal/ConvertFlightModal';
+import { RoundTripContext } from '../common/RoundTripSlices';
+import TripDetails from '../common/TripDetails';
+import PickFlightButtons, { PickFlightHandler } from '../common/PickFlightButtons';
 
 export type CarrierSortField = 'price' | 'airline';
 export type CarrierSortOrder = 'asc' | 'desc';
@@ -27,7 +27,7 @@ interface Props {
   onSort: (field: CarrierSortField) => void;
   onToggleExpand: (carrierCode: string) => void;
   onIgnoreFlight?: (rule: Partial<IgnoredItineraryRule>) => void;
-  onWatchFlight?: (candidate: ConvertPreselectedCandidate) => void;
+  onPickFlight?: PickFlightHandler;
 }
 
 export default function CarrierBreakdownMobileCards({
@@ -42,7 +42,7 @@ export default function CarrierBreakdownMobileCards({
   onSort,
   onToggleExpand,
   onIgnoreFlight,
-  onWatchFlight,
+  onPickFlight,
 }: Props) {
   return (
     <>
@@ -146,12 +146,15 @@ export default function CarrierBreakdownMobileCards({
                 </span>
               </div>
 
-              <RoundTripSlices itinerary={row.itinerary} {...roundTrip} />
-              {!hasReturnSlice(row.itinerary) && row.scheduleDetail && (
+              <TripDetails
+                itinerary={row.itinerary}
+                {...roundTrip}
+                fallback={row.scheduleDetail && (
                 <div className="text-[11px] text-gunmetal-muted">
                   {row.scheduleDetail}
                 </div>
-              )}
+                )}
+              />
 
               {(row.provider || row.bookingProvider || (!hasReturnSlice(row.itinerary) && row.codeshares && row.codeshares.length > 0)) && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -179,26 +182,19 @@ export default function CarrierBreakdownMobileCards({
                 </div>
               )}
 
-              {row.flightNumber && (onWatchFlight || onIgnoreFlight) && (
+              {row.flightNumber && (onPickFlight || onIgnoreFlight) && (
                 <div className="flex items-center gap-2 pt-1">
-                  {canWatchFlight && onWatchFlight && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onWatchFlight({
-                          airline: row.airline,
-                          flightNumber: row.flightNumber!,
-                          price: row.currentLowestPrice,
-                          ...buildPairedFlightFields(row.itinerary),
-                          origin: row.origin || origRaw || undefined,
-                          destination: row.destination || destRaw || undefined,
-                        })
-                      }
-                      className="flex-1 min-h-[44px] px-3 py-1.5 rounded-md bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <Compass className="w-3.5 h-3.5 text-sky-400" />
-                      <span>Watch {row.airline} {row.flightNumber}</span>
-                    </button>
+                  {canWatchFlight && onPickFlight && (
+                    <PickFlightButtons
+                      airline={row.airline}
+                      flightNumber={row.flightNumber}
+                      price={row.currentLowestPrice}
+                      origin={row.origin || origRaw || undefined}
+                      destination={row.destination || destRaw || undefined}
+                      itinerary={row.itinerary}
+                      buttonClassName="flex-1 min-h-[44px] px-3 py-1.5 rounded-md bg-gunmetal-canvas hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      onPick={onPickFlight}
+                    />
                   )}
                   {onIgnoreFlight && (
                     <button
@@ -245,9 +241,6 @@ export default function CarrierBreakdownMobileCards({
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0">
                               <span className="font-mono font-semibold text-slate-200 block">{dep.flightIdentifier}</span>
-                              {!hasReturnSlice(dep.itinerary) && dep.scheduleDetail && (
-                                <span className="text-[10px] text-gunmetal-muted block mt-0.5">{dep.scheduleDetail}</span>
-                              )}
                             </div>
                             <div className="text-right font-mono flex-shrink-0">
                               <span className="font-bold text-slate-200 block">{formatCurrency(dep.price, currency)}</span>
@@ -258,28 +251,27 @@ export default function CarrierBreakdownMobileCards({
                             </div>
                           </div>
 
-                          <RoundTripSlices itinerary={dep.itinerary} {...roundTrip} />
+                          <TripDetails
+                            itinerary={dep.itinerary}
+                            {...roundTrip}
+                            fallback={dep.scheduleDetail && (
+                              <span className="text-[10px] text-gunmetal-muted block">{dep.scheduleDetail}</span>
+                            )}
+                          />
 
-                          {dep.flightNumber && (onWatchFlight || onIgnoreFlight) && (
+                          {dep.flightNumber && (onPickFlight || onIgnoreFlight) && (
                             <div className="flex items-center gap-2 pt-1 border-t border-gunmetal-border/50">
-                              {canWatchFlight && onWatchFlight && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onWatchFlight({
-                                      airline: row.airline,
-                                      flightNumber: dep.flightNumber!,
-                                      price: dep.price,
-                                      ...buildPairedFlightFields(dep.itinerary),
-                                      origin: dep.origin,
-                                      destination: dep.destination,
-                                    })
-                                  }
-                                  className="flex-1 min-h-[44px] px-2.5 py-1 rounded bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                                >
-                                  <Compass className="w-3.5 h-3.5 text-sky-400" />
-                                  <span>Watch</span>
-                                </button>
+                              {canWatchFlight && onPickFlight && (
+                                <PickFlightButtons
+                                  airline={row.airline}
+                                  flightNumber={dep.flightNumber}
+                                  price={dep.price}
+                                  origin={dep.origin}
+                                  destination={dep.destination}
+                                  itinerary={dep.itinerary}
+                                  buttonClassName="flex-1 min-h-[44px] px-2.5 py-1 rounded bg-gunmetal-card hover:bg-gunmetal-border border border-gunmetal-border text-xs font-semibold text-slate-200 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                  onPick={onPickFlight}
+                                />
                               )}
                               {onIgnoreFlight && (
                                 <button

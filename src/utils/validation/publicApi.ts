@@ -102,6 +102,11 @@ export const publicFlightConvertSchema = z
       .nullable()
       .or(z.literal('')),
     returnLegs: flightLegsInputSchema,
+    departureDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD')
+      .optional()
+      .nullable(),
     bookingDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD')

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeBookingAmounts, resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
+import { normalizeBookingAmounts, rescaleAmountInput, resolveFlightPurchaseBreakdown } from '@/utils/purchaseMath';
 
 describe('purchaseMath: normalizeBookingAmounts & resolveFlightPurchaseBreakdown', () => {
   it('computes net base airfare from single-passenger totalPaid minus nonFareExtras', () => {
@@ -138,5 +138,18 @@ describe('purchaseMath: normalizeBookingAmounts & resolveFlightPurchaseBreakdown
     expect(unbooked.hasPurchasePrice).toBe(false);
     expect(unbooked.hasExtras).toBe(false);
     expect(unbooked.perPersonTotalPaid).toBe(0);
+  });
+});
+
+describe('rescaleAmountInput', () => {
+  it('converts between per-person and group amounts', () => {
+    expect(rescaleAmountInput('412.35', 2, 'per_person', 'group_total')).toBe('824.7');
+    expect(rescaleAmountInput('824.70', 2, 'group_total', 'per_person')).toBe('412.35');
+  });
+
+  it('leaves the text alone when nothing needs converting', () => {
+    expect(rescaleAmountInput('412.30', 2, 'per_person', 'per_person')).toBe('412.30');
+    expect(rescaleAmountInput('', 2, 'per_person', 'group_total')).toBe('');
+    expect(rescaleAmountInput('300', 1, 'per_person', 'group_total')).toBe('300');
   });
 });

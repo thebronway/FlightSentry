@@ -350,6 +350,7 @@ export const flightSchemas: Record<string, unknown> = {
         items: { $ref: '#/components/schemas/TrackedFlightLeg' },
         description: 'Optional connecting return flight legs (2–4 segments, round trips only). Supplying returnAirline or returnFlightNumber without returnLegs replaces any saved return legs with a nonstop return.',
       },
+      departureDate: { type: ['string', 'null'], format: 'date', example: '2027-03-05', description: 'Date of the chosen flight when converting a flexible-date watch to "booked" or "flight_watch". Must be one of the upcoming dates it watches. Defaults to the saved departure date.' },
       pnr: { type: 'string', example: 'ABC123', description: 'Booking confirmation / PNR code.' },
       currency: { type: 'string', description: 'Fiat currency code or configured points currency name.' },
       taxesAmount: { type: ['number', 'null'], description: 'Cash taxes and fees paid on a points booking.' },

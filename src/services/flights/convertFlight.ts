@@ -5,6 +5,7 @@ import { settingsDb } from '@/db/settings';
 import { isValidAirlineCode } from '@/utils/airline';
 import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
+import { expandFlexDateWindow, extractItineraryDepartureDate, normalizeDepartureFlexDays } from '@/utils/flexDates';
 import { parseItineraryMetadata } from '@/utils/flightHelpers';
 import { parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
 import { findTrackedItinerary } from '@/utils/trackedItinerary';
@@ -32,6 +33,7 @@ export interface ConvertFlightInput {
   returnAirline?: string | null;
   returnFlightNumber?: string | null;
   returnLegs?: TrackedFlightLeg[] | null;
+  departureDate?: string | null;
   bookingDate?: string | null;
   pnr?: string | null;
   currency?: string | null;
@@ -94,6 +96,21 @@ function assertSinglePhysicalAirportIfNoAlternatives(
       'Destination must be a single 3-letter IATA airport code unless monitorRouteAlternatives is 1.'
     );
   }
+}
+
+/** The picked flight's date: one of a flexible watch's upcoming dates, otherwise the saved date. */
+function resolveConvertedDepartureDate(existing: Flight, requested: string | null | undefined, today: string): string {
+  if (!requested || requested === existing.departureDate) return existing.departureDate;
+  const flexDays = normalizeDepartureFlexDays(existing.departureFlexDays, existing);
+  const allowed = expandFlexDateWindow(existing.departureDate, flexDays, { direction: existing.departureFlexDirection });
+  if (requested < today || !allowed.includes(requested)) {
+    throw new FlightServiceError(
+      400,
+      'bad_request',
+      `Departure date ${requested} is not one of the upcoming dates this flight watches.`
+    );
+  }
+  return requested;
 }
 
 export function convertFlight(id: number, input: ConvertFlightInput): Flight {
@@ -278,7 +295,20 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
         : 0
       : 1;
 
-  const matchedItinerary = findTrackedItinerary(parseItineraryMetadata(existing.latestMetadata), {
+  const nextDepartureDate = resolveConvertedDepartureDate(
+    existing,
+    input.departureDate,
+    getTodayDateString(settings.timezone)
+  );
+  const latestItineraries = parseItineraryMetadata(existing.latestMetadata);
+  // The same flight number has a different fare on each date of a flexible watch
+  const itinerariesOnDate =
+    normalizeDepartureFlexDays(existing.departureFlexDays, existing) > 0
+      ? latestItineraries.filter(
+          (it) => extractItineraryDepartureDate(it, existing.departureDate) === nextDepartureDate
+        )
+      : latestItineraries;
+  const matchedItinerary = findTrackedItinerary(itinerariesOnDate, {
     airline: cleanAirline,
     flightNumber: cleanFlightNum,
     legs: normalizedLegs,
@@ -406,11 +436,12 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
       matchedItinerary?.legs?.[matchedItinerary.legs.length - 1]?.arrivalTime;
     const matchedDepTime = normalizeScheduleTime(rawDepTime);
     const matchedArrTime = normalizeScheduleTime(rawArrTime);
-    const matchedDayOffset = computeArrivalDayOffset(rawDepTime, rawArrTime, existing.departureDate);
+    const matchedDayOffset = computeArrivalDayOffset(rawDepTime, rawArrTime, nextDepartureDate);
 
     db.transaction(() => {
       flightDb.update(id, {
         searchMode: 'FlightNumber',
+        departureDate: nextDepartureDate,
         departureFlexDays: 0,
         departureFlexDirection: 'both',
         status: 'Watching',
@@ -505,6 +536,7 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
   db.transaction(() => {
     flightDb.update(id, {
       status: 'Booked',
+      departureDate: nextDepartureDate,
       departureFlexDays: 0,
       departureFlexDirection: 'both',
       wasBooked: 1,

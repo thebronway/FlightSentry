@@ -1,9 +1,24 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-28*  
-*Current Version: v1.1.17*
+*Current Version: v1.1.18*
 
 ## Changelog
+
+### Release v1.1.18
+- **Watch Specific Flight** and **Convert to Booked** now have two steps: choose the flight, then confirm. The first step lists every flight from the latest check instead of the three cheapest, with search by airline, flight number or airport, a stops filter, a date filter for flexible dates, and sorting by price, departure time or trip length. A flight that is not listed can be typed in.
+- The first step is skipped when starting from a flight in **Price History** or from a specific flight that is already tracked. Route filters are collapsed under **Change Filters**.
+- Trips with a layover show every flight number, the times of each flight, and the layover airport and length in **Price History** and the convert window.
+- Added a **Booked** button beside **Watch** in **Price History**.
+- Fixed one-way trips with a layover opening in the convert window as a nonstop with only the first flight.
+- Fixed the per-person fare being entered as the receipt total when switching from watching to booking a flight for two or more travelers.
+- Fixed a flight picked from a flexible-date watch being saved with the original date instead of its own. The fare and times are now taken from the picked date.
+- Fixed editing the price in the convert window deselecting the chosen flight.
+- Added the generic **PTS (Points)** option to **Convert to Booked**.
+- Trips that change airports during a connection are listed but cannot be watched or booked from the list yet.
+- Public API: `POST /api/v1/flights/{id}/convert` accepts an optional `departureDate`, which must be one of the upcoming dates a flexible-date watch covers.
+- Updated the FAQ entry on watching one flight.
+- Added unit tests for the flight list, trip details, flexible-date conversion and price scaling.
 
 ### Release v1.1.17
 - OpenFareScraper is now the main data source and is always used first. SerpAPI and SearchApi.io are backups, used only when OpenFareScraper is not set up, paused, at a limit or in cooldown, or when a search fails (`sourceOrder.ts`).

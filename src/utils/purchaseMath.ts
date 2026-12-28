@@ -60,6 +60,19 @@ export function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+/** Converts a typed amount between per-person and group units; blank or invalid input is returned unchanged. */
+export function rescaleAmountInput(
+  raw: string,
+  passengers: number | null | undefined,
+  from: PurchaseInputScale,
+  to: PurchaseInputScale
+): string {
+  const amount = parseFloat(raw);
+  if (from === to || !Number.isFinite(amount)) return raw;
+  const pax = clampPassengerCount(passengers);
+  return String(roundMoney(to === 'group_total' ? amount * pax : amount / pax));
+}
+
 /**
  * Validates and normalizes gross receipt paid and optional non-fare extras into
  * per-person stored benchmark amounts (`perPersonBaseFare` and `perPersonExtras`).
