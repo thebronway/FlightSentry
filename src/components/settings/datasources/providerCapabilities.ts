@@ -54,7 +54,7 @@ export const PROVIDER_CAPABILITIES: Record<CapabilityProviderKey, ProviderCapabi
       {
         title: 'Rolling Hourly / Daily Caps & Cooldowns',
         detail:
-          'Enforces rolling hourly and daily limits plus per-engine anti-bot cooldowns; pair with a metered API for uninterrupted failover.',
+          'Enforces rolling hourly and daily limits plus per-engine anti-bot cooldowns; add a backup so checks continue.',
       },
     ],
   },
@@ -78,7 +78,7 @@ export const PROVIDER_CAPABILITIES: Record<CapabilityProviderKey, ProviderCapabi
       {
         title: 'High Reliability & Zero Local Browser Overhead',
         detail:
-          'Managed API with no headless Chromium footprint or residential IP sensitivity; ideal as a primary or failover source.',
+          'Managed API with no headless Chromium footprint or residential IP sensitivity; ideal as a backup.',
       },
     ],
     limitations: [
@@ -90,7 +90,7 @@ export const PROVIDER_CAPABILITIES: Record<CapabilityProviderKey, ProviderCapabi
       {
         title: 'Multi-Credit Flexible Date Sweeps',
         detail:
-          'Each flexible departure date requires a separate upstream API request (up to 7 credits if multi-credit flex failover is enabled).',
+          'Each flexible departure date requires a separate upstream API request (up to 7 credits if checking every flexible date on backups is on).',
       },
     ],
   },
@@ -112,9 +112,9 @@ export const PROVIDER_CAPABILITIES: Record<CapabilityProviderKey, ProviderCapabi
           'Provides a recurring monthly free allowance (250 searches/month) that resets automatically on your configured reset day.',
       },
       {
-        title: 'Stable Failover Partner',
+        title: 'Stable Backup',
         detail:
-          'Managed Google Flights endpoint ideal for backing up OpenFareScraper during cooldowns or rolling quota exhaustion.',
+          'Managed Google Flights endpoint that backs up OpenFareScraper during cooldowns or rolling quota exhaustion.',
       },
     ],
     limitations: [
@@ -136,7 +136,7 @@ export const PROVIDER_CAPABILITIES: Record<CapabilityProviderKey, ProviderCapabi
       {
         title: 'Multi-Credit Flexible Date Sweeps',
         detail:
-          'Each flexible departure date requires a separate upstream API request (up to 7 credits if multi-credit flex failover is enabled).',
+          'Each flexible departure date requires a separate upstream API request (up to 7 credits if checking every flexible date on backups is on).',
       },
     ],
   },

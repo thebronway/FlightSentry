@@ -91,23 +91,23 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
     badge: 'Data Sources',
     title: 'Choose Where Prices Come From',
     summary:
-      'FlightSentry needs at least one data source to check prices. With more than one, checks continue when a source is unavailable.',
+      'OpenFareScraper is the main source for prices. Add a backup so checks continue when it is unavailable.',
     accent: 'amber',
     highlights: [
       {
         title: 'Use OpenFareScraper With a Backup',
         detail:
-          'OpenFareScraper is free and runs on your own server. Add SerpAPI or SearchApi.io as a backup, and turn on "Always run scraper first" to save your paid or limited searches.',
+          'OpenFareScraper is free and runs on your own server. FlightSentry always uses it first. Add SerpAPI or SearchApi.io as a backup, and their limited searches are used only when needed.',
       },
       {
-        title: 'Share Searches Between Sources',
+        title: 'Use Two Backups',
         detail:
-          'Round-Robin takes turns. Balanced Usage picks the source with the smallest share of its quota used. Exhaust Quota uses your top source until it runs out, then moves to the next.',
+          'FlightSentry picks the backup with the most credits left. If you need checked bags, it picks SearchApi.io, because SerpAPI cannot filter by checked bags.',
       },
       {
         title: 'What Happens When OpenFareScraper Stops',
         detail:
-          'If OpenFareScraper is paused or has reached a limit, FlightSentry uses your next source right away. Your other checks are not held up.',
+          'If OpenFareScraper is paused, at a limit or not responding, FlightSentry uses a backup right away. It returns to OpenFareScraper as soon as it is available.',
       },
     ],
     proTip:
@@ -115,7 +115,7 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
     actions: [
       { label: 'Data Sources Settings', href: '/settings/data-sources' },
       { label: 'OpenFareScraper Setup', href: DOCS_LINKS.openFareScraperGettingStarted, external: true },
-      { label: 'Quota & Failover FAQs', href: '/help#data-sources-quotas' },
+      { label: 'Quota & Backup FAQs', href: '/help#data-sources-quotas' },
     ],
   },
   {

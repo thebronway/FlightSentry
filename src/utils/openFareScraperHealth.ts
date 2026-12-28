@@ -214,29 +214,6 @@ export function evaluateScraperReadiness(
   };
 }
 
-function getUsageRatio(usage?: UsageQuotaStats | null): number {
-  if (!usage) return 0;
-  const hRatio = usage.hourlyLimit > 0 ? usage.hourlyUsed / usage.hourlyLimit : 0;
-  const dRatio = usage.dailyLimit > 0 ? usage.dailyUsed / usage.dailyLimit : 0;
-  return Math.min(1, Math.max(hRatio, dRatio));
-}
-
-export function computeScraperBalancedUsageRatio(health: ScraperHealthResponse): number {
-  const readiness = evaluateScraperReadiness(health);
-  if (!readiness.ready) {
-    return 1;
-  }
-
-  if (health.engines && readiness.readyEngines.length > 0) {
-    const ratios = readiness.readyEngines.map((key) =>
-      getUsageRatio(health.engines?.[key]?.usage)
-    );
-    return Math.min(...ratios);
-  }
-
-  return getUsageRatio(health.usage);
-}
-
 export function computeScraperTimeoutMs(
   health?: ScraperHealthResponse | null,
   options?: { navigationCount?: number }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeScraperBalancedUsageRatio, computeScraperTimeoutMs, evaluateScraperReadiness, MAX_SCRAPER_TIMEOUT_MS, MIN_SCRAPER_TIMEOUT_MS, ScraperHealthResponse } from '@/utils/openFareScraperHealth';
+import { computeScraperTimeoutMs, evaluateScraperReadiness, MAX_SCRAPER_TIMEOUT_MS, MIN_SCRAPER_TIMEOUT_MS, ScraperHealthResponse } from '@/utils/openFareScraperHealth';
 
 const baseDualHealth: ScraperHealthResponse = {
   status: 'ok',
@@ -59,7 +59,6 @@ describe('openFareScraperHealth: dual-engine readiness, balanced ratio & dynamic
     const readiness = evaluateScraperReadiness(partialCooldown);
     expect(readiness.ready).toBe(true);
     expect(readiness.readyEngines).toEqual(['kayak']);
-    expect(computeScraperBalancedUsageRatio(partialCooldown)).toBe(0);
   });
 
   it('blocks scraping when google_only has failback disabled and Google is in cooldown', () => {
@@ -83,7 +82,6 @@ describe('openFareScraperHealth: dual-engine readiness, balanced ratio & dynamic
     expect(readiness.ready).toBe(false);
     expect(readiness.status).toBe('cooldown');
     expect(readiness.retryAfter).toBe('2026-12-14T18:00:00.000Z');
-    expect(computeScraperBalancedUsageRatio(googleBlocked)).toBe(1);
   });
 
   it('respects global remote pause even when per-engine states are ready', () => {

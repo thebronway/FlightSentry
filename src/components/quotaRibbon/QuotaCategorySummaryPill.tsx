@@ -6,7 +6,7 @@ import { getQuotaThresholdLevel, QuotaCategorySummary, QuotaThresholdLevel } fro
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
 
 interface QuotaCategorySummaryPillProps {
-  label: 'Metered' | 'Self-Hosted';
+  label: 'Main Source' | 'Backups';
   kind: 'metered' | 'self-hosted';
   summary: QuotaCategorySummary;
   isGloballyPaused: boolean;
@@ -95,7 +95,7 @@ export default function QuotaCategorySummaryPill({
   const tooltipContent = (
     <div className="py-0.5 text-left space-y-1">
       <div className="font-bold text-slate-100 text-[11px]">
-        {label} Data Sources ({summary.activeSources.length}/{summary.sources.length} Active)
+        {label} ({summary.activeSources.length}/{summary.sources.length} Active)
       </div>
       <div className="space-y-0.5 font-mono text-[10px]">
         {summary.sources.map(src => {

@@ -220,12 +220,13 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: 'data-sources-quotas',
     question: 'What happens when OpenFareScraper is paused or reaches its limit?',
     answer:
-      'FlightSentry uses your next data source right away. If you have no other source, it tries again at the next scheduled check.',
+      'FlightSentry uses a backup right away, if you have one enabled. Otherwise, it tries again at the next scheduled check.',
     details: [
-      'If SerpAPI or SearchApi.io says you have sent too many requests (HTTP 429), FlightSentry stops all checks for 4 to 8 hours. A limit in OpenFareScraper does not cause this.',
-      'For free checks with a backup, turn on "Always run scraper first" and add one other source.',
+      'A backup is also used when OpenFareScraper cannot be reached or a search fails.',
+      'If both backups are enabled, the one with the most credits left goes first. SearchApi.io goes first when you need checked bags.',
+      'A backup is not used to double-check a flight that OpenFareScraper reports as sold out or not found.',
     ],
-    keywords: ['openfarescraper', '429', '503', 'cooldown', 'circuit breaker', 'failover', 'rate limit', 'paused'],
+    keywords: ['openfarescraper', '429', '503', 'cooldown', 'circuit breaker', 'failover', 'backup', 'rate limit', 'paused', 'sold out'],
     link: { label: 'Data Sources Settings', href: '/settings/data-sources' },
   },
   {

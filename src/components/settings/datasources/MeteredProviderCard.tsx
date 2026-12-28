@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronUp, ChevronDown, FileText, Plus, ExternalLink, RefreshCw } from 'lucide-react';
+import { FileText, Plus, ExternalLink, RefreshCw } from 'lucide-react';
 import { calculateNextResetDate, formatOrdinalDay } from '@/utils/date';
 import { getQuotaThresholdLevel } from '@/components/quotaRibbon/types';
 import SettingsSelect from '../shared/SettingsSelect';
@@ -14,8 +14,6 @@ export type QuotaResetMode = 'monthly' | 'one-time';
 interface Props {
   providerKey: MeteredProviderKey;
   providerName: string;
-  rankIndex: number;
-  totalCount: number;
   isEnabled: boolean;
   apiKey: string;
   hasApiKey?: boolean;
@@ -27,7 +25,6 @@ interface Props {
   usedCount: number;
   status?: { type: 'success' | 'error'; message: string } | null;
   onToggleEnabled: (checked: boolean) => void;
-  onMove: (direction: -1 | 1) => void;
   onOpenLogs?: () => void;
   onApiKeyChange: (val: string) => void;
   onApiKeyBlur: (val: string) => void;
@@ -47,8 +44,6 @@ interface Props {
 export default function MeteredProviderCard({
   providerKey,
   providerName,
-  rankIndex,
-  totalCount,
   isEnabled,
   apiKey,
   hasApiKey = false,
@@ -60,7 +55,6 @@ export default function MeteredProviderCard({
   usedCount,
   status,
   onToggleEnabled,
-  onMove,
   onOpenLogs,
   onApiKeyChange,
   onApiKeyBlur,
@@ -143,9 +137,6 @@ export default function MeteredProviderCard({
     >
       <div className="p-3.5 sm:p-4 border-b border-gunmetal-border/70 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
-          <span className="w-7 h-7 rounded-md bg-gunmetal-canvas border border-gunmetal-border flex items-center justify-center text-xs font-mono font-bold text-slate-300 flex-shrink-0">
-            #{rankIndex + 1}
-          </span>
           <label className="min-h-[44px] sm:min-h-0 flex items-center gap-2.5 cursor-pointer select-none">
             <input
               type="checkbox"
@@ -158,7 +149,7 @@ export default function MeteredProviderCard({
             </span>
           </label>
           <span className="text-xs font-semibold px-2 py-0.5 rounded border bg-sky-950/40 text-sky-400 border-sky-800/40">
-            Metered API
+            Backup
           </span>
           <span
             className={`text-xs font-semibold px-2 py-0.5 rounded border ${
@@ -222,28 +213,6 @@ export default function MeteredProviderCard({
               <span>Logs</span>
             </button>
           )}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => onMove(-1)}
-              disabled={rankIndex === 0}
-              title="Move up in priority"
-              aria-label={`Move ${providerName} up in priority`}
-              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm cursor-pointer"
-            >
-              <ChevronUp className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onMove(1)}
-              disabled={rankIndex === totalCount - 1}
-              title="Move down in priority"
-              aria-label={`Move ${providerName} down in priority`}
-              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm cursor-pointer"
-            >
-              <ChevronDown className="w-4 h-4" />
-            </button>
-          </div>
         </div>
       </div>
 

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
-    "version": "1.1.16",
+    "version": "1.1.17",
     "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, reviewing the Inbox, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
@@ -3070,15 +3070,6 @@
           "providers": {
             "type": "object",
             "properties": {
-              "strategyMode": {
-                "type": "string"
-              },
-              "priorityOrder": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
               "serpapi": {
                 "type": "object",
                 "properties": {
@@ -3165,9 +3156,6 @@
                     "type": "boolean"
                   },
                   "configured": {
-                    "type": "boolean"
-                  },
-                  "prioritizeFirst": {
                     "type": "boolean"
                   },
                   "used": {

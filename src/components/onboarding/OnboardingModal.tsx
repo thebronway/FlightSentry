@@ -8,7 +8,6 @@ import { deriveWizardLaunchContext } from '@/hooks/useWizardUrlState';
 import type { BackupImportSummary } from '@/services/backup/types';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import type { PastFlightsSummarySnapshot } from '@/services/settings/serverPreload';
-import { normalizeStrategyOrder } from '@/utils/settingsHelpers';
 import { SettingsTabId } from '@/components/settings/settingsTabs';
 import { useToast } from '@/hooks/useToast';
 import FloatingToast from '@/components/common/FloatingToast';
@@ -219,12 +218,8 @@ export default function OnboardingModal({
   };
 
   const handleBackupImported = (updatedSettings: Settings, summary: BackupImportSummary) => {
-    const normalized: Settings = {
-      ...updatedSettings,
-      dataSourceStrategy: normalizeStrategyOrder(updatedSettings.dataSourceStrategy),
-    };
-    syncFromSettings(normalized);
-    onSettingsUpdated(normalized);
+    syncFromSettings(updatedSettings);
+    onSettingsUpdated(updatedSettings);
     setCachedScraperHealth(null);
 
     if (summary.imapAccountsImported > 0) {

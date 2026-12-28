@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Image from 'next/image';
-import { ChevronUp, ChevronDown, FileText, RefreshCw, CheckCircle2, AlertTriangle, AlertCircle, ExternalLink } from 'lucide-react';
+import { FileText, RefreshCw, CheckCircle2, AlertTriangle, AlertCircle, ExternalLink } from 'lucide-react';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import { formatRoutingModeLabel, getCooldownEngines, resolveScraperCircuitBreakerActive, resolveScraperUsageSummary } from '@/utils/openFareScraperHealth';
 import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
@@ -11,10 +11,7 @@ import ProviderCapabilitiesFooter from './ProviderCapabilitiesFooter';
 
 interface Props {
   providerName: string;
-  rankIndex: number;
-  totalCount: number;
   isEnabled: boolean;
-  prioritizeFirst: boolean;
   scraperUrl: string;
   scraperApiKey: string;
   hasApiKey?: boolean;
@@ -23,8 +20,6 @@ interface Props {
   onNotify?: (message: string, type?: 'success' | 'error') => void;
   status?: { type: 'success' | 'error'; message: string } | null;
   onToggleEnabled: (checked: boolean) => void;
-  onTogglePrioritizeFirst: (checked: boolean) => void;
-  onMove: (direction: -1 | 1) => void;
   onUrlChange: (val: string) => void;
   onUrlBlur: (val: string) => void;
   onApiKeyChange: (val: string) => void;
@@ -57,10 +52,7 @@ const STATE_DISPLAY: Record<
 
 export default function SelfHostedScraperCard({
   providerName,
-  rankIndex,
-  totalCount,
   isEnabled,
-  prioritizeFirst,
   scraperUrl,
   scraperApiKey,
   hasApiKey = false,
@@ -69,8 +61,6 @@ export default function SelfHostedScraperCard({
   onNotify,
   status,
   onToggleEnabled,
-  onTogglePrioritizeFirst,
-  onMove,
   onUrlChange,
   onUrlBlur,
   onApiKeyChange,
@@ -167,9 +157,6 @@ export default function SelfHostedScraperCard({
     >
       <div className="p-3.5 sm:p-4 border-b border-gunmetal-border/70 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
-          <span className="w-7 h-7 rounded-md bg-gunmetal-canvas border border-gunmetal-border flex items-center justify-center text-xs font-mono font-bold text-slate-300 flex-shrink-0">
-            #{rankIndex + 1}
-          </span>
           <label className="min-h-[44px] sm:min-h-0 flex items-center gap-2.5 cursor-pointer select-none">
             <input
               type="checkbox"
@@ -188,14 +175,9 @@ export default function SelfHostedScraperCard({
               {providerName}
             </span>
           </label>
-          <span className="text-xs font-semibold px-2 py-0.5 rounded border bg-amber-950/40 text-amber-400 border-amber-800/40">
-            Self-Hosted Scraper
+          <span className="text-xs font-semibold px-2 py-0.5 rounded border bg-sky-950/40 text-sky-300 border-sky-800/40">
+            Main Source
           </span>
-          {isEnabled && prioritizeFirst && (
-            <span className="text-xs font-semibold px-2 py-0.5 rounded border bg-sky-950/40 text-sky-300 border-sky-800/40">
-              Prioritized First
-            </span>
-          )}
           {!isEnabled && (
             <span className="text-xs uppercase font-bold text-gunmetal-muted bg-gunmetal-canvas px-2 py-0.5 rounded border border-gunmetal-border">
               Disabled
@@ -246,28 +228,6 @@ export default function SelfHostedScraperCard({
               <span>Logs</span>
             </button>
           )}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => onMove(-1)}
-              disabled={rankIndex === 0}
-              title="Move up in priority"
-              aria-label={`Move ${providerName} up in priority`}
-              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm cursor-pointer"
-            >
-              <ChevronUp className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onMove(1)}
-              disabled={rankIndex === totalCount - 1}
-              title="Move down in priority"
-              aria-label={`Move ${providerName} down in priority`}
-              className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-[34px] flex items-center justify-center p-2 sm:p-1.5 text-slate-300 bg-gunmetal-canvas border border-gunmetal-border hover:bg-gunmetal-border hover:text-white disabled:opacity-20 disabled:pointer-events-none transition-colors rounded-md shadow-sm cursor-pointer"
-            >
-              <ChevronDown className="w-4 h-4" />
-            </button>
-          </div>
         </div>
       </div>
 
@@ -321,27 +281,6 @@ export default function SelfHostedScraperCard({
               Deploy <span className="font-mono text-slate-300">thebronway/openfarescraper</span> and generate an <span className="font-mono text-slate-300">ofs_</span> key in its web UI.
             </span>
           </div>
-        </div>
-
-        {/* Hybrid Routing Priority Toggle */}
-        <div className="pt-3 border-t border-gunmetal-border/70">
-          <label className="min-h-[44px] sm:min-h-0 flex items-start gap-2.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              disabled={!isEnabled}
-              checked={prioritizeFirst}
-              onChange={e => onTogglePrioritizeFirst(e.target.checked)}
-              className="w-4 h-4 mt-0.5 accent-slate-500 rounded disabled:opacity-50"
-            />
-            <div className="space-y-0.5">
-              <span className="text-xs font-semibold text-slate-200 block">
-                Always run scraper first (override priority rank to preserve API quotas)
-              </span>
-              <span className="text-[11px] text-gunmetal-muted block">
-                When checked, OpenFareScraper is queried before metered APIs regardless of its #{rankIndex + 1} rank. When unchecked, it follows its rank and the active Query Routing Strategy alongside your API providers.
-              </span>
-            </div>
-          </label>
         </div>
 
         {healthResult && (() => {

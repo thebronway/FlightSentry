@@ -14,10 +14,7 @@ import { SESSION_COOKIE_NAME, verifySignedSessionToken } from '@/services/auth/s
 import { listAutoSnapshots } from '@/services/backup';
 import type { AutoSnapshotMetadata } from '@/services/backup/types';
 import { getPastFlightsSummary } from '@/services/flights/cleanupPast';
-import { normalizeStrategyOrder } from '@/utils/settingsHelpers';
 import { ApiKeyPublic, AuthPasskeyPublic, AuthSessionPublic, AuthStatusResponse, EmailScanLog, Flight, ImapAccountPublic, Settings, UpdateBannerStatus } from '@/types';
-
-export { normalizeStrategyOrder };
 
 export interface PastFlightsSummarySnapshot {
   totalPastCount: number;
@@ -87,11 +84,7 @@ export async function preloadSettingsData(): Promise<SettingsPreloadData | null>
     initDb();
     const rawSettings = settingsDb.get();
 
-    const sanitized = sanitizeSettingsForClient(rawSettings);
-    const settings: Settings = {
-      ...sanitized,
-      dataSourceStrategy: normalizeStrategyOrder(sanitized.dataSourceStrategy),
-    };
+    const settings: Settings = sanitizeSettingsForClient(rawSettings);
 
     const flights = flightDb.getAll();
 

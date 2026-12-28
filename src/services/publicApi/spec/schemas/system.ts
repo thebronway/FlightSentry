@@ -104,8 +104,6 @@ export const systemSchemas: Record<string, unknown> = {
       providers: {
         type: 'object',
         properties: {
-          strategyMode: { type: 'string' },
-          priorityOrder: { type: 'array', items: { type: 'string' } },
           serpapi: {
             type: 'object',
             properties: {
@@ -140,7 +138,6 @@ export const systemSchemas: Record<string, unknown> = {
               enabled: { type: 'boolean' },
               paused: { type: 'boolean' },
               configured: { type: 'boolean' },
-              prioritizeFirst: { type: 'boolean' },
               used: { type: 'integer' },
               lastCheck: { $ref: '#/components/schemas/ProviderLastCheck' },
               health: { $ref: '#/components/schemas/OpenFareScraperHealth' },

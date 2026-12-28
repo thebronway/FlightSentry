@@ -100,7 +100,7 @@ Do **not** mix `green-*` with `emerald-*`, `red-*` with `rose-*`, `yellow-*` wit
 
 | Semantic Role | Canonical Family | Standard Classes | Usage |
 | :--- | :--- | :--- | :--- |
-| **Active / Watch / Info** | `sky` | Text: `text-sky-400` / `text-sky-300`<br>Badge: `bg-sky-950/60 text-sky-300 border-sky-800/60`<br>Card Accent: `border-l-4 border-l-sky-500/70` | Watched items, metered API tags, active step progress bar, informational banners. |
+| **Active / Watch / Info** | `sky` | Text: `text-sky-400` / `text-sky-300`<br>Badge: `bg-sky-950/60 text-sky-300 border-sky-800/60`<br>Card Accent: `border-l-4 border-l-sky-500/70` | Watched items, backup source tags, active step progress bar, informational banners. |
 | **Success / Positive / Booked** | `emerald` | Text: `text-emerald-400` / `text-emerald-300`<br>Badge: `bg-emerald-950/60 text-emerald-300 border-emerald-800/60`<br>Card Accent: `border-l-4 border-l-emerald-500` | Price drops, savings deltas, booked status, connection verified, update available banners. |
 | **Warning / Pause / Points** | `amber` | Text: `text-amber-400` / `text-amber-300`<br>Badge: `bg-amber-950/60 text-amber-300 border-amber-800/60`<br>Banner: `bg-amber-950/30 border-amber-800/60 text-amber-200` | Paused state, cooldown/rate-limit warnings, points/miles currencies, unconfigured notices. |
 | **Destructive / Surge / Error** | `rose` | Text: `text-rose-400` / `text-rose-300`<br>Badge: `bg-rose-950/60 text-rose-300 border-rose-800/60`<br>Alert: `bg-rose-950/45 border-rose-700/70 text-rose-200` | Price surges, validation errors, failed tests, delete/revoke actions. |
@@ -117,7 +117,7 @@ All text renders in the configured `font-sans` (`ui-monospace`) stack. Maintain 
 | :--- | :--- | :--- |
 | **Page Title (`h1`)** | `text-2xl font-bold text-slate-100` | `Dashboard`, `Settings` |
 | **Modal Title (`h2`)** | `text-base sm:text-lg font-bold text-slate-100` (or `text-lg sm:text-xl` on Tier 3 workspaces) | `Track Booked Flight`, `Welcome to FlightSentry` |
-| **Card / Section Title (`h3`)** | `text-sm font-bold text-slate-100` | `Public API Keys`, `Data Source Priority Order` |
+| **Card / Section Title (`h3`)** | `text-sm font-bold text-slate-100` | `Public API Keys`, `Main Source` |
 | **Eyebrow / Form Section Header** | `text-xs font-bold uppercase tracking-wider text-slate-300` | `DISPLAY & SEARCH CURRENCY`, `ALERT THRESHOLDS` |
 | **Table Column Header (`th`)** | `text-[11px] font-bold uppercase tracking-wider text-slate-400` | `FLIGHT / ROUTE`, `CURRENT PRICE`, `STATUS` |
 | **Standard Input / Select Text** | `text-sm text-slate-200` | Form inputs and dropdowns (`14px` prevents mobile zoom issues when paired with `44px` height). |

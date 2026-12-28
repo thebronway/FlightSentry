@@ -318,7 +318,7 @@ export default function RouteSection({
                     <strong className="text-slate-100">OpenFareScraper:</strong> Sweeps all {calculatedDates.length} dates in a single request. Expect slightly longer search times due to ~3–6s of anti-bot pacing between dates on Google Flights.
                   </p>
                   <p>
-                    <strong className="text-slate-100">Metered APIs:</strong> Failovers check only your primary date (1 credit) by default to conserve quota, or use {calculatedDates.length} credits per check if multi-credit flex failover is enabled in Settings.
+                    <strong className="text-slate-100">Backups:</strong> Check only your main date (1 credit) by default, or use {calculatedDates.length} credits per check if &ldquo;Check Every Flexible Date on Backups&rdquo; is on in Settings.
                   </p>
                 </div>
               </div>

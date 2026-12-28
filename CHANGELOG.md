@@ -1,9 +1,21 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-28*  
-*Current Version: v1.1.16*
+*Current Version: v1.1.17*
 
 ## Changelog
+
+### Release v1.1.17
+- OpenFareScraper is now the main data source and is always used first. SerpAPI and SearchApi.io are backups, used only when OpenFareScraper is not set up, paused, at a limit or in cooldown, or when a search fails (`sourceOrder.ts`).
+- When both backups are enabled, the one with the most credits left is used first. When checked bags are required, SearchApi.io is used first, because SerpAPI cannot filter by checked bags.
+- A flight that OpenFareScraper reports as sold out or not found is no longer checked again with a backup.
+- Removed the Round-Robin, Balanced Usage and Exhaust Quota modes, the priority order, and the **Always run scraper first** option.
+- **Settings → Data Sources** and Onboarding show a **Main Source** section and a **Backups** section. The option to check every flexible date with a backup is now under **Backups**.
+- The dashboard quota ribbon lists OpenFareScraper first and labels each source as **Main Source** or **Backup**.
+- Removed the `dataSourceStrategy`, `fallbackStrategyMode`, `roundRobinIndex` and `openfareScraperPrioritizeFirst` settings. The automatic migration on startup drops their columns. Older JSON backups can still be restored, and these fields are ignored.
+- Public API: removed `providers.strategyMode`, `providers.priorityOrder` and `providers.openfareScraper.prioritizeFirst` from `GET /api/v1/system/status`.
+- Updated the guide and FAQ for the main source and backups, and removed an incorrect FAQ statement that a backup's rate limit stops all checks for 4 to 8 hours.
+- Added unit tests for the source order, backup use, and the removed settings in migrations and backups.
 
 ### Release v1.1.16
 - Added **Inbox History**, a collapsed section at the bottom of the Inbox listing items handled in the last 30 days, with what was done and when. An email and a schedule change closed together are one entry.

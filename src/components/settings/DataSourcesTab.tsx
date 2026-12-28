@@ -2,11 +2,10 @@
 
 import { useState } from 'react';
 import { Settings } from '@/types';
-import { getOrderedProviders } from '@/utils/settingsHelpers';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import DataSourceLogsModal from './DataSourceLogsModal';
-import QueryRoutingStrategyCard from './datasources/QueryRoutingStrategyCard';
+import BackupOptionsCard from './datasources/BackupOptionsCard';
 import MeteredProviderCard, { MeteredProviderKey } from './datasources/MeteredProviderCard';
 import SelfHostedScraperCard from './datasources/SelfHostedScraperCard';
 import RouteAutoDetectionCard from './datasources/RouteAutoDetectionCard';
@@ -38,11 +37,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   'flight-route-lookup': 'Flight Route Lookup',
 };
 
-const STRATEGY_LABELS: Record<string, string> = {
-  'sequential-query': 'Round-Robin',
-  'balanced-usage': 'Balanced Usage',
-  'exhaust-quota': 'Exhaust Quota',
-};
+const BACKUP_KEYS: readonly MeteredProviderKey[] = ['serpapi', 'searchapi'];
 
 export default function DataSourcesTab({
   settings,
@@ -54,22 +49,7 @@ export default function DataSourcesTab({
   onAdjustUsage,
   onNotify,
 }: Props) {
-  const providerOrder = getOrderedProviders(settings.dataSourceStrategy);
-
   const [selectedLogsProvider, setSelectedLogsProvider] = useState<string | null>(null);
-
-  const move = async (index: number, dir: -1 | 1) => {
-    const newOrder = [...providerOrder];
-    const temp = newOrder[index];
-    newOrder[index] = newOrder[index + dir];
-    newOrder[index + dir] = temp;
-    const updatedStrategy = newOrder.join(',');
-    const updated = { ...settings, dataSourceStrategy: updatedStrategy };
-    onChange(updated);
-    if (onAutoSave) {
-      await onAutoSave(updated, '', '', 'Data source priority order updated');
-    }
-  };
 
   const toggleEnabled = async (key: string, checked: boolean) => {
     const val: 0 | 1 = checked ? 1 : 0;
@@ -81,34 +61,6 @@ export default function DataSourcesTab({
     if (onAutoSave) {
       const providerLabel = PROVIDER_NAMES[key] || key;
       await onAutoSave(updated, key, 'Saved!', `${providerLabel} ${checked ? 'enabled' : 'disabled'}`);
-    }
-  };
-
-  const toggleScraperPrioritizeFirst = async (checked: boolean) => {
-    const updated: Settings = { ...settings, openfareScraperPrioritizeFirst: checked ? 1 : 0 };
-    onChange(updated);
-    if (onAutoSave) {
-      await onAutoSave(
-        updated,
-        'openfarescraper',
-        'Saved!',
-        checked
-          ? 'OpenFareScraper set to always run first'
-          : 'OpenFareScraper set to follow priority rank'
-      );
-    }
-  };
-
-  const handleSelectStrategy = async (newMode: string) => {
-    const updated = { ...settings, fallbackStrategyMode: newMode };
-    onChange(updated);
-    if (onAutoSave) {
-      await onAutoSave(
-        updated,
-        'strategy',
-        'Saved!',
-        `Routing strategy set to ${STRATEGY_LABELS[newMode] || newMode}`
-      );
     }
   };
 
@@ -138,108 +90,80 @@ export default function DataSourcesTab({
   return (
     <div className="space-y-6 pt-2">
       <SettingsIntroBanner
-        title="Data Sources & Query Routing"
-        description="Configure flight search providers, monthly query allowances, and routing strategies. Flight checks dynamically query active sources based on priority order and configured fallback behavior."
+        title="Data Sources"
+        description="FlightSentry checks prices with OpenFareScraper. Add a backup so checks continue when OpenFareScraper is unavailable."
       />
 
-      <QueryRoutingStrategyCard
-        fallbackStrategyMode={settings.fallbackStrategyMode}
-        meteredFlexMultiCreditEnabled={settings.meteredFlexMultiCreditEnabled === 1}
-        status={providerStatus['strategy']}
-        onSelectStrategy={handleSelectStrategy}
-        onToggleMeteredFlexMultiCredit={async (enabled) => {
-          const updated: Settings = {
-            ...settings,
-            meteredFlexMultiCreditEnabled: enabled ? 1 : 0,
-          };
-          onChange(updated);
-          if (onAutoSave) {
-            await onAutoSave(
-              updated,
-              'strategy',
-              'Saved!',
-              enabled
-                ? 'Multi-credit flexible date failover enabled for metered APIs'
-                : 'Metered API flexible date failover set to anchor-date only (1 credit)'
-            );
-          }
-        }}
-      />
-
-      {/* Reorderable Data Source Provider Stack */}
       <div className="space-y-4">
         <div>
-          <h3 className="text-sm font-bold text-slate-200">Data Source Priority Order</h3>
+          <h3 className="text-sm font-bold text-slate-200">Main Source</h3>
           <p className="text-xs text-gunmetal-muted">
-            Use the chevrons on each card to adjust priority rank across all configured providers. Inactive providers remain in their fixed rank position but are skipped at runtime.
+            OpenFareScraper is free, runs on your own server, and is always used first.
           </p>
         </div>
 
-        {providerOrder.map((key, index) => {
-          if (key === 'openfarescraper') {
-            return (
-              <SelfHostedScraperCard
-                key={key}
-                providerName={PROVIDER_NAMES['openfarescraper']}
-                rankIndex={index}
-                totalCount={providerOrder.length}
-                isEnabled={settings.openfareScraperEnabled === 1}
-                prioritizeFirst={settings.openfareScraperPrioritizeFirst !== 0}
-                scraperUrl={settings.openfareScraperUrl || ''}
-                scraperApiKey={settings.openfareScraperApiKey || ''}
-                hasApiKey={Boolean(settings.hasOpenfareScraperApiKey)}
-                initialHealth={cachedScraperHealth}
-                onHealthUpdated={onScraperHealthUpdated}
-                onNotify={onNotify}
-                status={providerStatus['openfarescraper']}
-                onToggleEnabled={checked => toggleEnabled('openfarescraper', checked)}
-                onTogglePrioritizeFirst={toggleScraperPrioritizeFirst}
-                onMove={dir => move(index, dir)}
-                onUrlChange={val => onChange({ ...settings, openfareScraperUrl: val })}
-                onUrlBlur={val => {
-                  if (onAutoSave) {
-                    onAutoSave(
-                      { ...settings, openfareScraperUrl: val },
-                      'openfarescraper',
-                      'Saved!',
-                      'OpenFareScraper URL saved'
-                    );
-                  }
-                }}
-                onApiKeyChange={val => onChange({ ...settings, openfareScraperApiKey: val })}
-                onApiKeyBlur={val => {
-                  if (onAutoSave && val.trim()) {
-                    onAutoSave(
-                      { ...settings, openfareScraperApiKey: val },
-                      'openfarescraper',
-                      'Saved!',
-                      'OpenFareScraper API key saved'
-                    );
-                  }
-                }}
-                onApiKeyClear={() => {
-                  if (onAutoSave) {
-                    onAutoSave(
-                      { ...settings, openfareScraperApiKey: null },
-                      'openfarescraper',
-                      'Cleared',
-                      'OpenFareScraper API key cleared'
-                    );
-                  }
-                }}
-                onOpenLogs={() => setSelectedLogsProvider('openfarescraper')}
-              />
-            );
-          }
+        <SelfHostedScraperCard
+          providerName={PROVIDER_NAMES['openfarescraper']}
+          isEnabled={settings.openfareScraperEnabled === 1}
+          scraperUrl={settings.openfareScraperUrl || ''}
+          scraperApiKey={settings.openfareScraperApiKey || ''}
+          hasApiKey={Boolean(settings.hasOpenfareScraperApiKey)}
+          initialHealth={cachedScraperHealth}
+          onHealthUpdated={onScraperHealthUpdated}
+          onNotify={onNotify}
+          status={providerStatus['openfarescraper']}
+          onToggleEnabled={checked => toggleEnabled('openfarescraper', checked)}
+          onUrlChange={val => onChange({ ...settings, openfareScraperUrl: val })}
+          onUrlBlur={val => {
+            if (onAutoSave) {
+              onAutoSave(
+                { ...settings, openfareScraperUrl: val },
+                'openfarescraper',
+                'Saved!',
+                'OpenFareScraper URL saved'
+              );
+            }
+          }}
+          onApiKeyChange={val => onChange({ ...settings, openfareScraperApiKey: val })}
+          onApiKeyBlur={val => {
+            if (onAutoSave && val.trim()) {
+              onAutoSave(
+                { ...settings, openfareScraperApiKey: val },
+                'openfarescraper',
+                'Saved!',
+                'OpenFareScraper API key saved'
+              );
+            }
+          }}
+          onApiKeyClear={() => {
+            if (onAutoSave) {
+              onAutoSave(
+                { ...settings, openfareScraperApiKey: null },
+                'openfarescraper',
+                'Cleared',
+                'OpenFareScraper API key cleared'
+              );
+            }
+          }}
+          onOpenLogs={() => setSelectedLogsProvider('openfarescraper')}
+        />
+      </div>
 
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-bold text-slate-200">Backups</h3>
+          <p className="text-xs text-gunmetal-muted">
+            Used only when OpenFareScraper is not set up, paused, at a limit, or fails. If both are enabled, the one with the most credits left goes first. When checked bags are required, SearchApi.io goes first.
+          </p>
+        </div>
+
+        {BACKUP_KEYS.map((key) => {
           const props = getMeteredProps(key);
           return (
             <MeteredProviderCard
               key={key}
               providerKey={key}
               providerName={PROVIDER_NAMES[key]}
-              rankIndex={index}
-              totalCount={providerOrder.length}
               isEnabled={props.isEnabled}
               apiKey={props.apiKey}
               hasApiKey={key === 'serpapi' ? Boolean(settings.hasSerpApiKey) : Boolean(settings.hasSearchApiKey)}
@@ -252,7 +176,6 @@ export default function DataSourcesTab({
               status={providerStatus[key]}
               onNotify={onNotify}
               onToggleEnabled={checked => toggleEnabled(key, checked)}
-              onMove={dir => move(index, dir)}
               onOpenLogs={() => setSelectedLogsProvider(key)}
               onApiKeyChange={val => {
                 if (key === 'serpapi') onChange({ ...settings, serpApiKey: val });
@@ -322,6 +245,26 @@ export default function DataSourcesTab({
             />
           );
         })}
+
+        <BackupOptionsCard
+          meteredFlexMultiCreditEnabled={settings.meteredFlexMultiCreditEnabled === 1}
+          status={providerStatus['backups']}
+          onToggleMeteredFlexMultiCredit={async (enabled) => {
+            const updated: Settings = {
+              ...settings,
+              meteredFlexMultiCreditEnabled: enabled ? 1 : 0,
+            };
+            onChange(updated);
+            if (onAutoSave) {
+              await onAutoSave(
+                updated,
+                'backups',
+                'Saved!',
+                enabled ? 'Backups will check every flexible date' : 'Backups will check only the main date'
+              );
+            }
+          }}
+        />
       </div>
 
       <RouteAutoDetectionCard

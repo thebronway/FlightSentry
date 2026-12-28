@@ -39,15 +39,15 @@ export default function QuotaRibbonHeader({
         {isCollapsed && hasSources && (
           <div className="flex flex-wrap items-center gap-2">
             <QuotaCategorySummaryPill
-              label="Metered"
-              kind="metered"
-              summary={meteredSummary}
+              label="Main Source"
+              kind="self-hosted"
+              summary={selfHostedSummary}
               isGloballyPaused={isAllPaused}
             />
             <QuotaCategorySummaryPill
-              label="Self-Hosted"
-              kind="self-hosted"
-              summary={selfHostedSummary}
+              label="Backups"
+              kind="metered"
+              summary={meteredSummary}
               isGloballyPaused={isAllPaused}
             />
           </div>

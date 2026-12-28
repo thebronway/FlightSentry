@@ -242,30 +242,6 @@ function QuotaRibbon({
 
   const allSources: QuotaSourceItem[] = [
     {
-      key: 'serpapi',
-      name: 'SerpAPI',
-      enabled: settings.serpApiEnabled,
-      paused: settings.serpApiPaused,
-      pauseKey: 'serpApiPaused',
-      used: settings.serpApiUsed,
-      quota: settings.serpApiQuota,
-      quotaMode: settings.serpApiQuotaMode || 'monthly',
-      resetDate: settings.serpApiResetDate ?? null,
-      isScraper: false,
-    },
-    {
-      key: 'searchapi',
-      name: 'SearchApi.io',
-      enabled: settings.searchApiEnabled,
-      paused: settings.searchApiPaused,
-      pauseKey: 'searchApiPaused',
-      used: settings.searchApiUsed,
-      quota: settings.searchApiQuota,
-      quotaMode: settings.searchApiQuotaMode || 'monthly',
-      resetDate: settings.searchApiResetDate ?? null,
-      isScraper: false,
-    },
-    {
       key: 'openfarescraper',
       name: 'OpenFareScraper',
       enabled: settings.openfareScraperEnabled,
@@ -288,6 +264,30 @@ function QuotaRibbon({
       healthLoading: isHealthLoading && scraperHealth === null,
       resetDate: null,
       isScraper: true,
+    },
+    {
+      key: 'serpapi',
+      name: 'SerpAPI',
+      enabled: settings.serpApiEnabled,
+      paused: settings.serpApiPaused,
+      pauseKey: 'serpApiPaused',
+      used: settings.serpApiUsed,
+      quota: settings.serpApiQuota,
+      quotaMode: settings.serpApiQuotaMode || 'monthly',
+      resetDate: settings.serpApiResetDate ?? null,
+      isScraper: false,
+    },
+    {
+      key: 'searchapi',
+      name: 'SearchApi.io',
+      enabled: settings.searchApiEnabled,
+      paused: settings.searchApiPaused,
+      pauseKey: 'searchApiPaused',
+      used: settings.searchApiUsed,
+      quota: settings.searchApiQuota,
+      quotaMode: settings.searchApiQuotaMode || 'monthly',
+      resetDate: settings.searchApiResetDate ?? null,
+      isScraper: false,
     },
   ];
 
@@ -377,7 +377,7 @@ function QuotaRibbon({
             <QuotaSourceCard
               key={source.key}
               source={source}
-              isLastOdd={sources.length % 2 !== 0 && index === sources.length - 1}
+              isFullWidth={sources.length % 2 !== 0 && index === 0}
               onTogglePause={toggleSourcePause}
             />
           ))}

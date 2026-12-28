@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Settings as SettingsType } from '@/types';
-import { diffSettingsPatch, normalizeStrategyOrder } from '@/utils/settingsHelpers';
+import { diffSettingsPatch } from '@/utils/settingsHelpers';
 import { rememberSavedSettings, resolveInitialSettings, shouldApplyFetchedSettings } from '@/utils/savedSettingsMemory';
 import { announceDataSources } from '@/utils/settingsLink';
 import { useToast } from '@/hooks/useToast';
@@ -127,9 +127,8 @@ export default function SettingsForm({
       })
       .then(data => {
         if (!data || cancelled) return;
-        const full = { ...data, dataSourceStrategy: normalizeStrategyOrder(data.dataSourceStrategy) };
-        if (shouldApplyFetchedSettings(openedSettings, currentSettingsRef.current, full)) {
-          applySavedSettings(full);
+        if (shouldApplyFetchedSettings(openedSettings, currentSettingsRef.current, data)) {
+          applySavedSettings(data);
         }
       })
       .catch(() => {
@@ -371,13 +370,7 @@ export default function SettingsForm({
       {activeTab === 'data' && (
         <DataTab
           initialAutoSnapshots={initialData?.autoSnapshots}
-          onSettingsImported={(updated) => {
-            const normalized = {
-              ...updated,
-              dataSourceStrategy: normalizeStrategyOrder(updated.dataSourceStrategy),
-            };
-            applySavedSettings(normalized);
-          }}
+          onSettingsImported={applySavedSettings}
           onNotify={showToast}
         />
       )}

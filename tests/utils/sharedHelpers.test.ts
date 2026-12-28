@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { Settings } from '@/types';
 import { parsePointsCurrencies, isBookedFlight, parseItineraryMetadata, parseMetadataObject } from '@/utils/flightHelpers';
-import { getOrderedProviders, normalizeStrategyOrder, diffSettingsPatch, areSettingsShallowEqual } from '@/utils/settingsHelpers';
+import { diffSettingsPatch, areSettingsShallowEqual } from '@/utils/settingsHelpers';
 import { parseContentDispositionFilename, parsePositiveIntParam, parseSearchTokenHeader } from '@/utils/httpHeaders';
 import { cleanDisplayTime, formatScheduleTime, normalizeScheduleTime } from '@/utils/scheduleTime';
 import { parseTimeMinutes } from '@/utils/routeIntelligence/itineraryFilter';
@@ -34,14 +34,7 @@ describe('shared v1.0.21 utilities', () => {
     expect(parseMetadataObject('[{"a":1}]')).toBeNull();
   });
 
-  it('normalizes provider strategy order and diffs writable settings patches', () => {
-    expect(getOrderedProviders('openfarescraper, invalid, serpapi')).toEqual([
-      'openfarescraper',
-      'serpapi',
-      'searchapi',
-    ]);
-    expect(normalizeStrategyOrder('searchapi')).toBe('searchapi,serpapi,openfarescraper');
-
+  it('diffs writable settings patches', () => {
     const prev = { id: 1, currency: 'USD', globalPause: 0, hasSerpApiKey: true } as unknown as Settings;
     const next = { id: 1, currency: 'EUR', globalPause: 0, hasSerpApiKey: false } as unknown as Settings;
     expect(diffSettingsPatch(prev, next)).toEqual({ currency: 'EUR' });

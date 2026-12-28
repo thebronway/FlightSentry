@@ -69,11 +69,6 @@ export async function GET(req: NextRequest) {
     const searchRemaining =
       searchQuota > 0 ? Math.max(0, searchQuota - searchUsed) : null;
 
-    const priorityOrder = (settings.dataSourceStrategy || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-
     const dsStatus = getDataSourceStatus(settings);
     const overallAvailable = dsStatus.available && !circuitBreakerActive;
     const availabilityReason = !dsStatus.available
@@ -251,8 +246,6 @@ export async function GET(req: NextRequest) {
             counts: countInbox(),
           },
           providers: {
-            strategyMode: settings.fallbackStrategyMode || 'sequential-query',
-            priorityOrder,
             serpapi: {
               enabled: settings.serpApiEnabled === 1,
               paused: settings.serpApiPaused === 1,
@@ -279,8 +272,6 @@ export async function GET(req: NextRequest) {
               enabled: scraperEnabled,
               paused: settings.openfareScraperPaused === 1,
               configured: scraperConfigured,
-              prioritizeFirst:
-                (settings.openfareScraperPrioritizeFirst ?? 1) === 1,
               used: settings.openfareScraperUsed ?? 0,
               lastCheck: formatLastCheck('openfarescraper'),
               health: scraperHealthPayload,

@@ -1,13 +1,11 @@
 import db from '@/db';
 import { settingsDb } from '@/db/settings';
 import { SETTINGS_SECRET_FIELDS } from '@/services/settings/secretMasking';
-import { normalizeStrategyOrder } from '@/utils/settingsHelpers';
 import { BackupInstanceState } from './types';
 
 export { evaluateBackupOverwriteImpact } from '@/utils/backupImpact';
 
 const FACTORY_DEFAULT_PREFERENCES: Record<string, unknown> = {
-  dataSourceStrategy: 'serpapi,searchapi,openfarescraper',
   notificationsEnabled: 1,
   smtpHost: null,
   smtpPort: null,
@@ -23,12 +21,10 @@ const FACTORY_DEFAULT_PREFERENCES: Record<string, unknown> = {
   currency: 'USD',
   minIncreaseDollar: 50,
   minIncreasePercent: 10,
-  fallbackStrategyMode: 'sequential-query',
   meteredFlexMultiCreditEnabled: 0,
   serpApiEnabled: 0,
   searchApiEnabled: 0,
   openfareScraperEnabled: 0,
-  openfareScraperPrioritizeFirst: 1,
   openfareScraperUrl: null,
   serpApiQuota: 100,
   searchApiQuota: 100,
@@ -91,12 +87,6 @@ export function inspectInstanceCustomization(): BackupInstanceState {
     const record = settings as unknown as Record<string, unknown>;
     for (const [key, defaultVal] of Object.entries(FACTORY_DEFAULT_PREFERENCES)) {
       const rawCurrent = record[key];
-      if (key === 'dataSourceStrategy') {
-        if (normalizeStrategyOrder(String(rawCurrent || '')) !== defaultVal) {
-          customSettingsCount += 1;
-        }
-        continue;
-      }
       if (key === 'pointsCurrencies') {
         try {
           const parsed = JSON.parse(String(rawCurrent || '[]'));

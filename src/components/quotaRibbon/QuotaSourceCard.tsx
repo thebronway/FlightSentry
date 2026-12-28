@@ -8,7 +8,7 @@ import { evaluateOpenFareScraperVersion } from '@/utils/openFareScraperVersion';
 
 interface QuotaSourceCardProps {
   source: QuotaSourceItem;
-  isLastOdd: boolean;
+  isFullWidth: boolean;
   onTogglePause: (pauseKey: QuotaPauseKey) => void;
 }
 
@@ -38,7 +38,7 @@ const getRemainingBadgeClass = (
 
 export default function QuotaSourceCard({
   source,
-  isLastOdd,
+  isFullWidth,
   onTogglePause,
 }: QuotaSourceCardProps) {
   const isLocallyPaused = source.paused === 1;
@@ -84,7 +84,7 @@ export default function QuotaSourceCard({
   return (
     <div
       className={`p-3 sm:p-3.5 rounded-md border bg-gunmetal-canvas/60 flex flex-col justify-between gap-2.5 transition-colors ${
-        isLastOdd ? 'md:col-span-2' : ''
+        isFullWidth ? 'md:col-span-2' : ''
       } ${isPaused ? 'border-amber-900/40 opacity-75' : 'border-gunmetal-border'}`}
     >
       <div className="flex items-start justify-between gap-2.5">
@@ -101,6 +101,9 @@ export default function QuotaSourceCard({
             )}
             <span className="font-bold text-sm text-slate-200 truncate">
               {source.name}
+            </span>
+            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gunmetal-card text-slate-300 border border-gunmetal-border flex-shrink-0">
+              {source.isScraper ? 'Main Source' : 'Backup'}
             </span>
             {isPaused && (
               <span

@@ -2,13 +2,11 @@ import { CabinClass, FareTier, SqlBool } from './flight';
 
 export type QuotaResetMode = 'monthly' | 'one-time';
 export type TimeFormat = '12h' | '24h';
-export type FallbackStrategyMode = 'sequential-query' | 'balanced-usage' | 'exhaust-quota';
 
 export interface Settings {
   id: number;
   serpApiKey?: string | null;
   searchApiKey?: string | null;
-  dataSourceStrategy: string; // e.g., "serpapi,searchapi,openfarescraper"
   notificationsEnabled: SqlBool;
   smtpHost?: string | null;
   smtpPort?: number | null;
@@ -27,12 +25,10 @@ export interface Settings {
   currency: string;
   minIncreaseDollar: number;
   minIncreasePercent: number;
-  fallbackStrategyMode: FallbackStrategyMode | string;
   meteredFlexMultiCreditEnabled?: SqlBool;
   serpApiEnabled: SqlBool;
   searchApiEnabled: SqlBool;
   openfareScraperEnabled: SqlBool;
-  openfareScraperPrioritizeFirst: SqlBool;
   openfareScraperUrl?: string | null;
   openfareScraperApiKey?: string | null;
   serpApiQuota: number;
@@ -45,7 +41,6 @@ export interface Settings {
   serpApiPaused: SqlBool;
   searchApiPaused: SqlBool;
   openfareScraperPaused: SqlBool;
-  roundRobinIndex: number;
   discordEnabled: SqlBool;
   discordWebhookUrl?: string | null;
   slackEnabled: SqlBool;

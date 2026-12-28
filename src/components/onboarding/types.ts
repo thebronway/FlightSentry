@@ -61,10 +61,10 @@ export const ONBOARDING_STEPS: OnboardingStepDefinition[] = [
   {
     id: 'data-sources',
     stepNumber: 4,
-    title: 'Data Sources & Query Routing',
+    title: 'Data Sources',
     shortTitle: 'Data Sources',
     subtitle:
-      'Connect flight price providers (OpenFareScraper, SerpAPI, SearchApi.io), configure quota limits, and choose how queries rotate.',
+      'Connect OpenFareScraper as your main price source, and add SerpAPI or SearchApi.io as a backup.',
     settingsTab: 'data-sources',
     settingsTabLabel: 'Settings → Data Sources',
   },

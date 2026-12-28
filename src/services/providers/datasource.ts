@@ -1,18 +1,16 @@
 import { Flight, Settings, RouteItinerary, CheckResultStatus, DegradedFilterType, ScraperEngine } from '../../types';
-import { settingsDb } from '../../db/settings';
 import { formatScraperEngineLabel } from '../../utils/scraperEngine';
 import { logsDb } from '../../db/logs';
 import { checkFlightPrice as querySerpApi } from './serpapi';
 import { checkSearchApiPrice as querySearchApi } from './searchapi';
-import { checkOpenFareScraperPrice as queryOpenFareScraper, checkScraperHealth } from './openFareScraper';
-import { computeScraperBalancedUsageRatio } from '../../utils/openFareScraperHealth';
+import { checkOpenFareScraperPrice as queryOpenFareScraper } from './openFareScraper';
 import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
 import { getTodayDateString } from '../../utils/date';
 import { expandFlexDateWindow, formatFlexDateSpan, normalizeDepartureFlexDays } from '../../utils/flexDates';
 import { redactProviderSecrets } from './secretRedaction';
 import { ensureItineraryIncluded, ensureStopCategoryRepresentation } from '../../utils/routeIntelligence';
 import { beginSearchTelemetry, finishSearchTelemetry, formatProviderLabel, recordSearchAttempt, recordSearchFailover } from '../searchTelemetry';
-import { getOrderedProviders } from '../../utils/settingsHelpers';
+import { resolveSourceOrder } from './sourceOrder';
 
 export type DataSourceProvider = 'serpapi' | 'searchapi' | 'openfarescraper';
 
@@ -36,7 +34,7 @@ export interface DataSourceResult {
   scraperEngine?: ScraperEngine | null;
   failbackUsed?: boolean;
   failbackReasons?: string[];
-  notListed?: boolean; // Tracked flight missing from a full flight list: not verified with paid sources
+  notListed?: boolean; // Tracked flight missing from a full flight list
   scheduleList?: RouteItinerary[]; // The full flight list, for schedule change tracking. Never stored.
   errorMessage?: string | null;
 }
@@ -46,50 +44,19 @@ export const executeSearchStrategy = async (
   settings: Settings,
   options?: { searchToken?: string | null }
 ): Promise<DataSourceResult> => {
-  const isEnabled = (val: any) => val === 1 || val === true || val === '1' || val === 'true';
-  const isPaused = (val: any) => val === 1 || val === true || val === '1' || val === 'true';
-
   console.log(`[Router] --- Check Flight #${flight.id} (${flight.origin} -> ${flight.destination}) ---`);
-  console.log(`[Router] Configured Order: "${settings.dataSourceStrategy}" | Mode: "${settings.fallbackStrategyMode}"`);
-
-  const configuredOrder: DataSourceProvider[] = getOrderedProviders(settings.dataSourceStrategy);
 
   const scraperUrl = (settings.openfareScraperUrl || '').trim();
   const scraperKey = (settings.openfareScraperApiKey || '').trim();
-
-  const scraperActive =
-    isEnabled(settings.openfareScraperEnabled) &&
-    !isPaused(settings.openfareScraperPaused) &&
-    Boolean(scraperUrl) &&
-    Boolean(scraperKey);
-
-  const prioritizeScraperFirst = settings.openfareScraperPrioritizeFirst !== 0;
-
   const serpKey = (settings.serpApiKey || '').trim();
   const searchKey = (settings.searchApiKey || '').trim();
 
-  const isProviderActive = (api: DataSourceProvider): boolean => {
-    if (api === 'openfarescraper') {
-      return scraperActive;
-    }
-    if (api === 'serpapi') {
-      return isEnabled(settings.serpApiEnabled) && !isPaused(settings.serpApiPaused) && Boolean(serpKey) &&
-        (settings.serpApiQuota === 0 || settings.serpApiUsed < settings.serpApiQuota);
-    }
-    if (api === 'searchapi') {
-      return isEnabled(settings.searchApiEnabled) && !isPaused(settings.searchApiPaused) && Boolean(searchKey) &&
-        (settings.searchApiQuota === 0 || settings.searchApiUsed < settings.searchApiQuota);
-    }
-    return false;
-  };
-
-  const activeAll = configuredOrder.filter(isProviderActive);
-  const activeMetered = activeAll.filter((api): api is 'serpapi' | 'searchapi' => api !== 'openfarescraper');
-
-  console.log(`[Router] Active Providers: [${activeAll.join(', ')}] | ScraperFirst=${prioritizeScraperFirst}`);
-  if (activeMetered.length === 0) {
-    console.log(`[Router] Metered breakdown: SerpAPI(enabled=${isEnabled(settings.serpApiEnabled)}, paused=${isPaused(settings.serpApiPaused)}, hasKey=${Boolean(serpKey)}, used=${settings.serpApiUsed}/${settings.serpApiQuota}), SearchApi(enabled=${isEnabled(settings.searchApiEnabled)}, paused=${isPaused(settings.searchApiPaused)}, hasKey=${Boolean(searchKey)}, used=${settings.searchApiUsed}/${settings.searchApiQuota})`);
-  }
+  const queryBaggage = resolveEffectiveBaggageForQuery(flight);
+  const executionQueue: DataSourceProvider[] = resolveSourceOrder(settings, {
+    needsCheckedBags: queryBaggage.effectiveCheckedBags > 0,
+  });
+  const hasBackup = executionQueue.some((source) => source !== 'openfarescraper');
+  console.log(`[Router] Source order: [${executionQueue.join(', ')}]`);
 
   const minDepartureDate = getTodayDateString(settings.timezone);
   const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
@@ -236,7 +203,7 @@ export const executeSearchStrategy = async (
     return result;
   };
 
-  if (activeAll.length === 0) {
+  if (executionQueue.length === 0) {
     console.warn(`[Router] No data source strategies eligible or available to run.`);
     const emptyMsg =
       'No eligible data source providers available (check enabled state, pause status, credentials, and quota)';
@@ -253,78 +220,6 @@ export const executeSearchStrategy = async (
       status: 'Error',
       errorMessage: emptyMsg,
     };
-  }
-
-  // Helper to sort a candidate pool according to fallbackStrategyMode
-  const orderPool = async (pool: DataSourceProvider[]): Promise<DataSourceProvider[]> => {
-    if (pool.length <= 1) return [...pool];
-
-    if (settings.fallbackStrategyMode === 'balanced-usage') {
-      let scraperRatio = 0;
-      if (pool.includes('openfarescraper')) {
-        try {
-          const health = await checkScraperHealth(scraperUrl, scraperKey);
-          scraperRatio = computeScraperBalancedUsageRatio(health);
-        } catch {
-          scraperRatio = 0;
-        }
-      }
-
-      const getUsageRatio = (api: DataSourceProvider): number => {
-        if (api === 'openfarescraper') return scraperRatio;
-        const quota = api === 'serpapi' ? settings.serpApiQuota : settings.searchApiQuota;
-        const used = api === 'serpapi' ? settings.serpApiUsed : settings.searchApiUsed;
-        if (quota <= 0) return 0;
-        return used / quota;
-      };
-
-      const sorted = [...pool].sort((a, b) => getUsageRatio(a) - getUsageRatio(b));
-      console.log(`[Router] Balanced usage order: [${sorted.map(a => `${a} (${(getUsageRatio(a) * 100).toFixed(1)}%)`).join(', ')}]`);
-      return sorted;
-    }
-
-    if (settings.fallbackStrategyMode === 'exhaust-quota') {
-      console.log(`[Router] Exhaust quota order: [${pool.join(', ')}]`);
-      return [...pool];
-    }
-
-    // Round-Robin (sequential-query): Persistent SQLite atomic rotation
-    const startIndex = settingsDb.getNextRoundRobinIndex(pool.length);
-    const rotated = [
-      ...pool.slice(startIndex),
-      ...pool.slice(0, startIndex),
-    ];
-    console.log(`[Router] Persistent atomic round-robin primary: ${rotated[0]} (Rotation: [${rotated.join(', ')}])`);
-    return rotated;
-  };
-
-  const queryBaggage = resolveEffectiveBaggageForQuery(flight);
-  const needsCheckedBags = queryBaggage.effectiveCheckedBags > 0;
-
-  let executionQueue: DataSourceProvider[] = [];
-  if (needsCheckedBags) {
-    // Capability-aware routing: prioritize checked-bag-capable providers ahead of SerpAPI
-    const capablePool = activeAll.filter((api) => api !== 'serpapi');
-    const fallbackPool = activeAll.filter((api) => api === 'serpapi');
-    const capableMetered = capablePool.filter(
-      (api): api is 'searchapi' => api === 'searchapi'
-    );
-
-    if (prioritizeScraperFirst && scraperActive) {
-      executionQueue = ['openfarescraper', ...capableMetered, ...fallbackPool];
-    } else {
-      const orderedCapable = await orderPool(capablePool);
-      executionQueue = [...orderedCapable, ...fallbackPool];
-    }
-    console.log(
-      `[Router] Checked-bag capability routing active (effectiveCheckedBags=${queryBaggage.effectiveCheckedBags}). Execution queue: [${executionQueue.join(', ')}]`
-    );
-  } else if (prioritizeScraperFirst && scraperActive) {
-    const orderedMetered = await orderPool(activeMetered);
-    executionQueue = ['openfarescraper', ...orderedMetered];
-    console.log(`[Router] Scraper-first priority active. Execution queue: [${executionQueue.join(', ')}]`);
-  } else {
-    executionQueue = await orderPool(activeAll);
   }
 
   const telemetryId = beginSearchTelemetry({
@@ -365,7 +260,6 @@ export const executeSearchStrategy = async (
       });
     }
 
-    const remainingMetered = executionQueue.slice(i + 1).some(p => p !== 'openfarescraper');
     const result = await executeProvider(strategy);
     lastResult = result;
 
@@ -375,14 +269,6 @@ export const executeSearchStrategy = async (
     }
 
     if (result.status === 'SoldOut') {
-      if (strategy === 'openfarescraper' && result.notListed) {
-        console.warn(`[Router] Tracked flight is not listed in the full flight list. Skipping metered verification.`);
-      } else if (strategy === 'openfarescraper' && remainingMetered) {
-        console.warn(`[Router] Self-hosted scraper reported SoldOut. Verifying with metered provider failover.`);
-        previousStrategy = strategy;
-        pendingFailoverReason = `${providerLabel} returned 0 flights — verifying with metered provider`;
-        continue;
-      }
       finishSearchTelemetry(
         telemetryId,
         'failed',
@@ -407,7 +293,7 @@ export const executeSearchStrategy = async (
     }
   }
 
-  if (lastResult && (lastResult.status === 'Paused' || lastResult.status === 'RateLimited') && activeMetered.length === 0) {
+  if (lastResult && (lastResult.status === 'Paused' || lastResult.status === 'RateLimited') && !hasBackup) {
     finishSearchTelemetry(
       telemetryId,
       'failed',

@@ -21,9 +21,9 @@ export const settingsDb = {
     >
   ): void => {
     const WRITABLE_COLUMNS = new Set([
-      'serpApiKey', 'searchApiKey', 'dataSourceStrategy', 'fallbackStrategyMode',
-      'meteredFlexMultiCreditEnabled', 'roundRobinIndex', 'serpApiEnabled', 'searchApiEnabled', 'openfareScraperEnabled',
-      'openfareScraperPrioritizeFirst', 'openfareScraperUrl', 'openfareScraperApiKey',
+      'serpApiKey', 'searchApiKey',
+      'meteredFlexMultiCreditEnabled', 'serpApiEnabled', 'searchApiEnabled', 'openfareScraperEnabled',
+      'openfareScraperUrl', 'openfareScraperApiKey',
       'serpApiQuota', 'searchApiQuota', 'serpApiQuotaMode', 'searchApiQuotaMode',
       'serpApiResetDate', 'searchApiResetDate', 'serpApiResetDay', 'searchApiResetDay',
       'serpApiPaused', 'searchApiPaused', 'openfareScraperPaused',
@@ -74,17 +74,6 @@ export const settingsDb = {
 
     const stmt = db.prepare(`UPDATE settings SET ${setClauses.join(', ')} WHERE id = 1`);
     stmt.run(params);
-  },
-  getNextRoundRobinIndex: (activeCount: number): number => {
-    if (activeCount <= 0) return 0;
-    const atomicTx = db.transaction(() => {
-      const row = db.prepare('SELECT roundRobinIndex FROM settings WHERE id = 1').get() as { roundRobinIndex: number } | undefined;
-      const currentIndex = row?.roundRobinIndex ?? 0;
-      const nextIndex = (currentIndex + 1) % activeCount;
-      db.prepare('UPDATE settings SET roundRobinIndex = ? WHERE id = 1').run(nextIndex);
-      return currentIndex % activeCount;
-    });
-    return atomicTx();
   },
   incrementApiUsage: (source: 'serpapi' | 'searchapi' | 'openfarescraper', count = 1): void => {
     const delta = Math.max(1, Math.floor(count || 1));

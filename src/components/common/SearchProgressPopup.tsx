@@ -49,7 +49,7 @@ export default function SearchProgressPopup() {
           : isFailed
           ? 'Search Unavailable'
           : item.status === 'failover'
-          ? 'Provider Failover'
+          ? 'Using a Backup'
           : item.searchKind === 'route_lookup'
           ? 'Detecting Route'
           : 'Searching Fares';

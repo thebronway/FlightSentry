@@ -1,7 +1,7 @@
 # FlightSentry
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-v1.1.16-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.1.17-blue.svg)
 ![Docker](https://img.shields.io/docker/pulls/thebronway/flightsentry?logo=docker)
 
 ### A self-hosted flight price tracker that monitors flight prices and sends alerts when fares drop.
@@ -9,7 +9,7 @@ Built with Next.js, Node.js, SQLite, and Docker.
 
 > **Note:** This app is in active development, features and functionalities will vary.
 
-FlightSentry tracks prices for specific flight numbers or entire routes and sends alerts when fares drop. It connects to multiple flight search data sources / APIs, pools free query allowances, and checks prices on an automated schedule designed to preserve API usage.
+FlightSentry tracks prices for specific flight numbers or entire routes and sends alerts when fares drop. It gets prices from OpenFareScraper, with flight search APIs as backups, and checks them on an automated schedule designed to preserve API usage.
 
 **Website:** [flightsentry.app/flightsentry](https://flightsentry.app/flightsentry/)  
 **Documentation:** [Getting Started](https://flightsentry.app/docs/getting-started/flightsentry/) | [Docs](https://flightsentry.app/docs/flightsentry/) | [API Reference](https://flightsentry.app/docs/api/flightsentry/)  
@@ -31,7 +31,7 @@ FlightSentry tracks prices for specific flight numbers or entire routes and send
 - **Custom Price Alerts:** Automated drop and surge alerts via Discord Webhook, Slack Webhook, Generic Webhook, or SMTP Email with independent channel toggles, isolated testing, and custom thresholds.
 - **Quota Modes & Resets:** Configure monthly recurring quota resets by day of the month (1st–31st) or one-time credit pools per API provider.
 - **Smart Scheduling:** Preserves API tokens by dynamically scaling check frequency based on departure date—flights closer to departure are checked more frequently, while distant flights are polled on longer intervals.
-- **Multi-Strategy Query Routing:** Pool quotas across active providers using Round-Robin rotation, Balanced Usage (% quota consumed), or Exhaust Quota priority, with optional scraper-first prioritization.
+- **Main Data Source & Backups:** Checks prices with OpenFareScraper first, and uses SerpAPI or SearchApi.io only when it is unavailable. With both backups enabled, the one with the most credits left goes first.
 - **Email Scanner & Inbox:** Monitors configured IMAP mailboxes for airline booking confirmations, schedule changes, and cancellations (supporting both cash fares and configured Points & Miles currencies), stages them in the Inbox for review, and auto-links matching watched flights or routes to convert them in place while preserving price history. **Inbox History** lists items handled in the last 30 days, with Undo.
 - **Renumbered, Retimed & Cancelled Flights:** Tells a flight missing from the full Google Flights list apart from a sold-out one, suggests the likely replacement when an airline renumbers a flight, reports new times on booked flights, and lists each change in the Inbox to switch, stop tracking, or dismiss. When an airline email reports the same change, the Inbox shows one item, and one action handles both.
 - **Optional Authentication & Passkeys:** Disabled by default for local homelab setups, or enabled via **Settings → Security** (or `AUTH_USERNAME` / `AUTH_PASSWORD` env vars) with `crypto.scrypt` password hashing, revocable SQLite sessions, and multi-device WebAuthn passkeys.
@@ -39,9 +39,9 @@ FlightSentry tracks prices for specific flight numbers or entire routes and send
 - **Guided Onboarding Wizard:** First-run setup flow (`/dashboard/onboarding`) covering all Settings tabs with auto-save and the option to defer configuration to Settings later.
 
 ## Data Sources
-FlightSentry connects to multiple flight search APIs and a self-hosted scraper service to pull live flight fares. Several API providers offer free tiers (typically around 100 searches per month). FlightSentry rotates requests, balances quota usage, or fails over across configured sources to maintain price tracking coverage.
+OpenFareScraper, a free self-hosted scraper, is the main source for live flight fares. SerpAPI and SearchApi.io are backups with a limited number of free searches. FlightSentry also works with only a backup set up.
 
-Pairing `OpenFareScraper` with at least one API provider ensures uninterrupted price checks when the scraper is paused, in cooldown, or at its hourly/daily limit.
+Add at least one backup so price checks continue when OpenFareScraper is unreachable, paused, in cooldown, or at its hourly/daily limit.
 
 ### Current Supported Data Sources
 
@@ -49,7 +49,7 @@ Pairing `OpenFareScraper` with at least one API provider ensures uninterrupted p
 | :--- | :--- | :--- | :--- |
 | **[OpenFareScraper](https://github.com/thebronway/OpenFareScraper)** | Free (self-hosted) | Dual-engine Google Flights + KAYAK routing with automatic failback, native Basic Economy exclusion (Google US/CA), carry-on & checked bag filters, per-person pricing, codeshare deduplication, seller provenance (Airline vs. OTA), single-request round-trips & flex windows | Anti-bot pacing & serial queue latency (30–120+s on multi-nav), KAYAK lacks native Basic Economy exclusion (flagged as degraded), rolling hourly/daily caps & per-engine cooldowns |
 | **[SearchApi.io](https://www.searchapi.io/)** | 100 free searches (one-time) | Fast managed Google Flights API, Basic Economy exclusion on US & Canada routes, carry-on & checked bag filters, zero local browser overhead | Specific round-trip matches consume 2 credits; flexible multi-date sweeps require 1 credit per date |
-| **[SerpAPI](https://serpapi.com/)** | 250 free searches / month | Fast managed Google Flights API, Basic Economy exclusion on US & Canada routes, carry-on bag filtering, stable failover partner | No checked-bag filter parameter (flagged as degraded when checked bags requested); specific round-trip matches consume 2 credits; flexible multi-date sweeps require 1 credit per date |
+| **[SerpAPI](https://serpapi.com/)** | 250 free searches / month | Fast managed Google Flights API, Basic Economy exclusion on US & Canada routes, carry-on bag filtering, stable backup | No checked-bag filter parameter (flagged as degraded when checked bags requested); specific round-trip matches consume 2 credits; flexible multi-date sweeps require 1 credit per date |
 
 ### Future Supported Data Sources
 - TBD

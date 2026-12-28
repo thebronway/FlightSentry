@@ -79,7 +79,6 @@ const normalizeSettingsRow: RowNormalizer = (row) => {
     'serpApiEnabled',
     'searchApiEnabled',
     'openfareScraperEnabled',
-    'openfareScraperPrioritizeFirst',
     'serpApiPaused',
     'searchApiPaused',
     'openfareScraperPaused',
@@ -135,16 +134,6 @@ const normalizeSettingsRow: RowNormalizer = (row) => {
   }
   if ('minIncreasePercent' in out && out.minIncreasePercent !== undefined) {
     out.minIncreasePercent = clampNonNegativeNumber(out.minIncreasePercent, 10);
-  }
-  if ('fallbackStrategyMode' in out && out.fallbackStrategyMode !== undefined) {
-    out.fallbackStrategyMode = normalizeEnum(
-      out.fallbackStrategyMode,
-      ['sequential-query', 'balanced-usage', 'exhaust-quota'] as const,
-      'sequential-query'
-    );
-  }
-  if ('roundRobinIndex' in out && out.roundRobinIndex !== undefined) {
-    out.roundRobinIndex = Math.round(clampNonNegativeNumber(out.roundRobinIndex, 0));
   }
   for (const counterCol of [
     'serpApiQuota',

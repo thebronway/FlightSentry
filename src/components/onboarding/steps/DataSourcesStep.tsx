@@ -1,10 +1,9 @@
 'use client';
 
 import { Compass } from 'lucide-react';
-import { getOrderedProviders } from '@/utils/settingsHelpers';
 import type { ScraperHealthResponse } from '@/services/providers/openFareScraper';
 import SettingsCard from '@/components/settings/shared/SettingsCard';
-import QueryRoutingStrategyCard from '@/components/settings/datasources/QueryRoutingStrategyCard';
+import BackupOptionsCard from '@/components/settings/datasources/BackupOptionsCard';
 import SelfHostedScraperCard from '@/components/settings/datasources/SelfHostedScraperCard';
 import MeteredProviderCard, { MeteredProviderKey } from '@/components/settings/datasources/MeteredProviderCard';
 import { OnboardingStepProps } from '../types';
@@ -16,6 +15,8 @@ const PROVIDER_NAMES: Record<ProviderKey, string> = {
   searchapi: 'SearchApi.io',
   openfarescraper: 'OpenFareScraper',
 };
+
+const BACKUP_KEYS: readonly MeteredProviderKey[] = ['serpapi', 'searchapi'];
 
 interface DataSourcesStepProps extends OnboardingStepProps {
   initialScraperHealth?: ScraperHealthResponse | null;
@@ -30,88 +31,62 @@ export default function DataSourcesStep({
   onScraperHealthUpdated,
   onNotify,
 }: DataSourcesStepProps) {
-  const providerOrder = getOrderedProviders(settings.dataSourceStrategy);
-
-  const moveProvider = (index: number, dir: -1 | 1) => {
-    const next = [...providerOrder];
-    const tmp = next[index];
-    next[index] = next[index + dir];
-    next[index + dir] = tmp;
-    onChange({ ...settings, dataSourceStrategy: next.join(',') });
-  };
-
   return (
     <div className="space-y-4">
       <div className="p-3.5 rounded-xl bg-amber-950/25 border border-amber-800/50 text-xs text-amber-200/90 leading-relaxed space-y-1">
         <p className="font-bold text-amber-100">How Automated Price Checks &amp; Quotas Work</p>
         <p>
-          To pull live cash fares automatically, enable at least one provider below. Pairing <strong>OpenFareScraper</strong> with a metered API ensures uninterrupted tracking if the scraper enters cooldown or hits its hourly/daily limit. If you have no keys handy yet, skip this step: Manual Mode and Points/Miles tracking still work immediately.
+          To check prices automatically, set up at least one source below. <strong>OpenFareScraper</strong> is the main source, and SerpAPI or SearchApi.io can take over when it is unavailable. If you have no keys yet, skip this step: Manual Mode and Points/Miles tracking work without them.
         </p>
       </div>
-
-      <QueryRoutingStrategyCard
-        fallbackStrategyMode={settings.fallbackStrategyMode}
-        meteredFlexMultiCreditEnabled={settings.meteredFlexMultiCreditEnabled === 1}
-        onSelectStrategy={async (newMode) =>
-          onChange({ ...settings, fallbackStrategyMode: newMode })
-        }
-        onToggleMeteredFlexMultiCredit={async (enabled) =>
-          onChange({ ...settings, meteredFlexMultiCreditEnabled: enabled ? 1 : 0 })
-        }
-      />
 
       <div className="space-y-3">
         <div>
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-            Flight Search Providers &amp; Priority Rank
+            Main Source
           </h3>
           <p className="text-xs text-gunmetal-muted mt-0.5">
-            Enable any combination of providers below and use the arrows to set their fallback rank.
+            OpenFareScraper is free, runs on your own server, and is always used first.
           </p>
         </div>
 
-        {providerOrder.map((key, index) => {
-          if (key === 'openfarescraper') {
-            return (
-              <SelfHostedScraperCard
-                key={key}
-                providerName={PROVIDER_NAMES.openfarescraper}
-                rankIndex={index}
-                totalCount={providerOrder.length}
-                isEnabled={settings.openfareScraperEnabled === 1}
-                prioritizeFirst={settings.openfareScraperPrioritizeFirst !== 0}
-                scraperUrl={settings.openfareScraperUrl || ''}
-                scraperApiKey={settings.openfareScraperApiKey || ''}
-                hasApiKey={Boolean(settings.hasOpenfareScraperApiKey)}
-                initialHealth={initialScraperHealth}
-                onHealthUpdated={onScraperHealthUpdated}
-                onNotify={onNotify}
-                onToggleEnabled={(checked) =>
-                  onChange({ ...settings, openfareScraperEnabled: checked ? 1 : 0 })
-                }
-                onTogglePrioritizeFirst={(checked) =>
-                  onChange({ ...settings, openfareScraperPrioritizeFirst: checked ? 1 : 0 })
-                }
-                onMove={(dir) => moveProvider(index, dir)}
-                onUrlChange={(val) => onChange({ ...settings, openfareScraperUrl: val })}
-                onUrlBlur={(val) => onChange({ ...settings, openfareScraperUrl: val })}
-                onApiKeyChange={(val) => onChange({ ...settings, openfareScraperApiKey: val })}
-                onApiKeyBlur={(val) => onChange({ ...settings, openfareScraperApiKey: val })}
-                onApiKeyClear={() =>
-                  onChange({ ...settings, openfareScraperApiKey: null, hasOpenfareScraperApiKey: false })
-                }
-              />
-            );
+        <SelfHostedScraperCard
+          providerName={PROVIDER_NAMES.openfarescraper}
+          isEnabled={settings.openfareScraperEnabled === 1}
+          scraperUrl={settings.openfareScraperUrl || ''}
+          scraperApiKey={settings.openfareScraperApiKey || ''}
+          hasApiKey={Boolean(settings.hasOpenfareScraperApiKey)}
+          initialHealth={initialScraperHealth}
+          onHealthUpdated={onScraperHealthUpdated}
+          onNotify={onNotify}
+          onToggleEnabled={(checked) =>
+            onChange({ ...settings, openfareScraperEnabled: checked ? 1 : 0 })
           }
+          onUrlChange={(val) => onChange({ ...settings, openfareScraperUrl: val })}
+          onUrlBlur={(val) => onChange({ ...settings, openfareScraperUrl: val })}
+          onApiKeyChange={(val) => onChange({ ...settings, openfareScraperApiKey: val })}
+          onApiKeyBlur={(val) => onChange({ ...settings, openfareScraperApiKey: val })}
+          onApiKeyClear={() =>
+            onChange({ ...settings, openfareScraperApiKey: null, hasOpenfareScraperApiKey: false })
+          }
+        />
+      </div>
 
+      <div className="space-y-3">
+        <div>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">Backups</h3>
+          <p className="text-xs text-gunmetal-muted mt-0.5">
+            Used only when OpenFareScraper is not set up, paused, at a limit, or fails. If both are enabled, the one with the most credits left goes first. When checked bags are required, SearchApi.io goes first.
+          </p>
+        </div>
+
+        {BACKUP_KEYS.map((key) => {
           const isSerp = key === 'serpapi';
           return (
             <MeteredProviderCard
               key={key}
               providerKey={key}
               providerName={PROVIDER_NAMES[key]}
-              rankIndex={index}
-              totalCount={providerOrder.length}
               isEnabled={isSerp ? settings.serpApiEnabled === 1 : settings.searchApiEnabled === 1}
               apiKey={isSerp ? settings.serpApiKey || '' : settings.searchApiKey || ''}
               hasApiKey={
@@ -137,7 +112,6 @@ export default function DataSourcesStep({
                     : { ...settings, searchApiEnabled: checked ? 1 : 0 }
                 )
               }
-              onMove={(dir) => moveProvider(index, dir)}
               onApiKeyChange={(val) =>
                 onChange(
                   isSerp ? { ...settings, serpApiKey: val } : { ...settings, searchApiKey: val }
@@ -182,6 +156,13 @@ export default function DataSourcesStep({
             />
           );
         })}
+
+        <BackupOptionsCard
+          meteredFlexMultiCreditEnabled={settings.meteredFlexMultiCreditEnabled === 1}
+          onToggleMeteredFlexMultiCredit={(enabled) =>
+            onChange({ ...settings, meteredFlexMultiCreditEnabled: enabled ? 1 : 0 })
+          }
+        />
       </div>
 
       <SettingsCard className="space-y-1.5">
