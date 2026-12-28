@@ -82,7 +82,7 @@ export interface FlightQueryFilters {
   isManual?: 0 | 1;
 }
 
-const WRITABLE_FLIGHT_COLUMNS = new Set<string>([
+export const WRITABLE_FLIGHT_COLUMNS: ReadonlySet<string> = new Set<string>([
   'searchMode',
   'tripType',
   'origin',

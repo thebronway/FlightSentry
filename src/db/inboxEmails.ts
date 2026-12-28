@@ -254,6 +254,30 @@ export const inboxEmailsDb = {
     `).run(new Date().toISOString(), id);
   },
 
+  getHandledSince: (since: string): InboxEmailItem[] => {
+    return db
+      .prepare(`
+        SELECT * FROM inbox_emails WHERE status != 'pending' AND resolvedAt >= ?
+        ORDER BY resolvedAt DESC, id DESC
+      `)
+      .all(since) as InboxEmailItem[];
+  },
+
+  /** Another waiting or applied copy of the same email event. */
+  hasOtherActiveCopy: (id: number, dedupeKey: string): boolean => {
+    const row = db
+      .prepare(
+        "SELECT 1 FROM inbox_emails WHERE dedupeKey = ? AND id != ? AND status IN ('pending', 'applied')"
+      )
+      .get(dedupeKey, id);
+    return Boolean(row);
+  },
+
+  /** Puts a handled email back in the Inbox. */
+  reopen: (id: number): void => {
+    db.prepare("UPDATE inbox_emails SET status = 'pending', resolvedAt = NULL WHERE id = ?").run(id);
+  },
+
   pruneOldSeenMessages: (olderThanDays = 90): number => {
     const cutoff = new Date(Date.now() - olderThanDays * 24 * 3600 * 1000).toISOString();
     const info = db

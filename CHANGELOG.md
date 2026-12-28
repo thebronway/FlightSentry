@@ -1,9 +1,19 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-28*  
-*Current Version: v1.1.15*
+*Current Version: v1.1.16*
 
 ## Changelog
+
+### Release v1.1.16
+- Added **Inbox History**, a collapsed section at the bottom of the Inbox listing items handled in the last 30 days, with what was done and when. An email and a schedule change closed together are one entry.
+- Added **Undo** to Inbox History. A denied or dismissed item returns to the Inbox. Undoing a flight switch, **Stop Tracking** or an applied email also restores the flight's earlier values, removes the price history entry the action added, and drops edits made to the email while applying it. Undoing a rebooking also returns the cancellation email it closed.
+- Undoing an email that added a new flight deletes the flight and its price history, after a confirmation.
+- Undo is unavailable, with the reason shown, for a deleted flight, a flight in the past, flight details changed again since, or when a newer copy of the item exists. Emails applied and flights switched before v1.1.16 are listed without Undo.
+- Added the `inbox_actions` table, created by the automatic migration on startup. Its records are deleted after 30 days and are not included in JSON backups. Full SQLite backups contain them.
+- Added the internal routes `GET /api/inbox/handled` and `POST /api/inbox/handled/{key}/undo`. The Public API is unchanged.
+- Added a FAQ entry on undoing Inbox actions.
+- Added unit tests for Inbox History and Undo.
 
 ### Release v1.1.15
 - When an airline email and a price check report the same change for a flight, the Inbox shows one item with both. One action closes both: switching to the replacement or **Got It** closes the email without applying it, **Apply Email Update** applies the email's times and closes the change as `email_applied`, **Delete Flight** applies a cancellation email, and **Dismiss** or **Stop Tracking** dismisses both. Each pair is updated in one database transaction.

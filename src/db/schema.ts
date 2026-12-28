@@ -464,6 +464,22 @@ CREATE TABLE IF NOT EXISTS flight_schedule_alerts (
 CREATE INDEX IF NOT EXISTS idx_flight_schedule_alerts_flight_state
     ON flight_schedule_alerts(flightId, state, id DESC);
 
+CREATE TABLE IF NOT EXISTS inbox_actions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL CHECK (action IN ('flight_added', 'flight_updated', 'flight_deleted', 'denied', 'switched', 'acknowledged', 'dismissed', 'stopped_tracking', 'superseded')),
+    flightId INTEGER,
+    emailId INTEGER,
+    scheduleChangeId INTEGER,
+    details TEXT NOT NULL CHECK (json_valid(details)),
+    handledAt TEXT NOT NULL,
+    FOREIGN KEY (flightId) REFERENCES flights(id) ON DELETE CASCADE,
+    FOREIGN KEY (emailId) REFERENCES inbox_emails(id) ON DELETE CASCADE,
+    FOREIGN KEY (scheduleChangeId) REFERENCES flight_schedule_alerts(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_inbox_actions_handled
+    ON inbox_actions(handledAt DESC, id DESC);
+
 CREATE TABLE IF NOT EXISTS flight_check_leases (
     flightId INTEGER PRIMARY KEY,
     owner TEXT NOT NULL,

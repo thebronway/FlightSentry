@@ -133,6 +133,27 @@ export const scheduleAlertsDb = {
     return rows.map(toAlert);
   },
 
+  /** Alerts the user handled since a time. Ones closed by a later check, and moved ignore rules, are left out. */
+  getHandledSince: (since: string): ScheduleAlert[] => {
+    const rows = db
+      .prepare(`
+        SELECT * FROM flight_schedule_alerts
+        WHERE state IN ('accepted', 'dismissed') AND kind != 'ignore_moved' AND resolvedAt >= ?
+        ORDER BY resolvedAt DESC, id DESC
+      `)
+      .all(since) as AlertRow[];
+    return rows.map(toAlert);
+  },
+
+  /** Puts a handled alert back in the Inbox with the replacement it first suggested. */
+  reopen: (id: number, suggestion: ScheduleEntry | null): void => {
+    db.prepare(`
+      UPDATE flight_schedule_alerts
+      SET state = 'pending', suggestion = @suggestion, updatedAt = @now, resolvedAt = NULL
+      WHERE id = @id
+    `).run({ id, suggestion: suggestion ? JSON.stringify(suggestion) : null, now: new Date().toISOString() });
+  },
+
   insert: (alert: NewScheduleAlert): number => {
     const now = new Date().toISOString();
     const resolved = alert.state === 'pending' ? null : now;

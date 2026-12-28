@@ -1,5 +1,6 @@
 import { Flight, ParsedFlightEmailEvent } from '../../types';
 import { inboxEmailsDb } from '../../db/inboxEmails';
+import { emptyInboxActionDetails, inboxActionsDb } from '../../db/inboxActions';
 import { matchesAirportOrMetro } from '../../utils/coLocations';
 import { isBookedFlight } from '../../utils/flightHelpers';
 import { parseFlightLegs } from '../../utils/flightLegs';
@@ -347,6 +348,13 @@ export function reconcilePendingInboxEmailsForEvent(
     for (const item of pending) {
       if (item.eventType === 'cancellation' && item.matchedFlightId === matchedFlightId) {
         inboxEmailsDb.markDenied(item.id);
+        inboxActionsDb.insert({
+          action: 'superseded',
+          flightId: null,
+          emailId: item.id,
+          scheduleChangeId: null,
+          details: emptyInboxActionDetails(),
+        });
       }
     }
     return { skipEnqueue: false };

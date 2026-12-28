@@ -5,3 +5,4 @@ export * from './auth';
 export * from './updates';
 export * from './scheduleChange';
 export * from './inbox';
+export * from './inboxAction';

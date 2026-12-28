@@ -18,6 +18,7 @@ export const PERSISTENT_MIGRATION_TABLES: readonly string[] = [
   'flight_schedule_alerts',
   'imap_accounts',
   'inbox_emails',
+  'inbox_actions',
   'email_seen_messages',
   'email_scan_logs',
   'release_sync_state',

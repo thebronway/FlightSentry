@@ -1,19 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-28*  
-*Current Version: v1.1.15*
+*Current Version: v1.1.16*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.16: Recently Handled in the Inbox
-- **Recently Handled Items, With Undo**
-  - *Problem:* Once an Inbox item is handled it leaves the Inbox, and only a schedule change can be undone. An email denied or an item dismissed by mistake cannot be brought back.
-  - *Proposed Solution:*
-    1. Add a collapsed **Recently Handled** section to the Inbox, listing items handled in the last 30 days with what was done and when.
-    2. Add **Undo** where it is safe: a denied or dismissed item returns to the Inbox, and an applied email or switch restores the flight's earlier values. A deleted flight cannot be restored, so it has no Undo.
 
 ### Release v1.1.17: Main Data Source & Backups
 - **Replace the Rotation Modes**

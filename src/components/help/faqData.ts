@@ -121,6 +121,21 @@ export const FAQ_ITEMS: FaqItem[] = [
     keywords: ['renumbered', 'cancelled', 'canceled', 'schedule change', 'retimed', 'not listed', 'sold out', 'inbox'],
   },
   {
+    id: 'undo-inbox-item',
+    category: 'tracking-pricing',
+    question: 'Can I undo something I did in the Inbox?',
+    answer:
+      'Yes. Open "Inbox History" at the bottom of the Inbox and select "Undo". The item returns to the Inbox, where you can handle it a different way.',
+    details: [
+      'Inbox History lists items you handled in the last 30 days.',
+      'If you switched flights or applied an email, Undo also restores the flight\'s earlier values.',
+      'If the email added a new flight, Undo deletes that flight and its price history. FlightSentry asks you to confirm first.',
+      'A deleted flight cannot be restored. Undo is also unavailable if you changed the same flight details afterwards or the flight is in the past.',
+    ],
+    keywords: ['undo', 'inbox', 'inbox history', 'denied', 'dismissed', 'mistake', 'restore', 'switch back'],
+    link: { label: 'Open Inbox', href: '/dashboard/inbox' },
+  },
+  {
     id: 'flexible-multi-date-windows',
     category: 'tracking-pricing',
     question: 'Can I check several departure dates at once?',

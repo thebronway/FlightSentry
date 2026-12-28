@@ -55,6 +55,24 @@ export const historyDb = {
     });
   },
   
+  latestId: (flightId: number): number => {
+    const row = db
+      .prepare('SELECT MAX(id) AS id FROM price_history WHERE flightId = ?')
+      .get(flightId) as { id: number | null };
+    return row.id ?? 0;
+  },
+
+  idsAfter: (flightId: number, afterId: number): number[] => {
+    const rows = db
+      .prepare('SELECT id FROM price_history WHERE flightId = ? AND id > ? ORDER BY id ASC')
+      .all(flightId, afterId) as Array<{ id: number }>;
+    return rows.map((r) => r.id);
+  },
+
+  deleteById: (flightId: number, id: number): void => {
+    db.prepare('DELETE FROM price_history WHERE flightId = ? AND id = ?').run(flightId, id);
+  },
+
   deleteByFlightId: (flightId: number): void => {
     db.prepare('DELETE FROM price_history WHERE flightId = ?').run(flightId);
   }

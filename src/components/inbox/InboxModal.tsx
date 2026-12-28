@@ -7,6 +7,7 @@ import { readJsonResponse } from '@/utils/httpResponse';
 import ModalShell from '@/components/common/ModalShell';
 import InboxEmailCard from './InboxEmailCard';
 import InboxEmailEditModal from './InboxEmailEditModal';
+import InboxHandledSection from './InboxHandledSection';
 import InboxScheduleAlertItem from './InboxScheduleAlertItem';
 import { useInboxScheduleAlerts } from './useInboxScheduleAlerts';
 import { navigateDashboardModalUrl } from '../dashboard/useDashboardRouteModal';
@@ -38,6 +39,7 @@ export default function InboxModal({
   const [busyIds, setBusyIds] = useState<number[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [itemErrors, setItemErrors] = useState<Record<number, string>>({});
+  const [handledRefreshKey, setHandledRefreshKey] = useState(0);
   const [editingItem, setEditingItem] = useState<InboxEmailItem | null>(null);
   const {
     alerts,
@@ -48,8 +50,9 @@ export default function InboxModal({
     runAction: runAlertAction,
   } = useInboxScheduleAlerts();
 
-  const fetchInbox = useCallback(async () => {
-    setLoading(true);
+  const fetchInbox = useCallback(async (options: { quiet?: boolean } = {}) => {
+    if (!options.quiet) setLoading(true);
+    setHandledRefreshKey((prev) => prev + 1);
     try {
       const res = await fetch('/api/inbox', { cache: 'no-store' });
       if (res.ok) {
@@ -103,6 +106,11 @@ export default function InboxModal({
     setAlerts((prev) => prev.filter((a) => a.relatedEmailId !== emailId));
   };
 
+  const handleMutated = () => {
+    setHandledRefreshKey((prev) => prev + 1);
+    onQueueMutated();
+  };
+
   const handleAlertAction = async (
     alert: PendingScheduleAlert,
     action: 'accept' | 'dismiss',
@@ -116,7 +124,7 @@ export default function InboxModal({
     );
     if (ok) {
       if (alert.relatedEmailId !== null) removeEmail(alert.relatedEmailId);
-      onQueueMutated();
+      handleMutated();
     }
   };
 
@@ -175,7 +183,7 @@ export default function InboxModal({
       const parsed = await readJsonResponse(res, 'Unable to apply this item');
       if (parsed.ok && parsed.data?.success) {
         removeEmail(item.id);
-        onQueueMutated();
+        handleMutated();
       } else {
         setItemErrors((prev) => ({
           ...prev,
@@ -206,7 +214,7 @@ export default function InboxModal({
       const parsed = await readJsonResponse(res, 'Unable to dismiss this item');
       if (parsed.ok) {
         removeEmail(item.id);
-        onQueueMutated();
+        handleMutated();
       } else {
         setItemErrors((prev) => ({
           ...prev,
@@ -255,7 +263,7 @@ export default function InboxModal({
           setItems((prev) => prev.filter((it) => !appliedIds.has(it.id)));
           setSelectedIds((prev) => prev.filter((id) => !appliedIds.has(id)));
         }
-        onQueueMutated();
+        handleMutated();
       } else {
         const errMsg = parsed.errorMessage || 'Bulk Inbox action failed';
         const errMap: Record<number, string> = {};
@@ -417,6 +425,15 @@ export default function InboxModal({
                 {unlinkedItems.map((item) => renderEmailItem(item, false))}
               </>
             )}
+            <InboxHandledSection
+              refreshKey={handledRefreshKey}
+              timeFormat={timeFormat}
+              timezone={settings?.timezone}
+              onUndone={() => {
+                void fetchInbox({ quiet: true });
+                onQueueMutated();
+              }}
+            />
           </div>
         </ModalShell>
 
@@ -430,7 +447,7 @@ export default function InboxModal({
         onClose={() => setEditingItem(null)}
         onApplied={(appliedId) => {
           removeEmail(appliedId);
-          onQueueMutated();
+          handleMutated();
         }}
       />
     </>
