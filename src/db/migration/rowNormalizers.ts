@@ -96,6 +96,7 @@ const normalizeSettingsRow: RowNormalizer = (row) => {
     'onboardingCompleted',
     'autoOpenHistoryOnAddAutomated',
     'autoOpenHistoryOnAddManual',
+    'recoveryAlertsEnabled',
     'meteredFlexMultiCreditEnabled',
   ]) {
     if (boolCol in out && out[boolCol] !== undefined && out[boolCol] !== null) {
@@ -159,6 +160,9 @@ const normalizeSettingsRow: RowNormalizer = (row) => {
   }
   if ('pointsCurrencies' in out && out.pointsCurrencies !== undefined) {
     out.pointsCurrencies = ensureValidJsonOrDefault(out.pointsCurrencies, '[]');
+  }
+  if ('notificationChoices' in out && out.notificationChoices !== undefined) {
+    out.notificationChoices = ensureValidJsonOrDefault(out.notificationChoices, '{}');
   }
   if ('defaultCabinClass' in out && out.defaultCabinClass !== undefined) {
     out.defaultCabinClass = normalizeEnum(

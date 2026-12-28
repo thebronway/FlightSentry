@@ -1,42 +1,12 @@
 # FlightSentry Roadmap
 
 *Last updated: 2026-12-28*  
-*Current Version: v1.1.18*
+*Current Version: v1.1.19*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.19: Notification Choices & Update Alerts
-- **Refresh & Audit Current Notifications**
-  - *Problem:* The current emails look dated, their layout is slightly off, and their behaviour has not been audited.
-  - *Proposed Solution:*
-    1. Audit what every notification sends, when it sends it, and that its links work.
-    2. Refresh the design and fix the layout.
-    3. Consider adding KAYAK deep links beside the Google Flights link.
-- **Choose Alerts per Channel**
-  - *Problem:* Every enabled channel (Discord, Slack, webhook and email) receives every notification.
-  - *Proposed Solution:*
-    1. Add toggles to each channel for **Price & Rebook Alerts**, **Inbox**, **Backup Source in Use**, **OpenFareScraper Problems** and **App Updates**. Include them in backups.
-- **Backup Source Alerts**
-  - *Problem:* Nothing tells the user when checks start using limited backup credits.
-  - *Proposed Solution:*
-    1. Send one alert when checks switch to a backup, with the reason, the backup in use and its remaining credits. Alert again only if credits run low, with an optional message when the main source recovers.
-- **OpenFareScraper Problem Alerts**
-  - *Problem:* Nothing tells the user when OpenFareScraper is unreachable or blocked, and FlightSentry only notices when a flight is due.
-  - *Proposed Solution:*
-    1. Check OpenFareScraper's health every few minutes, without running a search.
-    2. Send one alert when it stays unreachable, or when every search engine it can use is blocked, with an optional message when it recovers. Show short cooldowns in the app only.
-    3. If a backup source takes over for the same reason, send one combined alert instead of two.
-- **Update Alerts With Two Levels**
-  - *Problem:* Users only learn about updates by opening the app, and cannot choose to hear about critical security updates alone.
-  - *Proposed Solution:*
-    1. Add two separately selectable levels, **Critical Security Updates** and **Regular Updates**, and notify once per release.
-- **Security Update Banner**
-  - *Problem:* Announcement banners can already target older versions, but a security warning can be dismissed.
-  - *Proposed Solution:*
-    1. Add a security level to `.github/announcements.json`, shown as a red banner that stays until the app is updated. It must not block use of the app.
 
 ### Release v1.1.20: Round Trips With a Different Return Airport
 - **Return to or From a Nearby Airport (for example `LHR → FLR`, then `FLR → LCY`)**
@@ -102,7 +72,25 @@ This document tracks planned security hardening, stability fixes, component dedu
     2. Send one alert when it switches to a backup connection, and one when a proxy or relay goes offline, with an optional message when it recovers. Use the **OpenFareScraper Problems** choice added in v1.1.19.
     3. Treat every connection being blocked as the important alert, and combine it with any backup source alert.
 
-### Release v1.1.24: Fetch Flight Times
+### Release v1.1.24: Check Many Flights at Once & Fetch Flight Times
+*Uses the progress and cancelling from v1.1.21 and the search times from v1.1.22.*
+- **Check Many Flights at Once**
+  - *Problem:* Flights can only be checked by hand one at a time, so refreshing prices before a sale or a booking decision means opening each one.
+  - *Proposed Solution:*
+    1. Add a **Check Flights** button to the dashboard that opens a window with quick choices, each showing how many flights it covers:
+       - **All Flights**, **Watching** or **Booked**
+       - **Leaving in the Next 2 Weeks**, **2 Weeks to 90 Days Away** or **More Than 90 Days Away**, matching the check schedule
+       - **Not Checked in the Last 24 Hours**
+       - **Last Check Failed**
+       - **Close to an Alert**, for prices near the target or alert amount
+       - **Shown on the Dashboard**, using the current filters
+       - **Choose Flights**, with a checkbox for each flight
+    2. Allow one status and one date range together, such as booked flights leaving in the next 2 weeks.
+    3. Before starting, show the number of flights, the estimated time and whether OpenFareScraper's hourly or daily limit will be reached.
+    4. Use only OpenFareScraper by default. Using backups is a separate choice that shows the credits it could spend.
+    5. Add the flights to the existing queue, soonest departure first, with the same waits between checks. Skip paused, past, manual and points flights, and flights checked in the last hour, and say how many were skipped.
+    6. Show overall progress, such as 12 of 40, and add a **Stop** button that cancels the remaining checks. Continue after a restart.
+    7. When it ends, show a summary of price drops, increases and failed checks. Send price alerts as usual.
 - **Fill In Times for Manual and Points Flights**
   - *Problem:* Manual and points flights skip price checks, so their times stay blank unless they came from an email or were typed in.
   - *Proposed Solution:*

@@ -3,6 +3,10 @@ import nodemailer from 'nodemailer';
 import { Settings } from '@/types';
 import { assertSafeResolvedHost } from '@/services/ssrfDnsGuard';
 
+/** The plain text part, for mail apps that do not show HTML. */
+export const toPlainText = (markdown: string): string =>
+  markdown.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1: $2').replace(/\*\*(.+?)\*\*/g, '$1');
+
 export const sendSmtpEmail = async (
   settings: Partial<Settings>,
   title: string,
@@ -35,7 +39,7 @@ export const sendSmtpEmail = async (
       from: settings.smtpFrom,
       to: settings.smtpTo,
       subject: title,
-      text: body,
+      text: toPlainText(body),
       html: htmlBody || body.replace(/\n/g, '<br>'),
     });
 

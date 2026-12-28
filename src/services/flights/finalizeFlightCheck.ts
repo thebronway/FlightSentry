@@ -8,6 +8,7 @@ import { normalizeDegradedFilters, serializeDegradedFilters } from '@/utils/degr
 import { normalizeScraperEngine } from '@/utils/scraperEngine';
 import { DegradedFilterType, Flight, ScraperEngine, Settings } from '@/types';
 import { resolveBaselineDegradedFilters } from './baselineFilters';
+import { recordCheckSource } from '@/services/sourceAlerts';
 import { applyScheduleTracking } from '@/services/scheduleChanges';
 
 export interface FinalizeFlightCheckResult {
@@ -52,6 +53,12 @@ export async function finalizeFlightCheck(
 
   if (shouldIncrementUsage && result.sourceUsed) {
     settingsDb.incrementApiUsage(result.sourceUsed, result.creditsUsed ?? 1);
+  }
+
+  try {
+    await recordCheckSource(result);
+  } catch (err: any) {
+    console.error(`[SourceAlerts] Could not record the source of a check: ${err?.message || err}`);
   }
 
   if (result.status === 'Success' && result.price !== null) {

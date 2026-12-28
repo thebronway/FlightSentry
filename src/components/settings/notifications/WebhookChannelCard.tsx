@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import MaskedSecretInput from '../shared/MaskedSecretInput';
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
   onUrlBlur: (val: string) => void;
   onUrlClear?: () => void;
   onTest: () => void;
+  children?: ReactNode;
 }
 
 export default function WebhookChannelCard({
@@ -32,6 +34,7 @@ export default function WebhookChannelCard({
   onUrlBlur,
   onUrlClear,
   onTest,
+  children,
 }: Props) {
 
   return (
@@ -73,6 +76,7 @@ export default function WebhookChannelCard({
           onClear={() => onUrlClear?.()}
         />
       </div>
+      {children}
       <div className="mt-3 pt-3 border-t border-gunmetal-border flex items-center justify-end gap-2.5">
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <button

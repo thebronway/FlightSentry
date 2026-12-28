@@ -6,8 +6,6 @@ import { correlateEventWithTrackedFlights, inspectEmailBuffer, parseEmailBuffer,
 import { inboxEmailsDb } from '@/db/inboxEmails';
 import { emailScanLogsDb } from '@/db/emailScanLogs';
 import { flightDb } from '@/db/flights';
-import { settingsDb } from '@/db/settings';
-import { sendInboxEmailAlert } from '@/services/notifications';
 import { extractIsoDatePrefix } from '@/utils/date';
 import { serializeFlightLegs } from '@/utils/flightLegs';
 import { InboxEmailItem } from '@/types';
@@ -164,9 +162,6 @@ export async function POST(req: NextRequest) {
         reason: `Staged ${addedItems.length} event(s) from manual .eml upload`,
         eventsCount: addedItems.length,
       });
-
-      const settings = settingsDb.get();
-      await sendInboxEmailAlert(settings, addedItems);
     } else if (duplicateCount > 0) {
       emailScanLogsDb.insert({
         accountId: null,

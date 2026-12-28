@@ -152,6 +152,7 @@ Every page inherits this exact outer frame (except standalone auth screens like 
   - Right: Optional live queue/status pill + route links (`px-3 py-2 rounded-md text-sm font-medium`). Active route uses `bg-gunmetal-border border border-slate-500 text-slate-100 shadow-sm`; inactive routes use `text-gunmetal-muted hover:text-slate-100 hover:bg-gunmetal-border/60 border border-transparent hover:border-slate-600/70` (destructive actions like Sign Out mirror this pattern with `hover:text-rose-200 hover:bg-rose-950/40 hover:border-rose-800/60`). Labels collapse to icons on `< sm` (`hidden sm:inline`).
 - **System Banners (`SystemBanners.tsx`):**
   - Rendered directly below `Navbar` inside `max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-3` for update notifications and global announcements.
+  - Security notices (`security: true` with a `maxVersion` in `.github/announcements.json`) use the `rose` alert style, come before the update banner and have no dismiss button. They disappear after updating and never block the app.
 - **Footer (`Footer.tsx`):**
   - Surface: `mt-auto py-6 border-t border-gunmetal-border bg-gunmetal-nav`.
   - Left: Plain app name followed by a rounded `VersionPill` (`vX.Y.Z`) linking to `/settings/general`.

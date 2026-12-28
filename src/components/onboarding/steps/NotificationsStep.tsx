@@ -84,7 +84,7 @@ export default function NotificationsStep({
             Notification Delivery Channels (Optional)
           </h4>
           <p className="text-xs text-gunmetal-muted mt-0.5">
-            Enable one or more channels below and send a test alert, or skip to set them up in Settings later.
+            Enable one or more channels below and send a test alert, or skip to set them up in Settings later. You can also choose which alerts each channel receives there.
           </p>
         </div>
 

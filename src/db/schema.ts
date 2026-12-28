@@ -191,7 +191,9 @@ CREATE TABLE IF NOT EXISTS settings (
     onboardingCompleted INTEGER NOT NULL DEFAULT 0 CHECK (onboardingCompleted IN (0, 1)),
     timeFormat TEXT NOT NULL DEFAULT '12h' CHECK (timeFormat IN ('12h', '24h')),
     autoOpenHistoryOnAddAutomated INTEGER NOT NULL DEFAULT 1 CHECK (autoOpenHistoryOnAddAutomated IN (0, 1)),
-    autoOpenHistoryOnAddManual INTEGER NOT NULL DEFAULT 1 CHECK (autoOpenHistoryOnAddManual IN (0, 1))
+    autoOpenHistoryOnAddManual INTEGER NOT NULL DEFAULT 1 CHECK (autoOpenHistoryOnAddManual IN (0, 1)),
+    notificationChoices TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(notificationChoices)),
+    recoveryAlertsEnabled INTEGER NOT NULL DEFAULT 1 CHECK (recoveryAlertsEnabled IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS imap_accounts (
@@ -309,6 +311,12 @@ CREATE TABLE IF NOT EXISTS release_sync_state (
     dismissedUpdateVersion TEXT,
     dismissedUpdateUntil TEXT,
     dismissedAnnouncementIds TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(dismissedAnnouncementIds))
+);
+
+CREATE TABLE IF NOT EXISTS alert_state (
+    key TEXT PRIMARY KEY,
+    state TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(state)),
+    updatedAt TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS auth_config (

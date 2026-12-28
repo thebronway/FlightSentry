@@ -44,6 +44,8 @@ vi.mock('@/utils/queue', () => ({
   calculateNextCheck: () => '2026-12-10T11:00:00.000Z',
 }));
 
+vi.mock('@/services/sourceAlerts', () => ({ recordCheckSource: vi.fn() }));
+
 import { finalizeFlightCheck } from '@/services/flights/finalizeFlightCheck';
 
 const baseFlight = {

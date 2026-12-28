@@ -3,6 +3,7 @@
     "id": "example-security-outdated-warning",
     "active": false,
     "severity": "warning",
+    "security": true,
     "title": "Security Advisory: Your FlightSentry Version Is Out of Date",
     "message": "You are running an outdated release of FlightSentry. Please pull the latest container image (`docker compose pull && docker compose up -d`) as soon as possible to receive **critical security patches** and stability fixes.",
     "linkUrl": "https://github.com/thebronway/FlightSentry/blob/main/CHANGELOG.md",

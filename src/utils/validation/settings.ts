@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseNotificationChoices } from '../notificationChoices';
 import { commaSeparatedAirlinesOrAlliancesSchema, discordWebhookUrlSchema, genericWebhookUrlSchema, HHMM_TIME_REGEX, safeHttpUrlSchema, scraperApiKeySchema, scraperUrlSchema, slackWebhookUrlSchema, smtpHostSchema } from './common';
 
 export const manualUsageSchema = z.discriminatedUnion('mode', [
@@ -112,6 +113,12 @@ export const settingsSchema = z.object({
   timeFormat: z.enum(['12h', '24h']).optional(),
   autoOpenHistoryOnAddAutomated: z.number().int().min(0).max(1).optional(),
   autoOpenHistoryOnAddManual: z.number().int().min(0).max(1).optional(),
+  notificationChoices: z
+    .string()
+    .max(2000)
+    .transform((val) => JSON.stringify(parseNotificationChoices(val)))
+    .optional(),
+  recoveryAlertsEnabled: z.number().int().min(0).max(1).optional(),
 });
 
 export const settingsPatchSchema = settingsSchema.partial();
@@ -120,6 +127,7 @@ export const announcementItemSchema = z.object({
   id: z.string().trim().min(1).max(128),
   active: z.boolean(),
   severity: z.enum(['info', 'warning']).default('info'),
+  security: z.boolean().optional(),
   title: z.string().trim().min(1).max(200),
   message: z.string().trim().min(1).max(2000),
   linkUrl: safeHttpUrlSchema.optional().nullable(),

@@ -68,6 +68,8 @@ const FACTORY_DEFAULT_PREFERENCES: Record<string, unknown> = {
   timeFormat: '12h',
   autoOpenHistoryOnAddAutomated: 1,
   autoOpenHistoryOnAddManual: 1,
+  notificationChoices: '{}',
+  recoveryAlertsEnabled: 1,
 };
 
 function normalizeEmpty(val: unknown): unknown {

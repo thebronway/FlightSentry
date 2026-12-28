@@ -4,6 +4,7 @@ import { SETTINGS_SECRET_FIELDS } from '@/services/settings/secretMasking';
 import { serializeIgnoredItineraries } from '@/utils/ignoredItineraries';
 import { normalizeScraperEngine } from '@/utils/scraperEngine';
 import { isBlockedSsrfHost, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl, isSafeOutboundHttpUrl, isValidNetworkHost } from '@/utils/ssrfValidation';
+import { parseNotificationChoices } from '@/utils/notificationChoices';
 import { BackupImportSummary } from './types';
 
 const SECRET_FIELD_SET = new Set<string>(SETTINGS_SECRET_FIELDS);
@@ -18,6 +19,9 @@ function isPlainObject(val: unknown): val is Record<string, unknown> {
 }
 
 function validateSettingField(key: string, value: unknown): { ok: boolean; value: unknown; warning?: string } {
+  if (key === 'notificationChoices') {
+    return { ok: true, value: JSON.stringify(parseNotificationChoices(value)) };
+  }
   if (value === null || value === undefined || value === '') {
     return { ok: true, value: value === '' ? null : value };
   }

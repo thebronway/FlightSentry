@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { Info } from 'lucide-react';
 import MaskedSecretInput from '../shared/MaskedSecretInput';
 
@@ -73,6 +73,7 @@ interface Props {
   onFieldBlur: (toastMessage: string) => void;
   onClearPass?: () => void;
   onTest: () => void;
+  children?: ReactNode;
 }
 
 export default function SmtpChannelCard({
@@ -91,6 +92,7 @@ export default function SmtpChannelCard({
   onFieldBlur,
   onClearPass,
   onTest,
+  children,
 }: Props) {
   const [activeHint, setActiveHint] = useState<string | null>(null);
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
@@ -270,6 +272,7 @@ export default function SmtpChannelCard({
           </div>
         </div>
       </div>
+      {children}
       <div className="mt-3 pt-3 border-t border-gunmetal-border flex items-center justify-end gap-2.5">
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <button

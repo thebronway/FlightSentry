@@ -71,7 +71,7 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
       {
         title: 'Get Alerts When the Fare Drops',
         detail:
-          'If the fare falls below what you paid by the amount or percentage you set, FlightSentry sends an alert by Discord, Slack, webhook or email.',
+          'If the fare falls below what you paid by the amount or percentage you set, FlightSentry sends an alert by Discord, Slack, webhook or email. You can choose which alerts each one receives.',
       },
       {
         title: 'Record Your Savings',
@@ -107,7 +107,7 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
       {
         title: 'What Happens When OpenFareScraper Stops',
         detail:
-          'If OpenFareScraper is paused, at a limit or not responding, FlightSentry uses a backup right away. It returns to OpenFareScraper as soon as it is available.',
+          'If OpenFareScraper is paused, at a limit or not responding, FlightSentry uses a backup right away. It returns to OpenFareScraper as soon as it is available. You can get an alert when this happens and when backup credits run low.',
       },
     ],
     proTip:
@@ -174,7 +174,7 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
       },
     ],
     proTip:
-      'Set your App Base URL in Settings → Email Scanner. Alerts will then link straight to the booking that needs review.',
+      'Set your App Base URL in Settings → Email Scanner. Alerts can then link to your flights and to the booking that needs review.',
     actions: [
       { label: 'Email Scanner Settings', href: '/settings/email-scanner' },
       { label: 'Open Inbox', href: '/dashboard/inbox' },

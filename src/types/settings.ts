@@ -79,6 +79,8 @@ export interface Settings {
   timeFormat: TimeFormat;
   autoOpenHistoryOnAddAutomated: SqlBool;
   autoOpenHistoryOnAddManual: SqlBool;
+  notificationChoices: string; // JSON-encoded NotificationChoices
+  recoveryAlertsEnabled: SqlBool;
   hasSerpApiKey?: boolean;
   hasSearchApiKey?: boolean;
   hasOpenfareScraperApiKey?: boolean;

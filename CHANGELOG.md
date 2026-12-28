@@ -1,9 +1,29 @@
 # FlightSentry Changelog
 
 *Last updated: 2026-12-28*  
-*Current Version: v1.1.18*
+*Current Version: v1.1.19*
 
 ## Changelog
+
+### Release v1.1.19
+- Redesigned all alerts. Emails share one layout, with the route and travel dates at the top and new subject lines. Email, Discord, Slack and webhook alerts are now built from the same content (`alertLayout.ts`).
+- Price alerts link to KAYAK beside Google Flights when the fare came from KAYAK.
+- Added alert choices for each channel under **Settings → Notifications**: **Price & Rebook Alerts**, **Inbox**, **Backup Source in Use**, **OpenFareScraper Problems**, **Critical Security Updates** and **Regular Updates**. All are on by default except **Regular Updates**. Schedule changes follow the **Inbox** choice.
+- Added an alert when checks start using a backup source, with the reason and the credits left, and alerts when 20% of the credits are left and when they run out.
+- Added an alert when OpenFareScraper cannot be reached or rejects the API key for 3 health checks in a row, or when every search engine it can use is blocked for 30 minutes. The worker checks its health every 5 minutes without running a search. If a backup takes over for the same reason, each channel gets one alert.
+- Added an optional message when OpenFareScraper recovers.
+- Added update alerts, sent once per release or security notice.
+- Announcements with `"security": true` and a `maxVersion` are shown as a red banner that cannot be dismissed and disappears after updating.
+- Fixed Slack alerts showing raw Markdown for bold text and links.
+- Fixed long Discord alerts being rejected. They are shortened to Discord's limits, and Inbox alerts list 10 emails at most.
+- Fixed price increase alerts for flexible dates showing the original date instead of the cheapest one.
+- Fixed alerts linking to `localhost:4000` when no app address is set. The links are now left out.
+- Fixed links in an airline email's subject becoming clickable in alerts.
+- Uploading an email file no longer sends an alert.
+- Added the `notificationChoices` and `recoveryAlertsEnabled` settings, which are included in backups, and the `alert_state` table, which is not included in JSON backups. The automatic migration on startup adds them.
+- The Public API is unchanged.
+- Added FAQ entries on choosing alerts and on alerts without links, and updated the guide.
+- Added unit tests for alert content, channel formats, alert choices, source alerts and update alerts.
 
 ### Release v1.1.18
 - **Watch Specific Flight** and **Convert to Booked** now have two steps: choose the flight, then confirm. The first step lists every flight from the latest check instead of the three cheapest, with search by airline, flight number or airport, a stops filter, a date filter for flexible dates, and sorting by price, departure time or trip length. A flight that is not listed can be typed in.

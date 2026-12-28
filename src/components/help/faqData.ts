@@ -137,6 +137,34 @@ export const FAQ_ITEMS: FaqItem[] = [
     link: { label: 'Open Inbox', href: '/dashboard/inbox' },
   },
   {
+    id: 'choose-alerts-per-channel',
+    category: 'tracking-pricing',
+    question: 'Which alerts does each channel receive?',
+    answer:
+      'You choose. Turn on a channel under Settings → Notifications, then pick its alerts. Everything is on at first except Regular Updates.',
+    details: [
+      'Backup Source in Use tells you when checks start using backup credits, when 20% of the credits are left, and when they run out.',
+      'OpenFareScraper Problems tells you when it cannot be reached for about 15 minutes, or when every search engine it can use is blocked for 30 minutes.',
+      'If a backup takes over because of a problem, you get one alert instead of two.',
+      'Update alerts need the GitHub update check, which you can turn on under Settings → General.',
+    ],
+    keywords: ['notifications', 'alerts', 'discord', 'slack', 'webhook', 'email', 'backup', 'credits', 'security', 'updates'],
+    link: { label: 'Notification Settings', href: '/settings/notifications' },
+  },
+  {
+    id: 'alerts-without-links',
+    category: 'tracking-pricing',
+    question: 'Why do my alerts not link to FlightSentry?',
+    answer:
+      'FlightSentry does not know the address you open it at. Enter it as the App Base URL in Settings → Email Scanner.',
+    details: [
+      'The address applies to all alerts, even if you do not use the Email Scanner.',
+      'Links to Google Flights and KAYAK work without it.',
+    ],
+    keywords: ['alerts', 'links', 'app base url', 'address', 'localhost', 'notifications', 'email'],
+    link: { label: 'Email Scanner Settings', href: '/settings/email-scanner' },
+  },
+  {
     id: 'flexible-multi-date-windows',
     category: 'tracking-pricing',
     question: 'Can I check several departure dates at once?',

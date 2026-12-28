@@ -3,6 +3,7 @@ import { getDatabaseMigrationFailure } from '../db/migration';
 import { settingsDb } from '../db/settings';
 import { releaseSyncDb } from '../db/releaseSync';
 import { AnnouncementItem, ReleaseSyncState, UpdateBannerStatus } from '../types';
+import { isSecurityAnnouncement } from '../utils/announcements';
 import { announcementsFileSchema } from '../utils/validation';
 import { extractLatestChangelogVersion, isNewerVersion, isVersionAtOrBelow } from '../utils/semver';
 import { hasEncryptionKeyMismatch } from './crypto';
@@ -153,7 +154,7 @@ function getActiveAnnouncements(
 
   return parsed.data.filter((item) => {
     if (!item.active) return false;
-    if (dismissedSet.has(item.id)) return false;
+    if (dismissedSet.has(item.id) && !isSecurityAnnouncement(item)) return false;
 
     if (item.expiresAt) {
       const expiresMs = Date.parse(item.expiresAt);

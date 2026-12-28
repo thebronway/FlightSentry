@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { ArrowUpCircle, BookOpen, Container, ExternalLink, Info, AlertTriangle, AlertCircle, X, Clock } from 'lucide-react';
+import { ArrowUpCircle, BookOpen, Container, ExternalLink, Info, AlertTriangle, AlertCircle, ShieldAlert, X, Clock } from 'lucide-react';
 import { UpdateBannerStatus } from '@/types';
+import { isSecurityAnnouncement } from '@/utils/announcements';
 import { getVersionUpdateSeverity } from '@/utils/semver';
 import { isSafeHttpUrl } from '@/utils/url';
 import { isAnyModalOpen, subscribeModalState } from '@/components/common/modalState';
@@ -40,6 +41,7 @@ function areUpdateStatusesEqual(
     if (
       x.id !== y.id ||
       x.severity !== y.severity ||
+      isSecurityAnnouncement(x) !== isSecurityAnnouncement(y) ||
       x.title !== y.title ||
       x.message !== y.message ||
       x.linkUrl !== y.linkUrl ||
@@ -252,6 +254,35 @@ export default function SystemBanners({ initialStatus = null }: SystemBannersPro
         </div>
       )}
 
+      {/* Security Notices: cannot be dismissed, and disappear after updating */}
+      {status.announcements.filter(isSecurityAnnouncement).map((item) => (
+        <div
+          key={item.id}
+          role="alert"
+          className="rounded-lg px-4 py-3 border shadow-sm bg-rose-950/45 border-rose-700/70 text-rose-100 flex items-start gap-3"
+        >
+          <ShieldAlert className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
+          <div className="text-xs sm:text-sm min-w-0 space-y-1">
+            <div className="font-bold text-white">{item.title}</div>
+            <p className="text-xs leading-relaxed opacity-95">
+              <SafeRichText text={item.message} />
+            </p>
+            <p className="text-xs leading-relaxed opacity-95">
+              You have v{status.currentVersion}. This notice disappears after you update.
+            </p>
+            <a
+              href={isSafeHttpUrl(item.linkUrl) ? item.linkUrl! : CHANGELOG_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-semibold underline text-rose-200 hover:text-white transition-colors"
+            >
+              <span>{item.linkText?.trim() || 'Release Notes'}</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
+      ))}
+
       {/* Update Available Banner */}
       {hasUpdateBanner && status.latestVersion && (
         <div
@@ -325,7 +356,7 @@ export default function SystemBanners({ initialStatus = null }: SystemBannersPro
       )}
 
       {/* Active Announcement Banners */}
-      {status.announcements.map((item) => {
+      {status.announcements.filter((item) => !isSecurityAnnouncement(item)).map((item) => {
         const isWarning = item.severity === 'warning';
         const validLink = isSafeHttpUrl(item.linkUrl) ? item.linkUrl : null;
 

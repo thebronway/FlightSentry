@@ -42,7 +42,7 @@ export const settingsDb = {
       'githubSyncEnabled', 'pastFlightRetentionDays', 'emailScannerEnabled',
       'emailScannerPollIntervalMinutes', 'emailScannerNotifyEnabled', 'appBaseUrl',
       'onboardingCompleted', 'timeFormat', 'autoOpenHistoryOnAddAutomated',
-      'autoOpenHistoryOnAddManual',
+      'autoOpenHistoryOnAddManual', 'notificationChoices', 'recoveryAlertsEnabled',
     ]);
 
     const secretFieldSet = new Set<string>(SETTINGS_SECRET_FIELDS);

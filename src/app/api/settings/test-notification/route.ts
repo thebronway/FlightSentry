@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { settingsDb } from '@/db/settings';
-import { sendDiscordWebhook, sendSlackWebhook, sendGenericWebhook, sendSmtpEmail } from '@/services/notifications';
+import { formatTestAlert, sendDiscordWebhook, sendSlackWebhook, sendGenericWebhook, sendSmtpEmail } from '@/services/notifications';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 import { testNotificationSchema } from '@/utils/validation';
 
@@ -19,9 +19,7 @@ export async function POST(req: NextRequest) {
     const input = parsed.data;
     const stored = settingsDb.get();
 
-    const title = 'FlightSentry Test Notification';
-    const message = 'Success! Your notification channel is configured properly. FlightSentry will dispatch price drop alerts here.';
-    const htmlMessage = '<p><strong>Success!</strong> Your notification channel is configured properly. FlightSentry will dispatch price drop alerts here.</p>';
+    const { title, body: message, htmlBody } = formatTestAlert();
 
     if (input.channel === 'discord') {
       const webhookUrl = (input.discordWebhookUrl || stored.discordWebhookUrl || '').trim();
@@ -78,7 +76,7 @@ export async function POST(req: NextRequest) {
       smtpTo: input.smtpTo || stored.smtpTo,
     };
 
-    const res = await sendSmtpEmail(smtpConfig, title, message, htmlMessage);
+    const res = await sendSmtpEmail(smtpConfig, title, message, htmlBody);
     if (!res.success) return NextResponse.json({ error: res.error }, { status: 400 });
     return NextResponse.json({ success: true });
   } catch (error: any) {

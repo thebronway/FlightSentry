@@ -1,9 +1,12 @@
 'use client';
 
 import { Settings } from '@/types';
+import type { NotificationChannel } from '@/services/notifications/types';
 import { getCurrencySymbol } from '@/utils/format';
+import { withAlertChoice, withAllAlertChoices } from '@/utils/notificationChoices';
 import SettingsIntroBanner from './shared/SettingsIntroBanner';
 import AlertThresholdsCard from './notifications/AlertThresholdsCard';
+import AlertChoices from './notifications/AlertChoices';
 import WebhookChannelCard from './notifications/WebhookChannelCard';
 import SmtpChannelCard from './notifications/SmtpChannelCard';
 
@@ -28,6 +31,33 @@ export default function NotificationsTab({
   onAutoSave,
 }: Props) {
   const symbol = getCurrencySymbol(settings.currency);
+
+  const saveAlertChoices = (channel: NotificationChannel, notificationChoices: string, message: string) => {
+    const updated = { ...settings, notificationChoices };
+    onChange(updated);
+    onAutoSave?.(updated, channel, undefined, message);
+  };
+
+  const renderAlertChoices = (channel: NotificationChannel, channelName: string) => (
+    <AlertChoices
+      channel={channel}
+      choices={settings.notificationChoices}
+      onToggle={(alertType, on) =>
+        saveAlertChoices(
+          channel,
+          withAlertChoice(settings.notificationChoices, channel, alertType.key, on),
+          `${channelName}: ${alertType.label} turned ${on ? 'on' : 'off'}`
+        )
+      }
+      onToggleAll={on =>
+        saveAlertChoices(
+          channel,
+          withAllAlertChoices(settings.notificationChoices, channel, on),
+          `${channelName}: all alerts turned ${on ? 'on' : 'off'}`
+        )
+      }
+    />
+  );
 
   return (
     <div className="space-y-6 pt-2">
@@ -102,8 +132,28 @@ export default function NotificationsTab({
       <div className="pt-2">
         <h3 className="text-sm font-bold text-slate-200 mb-1">Notification Channels</h3>
         <p className="text-xs text-gunmetal-muted mb-4">
-          Configure endpoints individually. Toggling a channel off preserves credentials in the database while skipping dispatch.
+          Choose which alerts each channel receives. Turning a channel off keeps its details saved.
         </p>
+
+        <label className="min-h-[44px] sm:min-h-0 flex items-start gap-2.5 mb-4 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={settings.recoveryAlertsEnabled === 1}
+            onChange={e => {
+              const val: 0 | 1 = e.target.checked ? 1 : 0;
+              const updated = { ...settings, recoveryAlertsEnabled: val };
+              onChange(updated);
+              onAutoSave?.(updated, 'notifications', undefined, `Recovery messages turned ${val ? 'on' : 'off'}`);
+            }}
+            className="w-4 h-4 mt-0.5 flex-shrink-0 accent-slate-500 rounded cursor-pointer"
+          />
+          <span className="min-w-0">
+            <span className="block text-sm text-slate-200">Tell me when OpenFareScraper recovers</span>
+            <span className="block text-xs text-gunmetal-muted">
+              Sends one message to the channels that received the problem alert.
+            </span>
+          </span>
+        </label>
 
         <div className="space-y-4">
           <WebhookChannelCard
@@ -145,7 +195,9 @@ export default function NotificationsTab({
               }
             }}
             onTest={() => onTestChannel('discord')}
-          />
+          >
+            {settings.discordEnabled === 1 && renderAlertChoices('discord', 'Discord')}
+          </WebhookChannelCard>
 
           <WebhookChannelCard
             title="Slack Webhook"
@@ -186,7 +238,9 @@ export default function NotificationsTab({
               }
             }}
             onTest={() => onTestChannel('slack')}
-          />
+          >
+            {settings.slackEnabled === 1 && renderAlertChoices('slack', 'Slack')}
+          </WebhookChannelCard>
 
           <WebhookChannelCard
             title="Generic Webhook (Custom / Apprise / Automation)"
@@ -229,7 +283,9 @@ export default function NotificationsTab({
               }
             }}
             onTest={() => onTestChannel('generic')}
-          />
+          >
+            {settings.genericWebhookEnabled === 1 && renderAlertChoices('generic', 'Webhook')}
+          </WebhookChannelCard>
 
           <SmtpChannelCard
             enabled={settings.smtpEnabled === 1}
@@ -284,7 +340,9 @@ export default function NotificationsTab({
               }
             }}
             onTest={() => onTestChannel('smtp')}
-          />
+          >
+            {settings.smtpEnabled === 1 && renderAlertChoices('smtp', 'Email')}
+          </SmtpChannelCard>
         </div>
       </div>
     </div>

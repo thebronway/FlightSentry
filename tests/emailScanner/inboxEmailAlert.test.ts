@@ -38,7 +38,7 @@ describe('formatInboxEmailAlert', () => {
 
     expect(alert.body).toContain('DCA → JFK → LHR');
     expect(alert.body).toContain('AA 452 → BA 178');
-    expect(alert.body).toContain('PNR:** AS7K9M (Partner: AA4P2Q)');
+    expect(alert.body).toContain('Confirmation:** AS7K9M (Partner: AA4P2Q)');
     expect(alert.htmlBody).toContain('DCA → JFK → LHR');
     expect(alert.htmlBody).toContain('AA 452 → BA 178');
     expect(alert.htmlBody).toContain('AS7K9M (Partner: AA4P2Q)');

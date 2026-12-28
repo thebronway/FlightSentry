@@ -22,6 +22,7 @@ export const PERSISTENT_MIGRATION_TABLES: readonly string[] = [
   'email_seen_messages',
   'email_scan_logs',
   'release_sync_state',
+  'alert_state',
   'auth_config',
   'auth_sessions',
   'auth_passkeys',

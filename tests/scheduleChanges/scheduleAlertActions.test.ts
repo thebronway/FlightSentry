@@ -124,7 +124,7 @@ describe('notifications for new alerts', () => {
     expect(body).toContain('• UA 1215 · IAD 3:53 PM → SFO 6:58 PM · $414');
     expect(body).toContain('may let you change or cancel for free');
     expect(body).toContain('https://flights.example.com/dashboard/flights/');
-    expect(htmlBody).toContain('<strong>Was:</strong>');
+    expect(htmlBody).toContain('UA 2862 is no longer listed');
   });
 });
 

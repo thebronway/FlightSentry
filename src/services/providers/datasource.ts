@@ -37,6 +37,8 @@ export interface DataSourceResult {
   notListed?: boolean; // Tracked flight missing from a full flight list
   scheduleList?: RouteItinerary[]; // The full flight list, for schedule change tracking. Never stored.
   errorMessage?: string | null;
+  /** Why OpenFareScraper could not be used, when a backup returned this result. */
+  mainSourceFailure?: { status: CheckResultStatus; reason: string };
 }
 
 export const executeSearchStrategy = async (
@@ -233,6 +235,7 @@ export const executeSearchStrategy = async (
 
   let lastResult: DataSourceResult | null = null;
   let lastErrorMessage: string | null = null;
+  let mainSourceFailure: DataSourceResult['mainSourceFailure'];
   let previousStrategy: DataSourceProvider | null = null;
   let pendingFailoverReason: string | null = null;
 
@@ -261,6 +264,7 @@ export const executeSearchStrategy = async (
     }
 
     const result = await executeProvider(strategy);
+    if (mainSourceFailure) result.mainSourceFailure = mainSourceFailure;
     lastResult = result;
 
     if (result.status === 'Success') {
@@ -290,6 +294,9 @@ export const executeSearchStrategy = async (
       pendingFailoverReason = result.errorMessage || `${providerLabel} hit rate limit or cooldown`;
     } else {
       pendingFailoverReason = result.errorMessage || `${providerLabel} query failed`;
+    }
+    if (strategy === 'openfarescraper') {
+      mainSourceFailure = { status: result.status, reason: pendingFailoverReason };
     }
   }
 

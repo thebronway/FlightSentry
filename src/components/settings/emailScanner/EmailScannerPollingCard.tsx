@@ -143,7 +143,7 @@ export default function EmailScannerPollingCard({
           />
           <Bell className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
           <span className="text-xs text-slate-300">
-            Send alerts via active Notification Channels (Discord, Slack, Webhook, SMTP) when new flight events are queued
+            Send an alert when airline emails arrive in the Inbox, to each notification channel with Inbox alerts turned on
           </span>
         </label>
       </div>

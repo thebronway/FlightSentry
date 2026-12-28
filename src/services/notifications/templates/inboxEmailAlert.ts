@@ -2,205 +2,132 @@ import { InboxEmailItem } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
 import { parseFlightLegs } from '@/utils/flightLegs';
-import { escapeHtml, resolveBaseUrl } from './shared';
-
-export interface InboxEmailAlertPayload {
-  title: string;
-  body: string;
-  htmlBody: string;
-}
+import { AlertPayload, AlertRow, AlertSection, renderAlert } from './alertLayout';
+import { formatAlertDate, MISSING_APP_URL_NOTE, resolveBaseUrl } from './shared';
 
 const EVENT_TYPE_LABELS: Record<InboxEmailItem['eventType'], string> = {
-  new_booking: 'New Flight Booking',
-  rebook: 'Flight Rebook Detected',
-  schedule_change: 'Flight Schedule Change',
-  cancellation: 'Flight Cancellation Notice',
+  new_booking: 'New Booking',
+  rebook: 'Rebooked Flight',
+  schedule_change: 'Schedule Change',
+  cancellation: 'Cancellation',
 };
+
+const NEXT_STEPS: Record<InboxEmailItem['eventType'], string> = {
+  new_booking: 'Go to your Inbox to add this booking.',
+  rebook: 'Go to your Inbox to update your flight.',
+  schedule_change: 'Go to your Inbox to apply the new flight details.',
+  cancellation: 'Go to your Inbox to remove the cancelled flight.',
+};
+
+/** Items listed in one alert. The rest are counted, so a large scan stays readable. */
+const MAX_LISTED_ITEMS = 10;
+
+function routeLabel(item: InboxEmailItem): string {
+  const legs = parseFlightLegs(item.legs);
+  if (item.tripType === 'round_trip' && item.returnDate) {
+    return `${item.origin || '???'} ⇄ ${item.destination || '???'}`;
+  }
+  return legs.length >= 2
+    ? [legs[0].origin, ...legs.map((l) => l.destination)].join(' → ')
+    : `${item.origin || '???'} → ${item.destination || '???'}`;
+}
+
+function dateLabel(item: InboxEmailItem): string {
+  const departure = item.departureDate ? formatAlertDate(item.departureDate) : 'Date not found in the email';
+  return item.tripType === 'round_trip' && item.returnDate
+    ? `${departure} – ${formatAlertDate(item.returnDate)}`
+    : departure;
+}
+
+function flightLabel(legsJson: string | null | undefined, airline?: string | null, number?: string | null): string {
+  const legs = parseFlightLegs(legsJson);
+  if (legs.length >= 2) return legs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → ');
+  const code = (airline || '').toUpperCase();
+  return code ? `${code}${number ? ` ${number}` : ''} (${getAirlineName(code)})` : '';
+}
+
+function priceRow(item: InboxEmailItem, defaultCurrency: string): AlertRow | null {
+  if (!item.price || item.price <= 0) return null;
+  if (item.isPoints === 1) {
+    const program = item.currency && item.currency !== 'PTS' ? ` (${item.currency})` : '';
+    const taxes =
+      item.taxesAmount && item.taxesAmount > 0
+        ? ` + ${formatCurrency(item.taxesAmount, item.taxesCurrency || defaultCurrency)} taxes`
+        : '';
+    return { label: 'Points used', value: `${formatCurrency(item.price, item.currency || 'PTS')}${program}${taxes}` };
+  }
+  const currency = item.currency || defaultCurrency;
+  const extras = item.nonFareExtrasAmount;
+  const extrasLabel =
+    extras && extras > 0 && extras < item.price
+      ? `, including ${formatCurrency(extras, currency)} of extras`
+      : '';
+  return { label: 'Paid', value: `${formatCurrency(item.price, currency)}${extrasLabel}` };
+}
+
+function itemRows(item: InboxEmailItem, defaultCurrency: string): AlertRow[] {
+  const rows: AlertRow[] = [];
+  const outFlight = flightLabel(item.legs, item.airline, item.flightNumber);
+
+  if (item.tripType === 'round_trip' && item.returnDate) {
+    const returnFlight = flightLabel(item.returnLegs, item.returnAirline, item.returnFlightNumber);
+    if (outFlight) rows.push({ label: 'Outbound', value: outFlight });
+    if (returnFlight) rows.push({ label: 'Return', value: returnFlight });
+  } else {
+    rows.push({ label: 'Flight', value: outFlight || 'Not found in the email' });
+  }
+  if (item.pnr) {
+    const partner =
+      item.operatingPnr && item.operatingPnr.trim().toUpperCase() !== item.pnr.trim().toUpperCase()
+        ? ` (Partner: ${item.operatingPnr})`
+        : '';
+    rows.push({ label: 'Confirmation', value: `${item.pnr}${partner}` });
+  }
+  const price = priceRow(item, defaultCurrency);
+  if (price) rows.push(price);
+  if (item.emailSubject) rows.push({ label: 'Email subject', value: item.emailSubject });
+  rows.push({ label: 'Mailbox', value: item.accountLabel });
+  return rows;
+}
 
 export function formatInboxEmailAlert(
   items: InboxEmailItem[],
   appBaseUrl?: string | null,
   defaultCurrency: string = 'USD'
-): InboxEmailAlertPayload {
+): AlertPayload {
   const baseUrl = resolveBaseUrl(appBaseUrl);
-  const queueReviewUrl = `${baseUrl}/dashboard/inbox`;
-
-  const isSingle = items.length === 1;
+  const inboxUrl = `${baseUrl}/dashboard/inbox`;
   const first = items[0];
+  const isSingle = items.length === 1;
+  const hiddenCount = Math.max(0, items.length - MAX_LISTED_ITEMS);
 
-  const title = isSingle
-    ? `FlightSentry Email Detected: ${EVENT_TYPE_LABELS[first.eventType]} (${first.origin || '?'} → ${first.destination || '?'})`
-    : `FlightSentry Email Scanner: ${items.length} New Flight Events Queued`;
+  const sections: AlertSection[] = items.slice(0, MAX_LISTED_ITEMS).map((item) => ({
+    title: isSingle ? undefined : `${EVENT_TYPE_LABELS[item.eventType]}: ${routeLabel(item)}`,
+    subtitle: isSingle ? undefined : dateLabel(item),
+    rows: itemRows(item, defaultCurrency),
+    link: !isSingle && baseUrl ? { label: 'Review', url: `${inboxUrl}?itemId=${item.id}` } : undefined,
+  }));
 
-  // Markdown Body (Discord, Slack, Generic Webhook)
-  let body = isSingle
-    ? `**${EVENT_TYPE_LABELS[first.eventType]} Detected**\n\n`
-    : `**${items.length} New Airline Email Events Ready for Review**\n\n`;
-
-  items.forEach((item, index) => {
-    const carrierCode = (item.airline || '').toUpperCase();
-    const carrierName = carrierCode ? getAirlineName(carrierCode) : 'Unknown Carrier';
-    const outLegs = parseFlightLegs(item.legs);
-    const retLegs = parseFlightLegs(item.returnLegs);
-    const flightIdent =
-      outLegs.length >= 2
-        ? outLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → ')
-        : carrierCode
-        ? `${carrierCode}${item.flightNumber ? ` ${item.flightNumber}` : ''} (${carrierName})`
-        : 'Flight Details Pending';
-    const routeStr =
-      outLegs.length >= 2
-        ? [outLegs[0].origin, ...outLegs.map((l) => l.destination)].join(' → ')
-        : `${item.origin || '???'} → ${item.destination || '???'}`;
-    const itemUrl = `${baseUrl}/dashboard/inbox?itemId=${item.id}`;
-
-    if (!isSingle) {
-      body += `**${index + 1}. ${EVENT_TYPE_LABELS[item.eventType]}** — Mailbox: \`${item.accountLabel}\`\n`;
-    } else {
-      body += `**Mailbox:** \`${item.accountLabel}\`\n`;
-    }
-
-    const isRoundTripItem = item.tripType === 'round_trip' && Boolean(item.returnDate);
-    if (isRoundTripItem) {
-      const retIdent =
-        retLegs.length >= 2
-          ? ` · ${retLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → ')}`
-          : item.returnAirline && item.returnFlightNumber
-          ? ` · ${item.returnAirline} ${item.returnFlightNumber}`
-          : '';
-      body += `• **Route:** ${item.origin || '???'} ⇄ ${item.destination || '???'} (Round-Trip)\n`;
-      body += `• **OUT:** ${item.departureDate || 'TBD'} · ${flightIdent}${outLegs.length >= 2 ? ` (${routeStr})` : ''}\n`;
-      body += `• **RET:** ${item.returnDate}${retIdent}\n`;
-    } else {
-      body += `• **Route:** ${routeStr} · **Date:** ${item.departureDate || 'TBD'}\n`;
-      body += `• **Flight:** ${flightIdent}\n`;
-    }
-    if (item.pnr) {
-      const partnerPnrSuffix =
-        item.operatingPnr && item.operatingPnr.trim().toUpperCase() !== item.pnr.trim().toUpperCase()
-          ? ` (Partner: ${item.operatingPnr})`
-          : '';
-      body += `• **PNR:** ${item.pnr}${partnerPnrSuffix}\n`;
-    }
-    if (item.price && item.price > 0) {
-      if (item.isPoints === 1) {
-        const programLabel = item.currency && item.currency !== 'PTS' ? ` (${item.currency})` : '';
-        const taxesSuffix =
-          item.taxesAmount && item.taxesAmount > 0
-            ? ` + ${formatCurrency(item.taxesAmount, item.taxesCurrency || defaultCurrency)} taxes`
-            : '';
-        body += `• **Points Redeemed:** ${formatCurrency(item.price, item.currency || 'PTS')}${programLabel}${taxesSuffix}\n`;
-      } else {
-        const extrasSuffix =
-          item.nonFareExtrasAmount && item.nonFareExtrasAmount > 0 && item.nonFareExtrasAmount < item.price
-            ? ` (incl. ${formatCurrency(item.nonFareExtrasAmount, item.currency || defaultCurrency)} extras → ${formatCurrency(item.price - item.nonFareExtrasAmount, item.currency || defaultCurrency)} base)`
-            : '';
-        body += `• **Paid Fare:** ${formatCurrency(item.price, item.currency || defaultCurrency)}${extrasSuffix}\n`;
-      }
-    }
-    if (item.emailSubject) {
-      body += `• **Subject:** ${item.emailSubject}\n`;
-    }
-    body += `• 👉 [Review, Edit, or Deny Item](${itemUrl})\n\n`;
+  return renderAlert({
+    subject: isSingle
+      ? `${EVENT_TYPE_LABELS[first.eventType]} to Review: ${routeLabel(first)}`
+      : `${items.length} Airline Emails to Review`,
+    tone: isSingle && first.eventType === 'cancellation' ? 'warning' : 'info',
+    label: isSingle ? EVENT_TYPE_LABELS[first.eventType] : 'Inbox',
+    heading: isSingle ? routeLabel(first) : `${items.length} airline emails to review`,
+    subheading: isSingle ? dateLabel(first) : undefined,
+    intro: isSingle ? NEXT_STEPS[first.eventType] : 'Go to your Inbox to review and apply them.',
+    sections,
+    note: hiddenCount > 0 ? `${hiddenCount} more ${hiddenCount === 1 ? 'is' : 'are'} waiting in the Inbox.` : undefined,
+    actions: baseUrl
+      ? [
+          {
+            label: isSingle ? 'Review in Inbox' : 'Open Inbox',
+            url: isSingle ? `${inboxUrl}?itemId=${first.id}` : inboxUrl,
+            primary: true,
+          },
+        ]
+      : [],
+    footer: baseUrl ? undefined : MISSING_APP_URL_NOTE,
   });
-
-  body += `📥 [Open Inbox](${queueReviewUrl})`;
-
-  // HTML Body (SMTP Email)
-  let htmlBody = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">`;
-  htmlBody += `<h2 style="color: #0f172a; margin-bottom: 6px;">${
-    isSingle
-      ? `${escapeHtml(EVENT_TYPE_LABELS[first.eventType])} Detected`
-      : `${items.length} New Airline Email Events Queued`
-  }</h2>`;
-  htmlBody += `<p style="font-size: 14px; color: #475569; margin-top: 0;">FlightSentry staged incoming airline email events for your review before modifying tracked flights.</p>`;
-
-  items.forEach((item) => {
-    const carrierCode = (item.airline || '').toUpperCase();
-    const carrierName = carrierCode ? getAirlineName(carrierCode) : 'Unknown Carrier';
-    const outLegs = parseFlightLegs(item.legs);
-    const retLegs = parseFlightLegs(item.returnLegs);
-    const outFlightHtml =
-      outLegs.length >= 2
-        ? escapeHtml(outLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → '))
-        : escapeHtml(
-            carrierCode ? `${carrierCode} ${item.flightNumber || ''} (${carrierName})` : 'Pending'
-          );
-    const outRouteHtml =
-      outLegs.length >= 2
-        ? escapeHtml([outLegs[0].origin, ...outLegs.map((l) => l.destination)].join(' → '))
-        : `${escapeHtml(item.origin || '???')} &rarr; ${escapeHtml(item.destination || '???')}`;
-    const itemUrl = `${baseUrl}/dashboard/inbox?itemId=${item.id}`;
-
-    htmlBody += `<div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; margin-bottom: 14px;">`;
-    htmlBody += `<p style="margin: 0 0 6px 0; font-size: 13px; color: #0284c7; font-weight: 700;">${escapeHtml(
-      EVENT_TYPE_LABELS[item.eventType]
-    )} &middot; Mailbox: ${escapeHtml(item.accountLabel)}</p>`;
-    const isRoundTripItem = item.tripType === 'round_trip' && Boolean(item.returnDate);
-    if (isRoundTripItem) {
-      const retIdent =
-        retLegs.length >= 2
-          ? ` &middot; ${escapeHtml(retLegs.map((l) => `${l.airline} ${l.flightNumber}`).join(' → '))}`
-          : item.returnAirline && item.returnFlightNumber
-          ? ` &middot; ${escapeHtml(item.returnAirline)} ${escapeHtml(item.returnFlightNumber)}`
-          : '';
-      htmlBody += `<p style="margin: 4px 0; font-size: 15px;"><strong>${escapeHtml(
-        item.origin || '???'
-      )} &harr; ${escapeHtml(item.destination || '???')}</strong> (Round-Trip)</p>`;
-      htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>OUT:</strong> ${escapeHtml(
-        item.departureDate || 'Date TBD'
-      )} &middot; ${outFlightHtml}</p>`;
-      htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>RET:</strong> ${escapeHtml(
-        item.returnDate || ''
-      )}${retIdent}</p>`;
-    } else {
-      htmlBody += `<p style="margin: 4px 0; font-size: 15px;"><strong>${outRouteHtml}</strong> &middot; ${escapeHtml(
-        item.departureDate || 'Date TBD'
-      )}</p>`;
-      htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>Flight:</strong> ${outFlightHtml}</p>`;
-    }
-    if (item.pnr) {
-      const partnerSuffix =
-        item.operatingPnr && item.operatingPnr.trim().toUpperCase() !== item.pnr.trim().toUpperCase()
-          ? ` (Partner: ${escapeHtml(item.operatingPnr)})`
-          : '';
-      htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>PNR:</strong> ${escapeHtml(item.pnr)}${partnerSuffix}</p>`;
-    }
-    if (item.price && item.price > 0) {
-      if (item.isPoints === 1) {
-        const programLabel = item.currency && item.currency !== 'PTS' ? ` (${escapeHtml(item.currency)})` : '';
-        const taxesSuffix =
-          item.taxesAmount && item.taxesAmount > 0
-            ? ` + ${escapeHtml(formatCurrency(item.taxesAmount, item.taxesCurrency || defaultCurrency))} taxes`
-            : '';
-        htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>Points Redeemed:</strong> ${escapeHtml(
-          formatCurrency(item.price, item.currency || 'PTS')
-        )}${programLabel}${taxesSuffix}</p>`;
-      } else {
-        const htmlExtrasSuffix =
-          item.nonFareExtrasAmount && item.nonFareExtrasAmount > 0 && item.nonFareExtrasAmount < item.price
-            ? ` (incl. ${formatCurrency(item.nonFareExtrasAmount, item.currency || defaultCurrency)} extras → ${formatCurrency(item.price - item.nonFareExtrasAmount, item.currency || defaultCurrency)} base)`
-            : '';
-        htmlBody += `<p style="margin: 4px 0; font-size: 13px;"><strong>Paid Fare:</strong> ${escapeHtml(
-          `${formatCurrency(item.price, item.currency || defaultCurrency)}${htmlExtrasSuffix}`
-        )}</p>`;
-      }
-    }
-    if (item.emailSubject) {
-      htmlBody += `<p style="margin: 4px 0; font-size: 12px; color: #64748b;">Subject: ${escapeHtml(
-        item.emailSubject
-      )}</p>`;
-    }
-    htmlBody += `<p style="margin: 10px 0 0 0;"><a href="${escapeHtml(
-      itemUrl
-    )}" style="color: #0284c7; font-weight: 600; font-size: 13px; text-decoration: none;">Review, Edit, or Deny Item &rarr;</a></p>`;
-    htmlBody += `</div>`;
-  });
-
-  htmlBody += `<p style="margin-top: 20px;"><a href="${escapeHtml(
-    queueReviewUrl
-  )}" style="background-color: #0f172a; color: #ffffff; padding: 10px 18px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">Open Inbox</a></p>`;
-  htmlBody += `</div>`;
-
-  return { title, body, htmlBody };
 }

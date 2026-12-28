@@ -5,7 +5,9 @@ import { settingsDb } from '../db/settings';
 import { initDb } from '../db/init';
 import { processNextFlight, expireOldFlights } from './scheduler';
 import { syncGitHubMetadata } from './githubSync';
+import { sendUpdateAlerts } from './updateAlerts';
 import { scanAllEnabledAccounts } from './emailScanner';
+import { checkMainSourceHealth } from './sourceAlerts';
 import { sendInboxEmailAlert } from './notifications';
 import { authDb } from '../db/auth';
 import { inboxEmailsDb } from '../db/inboxEmails';
@@ -18,6 +20,7 @@ let activeSleepTimer: NodeJS.Timeout | null = null;
 let activeSleepResolve: (() => void) | null = null;
 let activeFlightJob: Promise<boolean> | null = null;
 let activeEmailScan: Promise<void> | null = null;
+let activeHealthCheck: Promise<void> | null = null;
 
 const cronTasks: ScheduledTask[] = [];
 const intervals: NodeJS.Timeout[] = [];
@@ -49,7 +52,16 @@ const wakeSleep = (): void => {
 // 1. Ensure DB exists before background worker starts querying it
 initDb();
 console.log('FlightSentry Background Worker initialized.');
-void syncGitHubMetadata({ force: false });
+
+const checkForUpdates = async (): Promise<void> => {
+  try {
+    await syncGitHubMetadata({ force: false });
+    if (!isShuttingDown && !hasDatabaseMigrationFailure()) await sendUpdateAlerts();
+  } catch (error) {
+    console.error('[Updates] Update check error:', error);
+  }
+};
+void checkForUpdates();
 
 // 2. Main Queue Loop (Strict Single Queue)
 const startWorkerLoop = async () => {
@@ -104,7 +116,7 @@ cronTasks.push(
 cronTasks.push(
   cron.schedule('15 * * * *', () => {
     if (isShuttingDown) return;
-    void syncGitHubMetadata({ force: false });
+    void checkForUpdates();
   })
 );
 
@@ -183,7 +195,32 @@ intervals.push(
   }, 5 * 60 * 1000)
 );
 
-// 8. Graceful Shutdown Handler
+// 8. Check OpenFareScraper's health every 5 minutes, without running a search
+let isHealthCheckRunning = false;
+
+const runHealthCheck = async (): Promise<void> => {
+  if (isShuttingDown || isHealthCheckRunning || hasDatabaseMigrationFailure()) return;
+  isHealthCheckRunning = true;
+  try {
+    await checkMainSourceHealth();
+  } catch (error) {
+    console.error('[SourceAlerts] Health check error:', error);
+  } finally {
+    isHealthCheckRunning = false;
+  }
+};
+
+const triggerHealthCheck = () => {
+  if (isHealthCheckRunning) return;
+  activeHealthCheck = runHealthCheck().finally(() => {
+    activeHealthCheck = null;
+  });
+};
+
+triggerHealthCheck();
+intervals.push(setInterval(triggerHealthCheck, 5 * 60 * 1000));
+
+// 9. Graceful Shutdown Handler
 const gracefulShutdown = async (signal: string) => {
   if (isShuttingDown) return;
   isShuttingDown = true;
@@ -200,6 +237,7 @@ const gracefulShutdown = async (signal: string) => {
   const inFlight: Promise<unknown>[] = [];
   if (activeFlightJob) inFlight.push(activeFlightJob);
   if (activeEmailScan) inFlight.push(activeEmailScan);
+  if (activeHealthCheck) inFlight.push(activeHealthCheck);
 
   if (inFlight.length > 0) {
     console.log(`[Worker] Waiting for ${inFlight.length} active job(s) to finish...`);

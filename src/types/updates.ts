@@ -4,6 +4,7 @@ export interface AnnouncementItem {
   id: string;
   active: boolean;
   severity: AnnouncementSeverity;
+  security?: boolean; // Shown in red until updated. A separate field, so older versions still accept the file.
   title: string;
   message: string;
   linkUrl?: string | null;
