@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import packageInfo from '../../../../../../package.json';
 import { settingsDb } from '@/db/settings';
 import { flightDb } from '@/db/flights';
-import { emailQueueDb } from '@/db/emailQueue';
+import { countInbox } from '@/services/inbox';
 import { logsDb } from '@/db/logs';
 import { evaluateQuotaReadOnly } from '@/services/quota';
 import { checkScraperHealth, redactScraperSecrets, ScraperHealthResponse } from '@/services/providers/openFareScraper';
@@ -246,9 +246,9 @@ export async function GET(req: NextRequest) {
               : null,
           },
           flightCounts,
-          emailQueue: {
-            enabled: settings.emailScannerEnabled === 1,
-            pendingCount: emailQueueDb.countPending(),
+          inbox: {
+            emailScannerEnabled: settings.emailScannerEnabled === 1,
+            counts: countInbox(),
           },
           providers: {
             strategyMode: settings.fallbackStrategyMode || 'sequential-query',

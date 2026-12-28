@@ -10,14 +10,17 @@ export interface ScheduleAlertActionResult {
   errorMessage?: string;
 }
 
-/** Accepts, dismisses or undoes a schedule change alert, then tells the navbar to refresh its Inbox count. */
+/**
+ * Accepts, dismisses or undoes a schedule change alert, then tells the navbar to refresh its Inbox count.
+ * Accepting or dismissing also closes the airline email for the same change.
+ */
 export async function postScheduleAlertAction(
   alertId: number,
   action: ScheduleAlertAction,
-  body?: { airline: string; flightNumber: string }
+  body?: { airline: string; flightNumber: string } | { stopTracking: boolean }
 ): Promise<ScheduleAlertActionResult> {
   try {
-    const res = await fetch(`/api/schedule-alerts/${alertId}/${action}`, {
+    const res = await fetch(`/api/inbox/schedule-changes/${alertId}/${action}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body ?? null),

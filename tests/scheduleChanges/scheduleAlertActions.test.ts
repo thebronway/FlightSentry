@@ -169,7 +169,7 @@ describe('pending alerts', () => {
     const { alert } = raiseAlert(flight);
     testDb
       .prepare(
-        `INSERT INTO email_queue (accountId, accountLabel, messageId, eventType, dedupeKey, matchedFlightId, status, createdAt)
+        `INSERT INTO inbox_emails (accountId, accountLabel, messageId, eventType, dedupeKey, matchedFlightId, status, createdAt)
          VALUES (NULL, 'me@example.com', 'msg-1', 'schedule_change', 'dedupe-1', ?, 'pending', datetime('now'))`
       )
       .run(flight.id);
@@ -177,7 +177,7 @@ describe('pending alerts', () => {
     const [pending] = listPendingScheduleAlerts();
     expect(pending.id).toBe(alert.id);
     expect(pending.flight).toMatchObject({ id: flight.id, status: 'Booked', departureDate: '2027-04-01' });
-    expect(pending.relatedEmailItemId).toBeGreaterThan(0);
+    expect(pending.relatedEmailId).toBeGreaterThan(0);
   });
 
   it('leaves out flights already flown', () => {

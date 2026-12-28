@@ -1,12 +1,12 @@
-import { EmailQueueItem } from '../../../types';
-import { emailQueueDb } from '../../../db/emailQueue';
+import { InboxEmailItem } from '../../../types';
+import { inboxEmailsDb } from '../../../db/inboxEmails';
 import { flightDb } from '../../../db/flights';
-import type { ApplyQueueItemResult } from '../queueApplier';
+import type { ApplyInboxEmailResult } from '../inboxApplier';
 
 export function applyCancellationEvent(
-  queueItemId: number,
-  item: EmailQueueItem
-): ApplyQueueItemResult {
+  emailId: number,
+  item: InboxEmailItem
+): ApplyInboxEmailResult {
   if (!item.matchedFlightId) {
     throw new Error(
       'No existing tracked flight matched this cancellation notice. Select the flight to delete or deny this notice.'
@@ -23,9 +23,9 @@ export function applyCancellationEvent(
   const deletedFlightId = targetFlight.id;
   flightDb.delete(deletedFlightId);
 
-  emailQueueDb.markApplied(queueItemId);
+  inboxEmailsDb.markApplied(emailId);
   return {
-    queueItemId,
+    emailId,
     flightId: deletedFlightId,
     eventType: 'cancellation',
   };

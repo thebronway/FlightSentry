@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { scanAllEnabledAccounts } from '@/services/emailScanner/scannerService';
-import { emailQueueDb } from '@/db/emailQueue';
+import { inboxEmailsDb } from '@/db/inboxEmails';
 import { settingsDb } from '@/db/settings';
-import { sendEmailQueueAlert } from '@/services/notifications';
+import { sendInboxEmailAlert } from '@/services/notifications';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 
 export const dynamic = 'force-dynamic';
@@ -13,14 +13,14 @@ export async function POST(req: NextRequest) {
 
   try {
     const result = await scanAllEnabledAccounts('web');
-    if (result.queuedItems.length > 0) {
+    if (result.addedItems.length > 0) {
       const settings = settingsDb.get();
-      await sendEmailQueueAlert(settings, result.queuedItems);
+      await sendInboxEmailAlert(settings, result.addedItems);
     }
     return NextResponse.json(
       {
         ...result,
-        pendingQueueCount: emailQueueDb.countPending(),
+        pendingQueueCount: inboxEmailsDb.countPending(),
       },
       {
         headers: {

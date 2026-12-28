@@ -211,7 +211,7 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
         .run(validInfo.lastInsertRowid)
     ).toThrow(/CHECK constraint failed/i);
 
-    // Enforces non-negative nonFareExtrasAmount CHECK constraints on flights and email_queue
+    // Enforces non-negative nonFareExtrasAmount CHECK constraints on flights and inbox_emails
     conn
       .prepare('UPDATE flights SET nonFareExtrasAmount = 45.5 WHERE id = ?')
       .run(validInfo.lastInsertRowid);
@@ -229,7 +229,7 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
     expect(() =>
       conn
         .prepare(`
-          INSERT INTO email_queue (
+          INSERT INTO inbox_emails (
             accountLabel, eventType, dedupeKey, price, nonFareExtrasAmount, createdAt
           ) VALUES ('Fastmail', 'new_booking', 'pnr:TEST01', 300, -10, ?)
         `)
@@ -349,7 +349,7 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
     ).toThrow(/CHECK constraint failed/i);
   });
 
-  it('persists operatingPnr on flights and multi-leg JSON + operatingPnr on email_queue with json_valid CHECKs', () => {
+  it('persists operatingPnr on flights and multi-leg JSON + operatingPnr on inbox_emails with json_valid CHECKs', () => {
     const now = new Date().toISOString();
     const legsJson = JSON.stringify([
       { airline: 'AA', flightNumber: '452', origin: 'DCA', destination: 'JFK', pnr: 'AA1234' },
@@ -371,18 +371,18 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
       .get(flightId) as { pnr: string; operatingPnr: string; legs: string };
     expect(flightRow).toEqual({ pnr: 'AS9999', operatingPnr: 'AA1234', legs: legsJson });
 
-    const queueId = conn
+    const inboxEmailId = conn
       .prepare(`
-        INSERT INTO email_queue (
+        INSERT INTO inbox_emails (
           accountLabel, eventType, dedupeKey, pnr, operatingPnr, legs, returnLegs, createdAt
         ) VALUES ('Personal', 'new_booking', 'pnr:AS9999', 'AS9999', 'AA1234', ?, NULL, ?)
       `)
       .run(legsJson, now).lastInsertRowid;
 
-    const queueRow = conn
-      .prepare('SELECT pnr, operatingPnr, legs, returnLegs FROM email_queue WHERE id = ?')
-      .get(queueId) as { pnr: string; operatingPnr: string; legs: string; returnLegs: string | null };
-    expect(queueRow).toEqual({
+    const inboxEmailRow = conn
+      .prepare('SELECT pnr, operatingPnr, legs, returnLegs FROM inbox_emails WHERE id = ?')
+      .get(inboxEmailId) as { pnr: string; operatingPnr: string; legs: string; returnLegs: string | null };
+    expect(inboxEmailRow).toEqual({
       pnr: 'AS9999',
       operatingPnr: 'AA1234',
       legs: legsJson,
@@ -392,7 +392,7 @@ describe('greenfield SQLite schema constraints, indexes & cascades', () => {
     expect(() =>
       conn
         .prepare(`
-          INSERT INTO email_queue (
+          INSERT INTO inbox_emails (
             accountLabel, eventType, dedupeKey, legs, createdAt
           ) VALUES ('Personal', 'new_booking', 'pnr:BADJSON', 'not-json', ?)
         `)

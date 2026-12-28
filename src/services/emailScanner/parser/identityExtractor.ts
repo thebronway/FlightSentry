@@ -1,4 +1,4 @@
-import { EmailQueueEventType } from '../../../types';
+import { InboxEmailEventType } from '../../../types';
 import { detectAirlineInText, isValidAirlineCode, normalizeAirlineCode, resolveAirlineFromDomain } from '../../../utils/airline';
 import { INTERNATIONAL_AIRLINE_DOMAINS, OTA_DOMAINS } from './constants';
 import { isValidIataAirline, isValidPnrCode } from './aviationValidator';
@@ -45,7 +45,7 @@ export function isKnownTravelSender(domain: string): boolean {
 export function classifyEventType(
   subject: string,
   text: string
-): EmailQueueEventType | null {
+): InboxEmailEventType | null {
   return classifyEmailEventWithTrace(subject, text).eventType;
 }
 

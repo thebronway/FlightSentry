@@ -42,6 +42,7 @@ describe('schedule change labels', () => {
 
   it('describes handled changes', () => {
     expect(resolvedAlertLabel(alert({ state: 'accepted' }), '24h')).toBe('Switched from UA 1858 to UA 1215');
+    expect(resolvedAlertLabel(alert({ state: 'email_applied' }), '24h')).toBe("UA 1858: updated from the airline's email");
     expect(resolvedAlertLabel(alert({ kind: 'ignore_moved', state: 'applied' }), '24h')).toBe(
       'UA 1858 renumbered UA 1215: now also ignored'
     );

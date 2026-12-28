@@ -28,7 +28,7 @@ export default function HistoryScheduleChangePanel({
   onDeleteFlight,
   onNotify,
 }: Props) {
-  const { alerts, relatedEmailItemId, busyAlertId, runAction } = useScheduleAlerts(flight.id, refreshKey);
+  const { alerts, relatedEmailId, busyAlertId, runAction } = useScheduleAlerts(flight.id, refreshKey);
   const timeFormat = settings?.timeFormat || '12h';
 
   const pending = useMemo(() => alerts.find((a) => a.state === 'pending') ?? null, [alerts]);
@@ -86,7 +86,7 @@ export default function HistoryScheduleChangePanel({
           busy={busyAlertId === pending.id}
           currency={flight.currency || settings?.currency}
           timeFormat={timeFormat}
-          relatedEmailItemId={relatedEmailItemId}
+          relatedEmailId={relatedEmailId}
           onSwitch={handleSwitch}
           onAcknowledge={() => void run(pending, 'accept', 'New times noted')}
           onDismiss={() => void run(pending, 'dismiss', 'Schedule change dismissed')}

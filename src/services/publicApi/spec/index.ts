@@ -2,11 +2,11 @@ import packageInfo from '../../../../package.json';
 import { OpenApiDocument } from './types';
 import { commonResponses, commonSchemas, commonSecuritySchemes } from './schemas/common';
 import { flightSchemas } from './schemas/flights';
+import { inboxSchemas } from './schemas/inbox';
 import { systemSchemas } from './schemas/system';
 import { flightPaths } from './paths/flights';
 import { flightActionPaths } from './paths/flightActions';
-import { emailQueuePaths } from './paths/emailQueue';
-import { scheduleAlertPaths } from './paths/scheduleAlerts';
+import { inboxPaths } from './paths/inbox';
 import { systemPaths } from './paths/system';
 
 export type { OpenApiDocument } from './types';
@@ -39,13 +39,9 @@ export function buildOpenApiSpec(serverUrl = 'http://localhost:4000'): OpenApiDo
         description: 'Trigger live price checks, log manual history, convert to Booked, rebook, and run maintenance tasks.',
       },
       {
-        name: 'Inbox Emails',
+        name: 'Inbox',
         description:
-          'Inspect and approve or deny Inbox items parsed from airline booking, schedule change, and cancellation emails. The paths keep their earlier `email-queue` name.',
-      },
-      {
-        name: 'Schedule Changes',
-        description: 'Review tracked flights that price checks found renumbered, no longer listed or retimed.',
+          'Review airline booking, schedule change and cancellation emails, and schedule changes found by price checks.',
       },
       {
         name: 'System',
@@ -55,8 +51,7 @@ export function buildOpenApiSpec(serverUrl = 'http://localhost:4000'): OpenApiDo
     paths: {
       ...flightPaths,
       ...flightActionPaths,
-      ...emailQueuePaths,
-      ...scheduleAlertPaths,
+      ...inboxPaths,
       ...systemPaths,
     },
     components: {
@@ -66,6 +61,7 @@ export function buildOpenApiSpec(serverUrl = 'http://localhost:4000'): OpenApiDo
         ...commonSchemas,
         ...flightSchemas,
         ...systemSchemas,
+        ...inboxSchemas,
       },
     },
   };

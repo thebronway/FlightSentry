@@ -449,7 +449,7 @@ const normalizeImapAccountRow: RowNormalizer = (row) => {
   return out;
 };
 
-const normalizeEmailQueueRow: RowNormalizer = (row) => {
+const normalizeInboxEmailRow: RowNormalizer = (row) => {
   const out = { ...row };
   out.eventType = normalizeEnum(
     out.eventType,
@@ -576,7 +576,7 @@ export const TABLE_ROW_NORMALIZERS: Record<string, RowNormalizer> = {
   flights: normalizeFlightRow,
   price_history: normalizePriceHistoryRow,
   imap_accounts: normalizeImapAccountRow,
-  email_queue: normalizeEmailQueueRow,
+  inbox_emails: normalizeInboxEmailRow,
   email_scan_logs: normalizeEmailScanLogRow,
   release_sync_state: normalizeReleaseSyncRow,
   auth_config: normalizeAuthConfigRow,

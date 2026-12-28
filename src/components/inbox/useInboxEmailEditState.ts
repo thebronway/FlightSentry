@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo, useRef, FormEvent } from 'react';
-import { CabinClass, EmailQueueEventType, EmailQueueItem, FareTier, TrackedFlightLeg } from '@/types';
+import { CabinClass, InboxEmailEventType, InboxEmailItem, FareTier, TrackedFlightLeg } from '@/types';
 import { isPointsCurrency } from '@/utils/format';
 import { isValidAirlineCode } from '@/utils/airline';
 import { deriveOperatingPnrFromLegs, parseFlightLegs } from '@/utils/flightLegs';
@@ -10,14 +10,14 @@ import { notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents'
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { appendConnectingLeg, createInitialConnectingLegs, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 
-interface UseEmailQueueEditStateParams {
+interface UseInboxEmailEditStateParams {
   isOpen: boolean;
-  item: EmailQueueItem | null;
+  item: InboxEmailItem | null;
   pointsCurrencies: string[];
   defaultFiatCurrency: string;
   defaultPassengers: number;
   onClose: () => void;
-  onApplied: (queueItemId: number) => void;
+  onApplied: (emailId: number) => void;
 }
 
 export function useInboxEmailEditState({
@@ -28,8 +28,8 @@ export function useInboxEmailEditState({
   defaultPassengers,
   onClose,
   onApplied,
-}: UseEmailQueueEditStateParams) {
-  const [eventType, setEventType] = useState<EmailQueueEventType>('new_booking');
+}: UseInboxEmailEditStateParams) {
+  const [eventType, setEventType] = useState<InboxEmailEventType>('new_booking');
   const [matchedFlightId, setMatchedFlightId] = useState<string>('');
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
@@ -448,7 +448,7 @@ export function useInboxEmailEditState({
           )
         : operatingPnr.trim().toUpperCase() || null;
 
-      const res = await fetch(`/api/email-queue/${item.id}/apply`, {
+      const res = await fetch(`/api/inbox/emails/${item.id}/apply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

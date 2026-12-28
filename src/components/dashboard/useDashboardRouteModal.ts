@@ -19,7 +19,7 @@ export function shouldAutoOpenHistoryForNewFlight(
 
 export const DASHBOARD_URL_CHANGE_EVENT = 'flightsentry:dashboard-url-change';
 export const INBOX_PATH = '/dashboard/inbox';
-/** The Inbox was called the Email Queue before v1.1.14; old links and notifications still use this path. */
+/** The Inbox was called the Email Queue before v1.1.14; links in older notifications still use this path. */
 export const LEGACY_EMAIL_QUEUE_PATH = '/dashboard/email-queue';
 
 export function inboxUrl(itemId?: number | null): string {

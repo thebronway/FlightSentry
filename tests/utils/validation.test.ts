@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { emailQueueItemEditSchema, flightSchema, manualPriceEntrySchema, publicFlightConvertSchema, publicFlightRebookSchema, settingsPatchSchema } from '@/utils/validation';
+import { inboxEmailEditSchema, flightSchema, manualPriceEntrySchema, publicFlightConvertSchema, publicFlightRebookSchema, settingsPatchSchema } from '@/utils/validation';
 
 describe('Zod validation schemas', () => {
   describe('flightSchema', () => {
@@ -241,7 +241,7 @@ describe('Zod validation schemas', () => {
       ).toBe(true);
 
       expect(
-        emailQueueItemEditSchema.safeParse({
+        inboxEmailEditSchema.safeParse({
           price: 420,
           nonFareExtrasAmount: 70,
           isPoints: 0,
@@ -249,7 +249,7 @@ describe('Zod validation schemas', () => {
       ).toBe(true);
 
       expect(
-        emailQueueItemEditSchema.safeParse({
+        inboxEmailEditSchema.safeParse({
           price: 420,
           nonFareExtrasAmount: 420,
           isPoints: 0,
@@ -257,7 +257,7 @@ describe('Zod validation schemas', () => {
       ).toBe(false);
 
       expect(
-        emailQueueItemEditSchema.safeParse({
+        inboxEmailEditSchema.safeParse({
           pnr: 'AS9999',
           operatingPnr: 'AA1234',
           legs: [
@@ -268,7 +268,7 @@ describe('Zod validation schemas', () => {
       ).toBe(true);
 
       expect(
-        emailQueueItemEditSchema.safeParse({
+        inboxEmailEditSchema.safeParse({
           legs: [
             { airline: 'AA', flightNumber: '452', origin: 'DCA', destination: 'JFK' },
             { airline: 'BA', flightNumber: '178', origin: 'ORD', destination: 'LHR' },

@@ -19,11 +19,11 @@ export default function Navbar({ initialAuthEnabled = false, initialHasDataSourc
   const pathname = usePathname();
   const router = useRouter();
   const isLoginPage = pathname === '/login';
-  const [pendingQueueCount, setPendingQueueCount] = useState(0);
+  const [pendingInboxCount, setPendingInboxCount] = useState(0);
   const [authEnabled, setAuthEnabled] = useState(initialAuthEnabled);
   const [hasDataSource, setHasDataSource] = useState(initialHasDataSource);
   const [signingOut, setSigningOut] = useState(false);
-  const deferredQueueRefreshRef = useRef(false);
+  const deferredInboxRefreshRef = useRef(false);
 
   const fetchAuthStatus = useCallback(async () => {
     if (isLoginPage) return;
@@ -38,19 +38,14 @@ export default function Navbar({ initialAuthEnabled = false, initialHasDataSourc
     }
   }, [isLoginPage]);
 
-  const fetchQueueCount = useCallback(async () => {
+  const fetchInboxCount = useCallback(async () => {
     if (isLoginPage) return;
     try {
-      // The Inbox holds email items and schedule changes found by price checks
-      const [emailRes, alertRes] = await Promise.all([
-        fetch('/api/email-queue', { cache: 'no-store' }),
-        fetch('/api/schedule-alerts', { cache: 'no-store' }),
-      ]);
-      if (emailRes.ok && alertRes.ok) {
-        const [emailData, alertData] = await Promise.all([emailRes.json(), alertRes.json()]);
-        const emailCount = typeof emailData.count === 'number' ? emailData.count : 0;
-        const alertCount = typeof alertData.pendingCount === 'number' ? alertData.pendingCount : 0;
-        setPendingQueueCount(emailCount + alertCount);
+      // Emails plus schedule changes found by price checks
+      const res = await fetch('/api/inbox/count', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        setPendingInboxCount(typeof data.counts?.total === 'number' ? data.counts.total : 0);
       }
     } catch {
       // Ignore transient network errors
@@ -60,47 +55,47 @@ export default function Navbar({ initialAuthEnabled = false, initialHasDataSourc
   useEffect(() => {
     if (isLoginPage) return;
     void fetchAuthStatus();
-    void fetchQueueCount();
+    void fetchInboxCount();
 
-    const handleQueueUpdated = () => {
+    const handleInboxUpdated = () => {
       if (isAnyModalOpen()) {
-        deferredQueueRefreshRef.current = true;
+        deferredInboxRefreshRef.current = true;
         return;
       }
-      deferredQueueRefreshRef.current = false;
-      void fetchQueueCount();
+      deferredInboxRefreshRef.current = false;
+      void fetchInboxCount();
     };
     const handleFocusSync = () => {
       if (isAnyModalOpen()) return;
-      void fetchQueueCount();
+      void fetchInboxCount();
     };
     const handleAuthChanged = () => {
       void fetchAuthStatus();
     };
     const unsubscribeModal = subscribeModalState((modalOpen) => {
-      if (!modalOpen && deferredQueueRefreshRef.current) {
-        deferredQueueRefreshRef.current = false;
-        void fetchQueueCount();
+      if (!modalOpen && deferredInboxRefreshRef.current) {
+        deferredInboxRefreshRef.current = false;
+        void fetchInboxCount();
       }
     });
 
-    window.addEventListener(INBOX_UPDATED_EVENT, handleQueueUpdated);
+    window.addEventListener(INBOX_UPDATED_EVENT, handleInboxUpdated);
     window.addEventListener('flightsentry:auth-changed', handleAuthChanged);
     window.addEventListener('focus', handleFocusSync);
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !isAnyModalOpen()) {
-        void fetchQueueCount();
+        void fetchInboxCount();
       }
     }, 45000);
 
     return () => {
       unsubscribeModal();
-      window.removeEventListener(INBOX_UPDATED_EVENT, handleQueueUpdated);
+      window.removeEventListener(INBOX_UPDATED_EVENT, handleInboxUpdated);
       window.removeEventListener('flightsentry:auth-changed', handleAuthChanged);
       window.removeEventListener('focus', handleFocusSync);
       clearInterval(interval);
     };
-  }, [isLoginPage, fetchAuthStatus, fetchQueueCount]);
+  }, [isLoginPage, fetchAuthStatus, fetchInboxCount]);
 
   useEffect(() => {
     const handleDataSourcesChanged = (event: Event) => {
@@ -110,7 +105,7 @@ export default function Navbar({ initialAuthEnabled = false, initialHasDataSourc
     return () => window.removeEventListener(DATA_SOURCES_CHANGED_EVENT, handleDataSourcesChanged);
   }, []);
 
-  const handleOpenEmailQueue = () => {
+  const handleOpenInbox = () => {
     if (typeof window !== 'undefined' && window.location.pathname === INBOX_PATH) {
       window.dispatchEvent(new CustomEvent(OPEN_INBOX_EVENT));
     } else if (pathname.startsWith('/dashboard')) {
@@ -145,17 +140,17 @@ export default function Navbar({ initialAuthEnabled = false, initialHasDataSourc
           <span className="hidden sm:inline font-bold text-xl tracking-tight">FlightSentry</span>
         </Link>
         <div className="flex items-center gap-1.5 sm:gap-4">
-          {pendingQueueCount > 0 && (
+          {pendingInboxCount > 0 && (
             <button
               type="button"
-              onClick={handleOpenEmailQueue}
-              title={`Review ${pendingQueueCount} Inbox item${pendingQueueCount === 1 ? '' : 's'}`}
+              onClick={handleOpenInbox}
+              title={`Review ${pendingInboxCount} Inbox item${pendingInboxCount === 1 ? '' : 's'}`}
               className="min-h-[44px] sm:min-h-[38px] flex items-center space-x-1.5 px-3 py-2 rounded-md text-sm font-semibold bg-sky-950/60 hover:bg-sky-900/70 text-sky-200 border border-sky-700/70 shadow-sm transition-colors cursor-pointer"
             >
               <Inbox className="w-4 h-4 text-sky-400" />
               <span className="hidden md:inline">Inbox</span>
               <span className="px-1.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-sky-500 text-slate-950">
-                {pendingQueueCount}
+                {pendingInboxCount}
               </span>
             </button>
           )}

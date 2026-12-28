@@ -6,9 +6,9 @@ import { initDb } from '../db/init';
 import { processNextFlight, expireOldFlights } from './scheduler';
 import { syncGitHubMetadata } from './githubSync';
 import { scanAllEnabledAccounts } from './emailScanner';
-import { sendEmailQueueAlert } from './notifications';
+import { sendInboxEmailAlert } from './notifications';
 import { authDb } from '../db/auth';
-import { emailQueueDb } from '../db/emailQueue';
+import { inboxEmailsDb } from '../db/inboxEmails';
 import { searchTelemetryDb } from '../db/searchTelemetry';
 
 const SHUTDOWN_GRACE_MS = 15_000;
@@ -130,11 +130,11 @@ const runScheduledEmailScan = async (): Promise<void> => {
     lastEmailScanAtMs = nowMs;
 
     const result = await scanAllEnabledAccounts('worker');
-    if (result.totalEventsQueued > 0) {
+    if (result.totalEventsAdded > 0) {
       console.log(
-        `[EmailScanner] Queued ${result.totalEventsQueued} new flight event(s) from ${result.scannedAccounts} inbox(es).`
+        `[EmailScanner] Added ${result.totalEventsAdded} new flight event(s) to the Inbox from ${result.scannedAccounts} mailbox(es).`
       );
-      await sendEmailQueueAlert(settings, result.queuedItems);
+      await sendInboxEmailAlert(settings, result.addedItems);
     }
   } catch (error) {
     console.error('[EmailScanner] Worker polling error:', error);
@@ -163,7 +163,7 @@ cronTasks.push(
   cron.schedule('30 0 * * *', () => {
     if (isShuttingDown) return;
     try {
-      emailQueueDb.pruneOldSeenMessages(90);
+      inboxEmailsDb.pruneOldSeenMessages(90);
       authDb.pruneOldLoginAttempts(7);
     } catch (error) {
       console.error('[Maintenance] Error pruning old seen messages or login attempts:', error);

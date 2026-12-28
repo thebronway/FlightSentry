@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
-    "version": "1.1.14",
+    "version": "1.1.15",
     "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, reviewing the Inbox, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
@@ -29,12 +29,8 @@
       "description": "Trigger live price checks, log manual history, convert to Booked, rebook, and run maintenance tasks."
     },
     {
-      "name": "Inbox Emails",
-      "description": "Inspect and approve or deny Inbox items parsed from airline booking, schedule change, and cancellation emails. The paths keep their earlier `email-queue` name."
-    },
-    {
-      "name": "Schedule Changes",
-      "description": "Review tracked flights that price checks found renumbered, no longer listed or retimed."
+      "name": "Inbox",
+      "description": "Review airline booking, schedule change and cancellation emails, and schedule changes found by price checks."
     },
     {
       "name": "System",
@@ -900,17 +896,17 @@
         }
       }
     },
-    "/api/v1/email-queue": {
+    "/api/v1/inbox": {
       "get": {
         "tags": [
-          "Inbox Emails"
+          "Inbox"
         ],
-        "summary": "List pending parsed email events",
-        "description": "Returns all pending airline booking confirmation, schedule change, and cancellation items awaiting review.",
+        "summary": "List the Inbox",
+        "description": "Returns everything waiting in the Inbox: airline booking, schedule change and cancellation emails (`emails`), and schedule changes found by price checks (`scheduleChanges`), with the tracked flights they may apply to and the item counts.\n\nA schedule change is a tracked flight that price checks found renumbered (`renumbered`), no longer listed (`not_listed`) or, for booked flights, moved to new times (`retimed`), after 2 checks in a row with the full Google Flights list. Each one has the flight as last seen (`previous`), a likely replacement (`suggestion`, or null), the same airline's nearest flights (`options`), and `relatedEmailId` when a schedule change or cancellation email for the flight is also in the Inbox.",
         "x-required-scope": "read",
         "responses": {
           "200": {
-            "description": "Pending Inbox email items."
+            "description": "Inbox emails, schedule changes, flights and counts."
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -918,13 +914,13 @@
         }
       }
     },
-    "/api/v1/email-queue/{id}/approve": {
+    "/api/v1/inbox/emails/{id}/approve": {
       "post": {
         "tags": [
-          "Inbox Emails"
+          "Inbox"
         ],
-        "summary": "Approve & apply a queued email event",
-        "description": "Approves a pending Inbox email item (with optional field overrides) and creates or updates the corresponding tracked flight.",
+        "summary": "Approve an Inbox email",
+        "description": "Approves a pending Inbox email (with optional field overrides) and creates or updates the matching tracked flight. For a schedule change or cancellation email, the flight's schedule change is closed as `email_applied`, or removed with the flight for a cancellation. An email and a schedule change for the same flight are one Inbox item, so this also closes the other one.",
         "x-required-scope": "write",
         "parameters": [
           {
@@ -935,7 +931,7 @@
               "type": "integer",
               "example": 1
             },
-            "description": "Email queue item ID."
+            "description": "Inbox email ID."
           }
         ],
         "requestBody": {
@@ -949,7 +945,7 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9,
-                    "description": "Passengers covered by the total paid when the booking creates a new flight. Defaults to the default passenger setting. Ignored when the item is matched to a tracked flight."
+                    "description": "Passengers covered by the total paid when the booking creates a new flight. Defaults to the default passenger setting. Ignored when the email is matched to a tracked flight."
                   }
                 }
               },
@@ -959,7 +955,7 @@
         },
         "responses": {
           "200": {
-            "description": "Queue item approved and applied."
+            "description": "Email approved and applied, with the updated Inbox counts."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -976,13 +972,13 @@
         }
       }
     },
-    "/api/v1/email-queue/{id}/deny": {
+    "/api/v1/inbox/emails/{id}/deny": {
       "post": {
         "tags": [
-          "Inbox Emails"
+          "Inbox"
         ],
-        "summary": "Deny & dismiss a queued email event",
-        "description": "Marks a pending Inbox email item as denied without modifying tracked flights.",
+        "summary": "Deny an Inbox email",
+        "description": "Marks a pending Inbox email as denied without changing tracked flights. For a schedule change or cancellation email, the flight's schedule change is dismissed too (`closedScheduleChangeIds`). An email and a schedule change for the same flight are one Inbox item, so this also closes the other one.",
         "x-required-scope": "write",
         "parameters": [
           {
@@ -993,12 +989,12 @@
               "type": "integer",
               "example": 1
             },
-            "description": "Email queue item ID."
+            "description": "Inbox email ID."
           }
         ],
         "responses": {
           "200": {
-            "description": "Queue item denied."
+            "description": "Email denied, with the updated Inbox counts."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -1015,31 +1011,13 @@
         }
       }
     },
-    "/api/v1/schedule-alerts": {
-      "get": {
-        "tags": [
-          "Schedule Changes"
-        ],
-        "summary": "List pending schedule change alerts",
-        "description": "Returns tracked flights that price checks found renumbered (`renumbered`), no longer listed (`not_listed`) or, for booked flights, moved to new times (`retimed`). Alerts are raised after 2 checks in a row with the full Google Flights list. Each alert has the flight as last seen (`previous`), a likely replacement (`suggestion`, or null), the same airline's nearest flights (`options`), and `relatedEmailItemId` when a schedule change or cancellation email for the flight is waiting in the Inbox.",
-        "x-required-scope": "read",
-        "responses": {
-          "200": {
-            "description": "Pending schedule change alerts and their count."
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          }
-        }
-      }
-    },
-    "/api/v1/schedule-alerts/{id}/accept": {
+    "/api/v1/inbox/schedule-changes/{id}/accept": {
       "post": {
         "tags": [
-          "Schedule Changes"
+          "Inbox"
         ],
-        "summary": "Accept a schedule change alert",
-        "description": "For `renumbered` and `not_listed` alerts, switches the tracked flight to the suggested replacement, or to the flight named in the body, which must be the suggestion or one of the alert's `options`. Price history is kept. For `retimed` alerts, acknowledges the new times, which price checks already applied.",
+        "summary": "Accept a schedule change",
+        "description": "For `renumbered` and `not_listed` changes, switches the tracked flight to the suggested replacement, or to the flight named in the body, which must be the suggestion or one of the change's `options`. Price history is kept. For `retimed` changes, acknowledges the new times, which price checks already applied. A schedule change or cancellation email for the flight is marked denied (`closedEmailId`), because its own update is not applied. An email and a schedule change for the same flight are one Inbox item, so this also closes the other one.",
         "x-required-scope": "write",
         "parameters": [
           {
@@ -1050,7 +1028,7 @@
               "type": "integer",
               "example": 1
             },
-            "description": "Schedule change alert ID."
+            "description": "Schedule change ID."
           }
         ],
         "requestBody": {
@@ -1086,7 +1064,7 @@
         },
         "responses": {
           "200": {
-            "description": "Alert accepted; the tracked flight now uses the chosen flight."
+            "description": "Change accepted; the tracked flight now uses the chosen flight."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -1101,18 +1079,18 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "The alert was already accepted, dismissed or cleared."
+            "description": "The schedule change was already accepted, dismissed or cleared."
           }
         }
       }
     },
-    "/api/v1/schedule-alerts/{id}/dismiss": {
+    "/api/v1/inbox/schedule-changes/{id}/dismiss": {
       "post": {
         "tags": [
-          "Schedule Changes"
+          "Inbox"
         ],
-        "summary": "Dismiss a schedule change alert",
-        "description": "Dismisses a pending alert without changing the tracked flight. A new alert is raised only if the finding changes, such as a replacement flight appearing.",
+        "summary": "Dismiss a schedule change",
+        "description": "Dismisses a pending schedule change without changing the tracked flight, unless `stopTracking` is set, which also pauses it. A new one is raised only if the finding changes, such as a replacement flight appearing. A schedule change or cancellation email for the flight is denied too (`closedEmailId`). An email and a schedule change for the same flight are one Inbox item, so this also closes the other one.",
         "x-required-scope": "write",
         "parameters": [
           {
@@ -1123,12 +1101,32 @@
               "type": "integer",
               "example": 1
             },
-            "description": "Schedule change alert ID."
+            "description": "Schedule change ID."
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "stopTracking": {
+                    "type": "boolean",
+                    "description": "Also pause the tracked flight."
+                  }
+                }
+              },
+              "example": {
+                "stopTracking": true
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Alert dismissed."
+            "description": "Change dismissed, with the updated Inbox counts."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -1143,7 +1141,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "The alert was already accepted, dismissed or cleared."
+            "description": "The schedule change was already accepted, dismissed or cleared."
           }
         }
       }
@@ -3058,8 +3056,16 @@
           "flightCounts": {
             "type": "object"
           },
-          "emailQueue": {
-            "type": "object"
+          "inbox": {
+            "type": "object",
+            "properties": {
+              "emailScannerEnabled": {
+                "type": "boolean"
+              },
+              "counts": {
+                "$ref": "#/components/schemas/InboxCounts"
+              }
+            }
           },
           "providers": {
             "type": "object",
@@ -3176,6 +3182,32 @@
                 }
               }
             }
+          }
+        }
+      },
+      "InboxCounts": {
+        "type": "object",
+        "description": "Items waiting in the Inbox.",
+        "required": [
+          "emails",
+          "scheduleChanges",
+          "total"
+        ],
+        "properties": {
+          "emails": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Pending airline emails."
+          },
+          "scheduleChanges": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Schedule changes found by price checks."
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Inbox items. An email and a schedule change for the same flight are one item."
           }
         }
       }

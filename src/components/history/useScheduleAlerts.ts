@@ -12,20 +12,20 @@ import {
 /** Loads a flight's schedule change alerts and runs the accept, dismiss and undo actions. */
 export function useScheduleAlerts(flightId: number | null, refreshKey: unknown) {
   const [alerts, setAlerts] = useState<ScheduleAlert[]>([]);
-  const [relatedEmailItemId, setRelatedEmailItemId] = useState<number | null>(null);
+  const [relatedEmailId, setRelatedEmailId] = useState<number | null>(null);
   const [busyAlertId, setBusyAlertId] = useState<number | null>(null);
 
   const reload = useCallback(async () => {
     if (!flightId) return;
     try {
-      const res = await fetch(`/api/flights/${flightId}/schedule-alerts`, { cache: 'no-store' });
-      const parsed = await readJsonResponse<{ alerts: ScheduleAlert[]; relatedEmailItemId: number | null }>(
+      const res = await fetch(`/api/flights/${flightId}/schedule-changes`, { cache: 'no-store' });
+      const parsed = await readJsonResponse<{ scheduleChanges: ScheduleAlert[]; relatedEmailId: number | null }>(
         res,
         'Failed to load schedule changes.'
       );
       if (parsed.ok && parsed.data) {
-        setAlerts(parsed.data.alerts);
-        setRelatedEmailItemId(parsed.data.relatedEmailItemId);
+        setAlerts(parsed.data.scheduleChanges);
+        setRelatedEmailId(parsed.data.relatedEmailId);
       }
     } catch {
       // Schedule changes are supplementary; the rest of price history still loads.
@@ -34,7 +34,7 @@ export function useScheduleAlerts(flightId: number | null, refreshKey: unknown) 
 
   useEffect(() => {
     setAlerts([]);
-    setRelatedEmailItemId(null);
+    setRelatedEmailId(null);
     void reload();
   }, [reload, refreshKey]);
 
@@ -56,5 +56,5 @@ export function useScheduleAlerts(flightId: number | null, refreshKey: unknown) 
     [reload]
   );
 
-  return { alerts, relatedEmailItemId, busyAlertId, runAction };
+  return { alerts, relatedEmailId, busyAlertId, runAction };
 }

@@ -1,5 +1,5 @@
-import { EmailQueueItem, Flight, Settings } from '../../../types';
-import { emailQueueDb } from '../../../db/emailQueue';
+import { InboxEmailItem, Flight, Settings } from '../../../types';
+import { inboxEmailsDb } from '../../../db/inboxEmails';
 import { flightDb } from '../../../db/flights';
 import { historyDb } from '../../../db/history';
 import { isValidAirlineCode } from '../../../utils/airline';
@@ -8,14 +8,14 @@ import { parseFlightLegs, serializeFlightLegs } from '../../../utils/flightLegs'
 import { isPointsCurrency } from '../../../utils/format';
 import { normalizeBookingAmounts } from '../../../utils/purchaseMath';
 import { parseConfiguredPointsCurrencies, resolvePointsCurrencyLabel } from '../pointsMatcher';
-import type { ApplyQueueItemResult } from '../queueApplier';
+import type { ApplyInboxEmailResult } from '../inboxApplier';
 
 export function applyNewBookingEvent(
-  queueItemId: number,
-  item: EmailQueueItem,
+  emailId: number,
+  item: InboxEmailItem,
   settings: Settings,
   passengers?: number
-): ApplyQueueItemResult {
+): ApplyInboxEmailResult {
   const parsedLegs = parseFlightLegs(item.legs);
   const serializedLegs = serializeFlightLegs(parsedLegs);
 
@@ -240,9 +240,9 @@ export function applyNewBookingEvent(
         flightDb.updateNextCheckAt(watchedTarget.id, nextCheck);
       }
 
-      emailQueueDb.markApplied(queueItemId);
+      inboxEmailsDb.markApplied(emailId);
       return {
-        queueItemId,
+        emailId,
         flightId: watchedTarget.id,
         eventType: 'new_booking',
       };
@@ -341,9 +341,9 @@ export function applyNewBookingEvent(
     sourceUsed: isPointsBooking ? 'Price Paid' : 'Email Scanner',
   });
 
-  emailQueueDb.markApplied(queueItemId);
+  inboxEmailsDb.markApplied(emailId);
   return {
-    queueItemId,
+    emailId,
     flightId: newFlightId,
     eventType: 'new_booking',
   };

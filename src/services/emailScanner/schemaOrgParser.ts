@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 import type { AnyNode } from 'domhandler';
-import { CabinClass, EmailParserSource, EmailQueueEventType, FareTier, ParsedFlightEmailEvent } from '../../types';
+import { CabinClass, EmailParserSource, InboxEmailEventType, FareTier, ParsedFlightEmailEvent } from '../../types';
 import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from '../../utils/airline';
 import { isPointsCurrency } from '../../utils/format';
 import { resolvePointsCurrencyLabel } from './pointsMatcher';
@@ -152,7 +152,7 @@ function classifyEventType(
   reservationStatus: unknown,
   subject: string,
   bodyText: string
-): EmailQueueEventType {
+): InboxEmailEventType {
   const rawStatus = typeof reservationStatus === 'string' ? reservationStatus.trim() : '';
   const statusLower = rawStatus.toLowerCase();
 

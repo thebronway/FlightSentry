@@ -1,17 +1,17 @@
-import { EmailQueueItem } from '../../../types';
-import { emailQueueDb } from '../../../db/emailQueue';
+import { InboxEmailItem } from '../../../types';
+import { inboxEmailsDb } from '../../../db/inboxEmails';
 import { flightDb } from '../../../db/flights';
 import { isValidAirlineCode } from '../../../utils/airline';
 import { extractIsoDatePrefix } from '../../../utils/date';
 import { serializeFlightLegs } from '../../../utils/flightLegs';
 import { isPointsCurrency } from '../../../utils/format';
 import { normalizeBookingAmounts } from '../../../utils/purchaseMath';
-import type { ApplyQueueItemResult } from '../queueApplier';
+import type { ApplyInboxEmailResult } from '../inboxApplier';
 
 export function applyRebookEvent(
-  queueItemId: number,
-  item: EmailQueueItem
-): ApplyQueueItemResult {
+  emailId: number,
+  item: InboxEmailItem
+): ApplyInboxEmailResult {
   if (!item.matchedFlightId) {
     throw new Error(
       'No existing booked flight matched this rebook. Click "Edit Before Applying" to select the flight to rebook.'
@@ -107,19 +107,19 @@ export function applyRebookEvent(
     );
   }
 
-  for (const pendingItem of emailQueueDb.listPending()) {
+  for (const pendingItem of inboxEmailsDb.listPending()) {
     if (
-      pendingItem.id !== queueItemId &&
+      pendingItem.id !== emailId &&
       pendingItem.eventType === 'cancellation' &&
       pendingItem.matchedFlightId === targetFlight.id
     ) {
-      emailQueueDb.markDenied(pendingItem.id);
+      inboxEmailsDb.markDenied(pendingItem.id);
     }
   }
 
-  emailQueueDb.markApplied(queueItemId);
+  inboxEmailsDb.markApplied(emailId);
   return {
-    queueItemId,
+    emailId,
     flightId: targetFlight.id,
     eventType: 'rebook',
   };

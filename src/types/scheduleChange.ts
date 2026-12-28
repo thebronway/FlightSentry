@@ -23,7 +23,8 @@ export interface ScheduleBaseline {
 }
 
 export type ScheduleAlertKind = 'renumbered' | 'retimed' | 'not_listed' | 'ignore_moved';
-export type ScheduleAlertState = 'pending' | 'accepted' | 'dismissed' | 'applied' | 'cleared';
+/** `email_applied`: closed by applying the airline's email for the same flight from the Inbox. */
+export type ScheduleAlertState = 'pending' | 'accepted' | 'dismissed' | 'applied' | 'cleared' | 'email_applied';
 
 export interface ScheduleAlert {
   id: number;
@@ -52,5 +53,5 @@ export interface ScheduleAlertFlightSummary {
 
 export interface PendingScheduleAlert extends ScheduleAlert {
   flight: ScheduleAlertFlightSummary;
-  relatedEmailItemId: number | null; // A pending schedule change or cancellation email for the flight
+  relatedEmailId: number | null; // A pending schedule change or cancellation email for the flight
 }

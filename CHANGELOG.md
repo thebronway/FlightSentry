@@ -1,9 +1,20 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-27*  
-*Current Version: v1.1.14*
+*Last updated: 2026-12-28*  
+*Current Version: v1.1.15*
 
 ## Changelog
+
+### Release v1.1.15
+- When an airline email and a price check report the same change for a flight, the Inbox shows one item with both. One action closes both: switching to the replacement or **Got It** closes the email without applying it, **Apply Email Update** applies the email's times and closes the change as `email_applied`, **Delete Flight** applies a cancellation email, and **Dismiss** or **Stop Tracking** dismisses both. Each pair is updated in one database transaction.
+- The Inbox count counts a paired email and schedule change once. Emails inside a schedule change item are left out of **Select All Emails** and the bulk actions.
+- Renamed the Email Queue to Inbox in the code and database: the `email_queue` table is now `inbox_emails`, created and filled by the automatic migration on startup. Migrations can now copy a renamed table's rows (`RENAMED_MIGRATION_TABLES`).
+- Moved the internal routes under `/api/inbox` (`/api/inbox`, `/api/inbox/count`, `/api/inbox/emails/...`, `/api/inbox/schedule-changes/...`). `GET /api/inbox` returns emails, schedule changes and counts in one response.
+- Public API: replaced the **Inbox Emails** and **Schedule Changes** tags with one **Inbox** tag. `GET /api/v1/inbox` lists emails and schedule changes; the actions are `POST /api/v1/inbox/emails/{id}/approve|deny` and `POST /api/v1/inbox/schedule-changes/{id}/accept|dismiss`. The `/api/v1/email-queue` and `/api/v1/schedule-alerts` paths are removed. Responses return `counts` (`emails`, `scheduleChanges`, `total`) instead of `pendingCount`, fields use `emailId` instead of `queueItemId`, and `dismiss` accepts `{ "stopTracking": true }` to also pause the flight. System status returns `inbox` instead of `emailQueue`.
+- Applying a missing Inbox email in the app returns 404 instead of an error.
+- `/dashboard/email-queue`, `?emailQueue=1` and `?queueItemId=` links still open the Inbox.
+- The Docker Hub workflow builds arm64 images on native GitHub arm64 runners instead of QEMU, with job timeouts.
+- Added unit tests for paired Inbox actions, Inbox contents and counts, and renamed-table migrations.
 
 ### Release v1.1.14
 - Fixed a flight missing from the results being reported as sold out. When OpenFareScraper returns the full Google Flights list (one-way, one date, no `google_results_incomplete` warning) and the tracked flight is not in it, the check is recorded as not listed, and SerpAPI and SearchApi are not used to verify it (`flightListCompleteness.ts`).

@@ -7,8 +7,7 @@ const SUPPORTED_METHODS: HttpMethod[] = ['GET', 'POST', 'PATCH', 'DELETE'];
 const VALID_TAGS = new Set<ApiEndpointDoc['tag']>([
   'Flights',
   'Flight Actions',
-  'Inbox Emails',
-  'Schedule Changes',
+  'Inbox',
   'System',
 ]);
 

@@ -2,15 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireApiAuth } from '@/services/auth/apiGuard';
 import { buildEventDedupeKey, isDuplicateEmailEvent } from '@/services/emailScanner/deduplicator';
-import { correlateEventWithTrackedFlights, inspectEmailBuffer, parseEmailBuffer, reconcilePendingQueueForEvent } from '@/services/emailScanner/scannerService';
-import { emailQueueDb } from '@/db/emailQueue';
+import { correlateEventWithTrackedFlights, inspectEmailBuffer, parseEmailBuffer, reconcilePendingInboxEmailsForEvent } from '@/services/emailScanner/scannerService';
+import { inboxEmailsDb } from '@/db/inboxEmails';
 import { emailScanLogsDb } from '@/db/emailScanLogs';
 import { flightDb } from '@/db/flights';
 import { settingsDb } from '@/db/settings';
-import { sendEmailQueueAlert } from '@/services/notifications';
+import { sendInboxEmailAlert } from '@/services/notifications';
 import { extractIsoDatePrefix } from '@/utils/date';
 import { serializeFlightLegs } from '@/utils/flightLegs';
-import { EmailQueueItem } from '@/types';
+import { InboxEmailItem } from '@/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const queuedItems: EmailQueueItem[] = [];
+    const addedItems: InboxEmailItem[] = [];
     let duplicateCount = 0;
 
     for (const rawEvent of parsedEmail.events) {
@@ -103,12 +103,12 @@ export async function POST(req: NextRequest) {
         continue;
       }
 
-      const { skipEnqueue } = reconcilePendingQueueForEvent(event.eventType, matchedFlightId);
+      const { skipEnqueue } = reconcilePendingInboxEmailsForEvent(event.eventType, matchedFlightId);
       if (skipEnqueue) {
         continue;
       }
 
-      const insertedId = emailQueueDb.enqueue({
+      const insertedId = inboxEmailsDb.enqueue({
         accountId: null,
         accountLabel,
         messageId: parsedEmail.messageId,
@@ -147,13 +147,13 @@ export async function POST(req: NextRequest) {
         parserSource: event.parserSource,
       });
 
-      const queued = emailQueueDb.getById(insertedId);
+      const queued = inboxEmailsDb.getById(insertedId);
       if (queued) {
-        queuedItems.push(queued);
+        addedItems.push(queued);
       }
     }
 
-    if (queuedItems.length > 0) {
+    if (addedItems.length > 0) {
       emailScanLogsDb.insert({
         accountId: null,
         accountLabel,
@@ -161,12 +161,12 @@ export async function POST(req: NextRequest) {
         emailSubject: parsedEmail.subject,
         emailFrom: parsedEmail.fromAddress,
         outcome: 'queued',
-        reason: `Staged ${queuedItems.length} event(s) from manual .eml upload`,
-        eventsCount: queuedItems.length,
+        reason: `Staged ${addedItems.length} event(s) from manual .eml upload`,
+        eventsCount: addedItems.length,
       });
 
       const settings = settingsDb.get();
-      await sendEmailQueueAlert(settings, queuedItems);
+      await sendInboxEmailAlert(settings, addedItems);
     } else if (duplicateCount > 0) {
       emailScanLogsDb.insert({
         accountId: null,
@@ -182,10 +182,10 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      queuedCount: queuedItems.length,
+      queuedCount: addedItems.length,
       duplicateCount,
-      queuedItems,
-      pendingQueueCount: emailQueueDb.countPending(),
+      addedItems,
+      pendingQueueCount: inboxEmailsDb.countPending(),
     });
   } catch (error: any) {
     return NextResponse.json(

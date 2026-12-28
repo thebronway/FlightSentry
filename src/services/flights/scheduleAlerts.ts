@@ -1,8 +1,9 @@
 import { flightDb } from '@/db/flights';
-import { emailQueueDb } from '@/db/emailQueue';
+import { inboxEmailsDb } from '@/db/inboxEmails';
 import { scheduleAlertsDb } from '@/db/scheduleChanges';
 import type {
   Flight,
+  InboxEmailItem,
   PendingScheduleAlert,
   ScheduleAlert,
   ScheduleAlertFlightSummary,
@@ -30,13 +31,13 @@ function summarize(flight: Flight): ScheduleAlertFlightSummary {
 
 function requireAlert(alertId: number): ScheduleAlert {
   const alert = scheduleAlertsDb.getById(alertId);
-  if (!alert) throw new FlightServiceError(404, 'not_found', 'Schedule change alert not found.');
+  if (!alert) throw new FlightServiceError(404, 'not_found', 'Schedule change not found.');
   return alert;
 }
 
 function requirePending(alert: ScheduleAlert): void {
   if (alert.state !== 'pending') {
-    throw new FlightServiceError(409, 'conflict', `This schedule change alert was already ${alert.state}.`);
+    throw new FlightServiceError(409, 'conflict', `This schedule change was already ${alert.state}.`);
   }
 }
 
@@ -44,7 +45,7 @@ const sameFlight = (e: ScheduleEntry, airline: string, flightNumber: string) =>
   e.airline === airline.trim().toUpperCase() && e.flightNumber === flightNumber.trim();
 
 function pendingChangeEmails() {
-  return emailQueueDb
+  return inboxEmailsDb
     .listPending()
     .filter((item) => EMAIL_CHANGE_EVENTS.has(item.eventType) && item.matchedFlightId);
 }
@@ -58,19 +59,24 @@ export function listPendingScheduleAlerts(): PendingScheduleAlert[] {
     const flight = flightDb.getById(alert.flightId);
     if (!flight || flight.status === 'Past') continue;
     const email = pendingEmails.find((item) => item.matchedFlightId === alert.flightId);
-    result.push({ ...alert, flight: summarize(flight), relatedEmailItemId: email?.id ?? null });
+    result.push({ ...alert, flight: summarize(flight), relatedEmailId: email?.id ?? null });
   }
   return result;
+}
+
+/** The pending schedule change or cancellation email for a flight, if any. It pairs with the flight's alert in the Inbox. */
+export function findRelatedChangeEmail(flightId: number): InboxEmailItem | null {
+  return pendingChangeEmails().find((item) => item.matchedFlightId === flightId) ?? null;
 }
 
 /** A flight's alerts, newest first, and any pending schedule change email for it. */
 export function listFlightScheduleAlerts(flightId: number): {
   alerts: ScheduleAlert[];
-  relatedEmailItemId: number | null;
+  relatedEmailId: number | null;
 } {
   if (!flightDb.getById(flightId)) throw new FlightServiceError(404, 'not_found', 'Flight not found.');
-  const email = pendingChangeEmails().find((item) => item.matchedFlightId === flightId);
-  return { alerts: scheduleAlertsDb.getByFlightId(flightId), relatedEmailItemId: email?.id ?? null };
+  const email = findRelatedChangeEmail(flightId);
+  return { alerts: scheduleAlertsDb.getByFlightId(flightId), relatedEmailId: email?.id ?? null };
 }
 
 /**

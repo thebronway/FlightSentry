@@ -1,5 +1,5 @@
 import { Flight, ParsedFlightEmailEvent } from '../../types';
-import { emailQueueDb } from '../../db/emailQueue';
+import { inboxEmailsDb } from '../../db/inboxEmails';
 import { matchesAirportOrMetro } from '../../utils/coLocations';
 import { isBookedFlight } from '../../utils/flightHelpers';
 import { parseFlightLegs } from '../../utils/flightLegs';
@@ -336,17 +336,17 @@ export function correlateEventWithTrackedFlights(
   return { event, matchedFlightId };
 }
 
-export function reconcilePendingQueueForEvent(
+export function reconcilePendingInboxEmailsForEvent(
   eventType: ParsedFlightEmailEvent['eventType'],
   matchedFlightId: number | null
 ): { skipEnqueue: boolean } {
   if (!matchedFlightId) return { skipEnqueue: false };
-  const pending = emailQueueDb.listPending();
+  const pending = inboxEmailsDb.listPending();
 
   if (eventType === 'rebook') {
     for (const item of pending) {
       if (item.eventType === 'cancellation' && item.matchedFlightId === matchedFlightId) {
-        emailQueueDb.markDenied(item.id);
+        inboxEmailsDb.markDenied(item.id);
       }
     }
     return { skipEnqueue: false };

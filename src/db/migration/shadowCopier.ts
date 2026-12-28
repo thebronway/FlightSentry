@@ -17,7 +17,7 @@ export const PERSISTENT_MIGRATION_TABLES: readonly string[] = [
   'flight_schedule_baselines',
   'flight_schedule_alerts',
   'imap_accounts',
-  'email_queue',
+  'inbox_emails',
   'email_seen_messages',
   'email_scan_logs',
   'release_sync_state',
@@ -29,6 +29,21 @@ export const PERSISTENT_MIGRATION_TABLES: readonly string[] = [
   'api_request_logs',
   'datasource_logs',
 ] as const;
+
+/**
+ * Tables renamed between releases: new name -> name in older databases. When the new table
+ * is not on disk yet, its rows are copied from the old one, which the shadow rebuild then drops.
+ */
+export const RENAMED_MIGRATION_TABLES: Readonly<Record<string, string>> = {
+  inbox_emails: 'email_queue', // v1.1.15: the Email Queue became the Inbox
+};
+
+/** The table in the legacy database to copy into `tableName`, or null when there is none. */
+export function resolveLegacySourceTable(tableName: string, legacyTables: Set<string>): string | null {
+  if (legacyTables.has(tableName)) return tableName;
+  const previousName = RENAMED_MIGRATION_TABLES[tableName];
+  return previousName && legacyTables.has(previousName) ? previousName : null;
+}
 
 interface PragmaColumnInfo {
   cid: number;
@@ -255,13 +270,14 @@ export function buildPopulatedShadowDatabase(
 
       const copyTx = shadowConn.transaction(() => {
         for (const tableName of orderedTables) {
-          if (!legacyTables.has(tableName)) {
+          const sourceTable = resolveLegacySourceTable(tableName, legacyTables);
+          if (!sourceTable) {
             copiedCounts[tableName] = 0;
             continue;
           }
 
           const targetCols = getTableColumnsInfo(shadowConn, 'main', tableName);
-          const legacyCols = getTableColumnsInfo(shadowConn, 'legacy_db', tableName);
+          const legacyCols = getTableColumnsInfo(shadowConn, 'legacy_db', sourceTable);
 
           const sharedCols = Array.from(targetCols.keys()).filter((col) => legacyCols.has(col));
           if (sharedCols.length === 0) {
@@ -269,7 +285,7 @@ export function buildPopulatedShadowDatabase(
             continue;
           }
 
-          const selectSql = `SELECT ${sharedCols.map(quoteIdent).join(', ')} FROM legacy_db.${quoteIdent(tableName)}`;
+          const selectSql = `SELECT ${sharedCols.map(quoteIdent).join(', ')} FROM legacy_db.${quoteIdent(sourceTable)}`;
           const legacyRows = shadowConn.prepare(selectSql).all() as Array<Record<string, unknown>>;
 
           if (legacyRows.length === 0) {

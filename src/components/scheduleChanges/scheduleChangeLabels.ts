@@ -30,6 +30,7 @@ export function pendingAlertTitle(alert: ScheduleAlert, timeFormat: TimeFormat):
 export function resolvedAlertLabel(alert: ScheduleAlert, timeFormat: TimeFormat): string {
   const prev = flightLabel(alert.previous);
   const next = alert.suggestion ? flightLabel(alert.suggestion) : null;
+  if (alert.state === 'email_applied') return `${prev}: updated from the airline's email`;
   switch (alert.kind) {
     case 'ignore_moved':
       return alert.state === 'applied'

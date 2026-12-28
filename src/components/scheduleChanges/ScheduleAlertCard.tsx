@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Mail, Pause, Trash2, X, ArrowRightLeft, Check } from 'lucide-react';
+import { CalendarClock, Mail, Pause, Pencil, Trash2, X, ArrowRightLeft, Check } from 'lucide-react';
 import type { ScheduleAlert, ScheduleEntry } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import AirlineBadge from '../common/AirlineBadge';
@@ -15,13 +15,22 @@ interface Props {
   busy: boolean;
   currency?: string | null;
   timeFormat: TimeFormat;
-  relatedEmailItemId: number | null;
+  relatedEmailId: number | null;
   onSwitch: (entry: ScheduleEntry) => void;
   onAcknowledge: () => void;
   onDismiss: () => void;
   onStopTracking?: () => void;
   onDelete?: () => void;
   onOpenEmail?: (itemId: number) => void;
+  /** In the Inbox, the airline email for the same change shares this card's actions. */
+  linkedEmail?: LinkedEmailActions | null;
+}
+
+export interface LinkedEmailActions {
+  isCancellation: boolean;
+  canApply: boolean; // False when the email needs edits first, such as choosing the flight
+  onApply: () => void;
+  onReview: () => void;
 }
 
 const SECONDARY_BUTTON =
@@ -66,13 +75,14 @@ export default function ScheduleAlertCard({
   busy,
   currency,
   timeFormat,
-  relatedEmailItemId,
+  relatedEmailId,
   onSwitch,
   onAcknowledge,
   onDismiss,
   onStopTracking,
   onDelete,
   onOpenEmail,
+  linkedEmail = null,
 }: Props) {
   const choices = useMemo(() => {
     const list = alert.suggestion ? [alert.suggestion] : [];
@@ -159,8 +169,13 @@ export default function ScheduleAlertCard({
       )}
 
       <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2">
-        {relatedEmailItemId !== null && onOpenEmail && (
-          <button type="button" className={`${SECONDARY_BUTTON} sm:mr-auto`} onClick={() => onOpenEmail(relatedEmailItemId)}>
+        {linkedEmail && (
+          <button type="button" className={`${SECONDARY_BUTTON} sm:mr-auto`} disabled={busy} onClick={linkedEmail.onReview}>
+            <Pencil className="w-3.5 h-3.5" /> Review Email
+          </button>
+        )}
+        {!linkedEmail && relatedEmailId !== null && onOpenEmail && (
+          <button type="button" className={`${SECONDARY_BUTTON} sm:mr-auto`} onClick={() => onOpenEmail(relatedEmailId)}>
             <Mail className="w-3.5 h-3.5" /> Open Airline Email
           </button>
         )}
@@ -170,6 +185,24 @@ export default function ScheduleAlertCard({
         {!isRetimed && !isPaused && onStopTracking && (
           <button type="button" className={SECONDARY_BUTTON} disabled={busy} onClick={onStopTracking}>
             <Pause className="w-3.5 h-3.5" /> Stop Tracking
+          </button>
+        )}
+        {linkedEmail?.canApply && (
+          <button
+            type="button"
+            className={linkedEmail.isCancellation ? DESTRUCTIVE_BUTTON : PRIMARY_BUTTON}
+            disabled={busy}
+            onClick={linkedEmail.onApply}
+          >
+            {linkedEmail.isCancellation ? (
+              <>
+                <Trash2 className="w-3.5 h-3.5" /> Delete Flight
+              </>
+            ) : (
+              <>
+                <Mail className="w-3.5 h-3.5" /> Apply Email Update
+              </>
+            )}
           </button>
         )}
         {!isRetimed && onDelete && (

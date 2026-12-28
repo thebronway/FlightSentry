@@ -6,4 +6,4 @@ export * from './connectingCoalescer';
 export * from './deduplicator';
 export * from './pointsMatcher';
 export * from './scannerService';
-export * from './queueApplier';
+export * from './inboxApplier';

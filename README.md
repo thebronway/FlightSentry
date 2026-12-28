@@ -1,7 +1,7 @@
 # FlightSentry
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-v1.1.14-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.1.15-blue.svg)
 ![Docker](https://img.shields.io/docker/pulls/thebronway/flightsentry?logo=docker)
 
 ### A self-hosted flight price tracker that monitors flight prices and sends alerts when fares drop.
@@ -33,7 +33,7 @@ FlightSentry tracks prices for specific flight numbers or entire routes and send
 - **Smart Scheduling:** Preserves API tokens by dynamically scaling check frequency based on departure date—flights closer to departure are checked more frequently, while distant flights are polled on longer intervals.
 - **Multi-Strategy Query Routing:** Pool quotas across active providers using Round-Robin rotation, Balanced Usage (% quota consumed), or Exhaust Quota priority, with optional scraper-first prioritization.
 - **Email Scanner & Inbox:** Monitors configured IMAP mailboxes for airline booking confirmations, schedule changes, and cancellations (supporting both cash fares and configured Points & Miles currencies), stages them in the Inbox for review, and auto-links matching watched flights or routes to convert them in place while preserving price history.
-- **Renumbered, Retimed & Cancelled Flights:** Tells a flight missing from the full Google Flights list apart from a sold-out one, suggests the likely replacement when an airline renumbers a flight, reports new times on booked flights, and lists each change in the Inbox to switch, stop tracking, or dismiss.
+- **Renumbered, Retimed & Cancelled Flights:** Tells a flight missing from the full Google Flights list apart from a sold-out one, suggests the likely replacement when an airline renumbers a flight, reports new times on booked flights, and lists each change in the Inbox to switch, stop tracking, or dismiss. When an airline email reports the same change, the Inbox shows one item, and one action handles both.
 - **Optional Authentication & Passkeys:** Disabled by default for local homelab setups, or enabled via **Settings → Security** (or `AUTH_USERNAME` / `AUTH_PASSWORD` env vars) with `crypto.scrypt` password hashing, revocable SQLite sessions, and multi-device WebAuthn passkeys.
 - **Public REST API & OpenAPI 3.1 Docs:** Versioned `/api/v1/*` endpoints for flights, price history, lifecycle actions, Inbox and schedule change review, and system status with scoped `fss_live_...` API keys (`read`, `write`, `admin`), per-key rate limiting, `/api/v1/openapi.json`, and an interactive `/api-docs` reference viewer.
 - **Guided Onboarding Wizard:** First-run setup flow (`/dashboard/onboarding`) covering all Settings tabs with auto-save and the option to defer configuration to Settings later.

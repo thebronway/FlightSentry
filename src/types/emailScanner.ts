@@ -24,14 +24,14 @@ export type ImapAccountPublic = Omit<ImapAccount, 'encryptedPassword'> & {
   maskedPassword: string;
 };
 
-export type EmailQueueEventType = 'new_booking' | 'rebook' | 'schedule_change' | 'cancellation';
-export type EmailQueueStatus = 'pending' | 'applied' | 'denied';
+export type InboxEmailEventType = 'new_booking' | 'rebook' | 'schedule_change' | 'cancellation';
+export type InboxEmailStatus = 'pending' | 'applied' | 'denied';
 export type EmailParseConfidence = 'high' | 'medium' | 'low';
 export type EmailParserSource = 'schema_org' | 'schema_org_microdata' | 'ics' | 'heuristic';
 export type EmailScanLogOutcome = 'queued' | 'duplicate' | 'skipped';
 
 export interface ParsedFlightEmailEvent {
-  eventType: EmailQueueEventType;
+  eventType: InboxEmailEventType;
   tripType?: TripType | null;
   pnr?: string | null;
   operatingPnr?: string | null;
@@ -62,7 +62,7 @@ export interface ParsedFlightEmailEvent {
   parserSource: EmailParserSource;
 }
 
-export interface EmailQueueItem {
+export interface InboxEmailItem {
   id: number;
   accountId: number | null;
   accountLabel: string;
@@ -70,7 +70,7 @@ export interface EmailQueueItem {
   emailSubject?: string | null;
   emailFrom?: string | null;
   emailDate?: string | null;
-  eventType: EmailQueueEventType;
+  eventType: InboxEmailEventType;
   dedupeKey: string;
   pnr?: string | null;
   operatingPnr?: string | null;
@@ -101,7 +101,7 @@ export interface EmailQueueItem {
   matchedFlightId?: number | null;
   confidence: EmailParseConfidence;
   parserSource: EmailParserSource;
-  status: EmailQueueStatus;
+  status: InboxEmailStatus;
   createdAt: string;
   resolvedAt?: string | null;
 }
@@ -133,7 +133,7 @@ export type EmailClassificationRule =
   | 'no_event_signal';
 
 export interface EmailClassificationTrace {
-  eventType: EmailQueueEventType | null;
+  eventType: InboxEmailEventType | null;
   decidingRule: EmailClassificationRule;
   explanation: string;
   subjectSignals: string[];
@@ -145,8 +145,8 @@ export interface EmailClassificationTrace {
 export interface EmailCandidateLegDiagnostic {
   legIndex: number;
   parserSource: EmailParserSource;
-  rawEventType: EmailQueueEventType;
-  finalEventType: EmailQueueEventType | 'dropped_non_material_schedule_change';
+  rawEventType: InboxEmailEventType;
+  finalEventType: InboxEmailEventType | 'dropped_non_material_schedule_change';
   origin: string | null;
   destination: string | null;
   departureDate: string | null;
@@ -192,7 +192,7 @@ export interface EmailParseDiagnosticResult {
     ParsedFlightEmailEvent & {
       matchedFlightId: number | null;
       dedupeKey: string;
-      alreadyInQueue: boolean;
+      alreadyInInbox: boolean;
     }
   >;
   skipReason: string | null;

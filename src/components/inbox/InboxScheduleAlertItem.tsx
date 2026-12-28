@@ -1,9 +1,10 @@
 'use client';
 
-import { AlertCircle, ExternalLink, Link2, Radar } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { AlertCircle, ExternalLink, Mail, Radar } from 'lucide-react';
 import type { PendingScheduleAlert, ScheduleEntry } from '@/types';
 import type { TimeFormat } from '../scheduleChanges/scheduleChangeLabels';
-import ScheduleAlertCard from '../scheduleChanges/ScheduleAlertCard';
+import ScheduleAlertCard, { LinkedEmailActions } from '../scheduleChanges/ScheduleAlertCard';
 import RoutePairPills from '../common/RoutePairPills';
 
 interface Props {
@@ -15,7 +16,10 @@ interface Props {
   onSwitch: (alert: PendingScheduleAlert, entry: ScheduleEntry) => void;
   onAcknowledge: (alert: PendingScheduleAlert) => void;
   onDismiss: (alert: PendingScheduleAlert) => void;
+  onStopTracking: (alert: PendingScheduleAlert) => void;
   onOpenFlight: (flightId: number) => void;
+  /** The airline email for the same change, shown inside this item. */
+  linkedEmail?: { actions: LinkedEmailActions; content: ReactNode; errorMessage?: string | null } | null;
 }
 
 function formatDate(date: string): string {
@@ -24,7 +28,10 @@ function formatDate(date: string): string {
   return parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
-/** A schedule change found by price checks, shown in the Inbox beside email items. */
+/**
+ * A schedule change found by price checks, shown in the Inbox beside email items. When an airline email
+ * reports the same change, it is shown inside this item and one action closes both.
+ */
 export default function InboxScheduleAlertItem({
   alert,
   busy,
@@ -34,7 +41,9 @@ export default function InboxScheduleAlertItem({
   onSwitch,
   onAcknowledge,
   onDismiss,
+  onStopTracking,
   onOpenFlight,
+  linkedEmail = null,
 }: Props) {
   const { flight } = alert;
   const watchLabel =
@@ -50,10 +59,10 @@ export default function InboxScheduleAlertItem({
             <Radar className="w-3 h-3 text-sky-400" />
             <span>From price check</span>
           </span>
-          {alert.relatedEmailItemId !== null && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gunmetal-card border border-gunmetal-border text-[11px] font-semibold text-slate-300">
-              <Link2 className="w-3 h-3 text-gunmetal-muted" />
-              <span>Airline email below</span>
+          {linkedEmail && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gunmetal-card border border-gunmetal-border text-[11px] font-semibold text-sky-300">
+              <Mail className="w-3 h-3 text-sky-400" />
+              <span>And airline email</span>
             </span>
           )}
           <span className="text-xs font-semibold text-slate-200">{watchLabel}</span>
@@ -78,17 +87,21 @@ export default function InboxScheduleAlertItem({
         busy={busy}
         currency={currency}
         timeFormat={timeFormat}
-        relatedEmailItemId={null}
+        relatedEmailId={null}
         onSwitch={(entry) => onSwitch(alert, entry)}
         onAcknowledge={() => onAcknowledge(alert)}
         onDismiss={() => onDismiss(alert)}
+        onStopTracking={alert.kind === 'not_listed' ? () => onStopTracking(alert) : undefined}
+        linkedEmail={linkedEmail?.actions ?? null}
       />
 
-      {errorMessage && (
-        <p className="flex items-center gap-1.5 text-xs text-rose-300">
-          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" /> {errorMessage}
+      {[errorMessage, linkedEmail?.errorMessage].filter(Boolean).map((message) => (
+        <p key={message} className="flex items-center gap-1.5 text-xs text-rose-300">
+          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" /> {message}
         </p>
-      )}
+      ))}
+
+      {linkedEmail?.content}
     </div>
   );
 }

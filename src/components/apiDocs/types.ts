@@ -21,7 +21,7 @@ export interface ApiEndpointField {
 
 export interface ApiEndpointDoc {
   id: string;
-  tag: 'Flights' | 'Flight Actions' | 'Inbox Emails' | 'Schedule Changes' | 'System';
+  tag: 'Flights' | 'Flight Actions' | 'Inbox' | 'System';
   method: HttpMethod;
   path: string;
   summary: string;

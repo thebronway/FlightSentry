@@ -1,0 +1,102 @@
+import { NextRequest } from 'next/server';
+import { inboxEmailEditSchema } from '@/utils/validation';
+import { inboxEmailsDb } from '@/db/inboxEmails';
+import { flightDb } from '@/db/flights';
+import { settingsDb } from '@/db/settings';
+import { requirePublicApiAuth } from '@/services/auth/apiGuard';
+import { badRequestError, notFoundError, publicApiJson } from '@/services/publicApi/response';
+import { serializePublicFlightSummary } from '@/services/publicApi/flightSerializer';
+import { parsePositiveIntParam } from '@/utils/httpHeaders';
+import { applyInboxEmailWithChange, countInbox } from '@/services/inbox';
+
+export const dynamic = 'force-dynamic';
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  const authCheck = await requirePublicApiAuth(req, 'write');
+  if (authCheck.response) return authCheck.response;
+
+  try {
+    const id = parsePositiveIntParam(params.id);
+    if (!id) {
+      return authCheck.finish(
+        badRequestError(
+          'Invalid Inbox email ID.',
+          undefined,
+          authCheck.rateLimit
+        )
+      );
+    }
+
+    const existing = inboxEmailsDb.getById(id);
+    if (!existing) {
+      return authCheck.finish(
+        notFoundError('Inbox email not found.', authCheck.rateLimit)
+      );
+    }
+
+    if (existing.status !== 'pending') {
+      return authCheck.finish(
+        badRequestError(
+          `This Inbox email has already been ${existing.status}.`,
+          undefined,
+          authCheck.rateLimit
+        )
+      );
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const hasOverrides =
+      body && typeof body === 'object' && Object.keys(body).length > 0;
+
+    let sanitizedOverrides: Record<string, unknown> | undefined;
+    if (hasOverrides) {
+      const parsed = inboxEmailEditSchema.safeParse(body);
+      if (!parsed.success) {
+        return authCheck.finish(
+          badRequestError(
+            parsed.error.issues[0]?.message || 'Invalid flight details.',
+            parsed.error.issues,
+            authCheck.rateLimit
+          )
+        );
+      }
+      sanitizedOverrides = Object.fromEntries(
+        Object.entries(parsed.data).map(([k, v]) => [k, v === '' ? null : v])
+      );
+    }
+
+    const result = applyInboxEmailWithChange(id, sanitizedOverrides);
+    const settings = settingsDb.get();
+    const defaultCurrency = (settings.currency || 'USD').trim();
+    const affectedFlight = flightDb.getById(result.flightId);
+
+    return authCheck.finish(
+      publicApiJson(
+        {
+          approved: true,
+          result,
+          flight: affectedFlight
+            ? serializePublicFlightSummary(affectedFlight, defaultCurrency)
+            : null,
+          counts: countInbox(),
+        },
+        { rateLimit: authCheck.rateLimit }
+      )
+    );
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : 'Failed to approve this Inbox email.';
+    console.error(
+      '[PublicAPI] POST /api/v1/inbox/emails/[id]/approve failed:',
+      error
+    );
+    return authCheck.finish(
+      badRequestError(message, undefined, authCheck.rateLimit)
+    );
+  }
+}

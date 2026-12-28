@@ -414,15 +414,19 @@ describe('Shadow-DB Rebuild & Atomic Swap Engine (ensureDatabaseMigrated)', () =
       expect(imapRow.encryptedPassword).toBe(rawCipherImap);
       expect(imapRow.lastUid).toBe(128);
 
-      const queueRow = migratedConn.prepare('SELECT * FROM email_queue WHERE id = 7').get() as Record<
+      // The Email Queue table was renamed to inbox_emails in v1.1.15; its rows carry over.
+      const inboxEmailRow = migratedConn.prepare('SELECT * FROM inbox_emails WHERE id = 7').get() as Record<
         string,
         unknown
       >;
-      expect(queueRow.accountId).toBe(3);
-      expect(queueRow.matchedFlightId).toBe(10);
-      expect(queueRow.operatingPnr).toBeNull();
-      expect(queueRow.legs).toBeNull();
-      expect(queueRow.returnLegs).toBeNull();
+      expect(
+        migratedConn.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'email_queue'").get()
+      ).toBeUndefined();
+      expect(inboxEmailRow.accountId).toBe(3);
+      expect(inboxEmailRow.matchedFlightId).toBe(10);
+      expect(inboxEmailRow.operatingPnr).toBeNull();
+      expect(inboxEmailRow.legs).toBeNull();
+      expect(inboxEmailRow.returnLegs).toBeNull();
       expect(flightRow.operatingPnr).toBeNull();
 
       expect(

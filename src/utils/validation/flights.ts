@@ -326,3 +326,10 @@ export const scheduleAlertAcceptSchema = z
   .strict()
   .nullable()
   .optional();
+
+/** Optional body for dismissing a schedule change. `stopTracking` also pauses the flight. */
+export const scheduleChangeDismissSchema = z
+  .object({ stopTracking: z.boolean().optional() })
+  .strict()
+  .nullable()
+  .optional();

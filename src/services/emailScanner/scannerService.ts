@@ -1,7 +1,7 @@
 import crypto from 'crypto';
-import { EmailCandidateLegDiagnostic, EmailClassificationTrace, EmailParseDiagnosticResult, EmailParserSource, EmailQueueItem, ImapAccount, ParsedFlightEmailEvent } from '../../types';
+import { EmailCandidateLegDiagnostic, EmailClassificationTrace, EmailParseDiagnosticResult, EmailParserSource, InboxEmailItem, ImapAccount, ParsedFlightEmailEvent } from '../../types';
 import { imapAccountsDb } from '../../db/imapAccounts';
-import { emailQueueDb } from '../../db/emailQueue';
+import { inboxEmailsDb } from '../../db/inboxEmails';
 import { emailScanLogsDb } from '../../db/emailScanLogs';
 import { flightDb } from '../../db/flights';
 import { settingsDb } from '../../db/settings';
@@ -22,16 +22,16 @@ import { validateRequiredFlightFields } from './parser/aviationValidator';
 import { extractItineraryWindow, extractPaymentWindow, preprocessEmailContent } from './parser/textPreprocessor';
 import { isFlightSentrySelfEmail, unwrapEmailEnvelope } from './envelopeUnwrapper';
 import { coalesceConnectingEmailEvents } from './connectingCoalescer';
-import { correlateEventWithTrackedFlights, findMatchingFlightId, pairRoundTripEmailEvents, reconcilePendingQueueForEvent } from './eventCorrelator';
+import { correlateEventWithTrackedFlights, findMatchingFlightId, pairRoundTripEmailEvents, reconcilePendingInboxEmailsForEvent } from './eventCorrelator';
 
-export { coalesceConnectingEmailEvents, correlateEventWithTrackedFlights, findMatchingFlightId, pairRoundTripEmailEvents, reconcilePendingQueueForEvent };
+export { coalesceConnectingEmailEvents, correlateEventWithTrackedFlights, findMatchingFlightId, pairRoundTripEmailEvents, reconcilePendingInboxEmailsForEvent };
 
 export interface AccountScanResult {
   accountId: number;
   accountLabel: string;
   messagesFetched: number;
-  eventsQueued: number;
-  queuedItems: EmailQueueItem[];
+  eventsAdded: number;
+  addedItems: InboxEmailItem[];
   baselineReset: boolean;
   skippedLocked?: boolean;
   error?: string;
@@ -40,8 +40,8 @@ export interface AccountScanResult {
 export interface BatchScanResult {
   scannedAccounts: number;
   totalMessagesFetched: number;
-  totalEventsQueued: number;
-  queuedItems: EmailQueueItem[];
+  totalEventsAdded: number;
+  addedItems: InboxEmailItem[];
   accountResults: AccountScanResult[];
 }
 
@@ -419,7 +419,7 @@ export async function inspectEmailBuffer(rawSource: Buffer): Promise<EmailParseD
 
     const { event: ev, matchedFlightId } = correlated;
     const dedupeKey = buildEventDedupeKey(ev, fallbackId);
-    const alreadyInQueue = isDuplicateEmailEvent(envelope.messageId, dedupeKey);
+    const alreadyInInbox = isDuplicateEmailEvent(envelope.messageId, dedupeKey);
 
     let correlationNote = 'No existing tracked flight matched; will stage as a standalone event.';
     if (rawEv.eventType === 'new_booking' && ev.eventType === 'rebook' && matchedFlightId) {
@@ -453,7 +453,7 @@ export async function inspectEmailBuffer(rawSource: Buffer): Promise<EmailParseD
       ...ev,
       matchedFlightId,
       dedupeKey,
-      alreadyInQueue,
+      alreadyInInbox,
     });
   });
 
@@ -533,15 +533,15 @@ export async function scanAccount(
       accountId: account.id,
       accountLabel: account.label,
       messagesFetched: 0,
-      eventsQueued: 0,
-      queuedItems: [],
+      eventsAdded: 0,
+      addedItems: [],
       baselineReset: false,
       skippedLocked: true,
     };
   }
 
   const checkedAt = new Date().toISOString();
-  const queuedItems: EmailQueueItem[] = [];
+  const addedItems: InboxEmailItem[] = [];
 
   try {
     const plaintextPassword = decryptSecret(account.encryptedPassword);
@@ -558,8 +558,8 @@ export async function scanAccount(
         accountId: account.id,
         accountLabel: account.label,
         messagesFetched: 0,
-        eventsQueued: 0,
-        queuedItems: [],
+        eventsAdded: 0,
+        addedItems: [],
         baselineReset: true,
       };
     }
@@ -625,12 +625,12 @@ export async function scanAccount(
           continue;
         }
 
-        const { skipEnqueue } = reconcilePendingQueueForEvent(event.eventType, matchedFlightId);
+        const { skipEnqueue } = reconcilePendingInboxEmailsForEvent(event.eventType, matchedFlightId);
         if (skipEnqueue) {
           continue;
         }
 
-        const insertedId = emailQueueDb.enqueue({
+        const insertedId = inboxEmailsDb.enqueue({
           accountId: account.id,
           accountLabel: account.label,
           messageId: parsedEmail.messageId,
@@ -669,16 +669,16 @@ export async function scanAccount(
           parserSource: event.parserSource,
         });
 
-        const queued = emailQueueDb.getById(insertedId);
+        const queued = inboxEmailsDb.getById(insertedId);
         if (queued) {
-          queuedItems.push(queued);
+          addedItems.push(queued);
           queuedForMessage += 1;
         }
       }
 
       if (queuedForMessage > 0) {
         if (parsedEmail.messageId) {
-          emailQueueDb.markMessageSeen(parsedEmail.messageId, account.id);
+          inboxEmailsDb.markMessageSeen(parsedEmail.messageId, account.id);
         }
         const tierLabel = parsedEmail.events[0]?.parserSource || 'heuristic';
         emailScanLogsDb.insert({
@@ -716,8 +716,8 @@ export async function scanAccount(
       accountId: account.id,
       accountLabel: account.label,
       messagesFetched: fetchResult.messages.length,
-      eventsQueued: queuedItems.length,
-      queuedItems,
+      eventsAdded: addedItems.length,
+      addedItems,
       baselineReset: false,
     };
   } catch (err: any) {
@@ -729,8 +729,8 @@ export async function scanAccount(
       accountId: account.id,
       accountLabel: account.label,
       messagesFetched: 0,
-      eventsQueued: 0,
-      queuedItems: [],
+      eventsAdded: 0,
+      addedItems: [],
       baselineReset: false,
       error: errorMessage,
     };
@@ -747,7 +747,7 @@ export async function scanAllEnabledAccounts(
 ): Promise<BatchScanResult> {
   const enabledAccounts = imapAccountsDb.getEnabled();
   const accountResults: AccountScanResult[] = new Array(enabledAccounts.length);
-  const allQueuedItems: EmailQueueItem[] = [];
+  const allAddedItems: InboxEmailItem[] = [];
   let totalMessagesFetched = 0;
 
   if (enabledAccounts.length > 0) {
@@ -768,15 +768,15 @@ export async function scanAllEnabledAccounts(
     for (const result of accountResults) {
       if (!result) continue;
       totalMessagesFetched += result.messagesFetched;
-      allQueuedItems.push(...result.queuedItems);
+      allAddedItems.push(...result.addedItems);
     }
   }
 
   return {
     scannedAccounts: enabledAccounts.length,
     totalMessagesFetched,
-    totalEventsQueued: allQueuedItems.length,
-    queuedItems: allQueuedItems,
+    totalEventsAdded: allAddedItems.length,
+    addedItems: allAddedItems,
     accountResults: accountResults.filter(Boolean),
   };
 }

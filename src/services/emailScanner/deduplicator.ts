@@ -1,5 +1,5 @@
 import { ParsedFlightEmailEvent } from '../../types';
-import { emailQueueDb } from '../../db/emailQueue';
+import { inboxEmailsDb } from '../../db/inboxEmails';
 
 export function normalizeMessageId(raw?: string | null): string | null {
   if (!raw) return null;
@@ -38,10 +38,10 @@ export function isDuplicateEmailEvent(
   normalizedMessageId: string | null,
   dedupeKey: string
 ): boolean {
-  if (normalizedMessageId && emailQueueDb.isMessageSeen(normalizedMessageId)) {
+  if (normalizedMessageId && inboxEmailsDb.isMessageSeen(normalizedMessageId)) {
     return true;
   }
-  if (emailQueueDb.hasActiveDedupeKey(dedupeKey)) {
+  if (inboxEmailsDb.hasActiveDedupeKey(dedupeKey)) {
     return true;
   }
   return false;

@@ -1,5 +1,5 @@
 import ical from 'node-ical';
-import { EmailQueueEventType, ParsedFlightEmailEvent } from '../../types';
+import { InboxEmailEventType, ParsedFlightEmailEvent } from '../../types';
 import { cleanFlightNumber, isValidAirlineCode, normalizeAirlineCode } from '../../utils/airline';
 import { extractIsoDatePrefix } from '../../utils/date';
 import { isValidIataAirport } from './parser/aviationValidator';
@@ -128,7 +128,7 @@ export function extractIcsFlightEvents(
         .join('\n');
 
       const structuredCancel = methodCancel || statusStr === 'CANCELLED';
-      const eventType: EmailQueueEventType = classifyStructuredTierWithTrace({
+      const eventType: InboxEmailEventType = classifyStructuredTierWithTrace({
         tier: 'ics',
         structuredStatusSignal: methodCancel ? 'METHOD:CANCEL' : statusStr || null,
         isStructuredCancel: structuredCancel,

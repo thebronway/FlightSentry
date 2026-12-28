@@ -1,4 +1,4 @@
-import { Flight, Settings, RouteItinerary, EmailQueueItem, ScheduleAlert } from '@/types';
+import { Flight, Settings, RouteItinerary, InboxEmailItem, ScheduleAlert } from '@/types';
 import { ChannelDispatchResult } from './types';
 import { sendDiscordWebhook } from './channels/discord';
 import { sendSlackWebhook } from './channels/slack';
@@ -6,7 +6,7 @@ import { sendGenericWebhook } from './channels/generic';
 import { sendSmtpEmail } from './channels/smtp';
 import { formatPriceDropAlert } from './templates/priceDropAlert';
 import { formatPriceIncreaseAlert } from './templates/priceIncreaseAlert';
-import { formatEmailQueueAlert } from './templates/emailQueueAlert';
+import { formatInboxEmailAlert } from './templates/inboxEmailAlert';
 import { formatScheduleChangeAlert } from './templates/scheduleChangeAlert';
 
 export * from './types';
@@ -16,7 +16,7 @@ export * from './channels/generic';
 export * from './channels/smtp';
 export * from './templates/priceDropAlert';
 export * from './templates/priceIncreaseAlert';
-export * from './templates/emailQueueAlert';
+export * from './templates/inboxEmailAlert';
 export * from './templates/scheduleChangeAlert';
 
 export const sendNotification = async (
@@ -140,9 +140,9 @@ export const sendPriceIncreaseAlert = async (
   await sendNotification(settings, title, body, htmlBody);
 };
 
-export const sendEmailQueueAlert = async (
+export const sendInboxEmailAlert = async (
   settings: Settings,
-  items: EmailQueueItem[]
+  items: InboxEmailItem[]
 ): Promise<boolean> => {
   if (
     settings.notificationsEnabled === 0 ||
@@ -153,7 +153,7 @@ export const sendEmailQueueAlert = async (
   }
 
   const activeCurrency = settings.currency || 'USD';
-  const { title, body, htmlBody } = formatEmailQueueAlert(
+  const { title, body, htmlBody } = formatInboxEmailAlert(
     items,
     settings.appBaseUrl,
     activeCurrency

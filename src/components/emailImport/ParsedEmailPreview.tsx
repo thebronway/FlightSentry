@@ -192,7 +192,7 @@ export default function ParsedEmailPreview({
                     </span>
                   </div>
 
-                  {ev.alreadyInQueue && (
+                  {ev.alreadyInInbox && (
                     <span className="px-2 py-0.5 rounded border text-[11px] font-semibold bg-amber-950/40 text-amber-300 border-amber-800/60">
                       Already Seen / Queued
                     </span>

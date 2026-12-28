@@ -94,7 +94,13 @@ export const systemSchemas: Record<string, unknown> = {
       },
       circuitBreaker: { type: 'object' },
       flightCounts: { type: 'object' },
-      emailQueue: { type: 'object' },
+      inbox: {
+        type: 'object',
+        properties: {
+          emailScannerEnabled: { type: 'boolean' },
+          counts: { $ref: '#/components/schemas/InboxCounts' },
+        },
+      },
       providers: {
         type: 'object',
         properties: {

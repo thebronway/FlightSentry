@@ -217,7 +217,7 @@ CREATE TABLE IF NOT EXISTS imap_accounts (
     updatedAt TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS email_queue (
+CREATE TABLE IF NOT EXISTS inbox_emails (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     accountId INTEGER,
     accountLabel TEXT NOT NULL,
@@ -263,11 +263,11 @@ CREATE TABLE IF NOT EXISTS email_queue (
     FOREIGN KEY (matchedFlightId) REFERENCES flights(id) ON DELETE SET NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_email_queue_status_created
-    ON email_queue(status, createdAt DESC);
+CREATE INDEX IF NOT EXISTS idx_inbox_emails_status_created
+    ON inbox_emails(status, createdAt DESC);
 
-CREATE INDEX IF NOT EXISTS idx_email_queue_dedupe
-    ON email_queue(dedupeKey, status);
+CREATE INDEX IF NOT EXISTS idx_inbox_emails_dedupe
+    ON inbox_emails(dedupeKey, status);
 
 CREATE TABLE IF NOT EXISTS email_seen_messages (
     messageId TEXT PRIMARY KEY,
@@ -454,7 +454,7 @@ CREATE TABLE IF NOT EXISTS flight_schedule_alerts (
     suggestion TEXT CHECK (suggestion IS NULL OR json_valid(suggestion)),
     options TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(options)),
     missCount INTEGER NOT NULL DEFAULT 0 CHECK (missCount >= 0),
-    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'accepted', 'dismissed', 'applied', 'cleared')),
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'accepted', 'dismissed', 'applied', 'cleared', 'email_applied')),
     createdAt TEXT NOT NULL,
     updatedAt TEXT NOT NULL,
     resolvedAt TEXT,

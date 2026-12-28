@@ -1,4 +1,4 @@
-import { EmailClassificationRule, EmailClassificationTrace, EmailQueueEventType } from '../../../types';
+import { EmailClassificationRule, EmailClassificationTrace, InboxEmailEventType } from '../../../types';
 
 const BOILERPLATE_SECTION_REGEX =
   /\b(?:(?:[a-z0-9]+\s+)?change\s*\/\s*cancel(?:lation)?\s+polic(?:y|ies)|cancel(?:lation)?\s+(?:and\s+refund\s+)?polic(?:y|ies)|terms\s+and\s+conditions(?:\s+of\s+transportation|\s+of\s+carriage)?|terms\s*&\s*conditions|contract\s+of\s+carriage|conditions\s+of\s+carriage|important\s+notices|customer\s+concerns|baggage\s+liability|denied\s+boarding\s*\(oversales\))\b/i;
@@ -310,7 +310,7 @@ export function classifyStructuredTierWithTrace(params: {
   isStructuredReschedule?: boolean;
   subject: string;
   bodyText: string;
-}): { eventType: EmailQueueEventType; trace: EmailClassificationTrace } {
+}): { eventType: InboxEmailEventType; trace: EmailClassificationTrace } {
   const baseTrace = classifyEmailEventWithTrace(params.subject, params.bodyText);
 
   if (params.isStructuredCancel) {
@@ -341,7 +341,7 @@ export function classifyStructuredTierWithTrace(params: {
     };
   }
 
-  const resolvedType: EmailQueueEventType =
+  const resolvedType: InboxEmailEventType =
     baseTrace.eventType === 'cancellation'
       ? 'cancellation'
       : baseTrace.eventType === 'schedule_change' && params.tier !== 'ics'

@@ -17,8 +17,7 @@ const TAG_FILTERS = [
   'All',
   'Flights',
   'Flight Actions',
-  'Inbox Emails',
-  'Schedule Changes',
+  'Inbox',
   'System',
 ] as const;
 

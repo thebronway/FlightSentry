@@ -173,7 +173,7 @@ export default function EmailScannerTab({
       const parsed = await readJsonResponse(res, 'Scan failed');
       const data = parsed.data;
       if (parsed.ok && data) {
-        const summary = `Scanned ${data.scannedAccounts} account(s): checked ${data.totalMessagesFetched} new message(s), queued ${data.totalEventsQueued} flight event(s) (${data.pendingQueueCount} pending review).`;
+        const summary = `Scanned ${data.scannedAccounts} account(s): checked ${data.totalMessagesFetched} new message(s), queued ${data.totalEventsAdded} flight event(s) (${data.pendingQueueCount} pending review).`;
         setLastScanSummary(summary);
         if (onNotify) onNotify(summary, 'success');
         if (typeof window !== 'undefined') {

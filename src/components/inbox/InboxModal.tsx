@@ -2,10 +2,10 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { X, CheckCheck, Trash2, RefreshCw, Inbox } from 'lucide-react';
-import { EmailQueueItem, PendingScheduleAlert, ScheduleEntry, Settings } from '@/types';
+import { InboxContents, InboxEmailItem, InboxFlightSummary, PendingScheduleAlert, ScheduleEntry, Settings } from '@/types';
 import { readJsonResponse } from '@/utils/httpResponse';
 import ModalShell from '@/components/common/ModalShell';
-import InboxEmailCard, { ActiveFlightSummary } from './InboxEmailCard';
+import InboxEmailCard from './InboxEmailCard';
 import InboxEmailEditModal from './InboxEmailEditModal';
 import InboxScheduleAlertItem from './InboxScheduleAlertItem';
 import { useInboxScheduleAlerts } from './useInboxScheduleAlerts';
@@ -28,8 +28,8 @@ export default function InboxModal({
   onClose,
   onQueueMutated,
 }: Props) {
-  const [items, setItems] = useState<EmailQueueItem[]>([]);
-  const [flights, setFlights] = useState<ActiveFlightSummary[]>([]);
+  const [items, setItems] = useState<InboxEmailItem[]>([]);
+  const [flights, setFlights] = useState<InboxFlightSummary[]>([]);
   const [pointsCurrencies, setPointsCurrencies] = useState<string[]>([]);
   const [defaultFiatCurrency, setDefaultFiatCurrency] = useState<string>('USD');
   const [defaultPassengers, setDefaultPassengers] = useState(1);
@@ -38,24 +38,26 @@ export default function InboxModal({
   const [busyIds, setBusyIds] = useState<number[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [itemErrors, setItemErrors] = useState<Record<number, string>>({});
-  const [editingItem, setEditingItem] = useState<EmailQueueItem | null>(null);
+  const [editingItem, setEditingItem] = useState<InboxEmailItem | null>(null);
   const {
     alerts,
+    setAlerts,
+    setAlertErrors,
     busyAlertId,
     alertErrors,
-    reload: reloadAlerts,
     runAction: runAlertAction,
-  } = useInboxScheduleAlerts(isOpen, refreshTrigger);
+  } = useInboxScheduleAlerts();
 
-  const fetchQueue = useCallback(async () => {
+  const fetchInbox = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/email-queue', { cache: 'no-store' });
+      const res = await fetch('/api/inbox', { cache: 'no-store' });
       if (res.ok) {
-        const data = await res.json();
-        const loadedItems = (data.items || []) as EmailQueueItem[];
+        const data = (await res.json()) as Partial<InboxContents>;
+        const loadedItems = data.emails || [];
         setItems(loadedItems);
-        setFlights((data.flights || []) as ActiveFlightSummary[]);
+        setAlerts(data.scheduleChanges || []);
+        setFlights(data.flights || []);
         setPointsCurrencies(Array.isArray(data.pointsCurrencies) ? data.pointsCurrencies : []);
         if (typeof data.defaultCurrency === 'string' && data.defaultCurrency) {
           setDefaultFiatCurrency(data.defaultCurrency);
@@ -68,43 +70,57 @@ export default function InboxModal({
         );
       }
     } catch (err) {
-      console.error('Failed to load Inbox email items:', err);
+      console.error('Failed to load the Inbox:', err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setAlerts]);
 
   useEffect(() => {
     if (isOpen) {
       setItemErrors({});
-      void fetchQueue();
+      setAlertErrors({});
+      void fetchInbox();
     }
-  }, [isOpen, refreshTrigger, fetchQueue]);
+  }, [isOpen, refreshTrigger, fetchInbox, setAlertErrors]);
 
   if (!isOpen) return null;
 
   const timeFormat = settings?.timeFormat || '12h';
-  const totalCount = items.length + alerts.length;
-  // A related email goes directly under the alert for the same flight; the rest follow in queue order.
+  // An email for the same change as a schedule change is shown inside that item, so it is one Inbox item.
   const linkedEmailIds = new Set(
-    alerts.map((a) => a.relatedEmailItemId).filter((id): id is number => id !== null)
+    alerts
+      .map((a) => a.relatedEmailId)
+      .filter((id): id is number => id !== null && items.some((it) => it.id === id))
   );
   const unlinkedItems = items.filter((it) => !linkedEmailIds.has(it.id));
+  const totalCount = unlinkedItems.length + alerts.length;
+
+  // The server closes both halves of a paired item; this removes the other half from the list.
+  const removeEmail = (emailId: number) => {
+    setItems((prev) => prev.filter((it) => it.id !== emailId));
+    setSelectedIds((prev) => prev.filter((id) => id !== emailId));
+    setAlerts((prev) => prev.filter((a) => a.relatedEmailId !== emailId));
+  };
 
   const handleAlertAction = async (
     alert: PendingScheduleAlert,
     action: 'accept' | 'dismiss',
-    entry?: ScheduleEntry
+    entry?: ScheduleEntry,
+    options?: { stopTracking: boolean }
   ) => {
     const ok = await runAlertAction(
       alert.id,
       action,
-      entry ? { airline: entry.airline, flightNumber: entry.flightNumber } : undefined
+      entry ? { airline: entry.airline, flightNumber: entry.flightNumber } : options
     );
-    if (ok) onQueueMutated();
+    if (ok) {
+      if (alert.relatedEmailId !== null) removeEmail(alert.relatedEmailId);
+      onQueueMutated();
+    }
   };
 
-  const renderEmailItem = (item: EmailQueueItem, linkedToAlert: boolean) => {
+  const renderEmailItem = (item: InboxEmailItem, embedded: boolean) => {
     const matchedFlight = item.matchedFlightId
       ? flights.find((f) => f.id === item.matchedFlightId) || null
       : null;
@@ -115,9 +131,9 @@ export default function InboxModal({
         matchedFlight={matchedFlight}
         selected={selectedIds.includes(item.id)}
         highlighted={highlightedItemId === item.id}
-        linkedToAlert={linkedToAlert}
+        embedded={embedded}
         busy={bulkBusy || busyIds.includes(item.id)}
-        errorMessage={itemErrors[item.id] || null}
+        errorMessage={embedded ? null : itemErrors[item.id] || null}
         onToggleSelect={toggleSelectOne}
         onApply={handleApplySingle}
         onEdit={(it) => setEditingItem(it)}
@@ -126,13 +142,13 @@ export default function InboxModal({
     );
   };
 
-  const allSelected = items.length > 0 && selectedIds.length === items.length;
+  const allSelected = unlinkedItems.length > 0 && selectedIds.length === unlinkedItems.length;
 
   const toggleSelectAll = () => {
     if (allSelected) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(items.map((it) => it.id));
+      setSelectedIds(unlinkedItems.map((it) => it.id));
     }
   };
 
@@ -142,7 +158,7 @@ export default function InboxModal({
     );
   };
 
-  const handleApplySingle = async (item: EmailQueueItem) => {
+  const handleApplySingle = async (item: InboxEmailItem) => {
     setBusyIds((prev) => [...prev, item.id]);
     setItemErrors((prev) => {
       const next = { ...prev };
@@ -151,15 +167,14 @@ export default function InboxModal({
     });
 
     try {
-      const res = await fetch(`/api/email-queue/${item.id}/apply`, {
+      const res = await fetch(`/api/inbox/emails/${item.id}/apply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
       const parsed = await readJsonResponse(res, 'Unable to apply this item');
       if (parsed.ok && parsed.data?.success) {
-        setItems((prev) => prev.filter((it) => it.id !== item.id));
-        setSelectedIds((prev) => prev.filter((id) => id !== item.id));
+        removeEmail(item.id);
         onQueueMutated();
       } else {
         setItemErrors((prev) => ({
@@ -177,7 +192,7 @@ export default function InboxModal({
     }
   };
 
-  const handleDenySingle = async (item: EmailQueueItem) => {
+  const handleDenySingle = async (item: InboxEmailItem) => {
     setBusyIds((prev) => [...prev, item.id]);
     setItemErrors((prev) => {
       const next = { ...prev };
@@ -185,13 +200,12 @@ export default function InboxModal({
       return next;
     });
     try {
-      const res = await fetch(`/api/email-queue/${item.id}/deny`, {
+      const res = await fetch(`/api/inbox/emails/${item.id}/deny`, {
         method: 'POST',
       });
       const parsed = await readJsonResponse(res, 'Unable to dismiss this item');
       if (parsed.ok) {
-        setItems((prev) => prev.filter((it) => it.id !== item.id));
-        setSelectedIds((prev) => prev.filter((id) => id !== item.id));
+        removeEmail(item.id);
         onQueueMutated();
       } else {
         setItemErrors((prev) => ({
@@ -215,7 +229,7 @@ export default function InboxModal({
     setItemErrors({});
 
     try {
-      const res = await fetch('/api/email-queue/bulk', {
+      const res = await fetch('/api/inbox/emails/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, ids: selectedIds }),
@@ -228,8 +242,8 @@ export default function InboxModal({
           setSelectedIds([]);
         } else {
           const appliedIds = new Set(
-            ((data.applied || []) as Array<{ queueItemId: number }>).map(
-              (a) => a.queueItemId
+            ((data.applied || []) as Array<{ emailId: number }>).map(
+              (a) => a.emailId
             )
           );
           const failures = (data.failed || []) as Array<{ id: number; error: string }>;
@@ -291,8 +305,7 @@ export default function InboxModal({
               <button
                 type="button"
                 onClick={() => {
-                  void fetchQueue();
-                  void reloadAlerts();
+                  void fetchInbox();
                 }}
                 disabled={loading}
                 title="Refresh Inbox"
@@ -312,7 +325,7 @@ export default function InboxModal({
           </div>
 
           {/* Bulk Action Bar */}
-          {items.length > 0 && (
+          {unlinkedItems.length > 0 && (
             <div className="px-4 sm:px-6 py-2.5 border-b border-gunmetal-border bg-gunmetal-canvas/70 flex flex-wrap items-center justify-between gap-2.5">
               <label className="min-h-[44px] sm:min-h-0 flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer select-none">
                 <input
@@ -323,8 +336,8 @@ export default function InboxModal({
                 />
                 <span>
                   {selectedIds.length > 0
-                    ? `${selectedIds.length} of ${items.length} selected`
-                    : `Select All Emails (${items.length})`}
+                    ? `${selectedIds.length} of ${unlinkedItems.length} selected`
+                    : `Select All Emails (${unlinkedItems.length})`}
                 </span>
               </label>
 
@@ -352,7 +365,7 @@ export default function InboxModal({
             </div>
           )}
 
-          {/* Queue Items List */}
+          {/* Inbox Items List */}
           <div className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-3.5 min-h-0">
             {loading ? (
               <div className="py-12 text-center text-xs text-gunmetal-muted">
@@ -370,24 +383,35 @@ export default function InboxModal({
               <>
                 {alerts.map((alert) => {
                   const linkedItem =
-                    alert.relatedEmailItemId !== null
-                      ? items.find((it) => it.id === alert.relatedEmailItemId) || null
+                    alert.relatedEmailId !== null
+                      ? items.find((it) => it.id === alert.relatedEmailId) || null
                       : null;
                   return (
-                    <div key={`alert-${alert.id}`} className="space-y-3.5">
-                      <InboxScheduleAlertItem
-                        alert={alert}
-                        busy={busyAlertId === alert.id}
-                        errorMessage={alertErrors[alert.id] || null}
-                        currency={settings?.currency}
-                        timeFormat={timeFormat}
-                        onSwitch={(a, entry) => void handleAlertAction(a, 'accept', entry)}
-                        onAcknowledge={(a) => void handleAlertAction(a, 'accept')}
-                        onDismiss={(a) => void handleAlertAction(a, 'dismiss')}
-                        onOpenFlight={(flightId) => navigateDashboardModalUrl(`/dashboard/flights/${flightId}`)}
-                      />
-                      {linkedItem && renderEmailItem(linkedItem, true)}
-                    </div>
+                    <InboxScheduleAlertItem
+                      key={`alert-${alert.id}`}
+                      alert={alert}
+                      busy={busyAlertId === alert.id || (linkedItem !== null && busyIds.includes(linkedItem.id))}
+                      errorMessage={alertErrors[alert.id] || null}
+                      currency={settings?.currency}
+                      timeFormat={timeFormat}
+                      onSwitch={(a, entry) => void handleAlertAction(a, 'accept', entry)}
+                      onAcknowledge={(a) => void handleAlertAction(a, 'accept')}
+                      onDismiss={(a) => void handleAlertAction(a, 'dismiss')}
+                      onStopTracking={(a) => void handleAlertAction(a, 'dismiss', undefined, { stopTracking: true })}
+                      onOpenFlight={(flightId) => navigateDashboardModalUrl(`/dashboard/flights/${flightId}`)}
+                      linkedEmail={
+                        linkedItem && {
+                          actions: {
+                            isCancellation: linkedItem.eventType === 'cancellation',
+                            canApply: linkedItem.matchedFlightId !== null,
+                            onApply: () => void handleApplySingle(linkedItem),
+                            onReview: () => setEditingItem(linkedItem),
+                          },
+                          content: renderEmailItem(linkedItem, true),
+                          errorMessage: itemErrors[linkedItem.id] || null,
+                        }
+                      }
+                    />
                   );
                 })}
                 {unlinkedItems.map((item) => renderEmailItem(item, false))}
@@ -405,8 +429,7 @@ export default function InboxModal({
         defaultPassengers={defaultPassengers}
         onClose={() => setEditingItem(null)}
         onApplied={(appliedId) => {
-          setItems((prev) => prev.filter((it) => it.id !== appliedId));
-          setSelectedIds((prev) => prev.filter((id) => id !== appliedId));
+          removeEmail(appliedId);
           onQueueMutated();
         }}
       />

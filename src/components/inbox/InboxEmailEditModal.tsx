@@ -1,26 +1,25 @@
 'use client';
 
 import { X, Pencil, Check, Trash2, AlertCircle, Compass } from 'lucide-react';
-import { CabinClass, EmailQueueEventType, EmailQueueItem, FareTier } from '@/types';
+import { CabinClass, InboxEmailEventType, InboxEmailItem, InboxFlightSummary, FareTier } from '@/types';
 import { isValidAirlineCode } from '@/utils/airline';
 import ModalShell from '@/components/common/ModalShell';
 import UnsavedChangesPrompt from '@/components/common/UnsavedChangesPrompt';
 import SettingsSelect from '../settings/shared/SettingsSelect';
 import ItineraryStructureToggle from '../flightModal/ItineraryStructureToggle';
 import ConnectingLegsSection from '../flightModal/ConnectingLegsSection';
-import { ActiveFlightSummary } from './InboxEmailCard';
 import InboxPaymentSection from './InboxPaymentSection';
 import { useInboxEmailEditState } from './useInboxEmailEditState';
 
 interface Props {
   isOpen: boolean;
-  item: EmailQueueItem | null;
-  flights: ActiveFlightSummary[];
+  item: InboxEmailItem | null;
+  flights: InboxFlightSummary[];
   pointsCurrencies: string[];
   defaultFiatCurrency: string;
   defaultPassengers: number;
   onClose: () => void;
-  onApplied: (queueItemId: number) => void;
+  onApplied: (emailId: number) => void;
 }
 
 export default function InboxEmailEditModal({
@@ -145,7 +144,7 @@ export default function InboxEmailEditModal({
             </button>
           </div>
 
-          <form id="email-queue-edit-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-4 min-h-0">
+          <form id="inbox-email-edit-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto [overflow-anchor:none] p-4 sm:p-6 space-y-4 min-h-0">
             {error && (
               <div className="p-3 rounded-lg bg-rose-950/45 border border-rose-700/70 flex items-start gap-2 text-xs text-rose-200">
                 <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
@@ -160,7 +159,7 @@ export default function InboxEmailEditModal({
                 </label>
                 <SettingsSelect
                   value={eventType}
-                  onChange={(e) => setEventType(e.target.value as EmailQueueEventType)}
+                  onChange={(e) => setEventType(e.target.value as InboxEmailEventType)}
                 >
                   <option value="new_booking" className="bg-gunmetal-card text-slate-200">
                     New Booking (Add / Convert to Booked)
@@ -570,7 +569,7 @@ export default function InboxEmailEditModal({
               Cancel
             </button>
             <button
-              form="email-queue-edit-form"
+              form="inbox-email-edit-form"
               type="submit"
               disabled={submitting}
               className={`min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 border shadow-sm transition-colors disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${
@@ -600,7 +599,7 @@ export default function InboxEmailEditModal({
       <UnsavedChangesPrompt
         isOpen={showUnsavedPrompt}
         zIndexClass="z-[65]"
-        message="You have unsaved edits to this queued email event. If you close now, your changes will be lost."
+        message="You have unsaved edits to this email. If you close now, your changes will be lost."
         onConfirm={confirmDiscard}
         onCancel={cancelDiscard}
       />

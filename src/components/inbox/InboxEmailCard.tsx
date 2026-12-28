@@ -1,39 +1,23 @@
 'use client';
 
-import { Mail, Plane, Radar, Calendar, Clock, Check, Pencil, Trash2, XCircle, Link2, AlertCircle, Coins, RotateCcw } from 'lucide-react';
-import { EmailParserSource, EmailQueueItem } from '@/types';
+import { Mail, Plane, Calendar, Clock, Check, Pencil, Trash2, XCircle, Link2, AlertCircle, Coins, RotateCcw } from 'lucide-react';
+import { EmailParserSource, InboxEmailItem, InboxFlightSummary } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
 import { getAdditionalDistinctLegPnrs, parseFlightLegs } from '@/utils/flightLegs';
 
-export interface ActiveFlightSummary {
-  id: number;
-  airline: string;
-  flightNumber: string | null;
-  origin: string | null;
-  destination: string | null;
-  departureDate: string;
-  pnr: string | null;
-  operatingPnr?: string | null;
-  status: string;
-  purchasePrice?: number | null;
-  baselinePrice?: number;
-  passengers?: number;
-  currency?: string | null;
-}
-
 interface Props {
-  item: EmailQueueItem;
-  matchedFlight: ActiveFlightSummary | null;
+  item: InboxEmailItem;
+  matchedFlight: InboxFlightSummary | null;
   selected: boolean;
   highlighted: boolean;
-  linkedToAlert?: boolean; // A price check found the same change; its alert sits just above
+  embedded?: boolean; // Shown inside a schedule change item: no selection box or actions of its own
   busy: boolean;
   errorMessage?: string | null;
   onToggleSelect: (id: number) => void;
-  onApply: (item: EmailQueueItem) => void;
-  onEdit: (item: EmailQueueItem) => void;
-  onDeny: (item: EmailQueueItem) => void;
+  onApply: (item: InboxEmailItem) => void;
+  onEdit: (item: InboxEmailItem) => void;
+  onDeny: (item: InboxEmailItem) => void;
 }
 
 const PARSER_SOURCE_LABELS: Record<EmailParserSource, string> = {
@@ -44,7 +28,7 @@ const PARSER_SOURCE_LABELS: Record<EmailParserSource, string> = {
 };
 
 const EVENT_BADGES: Record<
-  EmailQueueItem['eventType'],
+  InboxEmailItem['eventType'],
   { label: string; badgeClass: string; applyLabel: string }
 > = {
   new_booking: {
@@ -74,7 +58,7 @@ export default function InboxEmailCard({
   matchedFlight,
   selected,
   highlighted,
-  linkedToAlert = false,
+  embedded = false,
   busy,
   errorMessage,
   onToggleSelect,
@@ -145,17 +129,20 @@ export default function InboxEmailCard({
 
   return (
     <div
-      className={`rounded-xl border transition-all p-4 space-y-3 ${
-        highlighted
+      className={`transition-all space-y-3 ${
+        embedded
+          ? `pt-3 border-t border-gunmetal-border/70 ${highlighted ? 'bg-sky-950/25 ring-1 ring-sky-500/50 rounded-lg p-3' : ''}`
+          : `rounded-xl border p-4 ${highlighted
           ? 'bg-sky-950/25 border-sky-500/80 ring-1 ring-sky-500/50'
           : selected
           ? 'bg-gunmetal-canvas/90 border-slate-500'
-          : 'bg-gunmetal-canvas/60 border-gunmetal-border'
+          : 'bg-gunmetal-canvas/60 border-gunmetal-border'}`
       }`}
     >
       {/* Top Row: Selection Checkbox, Badges & Mailbox Source */}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          {!embedded && (
           <label className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center -ml-2 sm:ml-0 cursor-pointer">
             <input
               type="checkbox"
@@ -166,6 +153,7 @@ export default function InboxEmailCard({
               className="w-4 h-4 accent-slate-500 rounded cursor-pointer"
             />
           </label>
+          )}
 
           <span className={`px-2 py-0.5 rounded border text-[11px] font-bold ${meta.badgeClass}`}>
             {meta.label}
@@ -183,13 +171,6 @@ export default function InboxEmailCard({
             <span>From email</span>
             <span className="text-gunmetal-muted font-normal">· {item.accountLabel}</span>
           </span>
-
-          {linkedToAlert && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gunmetal-card border border-gunmetal-border text-[11px] font-semibold text-slate-300">
-              <Radar className="w-3 h-3 text-gunmetal-muted" />
-              <span>Also found by price check</span>
-            </span>
-          )}
 
           <span className="px-2 py-0.5 rounded bg-gunmetal-card border border-gunmetal-border font-mono text-[10px] text-gunmetal-muted uppercase">
             {PARSER_SOURCE_LABELS[item.parserSource] || 'Heuristic'} · {item.confidence}
@@ -397,7 +378,8 @@ export default function InboxEmailCard({
         )}
       </div>
 
-      {/* Action Footer */}
+      {/* Action Footer: an embedded email uses the schedule change item's actions */}
+      {!embedded && (
       <div className="pt-2.5 border-t border-gunmetal-border/70 flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
@@ -469,6 +451,7 @@ export default function InboxEmailCard({
           </>
         )}
       </div>
+      )}
     </div>
   );
 }

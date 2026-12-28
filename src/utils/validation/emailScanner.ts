@@ -62,7 +62,7 @@ export const imapAccountToggleSchema = z.object({
     .transform((val) => (val === true || val === 1 ? 1 : 0)),
 });
 
-export const emailQueueItemEditSchema = z.object({
+export const inboxEmailEditSchema = z.object({
   eventType: z.enum(['new_booking', 'rebook', 'schedule_change', 'cancellation']).optional(),
   pnr: z.string().trim().toUpperCase().max(10).optional().nullable().or(z.literal('')),
   operatingPnr: z.string().trim().toUpperCase().max(10).optional().nullable().or(z.literal('')),
@@ -197,9 +197,9 @@ export const emailQueueItemEditSchema = z.object({
   }
 });
 
-export const emailQueueBulkSchema = z.object({
+export const inboxEmailBulkSchema = z.object({
   action: z.enum(['apply', 'deny']),
-  ids: z.array(z.number().int().positive()).min(1, 'Select at least one queue item').max(100),
+  ids: z.array(z.number().int().positive()).min(1, 'Select at least one Inbox email').max(100),
 });
 
 export const emlPayloadSchema = z.object({
