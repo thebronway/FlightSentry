@@ -9,12 +9,11 @@ This document tracks planned security hardening, stability fixes, component dedu
 ## Release Roadmap
 
 ### Release v1.1.21: Live Check Progress & Cancelling
-*Needs OpenFareScraper v0.7.12, which must be released first.*
 - **Show What a Check Is Doing**
   - *Problem:* FlightSentry sends a search to OpenFareScraper and hears nothing until it ends. It has to estimate one timeout for the whole job, between 90 seconds and 5 minutes.
   - *Proposed Solution:*
     1. Show each step on the flight while it is being checked, such as waiting in the queue, searching day 2 of 3, or waiting between searches.
-    2. Time out when updates stop instead of estimating the whole job, with a generous overall limit. Keep the current timeout for older OpenFareScraper versions.
+    2. Time out when updates stop instead of estimating the whole job, with a generous overall limit.
     3. Keep the days that finished if a later one fails, and mark the check as incomplete. Never show a missing day as sold out.
 - **Cancel a Running Check**
   - *Problem:* A long check started by mistake cannot be stopped.
@@ -23,7 +22,7 @@ This document tracks planned security hardening, stability fixes, component dedu
     2. Do not count a cancelled check as a failure, retry it straight away or send it to a paid backup. The flight waits for its next normal check.
 
 ### Release v1.1.22: Live Check Cards, Retries & Search Times
-*Needs OpenFareScraper v0.7.15, which must be released first. Builds on v1.1.21.*
+*Builds on v1.1.21.*
 - **Match OpenFareScraper's Search Toast**
   - *Problem:* OpenFareScraper v0.7.14 reworked its Live Test Scrape toast after testing, and FlightSentry's search progress popup should look and behave the same.
   - *Proposed Solution:*
@@ -42,7 +41,6 @@ This document tracks planned security hardening, stability fixes, component dedu
   - *Proposed Solution:*
     1. Use `expectedMs`, `expectedStepMs` and `expectedWaitMs` from each check, and `typicalSearchMs` from OpenFareScraper's health check, for progress bars and for the time shown for queued and multi-day checks.
     2. Show the usual check time for each engine in **Settings → Data Sources**.
-    3. Refresh the copy of OpenFareScraper's API spec, and raise the recommended OpenFareScraper version to v0.7.15.
 - **Connections That Change Airports**
   - *Problem:* OpenFareScraper v0.7.15 returns trips where a connection changes airports, such as landing at LGA and leaving from EWR, and marks them with `airportChanges`. FlightSentry drops the legs of these trips when it saves them (`parseFlightLegs`), rejects them in its leg validation, and does not tell the user about the change.
   - *Proposed Solution:*
@@ -51,7 +49,6 @@ This document tracks planned security hardening, stability fixes, component dedu
     3. Add unit tests using a real LGA → EWR trip.
 
 ### Release v1.1.23: OpenFareScraper Connection Alerts
-*Needs OpenFareScraper v0.7.13, which must be released first.*
 - **Alert When OpenFareScraper Changes Connection**
   - *Problem:* OpenFareScraper will be able to switch to a backup proxy or relay, but it does not send notifications itself.
   - *Proposed Solution:*
