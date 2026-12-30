@@ -1,6 +1,7 @@
 import { InboxEmailItem } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
+import { formatTripRoute } from '@/utils/returnAirports';
 import { parseFlightLegs } from '@/utils/flightLegs';
 import { AlertPayload, AlertRow, AlertSection, renderAlert } from './alertLayout';
 import { formatAlertDate, MISSING_APP_URL_NOTE, resolveBaseUrl } from './shared';
@@ -25,7 +26,7 @@ const MAX_LISTED_ITEMS = 10;
 function routeLabel(item: InboxEmailItem): string {
   const legs = parseFlightLegs(item.legs);
   if (item.tripType === 'round_trip' && item.returnDate) {
-    return `${item.origin || '???'} ⇄ ${item.destination || '???'}`;
+    return formatTripRoute(item, '???');
   }
   return legs.length >= 2
     ? [legs[0].origin, ...legs.map((l) => l.destination)].join(' → ')

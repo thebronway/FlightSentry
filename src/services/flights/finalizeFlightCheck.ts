@@ -5,6 +5,7 @@ import { DataSourceResult } from '@/services/providers/datasource';
 import { evaluatePrice } from '@/services/evaluator';
 import { calculateNextCheck } from '@/utils/queue';
 import { normalizeDegradedFilters, serializeDegradedFilters } from '@/utils/degradedFilters';
+import { serializeSearchWarnings } from '@/utils/searchWarnings';
 import { normalizeScraperEngine } from '@/utils/scraperEngine';
 import { DegradedFilterType, Flight, ScraperEngine, Settings } from '@/types';
 import { resolveBaselineDegradedFilters } from './baselineFilters';
@@ -85,6 +86,7 @@ export async function finalizeFlightCheck(
       flightNumber: result.leadingFlightNumber,
       metadata: result.itineraries ? JSON.stringify(result.itineraries) : null,
       degradedFilters,
+      searchWarnings: result.searchWarnings,
       baselineDegradedFilters:
         degradedFilters.length > 0 ? resolveBaselineDegradedFilters(flight) : [],
       standardFareEstimated,
@@ -98,6 +100,7 @@ export async function finalizeFlightCheck(
       flightNumber: result.leadingFlightNumber || flight.flightNumber,
       metadata: result.itineraries ? JSON.stringify(result.itineraries) : null,
       degradedFilters: serializeDegradedFilters(degradedFilters),
+      searchWarnings: serializeSearchWarnings(result.searchWarnings),
       standardFareEstimated: standardFareEstimated ? 1 : 0,
       sourceUsed: result.sourceUsed,
       scraperEngine,

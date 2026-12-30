@@ -2,6 +2,8 @@ import db from '@/db';
 import { encryptIfPlaintext, encryptSecret } from '@/services/crypto';
 import { SETTINGS_SECRET_FIELDS } from '@/services/settings/secretMasking';
 import { serializeIgnoredItineraries } from '@/utils/ignoredItineraries';
+import { keepValidReturnAirports, TripAirports } from '@/utils/returnAirports';
+import { serializeSearchWarnings } from '@/utils/searchWarnings';
 import { normalizeScraperEngine } from '@/utils/scraperEngine';
 import { isBlockedSsrfHost, isOfficialDiscordWebhookUrl, isOfficialSlackWebhookUrl, isSafeOutboundHttpUrl, isValidNetworkHost } from '@/utils/ssrfValidation';
 import { parseNotificationChoices } from '@/utils/notificationChoices';
@@ -339,6 +341,11 @@ export function importBackupJson(rawPayload: unknown): BackupImportSummary {
           if (!cols.includes('returnDate')) cols.push('returnDate');
           params.returnDate = null;
         }
+        if (cols.includes('returnOrigin') || cols.includes('returnDestination')) {
+          const returnAirports = keepValidReturnAirports(params as TripAirports);
+          cols.push('returnOrigin', 'returnDestination');
+          Object.assign(params, returnAirports);
+        }
         if (cols.includes('departureFlexDays')) {
           const rawFlex = Number(params.departureFlexDays);
           const clamped = Number.isInteger(rawFlex) ? Math.min(3, Math.max(0, rawFlex)) : 0;
@@ -387,7 +394,12 @@ export function importBackupJson(rawPayload: unknown): BackupImportSummary {
             }
             if (val === undefined) continue;
             cols.push(key);
-            params[key] = key === 'scraperEngine' ? normalizeScraperEngine(val) : val;
+            params[key] =
+              key === 'scraperEngine'
+                ? normalizeScraperEngine(val)
+                : key === 'searchWarnings'
+                ? serializeSearchWarnings(val)
+                : val;
           }
 
           const uniqueCols = Array.from(new Set(cols));

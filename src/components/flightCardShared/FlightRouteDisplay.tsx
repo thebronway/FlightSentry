@@ -6,6 +6,7 @@ import { getAirlineTheme, getOperatingAirlines } from '@/utils/airline';
 import { formatScheduleTime } from '@/utils/scheduleTime';
 import { formatFlexDateSpan, formatShortFlexDate, normalizeDepartureFlexDays, resolveWinningFlexDate } from '@/utils/flexDates';
 import { parseFlightLegs } from '@/utils/flightLegs';
+import { hasDifferentReturnAirports, resolveReturnRoute } from '@/utils/returnAirports';
 import AirlineBadge from '../common/AirlineBadge';
 import RoutePairPills from '../common/RoutePairPills';
 
@@ -148,6 +149,7 @@ export default function FlightRouteDisplay({
   if (isFlightNumMode) {
     const trackedLegs = parseFlightLegs(flight.legs);
     if (trackedLegs.length >= 2) {
+      const returnRoute = resolveReturnRoute(flight);
       const airportChain = [trackedLegs[0].origin, ...trackedLegs.map(l => l.destination)];
       return (
         <div>
@@ -228,6 +230,13 @@ export default function FlightRouteDisplay({
               })}
             </div>
 
+            {isRoundTrip && hasDifferentReturnAirports(flight) && (
+              <>
+                {!isCondensed && <span aria-hidden="true">/</span>}
+                <RoutePairPills origin={returnRoute.origin} destination={returnRoute.destination} size="sm" />
+              </>
+            )}
+
             {isCondensed && flight.pnr && <span>• PNR: {flight.pnr}</span>}
           </div>
 
@@ -280,6 +289,9 @@ export default function FlightRouteDisplay({
               origin={flight.origin}
               destination={flight.destination}
               tripType={isRoundTrip ? 'round_trip' : 'one_way'}
+              returnOrigin={flight.returnOrigin}
+              returnDestination={flight.returnDestination}
+              stackReturn={isCondensed}
               size="sm"
             />
           )}
@@ -306,6 +318,9 @@ export default function FlightRouteDisplay({
         origin={flight.origin}
         destination={flight.destination}
         tripType={isRoundTrip ? 'round_trip' : 'one_way'}
+        returnOrigin={flight.returnOrigin}
+        returnDestination={flight.returnDestination}
+        stackReturn
         size={isCondensed ? 'sm' : 'lg'}
       />
 

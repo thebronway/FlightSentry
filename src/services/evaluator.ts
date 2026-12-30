@@ -1,8 +1,9 @@
-import { Flight, Settings, RouteItinerary, DegradedFilterType, ScraperEngine } from '../types';
+import { Flight, Settings, RouteItinerary, DegradedFilterType, ScraperEngine, SearchWarningType } from '../types';
 import db from '../db';
 import { flightDb } from '../db/flights';
 import { historyDb } from '../db/history';
 import { normalizeDegradedFilters, serializeDegradedFilters } from '../utils/degradedFilters';
+import { serializeSearchWarnings } from '../utils/searchWarnings';
 import { sendPriceDropAlert, sendPriceIncreaseAlert } from './notifications';
 
 export interface EvaluationDetails {
@@ -11,6 +12,7 @@ export interface EvaluationDetails {
   metadata?: string | null;
   degradedFilters?: DegradedFilterType[] | null;
   baselineDegradedFilters?: DegradedFilterType[] | null;
+  searchWarnings?: SearchWarningType[] | null;
   standardFareEstimated?: boolean;
   sourceUsed?: string | null;
   scraperEngine?: ScraperEngine | null;
@@ -34,6 +36,7 @@ export const evaluatePrice = async (
       flightNumber: details?.flightNumber,
       metadata: details?.metadata,
       degradedFilters: serializedDegraded,
+      searchWarnings: serializeSearchWarnings(details?.searchWarnings),
       standardFareEstimated: details?.standardFareEstimated ? 1 : 0,
       sourceUsed: details?.sourceUsed,
       scraperEngine: details?.scraperEngine ?? null,

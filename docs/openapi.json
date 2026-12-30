@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FlightSentry Public API",
-    "version": "1.1.19",
+    "version": "1.1.20",
     "description": "Versioned REST API for querying tracked flights, logging fares, triggering live price checks, reviewing the Inbox, and inspecting system telemetry. Authenticate every /api/v1/* request with an API key created in Settings -> Security via `Authorization: Bearer fss_live_...` or `X-API-Key`."
   },
   "servers": [
@@ -1477,6 +1477,22 @@
             },
             "description": "Intermediate connecting airport IATA codes on the return leg."
           },
+          "returnOrigin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "FLR",
+            "description": "Airport the return flight leaves from. Null when it is the same as destination."
+          },
+          "returnDestination": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "LCY",
+            "description": "Airport the return flight arrives at. Null when it is the same as origin."
+          },
           "ignoredItineraries": {
             "type": "array",
             "items": {
@@ -1669,6 +1685,17 @@
             },
             "description": "Filters requested on the flight that could not be natively enforced on the latest check."
           },
+          "searchWarnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "airline_prices_may_be_missing",
+                "matching_trips_may_be_missing"
+              ]
+            },
+            "description": "Notices about the latest check. \"airline_prices_may_be_missing\": KAYAK can leave out prices sold by the airline itself when a trip returns from or to a different airport. \"matching_trips_may_be_missing\": KAYAK returned a limited list that mixes every combination of the trip's airports, so matching trips can be missing, and finding none does not mean the trip is sold out."
+          },
           "standardFareEstimated": {
             "type": "boolean",
             "description": "True when the latest check used the +1 checked bag proxy to estimate a Standard fare on a route/engine without native Basic Economy exclusion."
@@ -1796,6 +1823,13 @@
               "string",
               "null"
             ]
+          },
+          "searchWarnings": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "JSON-encoded list of notices about this check."
           },
           "standardFareEstimated": {
             "type": "integer",
@@ -2102,6 +2136,22 @@
             },
             "description": "Optional ordered connecting return flight segments (2–4 legs)."
           },
+          "returnOrigin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "FLR",
+            "description": "Airport the return flight leaves from, when different from destination. Round trips only, and it must be in the same area as destination. Checked by OpenFareScraper v0.7.17 or later only, never by backup sources."
+          },
+          "returnDestination": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "LCY",
+            "description": "Airport the return flight arrives at, when different from origin. Round trips only, and it must be in the same area as origin. Checked by OpenFareScraper v0.7.17 or later only, never by backup sources."
+          },
           "fareTier": {
             "type": "string",
             "enum": [
@@ -2359,6 +2409,22 @@
               "$ref": "#/components/schemas/TrackedFlightLeg"
             }
           },
+          "returnOrigin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "FLR",
+            "description": "Airport the return flight leaves from, when different from destination. Round trips only, and it must be in the same area as destination. Checked by OpenFareScraper v0.7.17 or later only, never by backup sources."
+          },
+          "returnDestination": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "LCY",
+            "description": "Airport the return flight arrives at, when different from origin. Round trips only, and it must be in the same area as origin. Checked by OpenFareScraper v0.7.17 or later only, never by backup sources."
+          },
           "passengers": {
             "type": "integer",
             "minimum": 1,
@@ -2597,6 +2663,22 @@
               "$ref": "#/components/schemas/TrackedFlightLeg"
             },
             "description": "Optional connecting return flight legs (2–4 segments, round trips only). Supplying returnAirline or returnFlightNumber without returnLegs replaces any saved return legs with a nonstop return."
+          },
+          "returnOrigin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "FLR",
+            "description": "Airport the return flight leaves from, when different from destination. Round trips only, and it must be in the same area as destination. Checked by OpenFareScraper v0.7.17 or later only, never by backup sources."
+          },
+          "returnDestination": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "LCY",
+            "description": "Airport the return flight arrives at, when different from origin. Round trips only, and it must be in the same area as origin. Checked by OpenFareScraper v0.7.17 or later only, never by backup sources."
           },
           "departureDate": {
             "type": [

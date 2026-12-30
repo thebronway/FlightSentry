@@ -24,7 +24,7 @@ vi.mock('@/services/searchTelemetry', () => ({
   formatProviderLabel: (provider: string) => provider,
 }));
 
-import { executeSearchStrategy } from '@/services/providers/datasource';
+import { executeSearchStrategy, RETURN_AIRPORTS_NEED_MAIN_SOURCE } from '@/services/providers/datasource';
 
 const flight = {
   id: 14,
@@ -141,5 +141,26 @@ describe('Router: OpenFareScraper first, backups when it is unavailable', () => 
     mockScraper.mockResolvedValue(scraperFailure('RateLimited'));
     const result = await executeSearchStrategy(flight, { ...settings, serpApiEnabled: 0 });
     expect(result).toMatchObject({ status: 'RateLimited', sourceUsed: 'openfarescraper' });
+  });
+
+  describe('trips that return from or to a different airport', () => {
+    const trip = {
+      ...flight, tripType: 'round_trip', origin: 'LHR', destination: 'FLR', returnDate: '2027-04-08',
+      returnOrigin: null, returnDestination: 'LCY',
+    } as Flight;
+
+    it.each(['Paused', 'RateLimited', 'Error'] as const)('never uses a backup when OpenFareScraper returns %s', async (status) => {
+      mockScraper.mockResolvedValue(scraperFailure(status));
+      const result = await executeSearchStrategy(trip, withBothBackups);
+      expect(result).toMatchObject({ status, errorMessage: 'OpenFareScraper is unavailable' });
+      expect(mockSerpApi).not.toHaveBeenCalled();
+      expect(mockSearchApi).not.toHaveBeenCalled();
+    });
+
+    it('explains why nothing was checked when only backups are enabled', async () => {
+      const result = await executeSearchStrategy(trip, { ...withBothBackups, openfareScraperEnabled: 0 });
+      expect(result).toMatchObject({ status: 'Error', errorMessage: RETURN_AIRPORTS_NEED_MAIN_SOURCE });
+      expect(mockSerpApi).not.toHaveBeenCalled();
+    });
   });
 });

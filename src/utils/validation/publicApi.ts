@@ -102,6 +102,22 @@ export const publicFlightConvertSchema = z
       .nullable()
       .or(z.literal('')),
     returnLegs: flightLegsInputSchema,
+    returnOrigin: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(IATA_CODE_OR_LIST_REGEX, 'Return From must be a 3-letter IATA code or comma-separated IATA codes')
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    returnDestination: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(IATA_CODE_OR_LIST_REGEX, 'Return To must be a 3-letter IATA code or comma-separated IATA codes')
+      .optional()
+      .nullable()
+      .or(z.literal('')),
     departureDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD')

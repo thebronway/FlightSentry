@@ -1,25 +1,12 @@
 # FlightSentry Roadmap
 
-*Last updated: 2026-12-28*  
-*Current Version: v1.1.19*
+*Last updated: 2026-12-30*  
+*Current Version: v1.1.20*
 
 ## Overview
 This document tracks planned security hardening, stability fixes, component deduplication, architectural refactoring, database cleanup, and production release milestones for FlightSentry.
 
 ## Release Roadmap
-
-### Release v1.1.20: Round Trips With a Different Return Airport
-- **Return to or From a Nearby Airport (for example `LHR → FLR`, then `FLR → LCY`)**
-  - *Problem:* Airlines sell round trips that return to another airport in the same area, but FlightSentry cannot track them as a specific flight, and the Email Scanner does not pair the two directions.
-  - *Proposed Solution:*
-    1. Add optional return airports to flights and Inbox items, limited to airports in the same area. Include the database migration, backups and Public API.
-    2. Add a **Different Return Airport** option to the add, edit and convert forms.
-    3. Teach the Email Scanner to pair both directions when the airports are in the same area.
-    4. Use the return-airport support added in OpenFareScraper v0.7.9, which must be released first.
-- **Missing Price Warning**
-  - *Problem:* When these trips are searched for any airline, KAYAK can leave out prices sold by the airline itself.
-  - *Proposed Solution:*
-    1. Show OpenFareScraper's warning with the results, and suggest searching for one airline by name. This needs OpenFareScraper v0.7.10.
 
 ### Release v1.1.21: Live Check Progress & Cancelling
 *Needs OpenFareScraper v0.7.12, which must be released first.*

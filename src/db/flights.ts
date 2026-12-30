@@ -2,6 +2,7 @@ import db from './index';
 import { Flight } from '../types';
 import { historyDb } from './history';
 import { getTrackedTarget } from '../utils/trackedItinerary';
+import { keepValidReturnAirports, normalizeReturnAirports } from '../utils/returnAirports';
 import { parseIgnoredItineraries, projectHistoryExcludingIgnored } from '../utils/ignoredItineraries';
 
 function applyIgnoredStatsAdjustment(flight: Flight): Flight {
@@ -59,11 +60,12 @@ const FLIGHT_WITH_STATS_CTE = `
     WHERE rn = 1
   ),
   latest_degraded AS (
-    SELECT flightId, degradedFilters, standardFareEstimated, sourceUsed, scraperEngine
+    SELECT flightId, degradedFilters, searchWarnings, standardFareEstimated, sourceUsed, scraperEngine
     FROM (
       SELECT
         flightId,
         degradedFilters,
+        searchWarnings,
         standardFareEstimated,
         sourceUsed,
         scraperEngine,
@@ -104,6 +106,8 @@ export const WRITABLE_FLIGHT_COLUMNS: ReadonlySet<string> = new Set<string>([
   'returnAirline',
   'returnFlightNumber',
   'returnLegs',
+  'returnOrigin',
+  'returnDestination',
   'ignoredItineraries',
   'includedAirlines',
   'excludedAirlines',
@@ -180,6 +184,7 @@ export const flightDb = {
         hs.allTimeHigh,
         lm.metadata AS latestMetadata,
         ld.degradedFilters AS latestDegradedFilters,
+        ld.searchWarnings AS latestSearchWarnings,
         ld.standardFareEstimated AS latestStandardFareEstimated,
         ld.sourceUsed AS latestSourceUsed,
         ld.scraperEngine AS latestScraperEngine,
@@ -206,6 +211,7 @@ export const flightDb = {
         hs.allTimeHigh,
         lm.metadata AS latestMetadata,
         ld.degradedFilters AS latestDegradedFilters,
+        ld.searchWarnings AS latestSearchWarnings,
         ld.standardFareEstimated AS latestStandardFareEstimated,
         ld.sourceUsed AS latestSourceUsed,
         ld.scraperEngine AS latestScraperEngine,
@@ -229,7 +235,7 @@ export const flightDb = {
         LIMIT 1
       ) lm ON lm.flightId = f.id
       LEFT JOIN (
-        SELECT flightId, degradedFilters, standardFareEstimated, sourceUsed, scraperEngine
+        SELECT flightId, degradedFilters, searchWarnings, standardFareEstimated, sourceUsed, scraperEngine
         FROM price_history
         WHERE flightId = @id AND status IN ('Success', 'Booked')
         ORDER BY checkedAt DESC, id DESC
@@ -319,7 +325,7 @@ export const flightDb = {
       INSERT INTO flights (
         searchMode, tripType, origin, destination, departureDate, departureFlexDays, departureFlexDirection, departureTime, arrivalTime, arrivalDayOffset,
         returnDate, returnDepartureTime, returnArrivalTime, returnArrivalDayOffset,
-        airline, bookingAirline, flightNumber, legs, returnAirline, returnFlightNumber, returnLegs,
+        airline, bookingAirline, flightNumber, legs, returnAirline, returnFlightNumber, returnLegs, returnOrigin, returnDestination,
         ignoredItineraries, includedAirlines, excludedAirlines, pnr, operatingPnr, fareTier, cabinClass,
         passengers, carryOnBags, checkedBags, estimateStandardWithBag, baselinePrice,
         purchasePrice, originalPurchasePrice, nonFareExtrasAmount, targetPrice, currentPrice, minDropDollar, minDropPercent,
@@ -333,7 +339,7 @@ export const flightDb = {
       ) VALUES (
         @searchMode, @tripType, @origin, @destination, @departureDate, @departureFlexDays, @departureFlexDirection, @departureTime, @arrivalTime, @arrivalDayOffset,
         @returnDate, @returnDepartureTime, @returnArrivalTime, @returnArrivalDayOffset,
-        @airline, @bookingAirline, @flightNumber, @legs, @returnAirline, @returnFlightNumber, @returnLegs,
+        @airline, @bookingAirline, @flightNumber, @legs, @returnAirline, @returnFlightNumber, @returnLegs, @returnOrigin, @returnDestination,
         @ignoredItineraries, @includedAirlines, @excludedAirlines, @pnr, @operatingPnr, @fareTier, @cabinClass,
         @passengers, @carryOnBags, @checkedBags, @estimateStandardWithBag, @baselinePrice,
         @purchasePrice, @originalPurchasePrice, @nonFareExtrasAmount, @targetPrice, @currentPrice, @minDropDollar, @minDropPercent,
@@ -444,6 +450,7 @@ export const flightDb = {
       returnAirline: tripType === 'round_trip' ? (flight.returnAirline ?? null) : null,
       returnFlightNumber: tripType === 'round_trip' ? (flight.returnFlightNumber ?? null) : null,
       returnLegs: tripType === 'round_trip' ? (flight.returnLegs ?? null) : null,
+      ...normalizeReturnAirports({ ...flight, tripType }),
       ignoredItineraries: flight.ignoredItineraries ?? '[]',
       includedAirlines: flight.includedAirlines ?? null,
       excludedAirlines: flight.excludedAirlines ?? null,
@@ -637,6 +644,8 @@ export const flightDb = {
           flightNumber = COALESCE(@flightNumber, flightNumber),
           origin = COALESCE(@origin, origin),
           destination = COALESCE(@destination, destination),
+          returnOrigin = @returnOrigin,
+          returnDestination = @returnDestination,
           pnr = COALESCE(@pnr, pnr),
           notes = COALESCE(@notes, notes),
           updatedAt = @now
@@ -651,6 +660,11 @@ export const flightDb = {
         flightNumber: details?.flightNumber ? details.flightNumber.trim() : null,
         origin: details?.origin ? details.origin.trim().toUpperCase() : null,
         destination: details?.destination ? details.destination.trim().toUpperCase() : null,
+        ...keepValidReturnAirports({
+          ...flight,
+          origin: details?.origin?.trim().toUpperCase() || flight.origin,
+          destination: details?.destination?.trim().toUpperCase() || flight.destination,
+        }),
         pnr: details?.pnr ? details.pnr.trim().toUpperCase() : null,
         notes: details?.notes !== undefined ? details.notes : null,
         now,

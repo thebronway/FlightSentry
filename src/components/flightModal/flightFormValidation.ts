@@ -4,6 +4,7 @@ import { isMetroCode } from '@/utils/coLocations';
 import { getTodayDateString } from '@/utils/date';
 import { deriveOperatingPnrFromLegs, parseFlightLegs, serializeFlightLegs } from '@/utils/flightLegs';
 import { normalizeBookingAmounts } from '@/utils/purchaseMath';
+import { getReturnAirportIssue } from '@/utils/returnAirports';
 import type { DataSourceStatusResult } from '@/utils/dataSourceStatus';
 import type { DetectedRouteCandidate } from '@/hooks/useRouteLookup';
 import { FlightFormState, resolveCarrierInput } from './formDefaults';
@@ -49,6 +50,8 @@ export function hasPriceRelevantFlightChanges(
     initialState.tripType !== currentState.tripType ||
     normalizeAirportSpec(initialState.origin) !== normalizeAirportSpec(currentState.origin) ||
     normalizeAirportSpec(initialState.destination) !== normalizeAirportSpec(currentState.destination) ||
+    normalizeAirportSpec(initialState.returnOrigin) !== normalizeAirportSpec(currentState.returnOrigin) ||
+    normalizeAirportSpec(initialState.returnDestination) !== normalizeAirportSpec(currentState.returnDestination) ||
     (initialState.departureDate || '').trim() !== (currentState.departureDate || '').trim() ||
     initialState.departureFlexDays !== currentState.departureFlexDays ||
     (currentState.departureFlexDays > 0 &&
@@ -277,6 +280,21 @@ export function validateFlightForm(params: {
     }
   }
 
+  // Connecting return legs name their own airports
+  if (isRoundTrip && (formData.trackingType === 'route_watch' || formData.returnLegs.length < 2)) {
+    const returnAirportIssue = getReturnAirportIssue(
+      {
+        tripType: 'round_trip',
+        origin: formData.origin.trim() || detectedRoute?.origin,
+        destination: formData.destination.trim() || detectedRoute?.destination,
+        returnOrigin: formData.returnOrigin,
+        returnDestination: formData.returnDestination,
+      },
+      { singleAirportOnly: formData.trackingType !== 'route_watch' && !formData.monitorRouteAlternatives }
+    );
+    if (returnAirportIssue) return `${returnAirportIssue.message}.`;
+  }
+
   if (!initialFlight && !dsStatus.available && !isPointsFlight && !formData.isManual) {
     return `${dsStatus.reason || 'No active data sources available.'} Enable Manual Tracking Mode, switch to Points / Miles, or activate a data source in Settings.`;
   }
@@ -428,6 +446,8 @@ export function buildFlightPayload(params: {
       returnAirline: cleanReturnAirline,
       returnFlightNumber: cleanReturnFlightNum,
       returnLegs: serializedReturnLegs,
+      returnOrigin: isRoundTrip ? formData.returnOrigin.trim().toUpperCase() || null : null,
+      returnDestination: isRoundTrip ? formData.returnDestination.trim().toUpperCase() || null : null,
       includedAirlines: formData.includedAirlines ? formData.includedAirlines.trim().toUpperCase() : null,
       excludedAirlines: formData.excludedAirlines ? formData.excludedAirlines.trim().toUpperCase() : null,
       departureDate: formData.departureDate,

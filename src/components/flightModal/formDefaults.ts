@@ -31,6 +31,10 @@ export interface FlightFormState {
   returnDepartureTime: string;
   returnArrivalTime: string;
   returnArrivalDayOffset: number;
+  /** Blank when the return leaves from the outbound destination */
+  returnOrigin: string;
+  /** Blank when the return arrives at the outbound origin */
+  returnDestination: string;
   bookingDate: string;
   airline: string;
   bookingAirline: string;
@@ -94,6 +98,8 @@ export const DEFAULT_FORM_STATE: FlightFormState = {
   returnDepartureTime: '',
   returnArrivalTime: '',
   returnArrivalDayOffset: 0,
+  returnOrigin: '',
+  returnDestination: '',
   bookingDate: '',
   airline: '',
   bookingAirline: '',
@@ -270,6 +276,8 @@ export function buildInitialFormState(
     returnDepartureTime: initialFlight.returnDepartureTime || '',
     returnArrivalTime: initialFlight.returnArrivalTime || '',
     returnArrivalDayOffset: initialFlight.returnArrivalDayOffset ?? 0,
+    returnOrigin: initialFlight.returnOrigin || '',
+    returnDestination: initialFlight.returnDestination || '',
     bookingDate: initialFlight.bookingDate || todayStr,
     airline: parsedInitialLegs[0]?.airline || initialFlight.airline || '',
     bookingAirline:

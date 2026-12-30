@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isValidAirlineCode } from '../airline';
 import { isBlockedSsrfHost, isValidNetworkHost } from '../ssrfValidation';
-import { flightLegsInputSchema, INVALID_AIRLINE_MESSAGE } from './common';
+import { flightLegsInputSchema, IATA_CODE_OR_LIST_REGEX, INVALID_AIRLINE_MESSAGE } from './common';
 
 const imapHostSchema = z
   .string()
@@ -159,6 +159,22 @@ export const inboxEmailEditSchema = z.object({
     .nullable()
     .or(z.literal('')),
   returnLegs: flightLegsInputSchema,
+  returnOrigin: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(IATA_CODE_OR_LIST_REGEX, 'Return From must be a 3-letter IATA code or comma-separated IATA codes')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  returnDestination: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(IATA_CODE_OR_LIST_REGEX, 'Return To must be a 3-letter IATA code or comma-separated IATA codes')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
   cabinClass: z.enum(['economy', 'premium_economy', 'business', 'first']).optional().nullable(),
   fareTier: z.enum(['Basic Economy', 'Standard']).optional().nullable(),
   price: z.number().nonnegative().optional().nullable(),

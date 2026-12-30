@@ -12,6 +12,7 @@ import { sanitizeSingleAirportCode, normalizeLegsChain, createInitialConnectingL
 import { buildFlightContextLabel, notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import { formatDegradedFiltersSummary, parseDegradedFilters } from '@/utils/degradedFilters';
 import { expandFlexDateWindow, formatFlexDateSpan } from '@/utils/flexDates';
+import { getReturnLegAirports, normalizeReturnAirports } from '@/utils/returnAirports';
 import { readJsonResponse } from '@/utils/httpResponse';
 import { getTodayDateString } from '@/utils/date';
 import { buildInitialFormState, DEFAULT_FORM_STATE, FlightFormState, ItineraryType, PaymentType, resolveCarrierInput, TrackingOption } from './formDefaults';
@@ -26,6 +27,27 @@ interface UseFlightModalStateProps {
   onWarning?: (message: string) => void;
   initialFlight?: Flight | null;
   settings?: Settings | null;
+}
+
+/** Keeps only airports a single-flight search can use. */
+function toSingleReturnAirports(form: FlightFormState): Pick<FlightFormState, 'returnOrigin' | 'returnDestination'> {
+  return {
+    returnOrigin: sanitizeSingleAirportCode(form.returnOrigin),
+    returnDestination: sanitizeSingleAirportCode(form.returnDestination),
+  };
+}
+
+/** Carries a connecting return's airports over when it becomes a nonstop. */
+function toNonstopReturnAirports(form: FlightFormState): Pick<FlightFormState, 'returnOrigin' | 'returnDestination'> {
+  const { origin, destination } = getReturnLegAirports(form.returnLegs);
+  const { returnOrigin, returnDestination } = normalizeReturnAirports({
+    tripType: 'round_trip',
+    origin: form.origin,
+    destination: form.destination,
+    returnOrigin: origin || form.returnOrigin,
+    returnDestination: destination || form.returnDestination,
+  });
+  return { returnOrigin: returnOrigin ?? '', returnDestination: returnDestination ?? '' };
 }
 
 export function useFlightModalState({
@@ -310,6 +332,8 @@ export function useFlightModalState({
               returnAirline: '',
               returnFlightNumber: '',
               returnLegs: [],
+              returnOrigin: '',
+              returnDestination: '',
             }
           : {
               returnAirline: prev.returnAirline || prev.airline,
@@ -329,14 +353,15 @@ export function useFlightModalState({
           const initialRetLegs = createInitialConnectingLegs({
             airline: carryCarrier,
             flightNumber: prev.returnFlightNumber,
-            origin: sanitizeSingleAirportCode(prev.destination) || detectedRoute?.destination || '',
-            destination: sanitizeSingleAirportCode(prev.origin) || detectedRoute?.origin || '',
+            origin: sanitizeSingleAirportCode(prev.returnOrigin || prev.destination) || detectedRoute?.destination || '',
+            destination: sanitizeSingleAirportCode(prev.returnDestination || prev.origin) || detectedRoute?.origin || '',
           });
           return { ...prev, returnLegs: initialRetLegs };
         }
         if (prev.returnLegs.length === 0) return prev;
         return {
           ...prev,
+          ...toNonstopReturnAirports(prev),
           returnLegs: [],
           returnAirline: prev.returnLegs[0]?.airline || prev.returnAirline,
           returnFlightNumber: prev.returnLegs[0]?.flightNumber || prev.returnFlightNumber,
@@ -375,6 +400,7 @@ export function useFlightModalState({
       if (prev.returnLegs.length <= 2) {
         return {
           ...prev,
+          ...toNonstopReturnAirports(prev),
           returnLegs: [],
           returnAirline: prev.returnLegs[0]?.airline || prev.returnAirline,
           returnFlightNumber: prev.returnLegs[0]?.flightNumber || prev.returnFlightNumber,
@@ -402,6 +428,7 @@ export function useFlightModalState({
         showRouteDetails: newType === 'route_watch' ? true : prev.showRouteDetails,
         origin: restrictSingle ? sanitizeSingleAirportCode(prev.origin) : prev.origin,
         destination: restrictSingle ? sanitizeSingleAirportCode(prev.destination) : prev.destination,
+        ...(restrictSingle ? toSingleReturnAirports(prev) : {}),
       };
     });
   }, []);
@@ -436,6 +463,7 @@ export function useFlightModalState({
           showRouteDetails: isPoints ? true : prev.showRouteDetails,
           origin: restrictSingle ? sanitizeSingleAirportCode(prev.origin) : prev.origin,
           destination: restrictSingle ? sanitizeSingleAirportCode(prev.destination) : prev.destination,
+          ...(restrictSingle ? toSingleReturnAirports(prev) : {}),
         };
       });
     },
@@ -473,6 +501,7 @@ export function useFlightModalState({
           showRouteDetails: isPoints ? true : prev.showRouteDetails,
           origin: restrictSingle ? sanitizeSingleAirportCode(prev.origin) : prev.origin,
           destination: restrictSingle ? sanitizeSingleAirportCode(prev.destination) : prev.destination,
+          ...(restrictSingle ? toSingleReturnAirports(prev) : {}),
         };
       });
     },
@@ -486,6 +515,7 @@ export function useFlightModalState({
         if (!enabled && prev.trackingType !== 'route_watch') {
           updates.origin = sanitizeSingleAirportCode(prev.origin) || detectedRoute?.origin || '';
           updates.destination = sanitizeSingleAirportCode(prev.destination) || detectedRoute?.destination || '';
+          Object.assign(updates, toSingleReturnAirports(prev));
         }
         if (enabled && defaultSettings) {
           if (!prev.includedAirlines && defaultSettings.defaultIncludedAirlines) {
@@ -550,6 +580,9 @@ export function useFlightModalState({
     const modalContext = buildFlightContextLabel({
       origin: effectiveOrigin,
       destination: effectiveDest,
+      tripType: payload.tripType,
+      returnOrigin: payload.returnOrigin,
+      returnDestination: payload.returnDestination,
       airline: cleanAirline,
       flightNumber: cleanFlightNum,
     });

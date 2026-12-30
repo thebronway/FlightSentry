@@ -70,10 +70,25 @@ describe('round-trip conversion', () => {
     expect(mocks.update.mock.calls[1][1]).toMatchObject({ returnFlightNumber: '1654', returnLegs: JSON.stringify(legs), returnDepartureTime: '13:05' });
   });
 
-  it('resolves city codes without alternatives and refuses a return to a different airport', () => {
+  it('resolves city codes without alternatives and saves a return to another airport in the area', () => {
     const single = { ...watch, returnAirline: 'BA', monitorRouteAlternatives: 0 };
     convertFlight(32, { ...single, returnFlightNumber: '8046' });
     expect(mocks.update.mock.calls[0][1]).toMatchObject({ origin: 'LCY', destination: 'FLR', monitorRouteAlternatives: 0 });
-    expect(() => convertFlight(32, { ...single, returnFlightNumber: '521' })).toThrow(/FLR to LHR/);
+    expect(mocks.update.mock.calls[0][1]).toMatchObject({ returnOrigin: null, returnDestination: null });
+    convertFlight(32, { ...single, returnFlightNumber: '521' });
+    expect(mocks.update.mock.calls[1][1]).toMatchObject({ origin: 'LCY', returnOrigin: null, returnDestination: 'LHR' });
+  });
+
+  it('keeps a city code search when it already covers the return, and refuses a return outside the area', () => {
+    convertFlight(32, { ...watch, returnAirline: 'BA', returnFlightNumber: '521' });
+    expect(mocks.update.mock.calls[0][1]).toMatchObject({ origin: 'LON', returnDestination: null });
+    const toManchester = [legs[0], { ...legs[1], destination: 'MAN' }];
+    expect(() =>
+      convertFlight(32, { ...watch, origin: 'LCY', returnLegs: toManchester, monitorRouteAlternatives: 0 })
+    ).toThrow(/Return To \(MAN\) must be in the same area as LCY/);
+    // Typed airports are refused rather than dropped, even when alternatives are watched
+    expect(() =>
+      convertFlight(32, { ...watch, returnAirline: 'BA', returnFlightNumber: '521', returnDestination: 'MAN' })
+    ).toThrow(/Return To \(MAN\) must be in the same area as LON/);
   });
 });

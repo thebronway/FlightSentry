@@ -4,6 +4,7 @@ import { flightDb } from '../../db/flights';
 import { scheduleAlertsDb, scheduleBaselinesDb } from '../../db/scheduleChanges';
 import { cleanFlightNumber, normalizeAirlineCode } from '../../utils/airline';
 import { addIgnoredRule, buildIgnoredRuleKey, parseIgnoredItineraries } from '../../utils/ignoredItineraries';
+import { hasDifferentReturnAirports } from '../../utils/returnAirports';
 import { scheduleEntryKey, toScheduleEntries } from './entries';
 import { findEntry, isRetimed, nearbyOptions, pairScheduleChanges } from './pairing';
 
@@ -32,6 +33,8 @@ function buildWatchKey(flight: Flight, target: ReturnType<typeof trackedTarget>)
     flight.origin || '',
     flight.destination || '',
     flight.departureDate,
+    // Added only when set, so existing baselines stay valid
+    ...(hasDifferentReturnAirports(flight) ? [flight.returnOrigin || '', flight.returnDestination || ''] : []),
   ].join('|');
 }
 

@@ -12,6 +12,7 @@ import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';
 import FlightTravelerBadges from '../flightCardShared/FlightTravelerBadges';
 import FlightTargetAlertChip from '../flightCardShared/FlightTargetAlertChip';
 import DegradedFilterBadge from '../common/DegradedFilterBadge';
+import SearchWarningBadge from '../common/SearchWarningBadge';
 import ScraperEngineTag from '../common/ScraperEngineTag';
 
 interface HistoryMetadataStripProps {
@@ -165,6 +166,7 @@ export default function HistoryMetadataStrip({
           size="xs"
           align="left"
         />
+        <SearchWarningBadge searchWarnings={flight.latestSearchWarnings} size="xs" />
       </div>
 
       </div>

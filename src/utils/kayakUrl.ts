@@ -1,5 +1,7 @@
-import { resolveToAirportList } from './coLocations';
 import { isPointsCurrency } from './format';
+import { normalizeAirportCodes, resolveReturnLinkAirports } from './googleFlightsUrl';
+
+const MAX_AIRPORTS_PER_SIDE = 8;
 
 export interface KayakFlightsUrlInput {
   tripType?: 'one_way' | 'round_trip' | null;
@@ -7,6 +9,8 @@ export interface KayakFlightsUrlInput {
   destination?: string | string[] | null;
   departureDate: string;
   returnDate?: string | null;
+  returnOrigin?: string | string[] | null;
+  returnDestination?: string | string[] | null;
   cabinClass?: string | null;
   currency?: string | null;
   passengers?: number | null;
@@ -17,19 +21,6 @@ export interface KayakFlightsUrlInput {
 
 export interface BuildKayakFlightsUrlOptions {
   fallbackCurrency?: string | null;
-}
-
-function normalizeAirportCodes(input?: string | string[] | null): string[] {
-  if (!input) return [];
-  const rawList = Array.isArray(input) ? input : resolveToAirportList(input);
-  const unique: string[] = [];
-  for (const item of rawList) {
-    const code = item.trim().toUpperCase();
-    if (/^[A-Z]{3}$/.test(code) && !unique.includes(code)) {
-      unique.push(code);
-    }
-  }
-  return unique.slice(0, 8);
 }
 
 function mapKayakCabinSegment(cabin?: string | null): string {
@@ -75,9 +66,23 @@ export function buildKayakFlightsUrl(
     return 'https://www.kayak.com/flights';
   }
 
-  const originPart = originAirports.join(',');
-  const destPart = destAirports.join(',');
-  const datePath = isRoundTrip ? `${departureDate}/${returnDate}` : departureDate;
+  const returnAirports = resolveReturnLinkAirports(originAirports, destAirports, req);
+  const hasBags = (req.carryOnBags ?? 0) > 0 || (req.checkedBags ?? 0) > 0;
+  // KAYAK ignores bags on multi-city searches, so trips with bags use a round trip covering both flights
+  const roundTripOrigins = Array.from(new Set([...originAirports, ...returnAirports.destinations]));
+  const roundTripDestinations = Array.from(new Set([...destAirports, ...returnAirports.origins]));
+  const isCombinedRoundTrip =
+    isRoundTrip &&
+    returnAirports.isMultiCity &&
+    hasBags &&
+    roundTripOrigins.length <= MAX_AIRPORTS_PER_SIDE &&
+    roundTripDestinations.length <= MAX_AIRPORTS_PER_SIDE;
+  const originPart = (isCombinedRoundTrip ? roundTripOrigins : originAirports).join(',');
+  const destPart = (isCombinedRoundTrip ? roundTripDestinations : destAirports).join(',');
+  const returnPath = returnAirports.isMultiCity && !isCombinedRoundTrip
+    ? `${returnAirports.origins.join(',')}-${returnAirports.destinations.join(',')}/${returnDate}`
+    : returnDate;
+  const datePath = isRoundTrip ? `${departureDate}/${returnPath}` : departureDate;
   const cabinSeg = mapKayakCabinSegment(req.cabinClass);
   const adults =
     typeof req.passengers === 'number' && Number.isFinite(req.passengers)
@@ -132,6 +137,8 @@ export function getKayakFlightsUrl(
     destination?: string | null;
     departureDate: string;
     returnDate?: string | null;
+    returnOrigin?: string | null;
+    returnDestination?: string | null;
     cabinClass?: string | null;
     currency?: string | null;
     passengers?: number | null;
@@ -148,6 +155,8 @@ export function getKayakFlightsUrl(
       destination: flight.destination,
       departureDate: flight.departureDate,
       returnDate: flight.returnDate,
+      returnOrigin: flight.returnOrigin,
+      returnDestination: flight.returnDestination,
       cabinClass: flight.cabinClass,
       currency: flight.currency,
       passengers: flight.passengers,

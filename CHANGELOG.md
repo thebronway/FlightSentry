@@ -1,9 +1,23 @@
 # FlightSentry Changelog
 
-*Last updated: 2026-12-28*  
-*Current Version: v1.1.19*
+*Last updated: 2026-12-30*  
+*Current Version: v1.1.20*
 
 ## Changelog
+
+### Release v1.1.20
+- Added round trips that return from or to a different airport in the same area, such as `LHR → FLR`, then `FLR → LCY`. Turn on **Different Return Airport** when adding, editing or converting a round trip, and fill in **Return From**, **Return To** or both (`returnAirports.ts`).
+- The Email Scanner now pairs the two directions of a booking when their airports are in the same area, and the return airports can be edited in the Inbox.
+- Cards, the condensed list, **Price History**, alerts and the Google Flights and KAYAK links show both directions when the airports differ.
+- Only OpenFareScraper can check these trips. SerpAPI and SearchApi.io are skipped, so the trip waits for its next check when OpenFareScraper is unavailable.
+- **Requires OpenFareScraper v0.7.17.** Older versions are blocked. v0.7.17 includes bags in KAYAK prices for these trips.
+- Added two notices from OpenFareScraper to cards and **Price History**: **Some airline prices may be missing** and **Some trips may be missing**.
+- When KAYAK's limited list has no trips using the requested airports, **Price History** shows **None Listed** instead of **SoldOut**, because the trip may still be available.
+- KAYAK links for these trips open a round trip covering the airports of both flights when the trip includes a bag, because KAYAK ignores bags on multi-city searches.
+- Added `returnOrigin` and `returnDestination` to flights and Inbox items, and `searchWarnings` to price checks. All are included in backups, and the automatic migration on startup adds them.
+- Public API: flights accept and return `returnOrigin` and `returnDestination`, and include `searchWarnings`.
+- Documented the backup limitation in **Settings → Data Sources**, the guide and the FAQ.
+- Added unit tests for return airports, KAYAK links, notices, email pairing and conversion.
 
 ### Release v1.1.19
 - Redesigned all alerts. Emails share one layout, with the route and travel dates at the top and new subject lines. Email, Discord, Slack and webhook alerts are now built from the same content (`alertLayout.ts`).

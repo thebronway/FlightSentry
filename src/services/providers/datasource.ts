@@ -1,4 +1,4 @@
-import { Flight, Settings, RouteItinerary, CheckResultStatus, DegradedFilterType, ScraperEngine } from '../../types';
+import { Flight, Settings, RouteItinerary, CheckResultStatus, DegradedFilterType, ScraperEngine, SearchWarningType } from '../../types';
 import { formatScraperEngineLabel } from '../../utils/scraperEngine';
 import { logsDb } from '../../db/logs';
 import { checkFlightPrice as querySerpApi } from './serpapi';
@@ -10,7 +10,11 @@ import { expandFlexDateWindow, formatFlexDateSpan, normalizeDepartureFlexDays } 
 import { redactProviderSecrets } from './secretRedaction';
 import { ensureItineraryIncluded, ensureStopCategoryRepresentation } from '../../utils/routeIntelligence';
 import { beginSearchTelemetry, finishSearchTelemetry, formatProviderLabel, recordSearchAttempt, recordSearchFailover } from '../searchTelemetry';
+import { formatTripRoute, hasDifferentReturnAirports } from '../../utils/returnAirports';
 import { resolveSourceOrder } from './sourceOrder';
+
+export const RETURN_AIRPORTS_NEED_MAIN_SOURCE =
+  'Only OpenFareScraper can check trips that return from or to a different airport. Backup sources are not used for them.';
 
 export type DataSourceProvider = 'serpapi' | 'searchapi' | 'openfarescraper';
 
@@ -30,6 +34,7 @@ export interface DataSourceResult {
   itineraries?: RouteItinerary[];
   matchedItinerary?: RouteItinerary; // Tracked flight's own itinerary; always retained in stored history
   degradedFilters?: DegradedFilterType[];
+  searchWarnings?: SearchWarningType[];
   standardFareEstimated?: boolean;
   scraperEngine?: ScraperEngine | null;
   failbackUsed?: boolean;
@@ -54,9 +59,14 @@ export const executeSearchStrategy = async (
   const searchKey = (settings.searchApiKey || '').trim();
 
   const queryBaggage = resolveEffectiveBaggageForQuery(flight);
-  const executionQueue: DataSourceProvider[] = resolveSourceOrder(settings, {
+  const usableSources = resolveSourceOrder(settings, {
     needsCheckedBags: queryBaggage.effectiveCheckedBags > 0,
   });
+  // The backups can only price a return that reverses the outbound flight
+  const returnsElsewhere = hasDifferentReturnAirports(flight);
+  const executionQueue: DataSourceProvider[] = returnsElsewhere
+    ? usableSources.filter((source) => source === 'openfarescraper')
+    : usableSources;
   const hasBackup = executionQueue.some((source) => source !== 'openfarescraper');
   console.log(`[Router] Source order: [${executionQueue.join(', ')}]`);
 
@@ -189,7 +199,9 @@ export const executeSearchStrategy = async (
 
       logsDb.insert({
         provider: strategy,
-        route: flight.origin && flight.destination ? `${flight.origin} → ${flight.destination}` : null,
+        route: returnsElsewhere
+          ? formatTripRoute(flight)
+          : flight.origin && flight.destination ? `${flight.origin} → ${flight.destination}` : null,
         flightNumber: flightNumLabel,
         departureDate: flight.departureDate,
         status: result.status,
@@ -207,8 +219,9 @@ export const executeSearchStrategy = async (
 
   if (executionQueue.length === 0) {
     console.warn(`[Router] No data source strategies eligible or available to run.`);
-    const emptyMsg =
-      'No eligible data source providers available (check enabled state, pause status, credentials, and quota)';
+    const emptyMsg = returnsElsewhere && usableSources.length > 0
+      ? RETURN_AIRPORTS_NEED_MAIN_SOURCE
+      : 'No eligible data source providers available (check enabled state, pause status, credentials, and quota)';
     const emptyTelemetryId = beginSearchTelemetry({
       id: options?.searchToken,
       flight,

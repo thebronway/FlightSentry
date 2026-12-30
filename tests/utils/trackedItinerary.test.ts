@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { buildStoredItinerary } from '@/components/convertModal/storedItinerary';
 import { buildCandidateKey, buildPairedFlightFields, resolveInitialReturnDetails, validateConnectingLegs } from '@/components/convertModal/convertFlightDetails';
 import { parseMonitoredCandidates } from '@/components/convertModal/monitoredCandidates';
 import type { Flight, PriceHistory, RouteItinerary } from '@/types';
@@ -61,6 +62,15 @@ describe('convert window return details', () => {
     expect(resolveInitialReturnDetails(flight, buildPairedFlightFields(connecting))).toMatchObject({ itineraryType: 'layover', airline: 'KL', legs: [{ destination: 'AMS' }, { destination: 'LHR' }] });
     expect(resolveInitialReturnDetails(flight, { returnAirline: 'BA', returnFlightNumber: '521' })).toMatchObject({ itineraryType: 'nonstop', flightNumber: '521' });
     expect(resolveInitialReturnDetails(flight)).toMatchObject({ airline: '', legs: [] });
+  });
+
+  it('fills in the return airports from the picked option, or keeps the watched ones', () => {
+    const picked: RouteItinerary = { ...tracked, returnAirline: 'BA', returnFlightNumber: '3280', returnOrigin: 'FLR', returnDestination: 'LCY' };
+    expect(resolveInitialReturnDetails(flight, buildPairedFlightFields(picked))).toMatchObject({ returnOrigin: 'FLR', returnDestination: 'LCY' });
+    expect(resolveInitialReturnDetails(flight, buildPairedFlightFields(connecting))).toMatchObject({ returnOrigin: 'FLR', returnDestination: 'LHR' });
+    expect(resolveInitialReturnDetails({ ...flight, returnDestination: 'LCY' })).toMatchObject({ flightNumber: '', returnOrigin: '', returnDestination: 'LCY' });
+    const stored = buildStoredItinerary({ ...flight, searchMode: 'FlightNumber', origin: 'LHR', destination: 'FLR', airline: 'BA', flightNumber: '1', returnAirline: 'BA', returnFlightNumber: '3280', returnDestination: 'LCY' } as Flight);
+    expect(stored).toMatchObject({ returnOrigin: 'FLR', returnDestination: 'LCY' });
   });
 
   it('carries every flight and the date of a one-way layover trip', () => {

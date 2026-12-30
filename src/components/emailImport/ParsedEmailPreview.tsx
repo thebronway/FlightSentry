@@ -3,6 +3,7 @@
 import React from 'react';
 import { Mail, Plane, Calendar, Coins, Link2, AlertTriangle, CheckCircle2, Layers, Tag } from 'lucide-react';
 import { EmailParseDiagnosticResult, EmailParserSource } from '@/types';
+import { formatTripRoute, hasDifferentReturnAirports } from '@/utils/returnAirports';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
 
@@ -209,6 +210,8 @@ export default function ParsedEmailPreview({
                       <span className="truncate">
                         {outLegs.length >= 2
                           ? [outLegs[0].origin, ...outLegs.map((l) => l.destination)].join(' → ')
+                          : hasDifferentReturnAirports(ev)
+                          ? formatTripRoute(ev)
                           : `${ev.origin || '???'} → ${ev.destination || '???'}`}
                       </span>
                     </span>

@@ -3,6 +3,7 @@
 import { ArrowLeftRight } from 'lucide-react';
 import { formatShortFlexDate } from '@/utils/flexDates';
 import AirlineTagInput from '../common/AirlineTagInput';
+import ReturnAirportFields from '../common/ReturnAirportFields';
 import ConnectingLegsSection from '../flightModal/ConnectingLegsSection';
 import ItineraryStructureToggle from '../flightModal/ItineraryStructureToggle';
 import type { ConvertReturnState } from './useConvertReturnState';
@@ -10,11 +11,14 @@ import type { ConvertReturnState } from './useConvertReturnState';
 interface Props {
   state: ConvertReturnState;
   returnDate: string;
+  origin: string;
+  destination: string;
+  singleAirportOnly: boolean;
 }
 
 const LABEL_CLASS = 'block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5';
 
-export default function ConvertReturnSection({ state, returnDate }: Props) {
+export default function ConvertReturnSection({ state, returnDate, origin, destination, singleAirportOnly }: Props) {
   const { details } = state;
 
   return (
@@ -70,6 +74,18 @@ export default function ConvertReturnSection({ state, returnDate }: Props) {
             />
           </div>
         </div>
+      )}
+
+      {details.itineraryType === 'nonstop' && (
+        <ReturnAirportFields
+          idPrefix="convert"
+          origin={origin}
+          destination={destination}
+          returnOrigin={details.returnOrigin}
+          returnDestination={details.returnDestination}
+          singleAirportOnly={singleAirportOnly}
+          onChange={state.setReturnAirports}
+        />
       )}
     </div>
   );

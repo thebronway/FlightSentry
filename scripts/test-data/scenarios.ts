@@ -1,5 +1,5 @@
 export type PriceTrend = 'drop' | 'rise' | 'flat' | 'volatile';
-export type CheckEvent = 'SoldOut' | 'Error' | 'RateLimited' | 'degraded' | 'estimated';
+export type CheckEvent = 'SoldOut' | 'Error' | 'RateLimited' | 'degraded' | 'estimated' | 'missingAirlinePrices' | 'missingTrips';
 
 export interface TestScenario {
   note: string;
@@ -97,6 +97,13 @@ const past: TestScenario[] = [
   { note: 'Past, rebooked once', route: 'DCA-ORD', airline: 'AA', status: 'Past', departIn: -22, bookedDaysBefore: 45, rebooked: true, trend: 'drop' },
 ];
 
+// OpenFareScraper is the only source that checks these. The airports come from `fields`.
+const differentReturns: TestScenario[] = [
+  { note: 'Round-trip route watch, returns to another airport', route: 'JFK-LHR', status: 'Watching', departIn: 110, returnAfter: 7, trend: 'drop', span: 60, events: ['missingAirlinePrices'], fields: { returnDestination: 'EWR' } },
+  { note: 'Round trip, specific flights, returns from another airport', route: 'JFK-LHR', airline: 'BA', status: 'Watching', departIn: 86, returnAfter: 6, span: 60, events: ['missingAirlinePrices'], fields: { returnOrigin: 'LGW' } },
+  { note: 'Booked round trip, both return airports differ', route: 'JFK-LHR', airline: 'VS', status: 'Booked', departIn: 120, returnAfter: 10, bookedDaysBefore: 30, events: ['missingTrips'], fields: { returnOrigin: 'LGW', returnDestination: 'EWR', checkedBags: 1 } },
+];
+
 export const TEST_SCENARIOS: TestScenario[] = [
   ...routeWatches,
   ...flexibleWatches,
@@ -104,4 +111,5 @@ export const TEST_SCENARIOS: TestScenario[] = [
   ...specificWatches,
   ...booked,
   ...past,
+  ...differentReturns,
 ];

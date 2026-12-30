@@ -404,6 +404,9 @@ const normalizePriceHistoryRow: RowNormalizer = (row) => {
   if ('degradedFilters' in out) {
     out.degradedFilters = ensureValidJsonOrNull(out.degradedFilters);
   }
+  if ('searchWarnings' in out) {
+    out.searchWarnings = ensureValidJsonOrNull(out.searchWarnings);
+  }
   if ('standardFareEstimated' in out && out.standardFareEstimated !== undefined) {
     out.standardFareEstimated = toSqlBool(out.standardFareEstimated, 0);
   }

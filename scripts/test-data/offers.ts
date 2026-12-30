@@ -21,7 +21,11 @@ function flexOffsets(scenario: TestScenario): number[] {
 export function buildScenarioOffers(scenario: TestScenario, today: string): ScenarioOffers {
   const [origin, destination] = scenario.route.split('-');
   const outbound: Direction = { origin, destination, route: TEST_ROUTES[scenario.route] };
-  const inbound = reverseDirection(outbound);
+  const inbound = {
+    ...reverseDirection(outbound),
+    origin: String(scenario.fields?.returnOrigin ?? destination),
+    destination: String(scenario.fields?.returnDestination ?? origin),
+  };
   const departureDate = addDaysToIsoDate(today, scenario.departIn);
   const returnDate =
     scenario.returnAfter === undefined ? null : addDaysToIsoDate(departureDate, scenario.returnAfter);

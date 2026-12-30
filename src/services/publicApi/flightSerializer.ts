@@ -1,5 +1,7 @@
-import { CabinClass, DegradedFilterType, FareTier, Flight, FlightStatus, IgnoredItineraryRule, PriceHistory, PriceTrackingDirection, ScraperEngine, SearchMode, Settings, TrackedFlightLeg, TripType } from '@/types';
+import { CabinClass, DegradedFilterType, FareTier, Flight, FlightStatus, IgnoredItineraryRule, PriceHistory, PriceTrackingDirection, ScraperEngine, SearchMode, SearchWarningType, Settings, TrackedFlightLeg, TripType } from '@/types';
 import { parseDegradedFilters } from '@/utils/degradedFilters';
+import { normalizeSearchWarnings } from '@/utils/searchWarnings';
+import { formatTripRoute, hasDifferentReturnAirports } from '@/utils/returnAirports';
 import { resolveFlightScraperEngine } from '@/utils/scraperEngine';
 import { getLayoverAirports, parseFlightLegs } from '@/utils/flightLegs';
 import { isBookedFlight, parseItineraryMetadata } from '@/utils/flightHelpers';
@@ -44,6 +46,8 @@ export interface PublicFlightSummary {
   returnFlightNumber: string | null;
   returnLegs: TrackedFlightLeg[];
   returnLayoverAirports: string[];
+  returnOrigin: string | null;
+  returnDestination: string | null;
   ignoredItineraries: IgnoredItineraryRule[];
   pnr: string | null;
   operatingPnr: string | null;
@@ -75,6 +79,7 @@ export interface PublicFlightSummary {
   priceDeltaPercent: number | null;
   stopBreakdown: PublicFlightStopBreakdown;
   degradedFilters: DegradedFilterType[];
+  searchWarnings: SearchWarningType[];
   standardFareEstimated: boolean;
   latestSourceUsed: string | null;
   latestScraperEngine: ScraperEngine | null;
@@ -250,6 +255,8 @@ export function serializePublicFlightSummary(
     returnFlightNumber: flight.returnFlightNumber ?? null,
     returnLegs: parsedReturnLegs,
     returnLayoverAirports: getLayoverAirports(parsedReturnLegs),
+    returnOrigin: flight.returnOrigin ?? null,
+    returnDestination: flight.returnDestination ?? null,
     ignoredItineraries: parseIgnoredItineraries(flight.ignoredItineraries),
     pnr: flight.pnr ?? null,
     operatingPnr: flight.operatingPnr ?? null,
@@ -281,6 +288,7 @@ export function serializePublicFlightSummary(
     priceDeltaPercent,
     stopBreakdown: extractLatestStopBreakdown(flight),
     degradedFilters: parseDegradedFilters(flight.latestDegradedFilters),
+    searchWarnings: normalizeSearchWarnings(flight.latestSearchWarnings),
     standardFareEstimated: flight.latestStandardFareEstimated === 1,
     latestSourceUsed: flight.latestSourceUsed ?? null,
     latestScraperEngine: resolveFlightScraperEngine(flight),
@@ -337,7 +345,9 @@ export function serializePublicFlightDetail(
 
   const routeLabel =
     flight.origin && flight.destination
-      ? `${flight.origin} → ${flight.destination}`
+      ? hasDifferentReturnAirports(flight)
+        ? formatTripRoute(flight)
+        : `${flight.origin} → ${flight.destination}`
       : undefined;
 
   return {

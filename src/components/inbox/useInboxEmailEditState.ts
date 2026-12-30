@@ -5,6 +5,7 @@ import { CabinClass, InboxEmailEventType, InboxEmailItem, FareTier, TrackedFligh
 import { isPointsCurrency } from '@/utils/format';
 import { isValidAirlineCode } from '@/utils/airline';
 import { deriveOperatingPnrFromLegs, parseFlightLegs } from '@/utils/flightLegs';
+import { getReturnAirportIssue, getReturnLegAirports, normalizeReturnAirports } from '@/utils/returnAirports';
 import { readJsonResponse } from '@/utils/httpResponse';
 import { notifySearchFinished, notifySearchStarted } from '@/utils/searchEvents';
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -46,6 +47,8 @@ export function useInboxEmailEditState({
   const [returnAirline, setReturnAirline] = useState('');
   const [returnFlightNumber, setReturnFlightNumber] = useState('');
   const [returnLegs, setReturnLegs] = useState<TrackedFlightLeg[]>([]);
+  const [returnOrigin, setReturnOrigin] = useState('');
+  const [returnDestination, setReturnDestination] = useState('');
   const [pnr, setPnr] = useState('');
   const [operatingPnr, setOperatingPnr] = useState('');
   const [isPoints, setIsPoints] = useState(false);
@@ -83,6 +86,8 @@ export function useInboxEmailEditState({
     const initReturnAirline = item.returnAirline || '';
     const initReturnFlightNumber = item.returnFlightNumber || '';
     const initReturnLegs = parseFlightLegs(item.returnLegs);
+    const initReturnOrigin = item.returnOrigin || '';
+    const initReturnDestination = item.returnDestination || '';
     const initPnr = item.pnr || '';
     const initOperatingPnr = item.operatingPnr || '';
     const cleanInitOpPnr = initOperatingPnr.trim().toUpperCase();
@@ -133,6 +138,8 @@ export function useInboxEmailEditState({
     setReturnAirline(initReturnAirline);
     setReturnFlightNumber(initReturnFlightNumber);
     setReturnLegs(initReturnLegs);
+    setReturnOrigin(initReturnOrigin);
+    setReturnDestination(initReturnDestination);
     setPnr(initPnr);
     setOperatingPnr(initOperatingPnr);
     setIsPoints(itemIsPoints);
@@ -162,6 +169,8 @@ export function useInboxEmailEditState({
       returnAirline: initReturnAirline,
       returnFlightNumber: initReturnFlightNumber,
       returnLegs: initReturnLegs,
+      returnOrigin: initReturnOrigin,
+      returnDestination: initReturnDestination,
       pnr: initPnr,
       operatingPnr: initOperatingPnr,
       isPoints: itemIsPoints,
@@ -195,6 +204,8 @@ export function useInboxEmailEditState({
         returnAirline,
         returnFlightNumber,
         returnLegs,
+        returnOrigin,
+        returnDestination,
         pnr,
         operatingPnr,
         isPoints,
@@ -224,6 +235,8 @@ export function useInboxEmailEditState({
       returnAirline,
       returnFlightNumber,
       returnLegs,
+      returnOrigin,
+      returnDestination,
       pnr,
       operatingPnr,
       isPoints,
@@ -318,14 +331,24 @@ export function useInboxEmailEditState({
         createInitialConnectingLegs({
           airline: returnAirline || airline,
           flightNumber: returnFlightNumber,
-          origin: destination,
-          destination: origin,
+          origin: returnOrigin || destination,
+          destination: returnDestination || origin,
         })
       );
     } else {
       if (returnLegs.length > 0) {
         setReturnAirline(returnLegs[0].airline || returnAirline);
         setReturnFlightNumber(returnLegs[0].flightNumber || returnFlightNumber);
+        const flown = getReturnLegAirports(returnLegs);
+        const kept = normalizeReturnAirports({
+          tripType: 'round_trip',
+          origin,
+          destination,
+          returnOrigin: flown.origin,
+          returnDestination: flown.destination,
+        });
+        setReturnOrigin(kept.returnOrigin ?? '');
+        setReturnDestination(kept.returnDestination ?? '');
       }
       setReturnLegs([]);
     }
@@ -431,6 +454,20 @@ export function useInboxEmailEditState({
           return;
         }
       }
+      const returnAirports = {
+        returnOrigin: tripType === 'round_trip' ? returnOrigin.trim() || null : null,
+        returnDestination: tripType === 'round_trip' ? returnDestination.trim() || null : null,
+      };
+      // Connecting return legs name their own airports
+      const returnAirportIssue =
+        eventType !== 'cancellation' && returnLegs.length < 2
+          ? getReturnAirportIssue({ tripType, origin, destination, ...returnAirports }, { singleAirportOnly: true })
+          : null;
+      if (returnAirportIssue) {
+        setError(`${returnAirportIssue.message}.`);
+        setSubmitting(false);
+        return;
+      }
       const parsedTaxes = taxesAmount.trim() !== '' ? Number(taxesAmount) : null;
       const parsedFlightId = matchedFlightId.trim() !== '' ? Number(matchedFlightId) : null;
       const normalizedCurrency = isPoints
@@ -470,6 +507,7 @@ export function useInboxEmailEditState({
           returnAirline: tripType === 'round_trip' ? returnAirline.trim().toUpperCase() : null,
           returnFlightNumber: tripType === 'round_trip' ? returnFlightNumber.trim() : null,
           returnLegs: activeReturnLegs.length >= 2 ? activeReturnLegs : null,
+          ...returnAirports,
           pnr: cleanPnr,
           operatingPnr: effectiveOperatingPnr,
           isPoints: isPoints ? 1 : 0,
@@ -537,6 +575,10 @@ export function useInboxEmailEditState({
     returnFlightNumber,
     setReturnFlightNumber,
     returnLegs,
+    returnOrigin,
+    setReturnOrigin,
+    returnDestination,
+    setReturnDestination,
     returnItineraryType: (returnLegs.length >= 2 ? 'layover' : 'nonstop') as 'nonstop' | 'layover',
     handleReturnItineraryTypeChange,
     handleAddReturnLeg,

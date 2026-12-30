@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isMetroCode } from '../coLocations';
 import { isValidAirlineCode } from '../airline';
 import { isPointsCurrency } from '../format';
+import { getReturnAirportIssue } from '../returnAirports';
 import { airlineCodeSchema, commaSeparatedAirlinesOrAlliancesSchema, flightLegsInputSchema, HHMM_TIME_REGEX, IATA_CODE_OR_LIST_REGEX, ignoredItinerariesInputSchema, ignoredItineraryRuleSchema, INVALID_AIRLINE_MESSAGE } from './common';
 
 export const flightBaseObjectSchema = z.object({
@@ -58,6 +59,20 @@ export const flightBaseObjectSchema = z.object({
     .or(z.literal('')),
   returnFlightNumber: z.string().regex(/^\d+$/, 'Return flight number must be numbers only').optional().nullable().or(z.literal('')),
   returnLegs: flightLegsInputSchema,
+  returnOrigin: z
+    .string()
+    .regex(IATA_CODE_OR_LIST_REGEX, 'Must be a 3-letter IATA code or comma-separated IATA codes (e.g. FLR)')
+    .toUpperCase()
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  returnDestination: z
+    .string()
+    .regex(IATA_CODE_OR_LIST_REGEX, 'Must be a 3-letter IATA code or comma-separated IATA codes (e.g. LCY)')
+    .toUpperCase()
+    .optional()
+    .nullable()
+    .or(z.literal('')),
   ignoredItineraries: ignoredItinerariesInputSchema,
   includedAirlines: commaSeparatedAirlinesOrAlliancesSchema,
   excludedAirlines: commaSeparatedAirlinesOrAlliancesSchema,
@@ -203,6 +218,16 @@ export const flightSchema = flightBaseObjectSchema.superRefine((data, ctx) => {
         path: ['destination'],
         message: 'Destination must be a single 3-letter IATA airport code unless monitoring route alternatives',
       });
+    }
+  }
+
+  // Return legs decide the return airports when they are given
+  if (!hasReturnLegs) {
+    const issue = getReturnAirportIssue(data, {
+      singleAirportOnly: data.searchMode === 'FlightNumber' && data.monitorRouteAlternatives !== 1,
+    });
+    if (issue) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [issue.field], message: issue.message });
     }
   }
 

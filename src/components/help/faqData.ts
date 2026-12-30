@@ -243,6 +243,22 @@ export const FAQ_ITEMS: FaqItem[] = [
     keywords: ['single airport', 'route alternatives', 'dual tracking', 'flight number', 'corridor', 'scope'],
   },
 
+  {
+    id: 'different-return-airport',
+    category: 'airports-routes',
+    question: 'Can I track a round trip that returns to a different airport?',
+    answer:
+      'Yes, if both airports are in the same area. For example, you can leave from LHR and return to LCY. Turn on "Different Return Airport" when you add or edit a round trip.',
+    details: [
+      'Fill in Return From, Return To or both. A blank field means that airport stays the same.',
+      'Only OpenFareScraper can check these trips. SerpAPI and SearchApi.io are skipped, so if OpenFareScraper is unavailable, the trip waits for its next check.',
+      'If you see "Some airline prices may be missing", KAYAK may have left out prices sold by the airline itself. To see one airline\'s own prices, add only that airline under Airline Inclusions.',
+      'If you see "Some trips may be missing", KAYAK returned a limited list that mixes every combination of the trip\'s airports. This happens when the search includes a bag, or when only one airline is searched. If no trips are found, it does not mean the trip is sold out.',
+      'If the airports are not in the same area, track each direction as a one-way flight.',
+    ],
+    keywords: ['different return airport', 'open jaw', 'return from', 'return to', 'lcy', 'lhr', 'multi-city', 'missing prices', 'missing trips', 'sold out', 'bags', 'backup'],
+  },
+
   // --- Data Sources & Quotas ---
   {
     id: 'scraper-failover-circuit-breaker',
@@ -254,6 +270,7 @@ export const FAQ_ITEMS: FaqItem[] = [
       'A backup is also used when OpenFareScraper cannot be reached or a search fails.',
       'If both backups are enabled, the one with the most credits left goes first. SearchApi.io goes first when you need checked bags.',
       'A backup is not used to double-check a flight that OpenFareScraper reports as sold out or not found.',
+      'Backups cannot check round trips with a different return airport. Those trips wait for OpenFareScraper.',
     ],
     keywords: ['openfarescraper', '429', '503', 'cooldown', 'circuit breaker', 'failover', 'backup', 'rate limit', 'paused', 'sold out'],
     link: { label: 'Data Sources Settings', href: '/settings/data-sources' },

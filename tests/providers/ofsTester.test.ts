@@ -24,12 +24,12 @@ import type {
 import { devOfsTestRequestSchema } from '@/utils/validation';
 import { GET as ofsTestGet, POST as ofsTestPost } from '@/app/api/dev/ofs-test/route';
 
-const v077Health: ScraperHealthResponse = {
+const recommendedHealth: ScraperHealthResponse = {
   status: 'ok',
   state: 'ready',
-  version: '0.7.7',
+  version: '0.7.17',
   apiVersion: 'v1',
-  latestVersion: '0.7.7',
+  latestVersion: '0.7.17',
   updateAvailable: false,
   announcements: [],
   paused: false,
@@ -101,8 +101,8 @@ describe('ofsTester presets, assertions, barrel safety & /api/dev/ofs-test gate'
     expect(indexSource).not.toContain('better-sqlite3');
   });
 
-  it('evaluates v0.7.7 health and scrape assertions accurately', () => {
-    const healthAssertions = evaluateOfsHealthAssertions(v077Health);
+  it('evaluates v0.7.17 health and scrape assertions accurately', () => {
+    const healthAssertions = evaluateOfsHealthAssertions(recommendedHealth);
     expect(summarizeAssertionStatus(healthAssertions)).toBe('pass');
 
     const catalog = buildOfsPresetCatalog('2027-06-10');

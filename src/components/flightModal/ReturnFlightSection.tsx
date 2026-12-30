@@ -7,9 +7,15 @@ import ItineraryStructureToggle from './ItineraryStructureToggle';
 import ConnectingLegsSection from './ConnectingLegsSection';
 import ScheduledTimesCollapse from './ScheduledTimesCollapse';
 import AirlineTagInput from '../common/AirlineTagInput';
+import ReturnAirportFields from '../common/ReturnAirportFields';
 
 interface Props {
   itineraryType: ItineraryType;
+  origin: string;
+  destination: string;
+  returnOrigin: string;
+  returnDestination: string;
+  singleAirportOnly: boolean;
   returnDate: string;
   minReturnDate: string;
   returnAirline: string;
@@ -21,6 +27,7 @@ interface Props {
   showLegPnr?: boolean;
   onItineraryTypeChange: (type: ItineraryType) => void;
   onReturnDateChange: (val: string) => void;
+  onReturnAirportsChange: (updates: { returnOrigin?: string; returnDestination?: string }) => void;
   onReturnAirlineChange: (val: string) => void;
   onReturnAirlineDraftChange?: (draft: string) => void;
   onReturnFlightNumberChange: (val: string) => void;
@@ -34,6 +41,11 @@ interface Props {
 
 export default function ReturnFlightSection({
   itineraryType,
+  origin,
+  destination,
+  returnOrigin,
+  returnDestination,
+  singleAirportOnly,
   returnDate,
   minReturnDate,
   returnAirline,
@@ -45,6 +57,7 @@ export default function ReturnFlightSection({
   showLegPnr = false,
   onItineraryTypeChange,
   onReturnDateChange,
+  onReturnAirportsChange,
   onReturnAirlineChange,
   onReturnAirlineDraftChange,
   onReturnFlightNumberChange,
@@ -143,6 +156,18 @@ export default function ReturnFlightSection({
             />
           </div>
         </div>
+      )}
+
+      {!isMultiLeg && (
+        <ReturnAirportFields
+          idPrefix="return-flight"
+          origin={origin}
+          destination={destination}
+          returnOrigin={returnOrigin}
+          returnDestination={returnDestination}
+          singleAirportOnly={singleAirportOnly}
+          onChange={onReturnAirportsChange}
+        />
       )}
 
       <ScheduledTimesCollapse

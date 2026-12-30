@@ -4,6 +4,7 @@ import { PriceHistory } from '@/types';
 import { formatCurrency } from '@/utils/format';
 import { parseMetadataObject } from '@/utils/flightHelpers';
 import { resolveHistoryScraperEngine } from '@/utils/scraperEngine';
+import { isLimitedListMiss } from '@/utils/searchWarnings';
 import ScraperEngineTag from '../common/ScraperEngineTag';
 
 const SOURCE_LABEL_MAP: Record<string, string> = {
@@ -91,6 +92,7 @@ export default function HistoryCheckBadges({ record, currency, passengers }: Pro
   }
 
   const scraperEngine = resolveHistoryScraperEngine(record);
+  const isNotListed = isLimitedListMiss(record.status, record.searchWarnings);
 
   // 4. Automated provider check (Status + Source provider + OpenFareScraper engine)
   return (
@@ -99,12 +101,12 @@ export default function HistoryCheckBadges({ record, currency, passengers }: Pro
         className={`text-[10px] px-2 py-0.5 rounded font-semibold border ${
           record.status === 'Success'
             ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/60'
-            : record.status === 'Paused'
+            : record.status === 'Paused' || isNotListed
             ? 'bg-amber-950/60 text-amber-300 border-amber-800/60'
             : 'bg-rose-950/60 text-rose-400 border-rose-800/60'
         }`}
       >
-        {record.status}
+        {isNotListed ? 'None Listed' : record.status}
       </span>
       {record.sourceUsed && (
         <span

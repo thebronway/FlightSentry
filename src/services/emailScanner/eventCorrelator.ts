@@ -4,6 +4,7 @@ import { emptyInboxActionDetails, inboxActionsDb } from '../../db/inboxActions';
 import { matchesAirportOrMetro } from '../../utils/coLocations';
 import { isBookedFlight } from '../../utils/flightHelpers';
 import { parseFlightLegs } from '../../utils/flightLegs';
+import { isInSameAirportArea, normalizeReturnAirports, resolveReturnRoute } from '../../utils/returnAirports';
 
 function getFlightPnrSet(flight: Flight): Set<string> {
   const pnrs = new Set<string>();
@@ -103,6 +104,20 @@ function hasMaterialScheduleChange(
   }
   if (eventDest && flight.destination && !matchesAirportOrMetro(flight.destination, eventDest)) {
     return true;
+  }
+  if (event.tripType === 'round_trip' && flight.tripType === 'round_trip') {
+    const eventReturn = resolveReturnRoute(event);
+    const savedReturn = resolveReturnRoute(flight);
+    if (eventReturn.origin && savedReturn.origin && !matchesAirportOrMetro(savedReturn.origin, eventReturn.origin)) {
+      return true;
+    }
+    if (
+      eventReturn.destination &&
+      savedReturn.destination &&
+      !matchesAirportOrMetro(savedReturn.destination, eventReturn.destination)
+    ) {
+      return true;
+    }
   }
   if (eventDate && flight.departureDate && flight.departureDate !== eventDate) {
     return true;
@@ -222,8 +237,8 @@ export function findMatchingFlightId(
 
 /**
  * Pairs outbound and return segments sharing a confirmation code (PNR) and
- * reversed origin/destination (including metro co-locations) into a single
- * cohesive round-trip `ParsedFlightEmailEvent`.
+ * reversed origin/destination (including other airports in the same area) into a
+ * single cohesive round-trip `ParsedFlightEmailEvent`.
  */
 export function pairRoundTripEmailEvents(
   events: ParsedFlightEmailEvent[]
@@ -249,25 +264,19 @@ export function pairRoundTripEmailEvents(
       continue;
     }
 
-    let matchIdx = -1;
-    for (let j = i + 1; j < events.length; j++) {
-      if (consumed.has(j)) continue;
-      const candidate = events[j];
-      if (candidate.tripType === 'round_trip') continue;
-      if (candidate.eventType !== first.eventType) continue;
-
-      const candPnr = (candidate.pnr || '').trim().toUpperCase();
-      if (!candPnr || candPnr !== firstPnr) continue;
-      if (!candidate.origin || !candidate.destination || !candidate.departureDate) continue;
-
-      const isReversedRoute =
-        matchesAirportOrMetro(first.origin, candidate.destination) &&
-        matchesAirportOrMetro(first.destination, candidate.origin);
-      if (!isReversedRoute) continue;
-
-      matchIdx = j;
-      break;
-    }
+    const findReturn = (isSamePlace: (a: string, b: string) => boolean): number =>
+      events.findIndex((candidate, j) => {
+        if (j <= i || consumed.has(j)) return false;
+        if (candidate.tripType === 'round_trip' || candidate.eventType !== first.eventType) return false;
+        if ((candidate.pnr || '').trim().toUpperCase() !== firstPnr) return false;
+        if (!candidate.origin || !candidate.destination || !candidate.departureDate) return false;
+        return (
+          isSamePlace(first.origin!, candidate.destination) && isSamePlace(first.destination!, candidate.origin)
+        );
+      });
+    // An exact reverse wins over a return from or to another airport in the same area
+    const exactIdx = findReturn(matchesAirportOrMetro);
+    const matchIdx = exactIdx !== -1 ? exactIdx : findReturn(isInSameAirportArea);
 
     if (matchIdx === -1) {
       paired.push(first);
@@ -299,6 +308,13 @@ export function pairRoundTripEmailEvents(
       returnAirline: inbound.airline ?? null,
       returnFlightNumber: inbound.flightNumber ?? null,
       returnLegs: inbound.legs ?? null,
+      ...normalizeReturnAirports({
+        tripType: 'round_trip',
+        origin: outbound.origin,
+        destination: outbound.destination,
+        returnOrigin: inbound.origin,
+        returnDestination: inbound.destination,
+      }),
       price: mergedPrice,
       currency: mergedCurrency,
       isPoints: mergedIsPoints,

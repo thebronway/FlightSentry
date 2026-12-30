@@ -12,6 +12,7 @@ import { formatScheduleTime } from '@/utils/scheduleTime';
 import { formatFlexDateSpan, formatShortFlexDate, normalizeDepartureFlexDays, resolveWinningFlexDate } from '@/utils/flexDates';
 import AirlineBadge from '../common/AirlineBadge';
 import DegradedFilterBadge from '../common/DegradedFilterBadge';
+import SearchWarningBadge from '../common/SearchWarningBadge';
 import ScraperEngineTag from '../common/ScraperEngineTag';
 import FlightRouteDisplay from '../flightCardShared/FlightRouteDisplay';
 import FlightCabinBadges from '../flightCardShared/FlightCabinBadges';
@@ -196,7 +197,7 @@ function CondensedFlightRow({
             showPnr={false}
           />
           <FlightTravelerBadges flight={flight} size="xs" align="left" />
-          {(scraperEngine || flight.latestDegradedFilters) && (
+          {(scraperEngine || flight.latestDegradedFilters || flight.latestSearchWarnings) && (
             <div className="flex flex-wrap items-center gap-1">
               <ScraperEngineTag engine={scraperEngine} size="xs" align="left" />
               <DegradedFilterBadge
@@ -204,6 +205,7 @@ function CondensedFlightRow({
                 size="xs"
                 align="left"
               />
+              <SearchWarningBadge searchWarnings={flight.latestSearchWarnings} size="xs" />
             </div>
           )}
         </div>

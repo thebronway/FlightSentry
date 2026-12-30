@@ -2,7 +2,7 @@ import db from '@/db';
 import { flightDb } from '@/db/flights';
 import { historyDb } from '@/db/history';
 import { settingsDb } from '@/db/settings';
-import { executeSearchStrategy } from '@/services/providers/datasource';
+import { executeSearchStrategy, RETURN_AIRPORTS_NEED_MAIN_SOURCE } from '@/services/providers/datasource';
 import { checkAndResetQuota } from '@/services/quota';
 import { getDataSourceStatus } from '@/utils/dataSourceStatus';
 import { calculateNextCheck } from '@/utils/queue';
@@ -10,10 +10,12 @@ import { getTodayDateString } from '@/utils/date';
 import { normalizeDepartureFlexDays, normalizeDepartureFlexDirection } from '@/utils/flexDates';
 import { serializeFlightLegs } from '@/utils/flightLegs';
 import { normalizeDegradedFilters, serializeDegradedFilters } from '@/utils/degradedFilters';
+import { isLimitedListMiss, NO_MATCHING_TRIPS_LISTED, serializeSearchWarnings } from '@/utils/searchWarnings';
 import { normalizeScraperEngine } from '@/utils/scraperEngine';
 import { DegradedFilterType, Flight, FlightStatus, ScraperEngine, TrackedFlightLeg } from '@/types';
 import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { FlightServiceError } from './errors';
+import { resolveServiceReturnAirports } from './returnAirports';
 import { isFlightPointsCurrency, normalizePointsTaxes, resolveServiceBookingAmounts } from './helpers';
 
 export interface CreateFlightInput {
@@ -38,6 +40,8 @@ export interface CreateFlightInput {
   returnAirline?: string | null;
   returnFlightNumber?: string | null;
   returnLegs?: TrackedFlightLeg[] | null;
+  returnOrigin?: string | null;
+  returnDestination?: string | null;
   ignoredItineraries?: string | null;
   includedAirlines?: string | null;
   excludedAirlines?: string | null;
@@ -134,6 +138,15 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       ? normalizedReturnLegs[0].flightNumber
       : input.returnFlightNumber || null
     : null;
+  const returnAirports = resolveServiceReturnAirports({
+    tripType: effectiveTripType,
+    origin: effectiveOrigin,
+    destination: effectiveDestination,
+    returnOrigin: input.returnOrigin,
+    returnDestination: input.returnDestination,
+    returnLegs: normalizedReturnLegs,
+    singleAirportOnly: input.searchMode === 'FlightNumber' && input.monitorRouteAlternatives !== 1,
+  });
   const effectiveBookingAirline = normalizedLegs
     ? (input.bookingAirline || normalizedLegs[0].bookingAirline || effectiveAirline || null)
     : (input.bookingAirline || effectiveAirline || null);
@@ -247,6 +260,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         returnAirline: effectiveReturnAirline,
         returnFlightNumber: effectiveReturnFlightNumber,
         returnLegs: serializedReturnLegs,
+        ...returnAirports,
         pnr: cleanPnr,
         operatingPnr: cleanOperatingPnr,
         cabinClass: input.cabinClass,
@@ -342,6 +356,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         returnAirline: isRouteMode ? null : effectiveReturnAirline,
         returnFlightNumber: isRouteMode ? null : effectiveReturnFlightNumber,
         returnLegs: isRouteMode ? null : serializedReturnLegs,
+        ...returnAirports,
         pnr: cleanPnr,
         operatingPnr: cleanOperatingPnr,
         cabinClass: input.cabinClass,
@@ -418,6 +433,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
   let initialMetadata: string | null = null;
   let initialDegradedFilters: DegradedFilterType[] = [];
   let initialStandardFareEstimated = false;
+  let initialSearchWarnings: string | null = null;
   let initialSourceUsed: string | null = null;
   let initialScraperEngine: ScraperEngine | null = null;
   let liveSearchResultPrice: number | null = null;
@@ -438,6 +454,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     returnAirline: effectiveReturnAirline,
     returnFlightNumber: effectiveReturnFlightNumber,
     returnLegs: serializedReturnLegs,
+    ...returnAirports,
     includedAirlines: input.includedAirlines || null,
     excludedAirlines: input.excludedAirlines || null,
     fareTier: input.fareTier,
@@ -498,6 +515,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
     }
     initialMetadata = searchResult.itineraries ? JSON.stringify(searchResult.itineraries) : null;
     initialDegradedFilters = normalizeDegradedFilters(searchResult.degradedFilters);
+    initialSearchWarnings = serializeSearchWarnings(searchResult.searchWarnings);
     initialStandardFareEstimated = Boolean(searchResult.standardFareEstimated);
     initialSourceUsed = searchResult.sourceUsed || null;
     initialScraperEngine = normalizeScraperEngine(searchResult.scraperEngine);
@@ -506,12 +524,20 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       settingsDb.incrementApiUsage(searchResult.sourceUsed, searchResult.creditsUsed ?? 1);
     }
   } else if (!isBooked) {
+    const returnAirportsReason =
+      returnAirports.returnOrigin || returnAirports.returnDestination
+        ? [RETURN_AIRPORTS_NEED_MAIN_SOURCE, searchResult.errorMessage]
+            .filter((text, i, all) => text && all.indexOf(text) === i)
+            .join(' ')
+        : null;
     const errorMsg =
-      searchResult.status === 'SoldOut'
+      isLimitedListMiss(searchResult.status, searchResult.searchWarnings)
+        ? `${NO_MATCHING_TRIPS_LISTED} Try again later, or try other airports or dates.`
+        : searchResult.status === 'SoldOut'
         ? 'No flights found for this route and date across active data sources. Please verify airport codes or try another date.'
         : searchResult.status === 'RateLimited'
-        ? 'Active data sources are currently rate-limited. Please wait a few moments or configure an alternative provider in Settings.'
-        : `Live fare lookup failed across all active data sources (${searchResult.status}). Please verify the route, carrier, and date, or check provider credentials in Settings.`;
+        ? returnAirportsReason || 'Active data sources are currently rate-limited. Please wait a few moments or configure an alternative provider in Settings.'
+        : returnAirportsReason || `Live fare lookup failed across all active data sources (${searchResult.status}). Please verify the route, carrier, and date, or check provider credentials in Settings.`;
 
     throw new FlightServiceError(400, 'bad_request', errorMsg);
   } else if (!baselinePrice || baselinePrice <= 0) {
@@ -560,6 +586,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
       returnAirline: isRouteMode ? null : effectiveReturnAirline,
       returnFlightNumber: isRouteMode ? null : effectiveReturnFlightNumber,
       returnLegs: isRouteMode ? null : serializedReturnLegs,
+      ...returnAirports,
       pnr: cleanPnr,
       operatingPnr: cleanOperatingPnr,
       cabinClass: input.cabinClass,
@@ -610,6 +637,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         flightNumber: initialFlightNumber,
         metadata: initialMetadata,
         degradedFilters: serializedInitialDegraded,
+        searchWarnings: initialSearchWarnings,
         standardFareEstimated: initialStandardFareEstimated ? 1 : 0,
         sourceUsed: initialSourceUsed,
         scraperEngine: initialScraperEngine,
@@ -620,6 +648,7 @@ export async function createFlight(input: CreateFlightInput): Promise<CreateFlig
         flightNumber: initialFlightNumber,
         metadata: initialMetadata,
         degradedFilters: serializedInitialDegraded,
+        searchWarnings: initialSearchWarnings,
         standardFareEstimated: initialStandardFareEstimated ? 1 : 0,
         sourceUsed: initialSourceUsed,
         scraperEngine: initialScraperEngine,

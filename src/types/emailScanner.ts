@@ -49,6 +49,8 @@ export interface ParsedFlightEmailEvent {
   returnAirline?: string | null;
   returnFlightNumber?: string | null;
   returnLegs?: TrackedFlightLeg[] | null;
+  returnOrigin?: string | null;
+  returnDestination?: string | null;
   cabinClass?: CabinClass | null;
   fareTier?: FareTier | null;
   price?: number | null;
@@ -89,6 +91,8 @@ export interface InboxEmailItem {
   returnAirline?: string | null;
   returnFlightNumber?: string | null;
   returnLegs?: string | null; // JSON-encoded TrackedFlightLeg[]
+  returnOrigin?: string | null;
+  returnDestination?: string | null;
   cabinClass?: CabinClass | null;
   fareTier?: FareTier | null;
   price?: number | null;

@@ -8,6 +8,7 @@ export type DepartureFlexDays = 0 | 1 | 2 | 3;
 export type DepartureFlexDirection = 'both' | 'before' | 'after';
 export type PriceTrackingDirection = 'drop' | 'increase' | 'both';
 export type DegradedFilterType = 'exclude_basic_economy' | 'carry_on_bags' | 'checked_bags';
+export type SearchWarningType = 'airline_prices_may_be_missing' | 'matching_trips_may_be_missing';
 export type ScraperEngine = 'google' | 'kayak' | 'both';
 
 export interface TrackedFlightLeg {
@@ -50,6 +51,8 @@ export interface Flight {
   returnAirline?: string | null;
   returnFlightNumber?: string | null;
   returnLegs?: string | null; // JSON-encoded TrackedFlightLeg[] for multi-leg connecting return itineraries
+  returnOrigin?: string | null; // Only when the return leaves from another airport than the outbound destination
+  returnDestination?: string | null; // Only when the return arrives at another airport than the outbound origin
   ignoredItineraries?: string | null; // JSON-encoded IgnoredItineraryRule[] excluded from prices, alerts & charts
   includedAirlines?: string | null; // Comma-separated IATA carrier codes or alliance keys
   excludedAirlines?: string | null; // Comma-separated IATA carrier codes or alliance keys
@@ -82,6 +85,7 @@ export interface Flight {
   allTimeHigh?: number | null;
   latestMetadata?: string | null;
   latestDegradedFilters?: string | null;
+  latestSearchWarnings?: string | null;
   latestStandardFareEstimated?: SqlBool | null;
   latestSourceUsed?: string | null;
   latestScraperEngine?: ScraperEngine | null;
@@ -201,6 +205,7 @@ export interface PriceHistory {
   flightNumber?: string | null;
   metadata?: string | null; // JSON-encoded RouteItinerary[]
   degradedFilters?: string | null; // JSON-encoded DegradedFilterType[]
+  searchWarnings?: string | null; // JSON-encoded SearchWarningType[]
   standardFareEstimated?: SqlBool;
   sourceUsed?: string | null;
   scraperEngine?: ScraperEngine | null;

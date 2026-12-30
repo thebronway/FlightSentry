@@ -154,9 +154,9 @@ describe('OpenFareScraper provider', () => {
   const healthBody = {
     status: 'ok',
     state: 'ready',
-    version: '0.7.16',
+    version: '0.7.17',
     apiVersion: 'v1',
-    latestVersion: '0.7.16',
+    latestVersion: '0.7.17',
     updateAvailable: false,
     announcements: [],
     paused: false,

@@ -138,6 +138,8 @@ export default function HistoryModalHeader({
                 origin={flight.origin}
                 destination={flight.destination}
                 tripType={isRoundTrip ? 'round_trip' : 'one_way'}
+                returnOrigin={flight.returnOrigin}
+                returnDestination={flight.returnDestination}
                 size="sm"
               />
             )}
@@ -147,6 +149,8 @@ export default function HistoryModalHeader({
             origin={flight.origin}
             destination={flight.destination}
             tripType={isRoundTrip ? 'round_trip' : 'one_way'}
+            returnOrigin={flight.returnOrigin}
+            returnDestination={flight.returnDestination}
             size="sm"
           />
         )}

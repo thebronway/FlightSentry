@@ -77,6 +77,10 @@ describe('price alerts', () => {
       flight({ tripType: 'round_trip', returnDate: '2027-04-15' }), 250, details(), 'USD', APP
     );
     expect(body).toContain('**DCA ⇄ LAX (round trip)**\n**Sat, Apr 10, 2027 – Thu, Apr 15, 2027**');
+    const other = formatPriceDropAlert(
+      flight({ tripType: 'round_trip', returnDate: '2027-04-15', returnDestination: 'IAD' }), 250, details(), 'USD', APP
+    );
+    expect(other.body).toContain('DCA → LAX / LAX → IAD (round trip)');
   });
 
   it('links to KAYAK only when the alerted fare came from KAYAK', () => {

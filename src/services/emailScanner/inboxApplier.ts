@@ -41,6 +41,8 @@ export type InboxEmailOverrides = Partial<
       | 'returnAirline'
       | 'returnFlightNumber'
       | 'returnLegs'
+      | 'returnOrigin'
+      | 'returnDestination'
       | 'cabinClass'
       | 'fareTier'
       | 'price'

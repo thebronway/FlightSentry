@@ -263,6 +263,11 @@ export default function FlightModal({
           {isFlightMode && formData.tripType === 'round_trip' && (
             <ReturnFlightSection
               itineraryType={returnItineraryType}
+              origin={formData.origin || detectedRoute?.origin || ''}
+              destination={formData.destination || detectedRoute?.destination || ''}
+              returnOrigin={formData.returnOrigin}
+              returnDestination={formData.returnDestination}
+              singleAirportOnly={!formData.monitorRouteAlternatives}
               returnDate={formData.returnDate}
               minReturnDate={formData.departureDate || todayStr}
               returnAirline={formData.returnAirline}
@@ -274,6 +279,7 @@ export default function FlightModal({
               showLegPnr={isBooked}
               onItineraryTypeChange={handleReturnItineraryTypeChange}
               onReturnDateChange={(val) => handleFieldChange({ returnDate: val })}
+              onReturnAirportsChange={handleFieldChange}
               onReturnAirlineChange={(val) => handleFieldChange({ returnAirline: val })}
               onReturnAirlineDraftChange={setDraftReturnAirline}
               onReturnFlightNumberChange={(val) => handleFieldChange({ returnFlightNumber: val })}
@@ -331,6 +337,8 @@ export default function FlightModal({
             departureFlexDays={formData.departureFlexDays}
             departureFlexDirection={formData.departureFlexDirection}
             returnDate={formData.returnDate}
+            returnOrigin={formData.returnOrigin}
+            returnDestination={formData.returnDestination}
             minDepartureDate={todayStr}
             includedAirlines={formData.includedAirlines}
             excludedAirlines={formData.excludedAirlines}
@@ -343,6 +351,7 @@ export default function FlightModal({
               handleFieldChange({ departureFlexDays: days, departureFlexDirection: direction })
             }
             onReturnDateChange={val => handleFieldChange({ returnDate: val })}
+            onReturnAirportsChange={handleFieldChange}
             onIncludedAirlinesChange={val => handleFieldChange({ includedAirlines: val })}
             onExcludedAirlinesChange={val => handleFieldChange({ excludedAirlines: val })}
           />

@@ -81,6 +81,7 @@ function arePriceHistoriesEqual(a: PriceHistory[], b: PriceHistory[]): boolean {
       x.sourceUsed !== y.sourceUsed ||
       x.metadata !== y.metadata ||
       x.degradedFilters !== y.degradedFilters ||
+      x.searchWarnings !== y.searchWarnings ||
       x.standardFareEstimated !== y.standardFareEstimated
     ) {
       return false;

@@ -5,6 +5,7 @@ import { CabinClass, InboxEmailEventType, InboxEmailItem, InboxFlightSummary, Fa
 import { isValidAirlineCode } from '@/utils/airline';
 import ModalShell from '@/components/common/ModalShell';
 import UnsavedChangesPrompt from '@/components/common/UnsavedChangesPrompt';
+import ReturnAirportFields from '../common/ReturnAirportFields';
 import SettingsSelect from '../settings/shared/SettingsSelect';
 import ItineraryStructureToggle from '../flightModal/ItineraryStructureToggle';
 import ConnectingLegsSection from '../flightModal/ConnectingLegsSection';
@@ -70,6 +71,10 @@ export default function InboxEmailEditModal({
     returnFlightNumber,
     setReturnFlightNumber,
     returnLegs,
+    returnOrigin,
+    setReturnOrigin,
+    returnDestination,
+    setReturnDestination,
     returnItineraryType,
     handleReturnItineraryTypeChange,
     handleAddReturnLeg,
@@ -449,6 +454,20 @@ export default function InboxEmailEditModal({
                       />
                     </div>
                   </div>
+                )}
+                {returnItineraryType === 'nonstop' && (
+                  <ReturnAirportFields
+                    idPrefix="inbox"
+                    origin={origin}
+                    destination={destination}
+                    returnOrigin={returnOrigin}
+                    returnDestination={returnDestination}
+                    singleAirportOnly
+                    onChange={(updates) => {
+                      if (updates.returnOrigin !== undefined) setReturnOrigin(updates.returnOrigin);
+                      if (updates.returnDestination !== undefined) setReturnDestination(updates.returnDestination);
+                    }}
+                  />
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Flight } from '@/types';
+import { formatTripRoute, hasDifferentReturnAirports } from '@/utils/returnAirports';
 import { X, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 import { formatCurrency } from '@/utils/format';
 import { readJsonResponse } from '@/utils/httpResponse';
@@ -37,6 +38,8 @@ export default function DeleteConfirmationModal({
   const isFlightNumMode = flight.searchMode === 'FlightNumber' && flight.flightNumber;
   const headline = isFlightNumMode
     ? `${flight.airline} ${flight.flightNumber}`
+    : hasDifferentReturnAirports(flight)
+    ? formatTripRoute(flight)
     : `${flight.origin} → ${flight.destination}`;
 
   const handleDelete = async () => {

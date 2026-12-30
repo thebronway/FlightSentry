@@ -39,6 +39,11 @@ export const PROVIDER_CAPABILITIES: Record<CapabilityProviderKey, ProviderCapabi
         detail:
           'Executes paired round-trips and one-way multi-date windows in a single API call without consuming metered API credits.',
       },
+      {
+        title: 'Different Return Airports',
+        detail:
+          'Checks round trips that return from or to another airport in the same area.',
+      },
     ],
     limitations: [
       {
@@ -50,6 +55,16 @@ export const PROVIDER_CAPABILITIES: Record<CapabilityProviderKey, ProviderCapabi
         title: 'KAYAK Basic Economy Exclusion Gap',
         detail:
           'KAYAK has no native Basic Economy exclusion toggle; when KAYAK serves a Standard Economy watch, FlightSentry flags the check as degraded and suppresses false drop alerts.',
+      },
+      {
+        title: 'Missing Airline Prices With Different Return Airports',
+        detail:
+          'KAYAK can leave out prices sold by the airline itself on these trips. FlightSentry shows a warning when this may have happened. To see one airline’s own prices, add only that airline under Airline Inclusions.',
+      },
+      {
+        title: 'Fewer Results With Different Return Airports and Bags',
+        detail:
+          'When a trip includes a bag, or a bag is used to estimate Standard fares, KAYAK mixes every airport combination into one limited list. FlightSentry keeps only trips using your airports, so some may be missing. A warning is shown, and finding none does not mean the trip is sold out.',
       },
       {
         title: 'Rolling Hourly / Daily Caps & Cooldowns',
@@ -82,6 +97,11 @@ export const PROVIDER_CAPABILITIES: Record<CapabilityProviderKey, ProviderCapabi
       },
     ],
     limitations: [
+      {
+        title: 'No Different Return Airports',
+        detail:
+          'Round trips that return from or to another airport, such as LHR out and LCY back, are checked only by OpenFareScraper. This source is skipped for them.',
+      },
       {
         title: '2 Credits for Specific Round-Trip Matches',
         detail:
@@ -118,6 +138,11 @@ export const PROVIDER_CAPABILITIES: Record<CapabilityProviderKey, ProviderCapabi
       },
     ],
     limitations: [
+      {
+        title: 'No Different Return Airports',
+        detail:
+          'Round trips that return from or to another airport, such as LHR out and LCY back, are checked only by OpenFareScraper. This source is skipped for them.',
+      },
       {
         title: 'Basic Economy Exclusion Is US & Canada Only',
         detail:

@@ -9,6 +9,7 @@ import SettingsSelect from '../settings/shared/SettingsSelect';
 import { expandAlliancesToAirlines, resolveAllianceKey } from '@/utils/airlineThemes';
 import { resolveLoyaltyProgram } from '@/utils/loyaltyPrograms';
 import { normalizeAirlineCode, isValidAirlineCode } from '@/utils/airline';
+import ReturnAirportFields from '../common/ReturnAirportFields';
 import AirlineTagInput from '../common/AirlineTagInput';
 import { TrackingOption } from './useFlightModalState';
 
@@ -24,6 +25,8 @@ interface Props {
   departureFlexDays?: DepartureFlexDays;
   departureFlexDirection?: DepartureFlexDirection;
   returnDate?: string;
+  returnOrigin?: string;
+  returnDestination?: string;
   minDepartureDate: string;
   includedAirlines: string;
   excludedAirlines: string;
@@ -34,6 +37,7 @@ interface Props {
   onDepartureDateChange: (val: string) => void;
   onDepartureFlexChange?: (days: DepartureFlexDays, direction: DepartureFlexDirection) => void;
   onReturnDateChange?: (val: string) => void;
+  onReturnAirportsChange?: (updates: { returnOrigin?: string; returnDestination?: string }) => void;
   onIncludedAirlinesChange: (val: string) => void;
   onExcludedAirlinesChange: (val: string) => void;
 }
@@ -50,6 +54,8 @@ export default function RouteSection({
   departureFlexDays = 0,
   departureFlexDirection = 'both',
   returnDate = '',
+  returnOrigin = '',
+  returnDestination = '',
   minDepartureDate,
   includedAirlines,
   excludedAirlines,
@@ -60,6 +66,7 @@ export default function RouteSection({
   onDepartureDateChange,
   onDepartureFlexChange,
   onReturnDateChange,
+  onReturnAirportsChange,
   onIncludedAirlinesChange,
   onExcludedAirlinesChange,
 }: Props) {
@@ -233,6 +240,19 @@ export default function RouteSection({
           )}
         </div>
       </div>
+
+      {isRouteWatch && tripType === 'round_trip' && onReturnAirportsChange && (
+        <div className="pt-3 border-t border-gunmetal-border/70">
+          <ReturnAirportFields
+            idPrefix="route"
+            origin={origin}
+            destination={destination}
+            returnOrigin={returnOrigin}
+            returnDestination={returnDestination}
+            onChange={onReturnAirportsChange}
+          />
+        </div>
+      )}
 
       {/* One-Way Departure Date Flexibility (± / + / - 1 to 3 Days) */}
       {isRouteWatch && tripType === 'one_way' && onDepartureFlexChange && (() => {

@@ -1,6 +1,7 @@
 import { Flight, RouteItinerary, ScraperEngine } from '@/types';
 import { formatProviderLabel } from '@/services/searchTelemetry';
 import { formatCurrency, formatPercent } from '@/utils/format';
+import { formatTripRoute } from '@/utils/returnAirports';
 import { getAirlineName, getGoogleFlightsUrl } from '@/utils/airline';
 import { formatFlexDateSpan, normalizeDepartureFlexDays, resolveWinningFlexDate } from '@/utils/flexDates';
 import { getKayakFlightsUrl } from '@/utils/kayakUrl';
@@ -58,7 +59,7 @@ export function buildPriceAlert(
 
   const isRoundTrip = flight.tripType === 'round_trip' && Boolean(flight.returnDate);
   const isSpecificFlight = flight.searchMode === 'FlightNumber' && Boolean(flight.flightNumber);
-  const route = `${flight.origin} ${isRoundTrip ? '⇄' : '→'} ${flight.destination}`;
+  const route = formatTripRoute({ ...flight, tripType: isRoundTrip ? 'round_trip' : 'one_way' });
 
   const flexDays = normalizeDepartureFlexDays(flight.departureFlexDays, {
     tripType: flight.tripType,

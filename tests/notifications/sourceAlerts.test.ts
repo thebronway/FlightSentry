@@ -40,7 +40,7 @@ const engine = (state = 'ready', consecutiveErrors = 0) => ({
   usage: { hourlyUsed: 0, hourlyLimit: 10, dailyUsed: 0, dailyLimit: 10 },
 });
 const body = (google = engine(), kayak = engine(), extra = {}) =>
-  ({ status: 'ok', state: 'ready', version: '0.7.16', paused: false, routingMode: 'both', engines: { google, kayak }, statusReason: null, retryAfter: null, ...extra }) as any;
+  ({ status: 'ok', state: 'ready', version: '0.7.17', paused: false, routingMode: 'both', engines: { google, kayak }, statusReason: null, retryAfter: null, ...extra }) as any;
 
 const respond = (payload: unknown, status = 200) => health.mockImplementation(async () => new Response(JSON.stringify(payload), { status }));
 const goOffline = () => health.mockImplementation(async () => { throw new Error('connect ECONNREFUSED'); });

@@ -2,12 +2,18 @@
 
 import { ArrowLeftRight, ArrowRight } from 'lucide-react';
 import { resolveLocationDisplay } from '@/utils/coLocations';
+import { hasDifferentReturnAirports, resolveReturnRoute } from '@/utils/returnAirports';
 import Tooltip from './Tooltip';
 
 interface RoutePairPillsProps {
   origin?: string | null;
   destination?: string | null;
   tripType?: 'one_way' | 'round_trip';
+  /** Only when the return does not simply reverse the outbound flight */
+  returnOrigin?: string | null;
+  returnDestination?: string | null;
+  /** Puts a different return on its own line, where both do not fit on one */
+  stackReturn?: boolean;
   size?: 'xs' | 'sm' | 'lg';
   showTooltip?: boolean;
   className?: string;
@@ -17,12 +23,15 @@ export default function RoutePairPills({
   origin,
   destination,
   tripType = 'one_way',
+  returnOrigin,
+  returnDestination,
+  stackReturn = false,
   size = 'sm',
   showTooltip = true,
   className = '',
 }: RoutePairPillsProps) {
-  const originDisplay = resolveLocationDisplay(origin);
-  const destDisplay = resolveLocationDisplay(destination);
+  const trip = { tripType, origin, destination, returnOrigin, returnDestination };
+  const hasOtherReturn = hasDifferentReturnAirports(trip);
 
   const pillSizeClass =
     size === 'xs'
@@ -66,15 +75,28 @@ export default function RoutePairPills({
     return pill;
   };
 
-  return (
-    <span className={`inline-flex items-center whitespace-nowrap ${gapClass} ${className}`.trim()}>
-      {renderPill(originDisplay, 'left')}
-      {tripType === 'round_trip' ? (
+  const renderPair = (from?: string | null, to?: string | null, pairClass = '') => (
+    <span className={`inline-flex items-center whitespace-nowrap ${gapClass} ${pairClass}`.trim()}>
+      {renderPill(resolveLocationDisplay(from), 'left')}
+      {tripType === 'round_trip' && !hasOtherReturn ? (
         <ArrowLeftRight className={`${arrowClass} text-sky-400 flex-shrink-0`} />
       ) : (
         <ArrowRight className={`${arrowClass} text-gunmetal-muted flex-shrink-0`} />
       )}
-      {renderPill(destDisplay, 'center')}
+      {renderPill(resolveLocationDisplay(to), 'center')}
+    </span>
+  );
+
+  if (!hasOtherReturn) return renderPair(origin, destination, className);
+
+  const returnRoute = resolveReturnRoute(trip);
+  return (
+    <span
+      className={`inline-flex ${stackReturn ? 'flex-col items-start' : 'flex-wrap items-center'} ${gapClass} ${className}`.trim()}
+    >
+      {renderPair(origin, destination)}
+      {!stackReturn && <span className="text-gunmetal-muted" aria-hidden="true">/</span>}
+      {renderPair(returnRoute.origin, returnRoute.destination)}
     </span>
   );
 }

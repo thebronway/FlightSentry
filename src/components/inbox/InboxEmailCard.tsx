@@ -5,6 +5,7 @@ import { EmailParserSource, InboxEmailItem, InboxFlightSummary } from '@/types';
 import { formatCurrency, isPointsCurrency } from '@/utils/format';
 import { getAirlineName } from '@/utils/airline';
 import { getAdditionalDistinctLegPnrs, parseFlightLegs } from '@/utils/flightLegs';
+import { formatTripRoute, hasDifferentReturnAirports, resolveReturnRoute } from '@/utils/returnAirports';
 
 interface Props {
   item: InboxEmailItem;
@@ -73,9 +74,16 @@ export default function InboxEmailCard({
   const returnLegs = parseFlightLegs(item.returnLegs);
   const isMultiLegOutbound = outboundLegs.length >= 2;
   const isMultiLegReturn = returnLegs.length >= 2;
+  const isRoundTrip = item.tripType === 'round_trip' && Boolean(item.returnDate);
   const outboundAirportChain = isMultiLegOutbound
     ? [outboundLegs[0].origin, ...outboundLegs.map((l) => l.destination)].join(' → ')
-    : `${item.origin || '???'} ${item.tripType === 'round_trip' && item.returnDate ? '⇄' : '→'} ${item.destination || '???'}`;
+    : formatTripRoute({ ...item, tripType: isRoundTrip ? 'round_trip' : 'one_way' }, '???');
+  const returnRoute = resolveReturnRoute(item);
+  const returnAirportChain = isMultiLegReturn
+    ? [returnLegs[0].origin, ...returnLegs.map((l) => l.destination)].join(' → ')
+    : isMultiLegOutbound && isRoundTrip && hasDifferentReturnAirports(item)
+    ? `${returnRoute.origin} → ${returnRoute.destination}`
+    : null;
   const distinctLegPnrs = getAdditionalDistinctLegPnrs(
     outboundLegs,
     returnLegs,
@@ -200,9 +208,9 @@ export default function InboxEmailCard({
               {outboundAirportChain}
             </span>
           </span>
-          {isMultiLegReturn && (
+          {returnAirportChain && (
             <span className="text-[10px] font-mono text-slate-300 block mt-0.5 truncate">
-              RET: {[returnLegs[0].origin, ...returnLegs.map((l) => l.destination)].join(' → ')}
+              RET: {returnAirportChain}
             </span>
           )}
         </div>
@@ -323,7 +331,7 @@ export default function InboxEmailCard({
                 {matchedFlight.airline && matchedFlight.flightNumber
                   ? `${matchedFlight.airline} ${matchedFlight.flightNumber}`
                   : 'Route Watch'}{' '}
-                ({matchedFlight.origin || '?'} &rarr; {matchedFlight.destination || '?'} on{' '}
+                ({hasDifferentReturnAirports(matchedFlight) ? formatTripRoute(matchedFlight) : `${matchedFlight.origin || '?'} → ${matchedFlight.destination || '?'}`} on{' '}
                 {matchedFlight.departureDate})
               </strong>{' '}
               [{matchedFlight.status}]

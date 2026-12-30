@@ -7,6 +7,7 @@ import { extractIsoDatePrefix, getTodayDateString } from '../../../utils/date';
 import { parseFlightLegs, serializeFlightLegs } from '../../../utils/flightLegs';
 import { isPointsCurrency } from '../../../utils/format';
 import { normalizeBookingAmounts } from '../../../utils/purchaseMath';
+import { resolveServiceReturnAirports } from '../../flights/returnAirports';
 import { parseConfiguredPointsCurrencies, resolvePointsCurrencyLabel } from '../pointsMatcher';
 import type { ApplyInboxEmailResult } from '../inboxApplier';
 
@@ -173,6 +174,16 @@ export function applyNewBookingEvent(
               returnLegs: serializedReturnLegs ?? watchedTarget.returnLegs ?? null,
             }
           : {}),
+        ...resolveServiceReturnAirports({
+          tripType: isRoundTrip ? 'round_trip' : watchedTarget.tripType ?? 'one_way',
+          origin,
+          destination,
+          returnOrigin: isRoundTrip ? item.returnOrigin ?? null : undefined,
+          returnDestination: isRoundTrip ? item.returnDestination ?? null : undefined,
+          returnLegs: parsedReturnLegs,
+          saved: watchedTarget,
+          singleAirportOnly: true,
+        }),
         origin,
         destination,
         departureDate,
@@ -279,6 +290,15 @@ export function applyNewBookingEvent(
     returnAirline: isRoundTrip ? validReturnCarrier : null,
     returnFlightNumber: isRoundTrip && rawReturnFlightNum ? rawReturnFlightNum : null,
     returnLegs: serializedReturnLegs,
+    ...resolveServiceReturnAirports({
+      tripType: isRoundTrip ? 'round_trip' : 'one_way',
+      origin,
+      destination,
+      returnOrigin: item.returnOrigin,
+      returnDestination: item.returnDestination,
+      returnLegs: parsedReturnLegs,
+      singleAirportOnly: true,
+    }),
     includedAirlines: !hasSpecificFlight && validCarrier ? validCarrier : null,
     excludedAirlines: null,
     pnr: cleanPnr,

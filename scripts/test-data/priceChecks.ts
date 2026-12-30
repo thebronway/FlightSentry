@@ -15,6 +15,7 @@ export interface TestCheck {
   flightNumber: string | null;
   metadata: string | null;
   degradedFilters: string | null;
+  searchWarnings: string | null;
   standardFareEstimated: 0 | 1;
   sourceUsed: string;
   scraperEngine: string | null;
@@ -43,8 +44,8 @@ const SOURCES = [
 
 function eventFor(events: CheckEvent[] | undefined, index: number): CheckEvent | null {
   if (!events || index === 0) return null;
-  // Every check carries these two; the failures appear now and then.
-  const constant = events.find((e) => e === 'degraded' || e === 'estimated');
+  // Every check carries these; the failures appear now and then.
+  const constant = events.find((e) => e === 'degraded' || e === 'estimated' || e === 'missingAirlinePrices' || e === 'missingTrips');
   if (constant) return constant;
   return index % 6 === 5 ? events[Math.floor(index / 6) % events.length] : null;
 }
@@ -74,6 +75,7 @@ export function buildPriceChecks(
   const step = scenario.entry ? 10 : CHECK_EVERY_DAYS;
   const count = Math.floor(span / step) + 1;
   const checks: TestCheck[] = [];
+  const hasOtherReturn = Boolean(scenario.fields?.returnOrigin || scenario.fields?.returnDestination);
   let lastPrice = Math.round(base);
 
   for (let i = 0; i < count; i++) {
@@ -91,6 +93,7 @@ export function buildPriceChecks(
         flightNumber: tracked.itinerary.flightNumber ?? null,
         metadata: null,
         degradedFilters: null,
+        searchWarnings: null,
         standardFareEstimated: 0,
         sourceUsed: 'manual',
         scraperEngine: null,
@@ -100,7 +103,11 @@ export function buildPriceChecks(
     }
 
     const event = eventFor(scenario.events, i);
-    const source = event === 'RateLimited' ? SOURCES[0] : SOURCES[Math.floor(random() * SOURCES.length)];
+    const source = hasOtherReturn
+      ? SOURCES[1]
+      : event === 'RateLimited'
+      ? SOURCES[0]
+      : SOURCES[Math.floor(random() * SOURCES.length)];
     const failed = event === 'SoldOut' || event === 'Error' || event === 'RateLimited';
     const itineraries = priceOffers(offers, level, passengers, source.scraperEngine, random);
     const winner = tracked ? itineraries[0] : itineraries.reduce((best, it) => (it.price < best.price ? it : best));
@@ -113,6 +120,8 @@ export function buildPriceChecks(
       flightNumber: winner.flightNumber ?? null,
       metadata: failed ? null : JSON.stringify(itineraries),
       degradedFilters: event === 'degraded' ? '["checked_bags"]' : null,
+      searchWarnings:
+        event === 'missingAirlinePrices' ? '["airline_prices_may_be_missing"]' : event === 'missingTrips' ? '["matching_trips_may_be_missing"]' : null,
       standardFareEstimated: event === 'estimated' ? 1 : 0,
       ...source,
       checkedAt,

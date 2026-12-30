@@ -1,4 +1,5 @@
 import { Flight, SearchTelemetryKind } from '@/types';
+import { formatTripRoute, hasDifferentReturnAirports } from './returnAirports';
 
 export const SEARCH_STARTED_EVENT = 'flightsentry:search-started';
 export const SEARCH_FINISHED_EVENT = 'flightsentry:search-finished';
@@ -28,7 +29,12 @@ export function formatFlightSearchContext(flight: Partial<Flight>): {
 } {
   const origin = (flight.origin || '').trim().toUpperCase();
   const destination = (flight.destination || '').trim().toUpperCase();
-  const route = origin && destination ? `${origin} → ${destination}` : null;
+  const route =
+    origin && destination
+      ? hasDifferentReturnAirports(flight)
+        ? formatTripRoute({ ...flight, origin, destination })
+        : `${origin} → ${destination}`
+      : null;
 
   const airline = (flight.airline || '').trim().toUpperCase();
   const num = (flight.flightNumber || '').trim();

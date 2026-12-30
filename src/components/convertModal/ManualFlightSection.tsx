@@ -95,7 +95,13 @@ export default function ManualFlightSection({ flight, state }: Props) {
       </div>
 
       {returnState.isRoundTrip && flight.returnDate && (
-        <ConvertReturnSection state={returnState} returnDate={flight.returnDate} />
+        <ConvertReturnSection
+          state={returnState}
+          returnDate={flight.returnDate}
+          origin={state.origin || flight.origin || ''}
+          destination={state.destination || flight.destination || ''}
+          singleAirportOnly={!state.monitorRouteAlternatives || state.isPoints}
+        />
       )}
     </>
   );

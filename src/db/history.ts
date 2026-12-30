@@ -30,6 +30,7 @@ export const historyDb = {
       flightNumber?: string | null;
       metadata?: string | null;
       degradedFilters?: string | null;
+      searchWarnings?: string | null;
       standardFareEstimated?: 0 | 1 | boolean;
       sourceUsed?: string | null;
       scraperEngine?: ScraperEngine | null;
@@ -37,8 +38,8 @@ export const historyDb = {
     }
   ): void => {
     const stmt = db.prepare(`
-      INSERT INTO price_history (flightId, price, status, airline, flightNumber, metadata, degradedFilters, standardFareEstimated, sourceUsed, scraperEngine, checkedAt)
-      VALUES (@flightId, @price, @status, @airline, @flightNumber, @metadata, @degradedFilters, @standardFareEstimated, @sourceUsed, @scraperEngine, @checkedAt)
+      INSERT INTO price_history (flightId, price, status, airline, flightNumber, metadata, degradedFilters, searchWarnings, standardFareEstimated, sourceUsed, scraperEngine, checkedAt)
+      VALUES (@flightId, @price, @status, @airline, @flightNumber, @metadata, @degradedFilters, @searchWarnings, @standardFareEstimated, @sourceUsed, @scraperEngine, @checkedAt)
     `);
     stmt.run({
       flightId,
@@ -48,6 +49,7 @@ export const historyDb = {
       flightNumber: details?.flightNumber ?? null,
       metadata: details?.metadata ?? null,
       degradedFilters: details?.degradedFilters ?? null,
+      searchWarnings: details?.searchWarnings ?? null,
       standardFareEstimated: details?.standardFareEstimated ? 1 : 0,
       sourceUsed: details?.sourceUsed ?? null,
       scraperEngine: details?.scraperEngine ?? null,

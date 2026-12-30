@@ -3,9 +3,10 @@ import { inboxEmailsDb } from '../../../db/inboxEmails';
 import { flightDb } from '../../../db/flights';
 import { isValidAirlineCode } from '../../../utils/airline';
 import { extractIsoDatePrefix } from '../../../utils/date';
-import { serializeFlightLegs } from '../../../utils/flightLegs';
+import { parseFlightLegs, serializeFlightLegs } from '../../../utils/flightLegs';
 import { isPointsCurrency } from '../../../utils/format';
 import { normalizeBookingAmounts } from '../../../utils/purchaseMath';
+import { resolveServiceReturnAirports } from '../../flights/returnAirports';
 import type { ApplyInboxEmailResult } from '../inboxApplier';
 
 export function applyRebookEvent(
@@ -81,10 +82,23 @@ export function applyRebookEvent(
   const serializedLegs = serializeFlightLegs(item.legs);
   const serializedReturnLegs = serializeFlightLegs(item.returnLegs);
   const cleanOperatingPnr = item.operatingPnr ? item.operatingPnr.trim().toUpperCase() : null;
-  if (serializedLegs || serializedReturnLegs || cleanOperatingPnr) {
+  const returnAirports =
+    targetFlight.tripType === 'round_trip' && item.tripType === 'round_trip'
+      ? resolveServiceReturnAirports({
+          tripType: 'round_trip',
+          origin: updatedOrigin,
+          destination: updatedDest,
+          returnOrigin: item.returnOrigin ?? null,
+          returnDestination: item.returnDestination ?? null,
+          returnLegs: parseFlightLegs(item.returnLegs),
+          singleAirportOnly: true,
+        })
+      : null;
+  if (serializedLegs || serializedReturnLegs || cleanOperatingPnr || returnAirports) {
     flightDb.update(targetFlight.id, {
       ...(serializedLegs ? { legs: serializedLegs } : {}),
       ...(serializedReturnLegs ? { returnLegs: serializedReturnLegs } : {}),
+      ...(returnAirports ?? {}),
       ...(cleanOperatingPnr ? { operatingPnr: cleanOperatingPnr } : {}),
     });
   }

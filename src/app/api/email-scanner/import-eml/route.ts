@@ -132,6 +132,8 @@ export async function POST(req: NextRequest) {
         returnAirline: event.returnAirline ?? null,
         returnFlightNumber: event.returnFlightNumber ?? null,
         returnLegs: serializeFlightLegs(event.returnLegs),
+        returnOrigin: event.returnOrigin ?? null,
+        returnDestination: event.returnDestination ?? null,
         cabinClass: event.cabinClass ?? null,
         fareTier: event.fareTier ?? null,
         price: event.price ?? null,

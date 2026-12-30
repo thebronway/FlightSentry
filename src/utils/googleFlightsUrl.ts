@@ -7,6 +7,8 @@ export interface GoogleFlightsUrlInput {
   destination?: string | string[] | null;
   departureDate: string;
   returnDate?: string | null;
+  returnOrigin?: string | string[] | null;
+  returnDestination?: string | string[] | null;
   cabinClass?: string | null;
   fareTier?: string | null;
   currency?: string | null;
@@ -18,7 +20,7 @@ export interface BuildGoogleFlightsUrlOptions {
   fallbackCurrency?: string | null;
 }
 
-function normalizeAirportCodes(input?: string | string[] | null): string[] {
+export function normalizeAirportCodes(input?: string | string[] | null): string[] {
   if (!input) return [];
   const rawList = Array.isArray(input) ? input : resolveToAirportList(input);
   const unique: string[] = [];
@@ -29,6 +31,23 @@ function normalizeAirportCodes(input?: string | string[] | null): string[] {
     }
   }
   return unique.slice(0, 8);
+}
+
+/** Return-flight airports, and whether they differ from the reversed outbound flight. */
+export function resolveReturnLinkAirports(
+  origins: string[],
+  destinations: string[],
+  req: { returnOrigin?: string | string[] | null; returnDestination?: string | string[] | null }
+): { origins: string[]; destinations: string[]; isMultiCity: boolean } {
+  const pick = (requested: string[], fallback: string[]) => (requested.length > 0 ? requested : fallback);
+  const isSame = (a: string[], b: string[]) => a.length === b.length && a.every((code) => b.includes(code));
+  const returnOrigins = pick(normalizeAirportCodes(req.returnOrigin), destinations);
+  const returnDestinations = pick(normalizeAirportCodes(req.returnDestination), origins);
+  return {
+    origins: returnOrigins,
+    destinations: returnDestinations,
+    isMultiCity: !isSame(returnOrigins, destinations) || !isSame(returnDestinations, origins),
+  };
 }
 
 function encodeVarint(value: number): number[] {
@@ -58,6 +77,7 @@ const ROOT_FIELD_EXCLUDE_BASIC_ECONOMY = 25;
 const TFS_SCHEMA_VERSION = 28;
 const TRIP_TYPE_ROUND_TRIP = 1;
 const TRIP_TYPE_ONE_WAY = 2;
+const TRIP_TYPE_MULTI_CITY = 3;
 const DEFAULT_ADULT_COUNT = 1;
 const DEFAULT_MODE_VALUE = 2;
 
@@ -188,10 +208,13 @@ export function buildGoogleFlightsUrl(
     passengerParts.push(...fieldVarint(ROOT_FIELD_ADULT_PASSENGERS, 1));
   }
 
+  const returnAirports = resolveReturnLinkAirports(originAirports, destAirports, req);
+  // Google ignores different return airports on round-trip searches
+  const roundTripType = returnAirports.isMultiCity ? TRIP_TYPE_MULTI_CITY : TRIP_TYPE_ROUND_TRIP;
   const returnSliceParts: number[] = [];
   if (isRoundTrip) {
     returnSliceParts.push(...fieldString(SLICE_FIELD_DEPARTURE_DATE, returnDate));
-    for (const retOrigin of destAirports) {
+    for (const retOrigin of returnAirports.origins) {
       returnSliceParts.push(
         ...fieldBytes(SLICE_FIELD_ORIGIN_AIRPORT, [
           ...fieldVarint(AIRPORT_FIELD_TYPE, AIRPORT_TYPE_IATA),
@@ -199,7 +222,7 @@ export function buildGoogleFlightsUrl(
         ])
       );
     }
-    for (const retDest of originAirports) {
+    for (const retDest of returnAirports.destinations) {
       returnSliceParts.push(
         ...fieldBytes(SLICE_FIELD_DESTINATION_AIRPORT, [
           ...fieldVarint(AIRPORT_FIELD_TYPE, AIRPORT_TYPE_IATA),
@@ -211,7 +234,7 @@ export function buildGoogleFlightsUrl(
 
   const rootParts: number[] = [
     ...fieldVarint(ROOT_FIELD_VERSION, TFS_SCHEMA_VERSION),
-    ...fieldVarint(ROOT_FIELD_TRIP_TYPE, isRoundTrip ? TRIP_TYPE_ROUND_TRIP : TRIP_TYPE_ONE_WAY),
+    ...fieldVarint(ROOT_FIELD_TRIP_TYPE, isRoundTrip ? roundTripType : TRIP_TYPE_ONE_WAY),
     ...fieldBytes(ROOT_FIELD_FLIGHT_SLICE, flightSliceParts),
     ...(isRoundTrip ? fieldBytes(ROOT_FIELD_FLIGHT_SLICE, returnSliceParts) : []),
     ...passengerParts,

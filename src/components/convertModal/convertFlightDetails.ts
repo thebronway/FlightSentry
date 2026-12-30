@@ -10,6 +10,9 @@ export interface ReturnFlightDetails {
   airline: string;
   flightNumber: string;
   legs: TrackedFlightLeg[];
+  /** Blank when not known, or when the return reverses the outbound flight */
+  returnOrigin: string;
+  returnDestination: string;
 }
 
 export interface PairedFlightFields {
@@ -18,9 +21,11 @@ export interface PairedFlightFields {
   returnAirline?: string;
   returnFlightNumber?: string;
   returnLegs?: TrackedFlightLeg[];
+  returnOrigin?: string;
+  returnDestination?: string;
 }
 
-export const EMPTY_RETURN_DETAILS: ReturnFlightDetails = { itineraryType: 'nonstop', airline: '', flightNumber: '', legs: [] };
+export const EMPTY_RETURN_DETAILS: ReturnFlightDetails = { itineraryType: 'nonstop', airline: '', flightNumber: '', legs: [], returnOrigin: '', returnDestination: '' };
 
 export function isRoundTripFlight(flight?: Pick<Flight, 'tripType' | 'returnDate'> | null): boolean {
   return flight?.tripType === 'round_trip' && Boolean(flight.returnDate);
@@ -60,6 +65,8 @@ export function buildPairedFlightFields(it?: RouteItinerary | null): PairedFligh
     returnAirline: returnLegs?.[0].airline || (it.returnAirline || '').trim().toUpperCase() || undefined,
     returnFlightNumber: returnLegs?.[0].flightNumber || (it.returnFlightNumber || '').trim() || undefined,
     returnLegs,
+    returnOrigin: it.returnOrigin || undefined,
+    returnDestination: it.returnDestination || undefined,
   };
 }
 
@@ -83,6 +90,17 @@ export function toReturnDetails(fields: PairedFlightFields): ReturnFlightDetails
     airline: legs[0]?.airline || fields.returnAirline || '',
     flightNumber: legs[0]?.flightNumber || fields.returnFlightNumber || '',
     legs,
+    returnOrigin: legs[0]?.origin || fields.returnOrigin || '',
+    returnDestination: legs[legs.length - 1]?.destination || fields.returnDestination || '',
+  };
+}
+
+/** Blank return details that keep the return airports the flight already watches. */
+export function toBlankReturnDetails(flight?: Flight | null): ReturnFlightDetails {
+  return {
+    ...EMPTY_RETURN_DETAILS,
+    returnOrigin: flight?.returnOrigin || '',
+    returnDestination: flight?.returnDestination || '',
   };
 }
 
@@ -93,11 +111,13 @@ export function resolveInitialReturnDetails(
 ): ReturnFlightDetails {
   if (!isRoundTripFlight(flight)) return EMPTY_RETURN_DETAILS;
   if (candidate) return toReturnDetails(candidate);
-  if (flight.searchMode !== 'FlightNumber') return EMPTY_RETURN_DETAILS;
+  if (flight.searchMode !== 'FlightNumber') return toBlankReturnDetails(flight);
   return toReturnDetails({
     returnAirline: (flight.returnAirline || '').trim().toUpperCase(),
     returnFlightNumber: (flight.returnFlightNumber || '').trim(),
     returnLegs: parseFlightLegs(flight.returnLegs),
+    returnOrigin: flight.returnOrigin || undefined,
+    returnDestination: flight.returnDestination || undefined,
   });
 }
 

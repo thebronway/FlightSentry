@@ -166,6 +166,38 @@ describe('correlateEventWithTrackedFlights', () => {
     });
   });
 
+  describe('returns from or to a different airport', () => {
+    const leg = (origin: string, destination: string, departureDate: string, flightNumber: string): ParsedFlightEmailEvent => ({
+      eventType: 'new_booking', pnr: 'RT5678', airline: 'BA', flightNumber, origin, destination, departureDate,
+      confidence: 'high', parserSource: 'schema_org',
+    });
+
+    it('pairs both directions when their airports are in the same area', () => {
+      const paired = pairRoundTripEmailEvents([leg('LHR', 'FLR', '2027-02-27', '1'), leg('FLR', 'LCY', '2027-03-02', '2')]);
+      expect(paired).toHaveLength(1);
+      expect(paired[0]).toMatchObject({
+        tripType: 'round_trip', origin: 'LHR', destination: 'FLR', returnOrigin: null, returnDestination: 'LCY',
+      });
+    });
+
+    it('prefers an exact reverse and leaves airports in other areas unpaired', () => {
+      const paired = pairRoundTripEmailEvents([
+        leg('LHR', 'FLR', '2027-02-27', '1'), leg('FLR', 'LCY', '2027-03-01', '2'), leg('FLR', 'LHR', '2027-03-02', '3'),
+      ]);
+      expect(paired[0]).toMatchObject({ returnFlightNumber: '3', returnDestination: null });
+      expect(pairRoundTripEmailEvents([leg('LHR', 'FLR', '2027-02-27', '1'), leg('FLR', 'MAN', '2027-03-02', '2')])).toHaveLength(2);
+    });
+
+    it('reports a schedule change that only moves the return airport', () => {
+      const flight = makeFlight({ id: 5, pnr: 'RT5678', tripType: 'round_trip', origin: 'LHR', destination: 'FLR', airline: 'BA', flightNumber: '1', departureDate: '2027-02-27', returnDate: '2027-03-02' });
+      const event: ParsedFlightEmailEvent = {
+        ...leg('LHR', 'FLR', '2027-02-27', '1'), eventType: 'schedule_change', tripType: 'round_trip', returnDate: '2027-03-02',
+      };
+      expect(correlateEventWithTrackedFlights(event, [flight])).toBeNull();
+      expect(correlateEventWithTrackedFlights({ ...event, returnDestination: 'LCY' }, [flight])?.matchedFlightId).toBe(5);
+    });
+  });
+
   it('correlates partner-carrier schedule changes using operatingPnr or per-leg pnr', () => {
     const bookedPartner = makeFlight({
       id: 19,

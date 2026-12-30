@@ -55,6 +55,7 @@ function bookingCheck(check: TestCheck, milestone: string, pnr: string, fields: 
       taxesCurrency: fields?.taxesCurrency ?? null,
     }),
     degradedFilters: null,
+    searchWarnings: null,
     standardFareEstimated: 0,
     sourceUsed: 'Price Paid',
     scraperEngine: null,

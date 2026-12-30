@@ -9,8 +9,10 @@ import { formatTimeInTimezone } from '@/utils/date';
 import { isHistoryRecordDirectlyIgnored, isItineraryIgnored } from '@/utils/ignoredItineraries';
 import AirlineBadge from '../common/AirlineBadge';
 import DegradedFilterBadge from '../common/DegradedFilterBadge';
+import SearchWarningBadge from '../common/SearchWarningBadge';
 import RoundTripSlices from '../common/RoundTripSlices';
 import RoutePairPills from '../common/RoutePairPills';
+import { resolveReturnRoute } from '@/utils/returnAirports';
 import Tooltip from '../common/Tooltip';
 import GoogleIcon from '../common/GoogleIcon';
 import KayakIcon from '../common/KayakIcon';
@@ -113,6 +115,9 @@ export default function HistoryCheckRow({
   let checkOrigin = flight.origin || '';
   let checkDestination = flight.destination || '';
   let checkDepartureDate = flight.departureDate;
+  const returnRoute = resolveReturnRoute(flight);
+  let checkReturnOrigin = returnRoute.origin;
+  let checkReturnDestination = returnRoute.destination;
   const displayMeta = parseItineraryMetadata(displayRecord.metadata);
   const metaToInspect = displayMeta.length > 0 ? displayMeta : viewItineraries;
   const matchingIt = findRecordItinerary(displayRecord, metaToInspect, flight);
@@ -120,6 +125,9 @@ export default function HistoryCheckRow({
     if (matchingIt.origin && matchingIt.destination) {
       checkOrigin = matchingIt.origin;
       checkDestination = matchingIt.destination;
+      // Results that do not name the return airports keep the ones being searched
+      checkReturnOrigin = matchingIt.returnOrigin || flight.returnOrigin || matchingIt.destination;
+      checkReturnDestination = matchingIt.returnDestination || flight.returnDestination || matchingIt.origin;
     }
     const resolvedDate = extractItineraryDepartureDate(matchingIt, flight.departureDate);
     if (resolvedDate) {
@@ -138,6 +146,8 @@ export default function HistoryCheckRow({
       destination: checkDestination || flight.destination,
       departureDate: checkDepartureDate,
       returnDate: flight.returnDate,
+      returnOrigin: checkReturnOrigin,
+      returnDestination: checkReturnDestination,
       cabinClass: flight.cabinClass,
       fareTier: flight.fareTier,
       currency: flight.currency,
@@ -153,6 +163,8 @@ export default function HistoryCheckRow({
       destination: checkDestination || flight.destination,
       departureDate: checkDepartureDate,
       returnDate: flight.returnDate,
+      returnOrigin: checkReturnOrigin,
+      returnDestination: checkReturnDestination,
       cabinClass: flight.cabinClass,
       currency: flight.currency,
       passengers: flight.passengers,
@@ -284,6 +296,7 @@ export default function HistoryCheckRow({
               size="xs"
               align="right"
             />
+            <SearchWarningBadge searchWarnings={sourceRecord.searchWarnings} size="xs" align="right" />
 
             {viewItineraries.length > 0 && (
               <button

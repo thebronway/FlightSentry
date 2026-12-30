@@ -10,6 +10,7 @@ import { getCurrentPriceAirline, getOperatingAirlines } from '@/utils/airline';
 import { resolveFlightScraperEngine } from '@/utils/scraperEngine';
 import AirlineBadge from '../common/AirlineBadge';
 import DegradedFilterBadge from '../common/DegradedFilterBadge';
+import SearchWarningBadge from '../common/SearchWarningBadge';
 import ScraperEngineTag from '../common/ScraperEngineTag';
 import FlightStatusBadges from './FlightStatusBadges';
 import FlightRouteDisplay from './FlightRouteDisplay';
@@ -116,7 +117,7 @@ function FlightCard({
           <div className="my-2.5 space-y-1.5">
             <FlightCabinBadges flight={flight} size="sm" showRebookSavings showPnr />
             <FlightTravelerBadges flight={flight} size="sm" align="left" />
-            {(scraperEngine || flight.latestDegradedFilters) && (
+            {(scraperEngine || flight.latestDegradedFilters || flight.latestSearchWarnings) && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <ScraperEngineTag engine={scraperEngine} size="xs" align="left" />
                 <DegradedFilterBadge
@@ -124,6 +125,7 @@ function FlightCard({
                   size="sm"
                   align="left"
                 />
+                <SearchWarningBadge searchWarnings={flight.latestSearchWarnings} />
               </div>
             )}
           </div>

@@ -109,6 +109,11 @@ export const WORKFLOW_SECTIONS: WorkflowSection[] = [
         detail:
           'If OpenFareScraper is paused, at a limit or not responding, FlightSentry uses a backup right away. It returns to OpenFareScraper as soon as it is available. You can get an alert when this happens and when backup credits run low.',
       },
+      {
+        title: 'What Backups Cannot Check',
+        detail:
+          'Backups cannot check a round trip that returns from or to a different airport, such as LHR out and LCY back. Those trips wait until OpenFareScraper is available.',
+      },
     ],
     proTip:
       'Use the "Test" buttons in Settings → Data Sources to check your keys. Testing does not use any searches.',

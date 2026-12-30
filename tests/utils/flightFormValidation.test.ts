@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Flight } from '@/types';
 import { buildInitialFormState, DEFAULT_FORM_STATE, FlightFormState } from '@/components/flightModal/formDefaults';
-import { buildFlightPayload, hasPriceRelevantFlightChanges } from '@/components/flightModal/flightFormValidation';
+import { buildFlightPayload, hasPriceRelevantFlightChanges, validateFlightForm } from '@/components/flightModal/flightFormValidation';
 
 function makeForm(overrides: Partial<FlightFormState> = {}): FlightFormState {
   return {
@@ -221,5 +221,25 @@ describe('hasPriceRelevantFlightChanges', () => {
 
     const hydrated = buildInitialFormState(legacyMultiLegFlight, null, ['Atmos miles']);
     expect(hydrated.legs[0].pnr).toBe('FAPMKH');
+  });
+});
+describe('different return airport', () => {
+  const trip = makeForm({
+    tripType: 'round_trip', origin: 'LHR', destination: 'FLR',
+    departureDate: '2099-02-27', returnDate: '2099-03-02', returnDestination: 'LCY',
+  });
+  const shared = {
+    draftAirline: '', draftBookingAirline: '', defaultSettings: null, isPointsFlight: false, detectedRoute: null,
+  };
+  const validate = (formData: FlightFormState) =>
+    validateFlightForm({ ...shared, formData, dsStatus: { available: true } as any });
+
+  it('loads, checks and sends the return airports', () => {
+    expect(buildInitialFormState({ tripType: 'round_trip', returnDate: '2099-03-02', returnDestination: 'LCY' } as Flight, null, [])).toMatchObject({ returnOrigin: '', returnDestination: 'LCY' });
+    expect(validate(trip)).toBeNull();
+    expect(validate({ ...trip, returnDestination: 'MAN' })).toBe('Return To (MAN) must be in the same area as LHR.');
+    expect(buildFlightPayload({ ...shared, formData: trip }).payload).toMatchObject({ returnOrigin: null, returnDestination: 'LCY' });
+    expect(buildFlightPayload({ ...shared, formData: { ...trip, tripType: 'one_way' } }).payload).toMatchObject({ returnOrigin: null, returnDestination: null });
+    expect(hasPriceRelevantFlightChanges(trip, { ...trip, returnDestination: '' })).toBe(true);
   });
 });

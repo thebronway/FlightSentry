@@ -12,6 +12,7 @@ import { calculateNextCheck } from '@/utils/queue';
 import { Flight, FlightStatus, TrackedFlightLeg } from '@/types';
 import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { FlightServiceError } from './errors';
+import { resolveServiceReturnAirports } from './returnAirports';
 import { isFlightPointsCurrency, normalizePointsTaxes, resolveServiceBookingAmounts } from './helpers';
 
 export interface UpdateFlightPatch
@@ -175,6 +176,17 @@ export function updateFlight(
       }
     }
   }
+
+  const returnAirports = resolveServiceReturnAirports({
+    tripType: effectiveTripType,
+    origin: effectiveOrigin,
+    destination: effectiveDestination,
+    returnOrigin: patch.returnOrigin,
+    returnDestination: patch.returnDestination,
+    returnLegs: normalizedPatchReturnLegs,
+    saved: existing,
+    singleAirportOnly: effectiveSearchMode === 'FlightNumber' && effectiveMonitorRouteAlt !== 1,
+  });
 
   const effectiveCurrency = patch.currency !== undefined ? patch.currency : existing.currency;
   const isPointsFlight = isFlightPointsCurrency(effectiveCurrency, settings);
@@ -394,6 +406,7 @@ export function updateFlight(
             ? serializedPatchReturnLegs
             : existing.returnLegs ?? null
           : null,
+      ...returnAirports,
       currency: effectiveCurrency ?? null,
       taxesAmount,
       taxesCurrency,

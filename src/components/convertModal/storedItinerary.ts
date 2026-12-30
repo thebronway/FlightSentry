@@ -1,5 +1,6 @@
 import type { Flight, RouteItinerary, RouteSegment } from '@/types';
 import { getLayoverAirports, parseFlightLegs } from '@/utils/flightLegs';
+import { resolveReturnRoute } from '@/utils/returnAirports';
 import { isRoundTripFlight } from './convertFlightDetails';
 
 function withDayOffset(time?: string | null, offset?: number | null): string {
@@ -36,13 +37,14 @@ export function buildStoredItinerary(flight: Flight): RouteItinerary {
 
   const returnDepartureTime = flight.returnDepartureTime || '';
   const returnArrivalTime = withDayOffset(flight.returnArrivalTime, flight.returnArrivalDayOffset);
+  const returnRoute = resolveReturnRoute(flight);
   const returnLegs = toSegments(flight.returnLegs, returnDepartureTime, returnArrivalTime);
   return {
     ...outbound,
     returnAirline: returnLegs[0]?.airline || flight.returnAirline || '',
     returnFlightNumber: returnLegs[0]?.flightNumber || flight.returnFlightNumber || '',
-    returnOrigin: flight.destination || undefined,
-    returnDestination: flight.origin || undefined,
+    returnOrigin: returnRoute.origin || undefined,
+    returnDestination: returnRoute.destination || undefined,
     returnDepartureTime,
     returnArrivalTime,
     ...(returnLegs.length > 0

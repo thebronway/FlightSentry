@@ -244,6 +244,8 @@ export function getGoogleFlightsUrl(
     destination?: string | null;
     departureDate: string;
     returnDate?: string | null;
+    returnOrigin?: string | null;
+    returnDestination?: string | null;
     airline?: string | null;
     flightNumber?: string | null;
     cabinClass?: string | null;
@@ -261,6 +263,8 @@ export function getGoogleFlightsUrl(
       destination: flight.destination,
       departureDate: flight.departureDate,
       returnDate: flight.returnDate,
+      returnOrigin: flight.returnOrigin,
+      returnDestination: flight.returnDestination,
       cabinClass: flight.cabinClass,
       fareTier: flight.fareTier,
       currency: flight.currency,

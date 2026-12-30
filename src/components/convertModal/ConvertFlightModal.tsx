@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Flight, RouteItinerary, Settings } from '@/types';
 import { X, ShoppingBag, Compass, Loader2, AlertCircle } from 'lucide-react';
 import { isPointsCurrency } from '@/utils/format';
+import { formatTripRoute } from '@/utils/returnAirports';
 import { resolveUnsavedPromptZIndex } from '@/hooks/useUnsavedChangesGuard';
 import ModalShell from '../common/ModalShell';
 import UnsavedChangesPrompt from '../common/UnsavedChangesPrompt';
@@ -101,7 +102,7 @@ export default function ConvertFlightModal({
                 {title}
               </h2>
               <p className="text-xs text-gunmetal-muted truncate">
-                {flight.origin} {returnState.isRoundTrip ? '⇄' : '→'} {flight.destination} · {departureDate || flight.departureDate}
+                {formatTripRoute({ ...flight, tripType: returnState.isRoundTrip ? 'round_trip' : 'one_way' })} · {departureDate || flight.departureDate}
                 {returnState.isRoundTrip ? ` – ${flight.returnDate}` : ''}
               </p>
             </div>

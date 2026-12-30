@@ -3,9 +3,10 @@ import { inboxEmailsDb } from '../../../db/inboxEmails';
 import { flightDb } from '../../../db/flights';
 import { historyDb } from '../../../db/history';
 import { isValidAirlineCode } from '../../../utils/airline';
-import { serializeFlightLegs } from '../../../utils/flightLegs';
+import { parseFlightLegs, serializeFlightLegs } from '../../../utils/flightLegs';
 import { isPointsCurrency } from '../../../utils/format';
 import { calculateNextCheck } from '../../../utils/queue';
+import { resolveServiceReturnAirports } from '../../flights/returnAirports';
 import type { ApplyInboxEmailResult } from '../inboxApplier';
 
 export function applyScheduleChangeEvent(
@@ -63,6 +64,18 @@ export function applyScheduleChangeEvent(
     ? item.operatingPnr.trim().toUpperCase()
     : targetFlight.operatingPnr ?? null;
 
+  const isRoundTripEvent = item.tripType === 'round_trip';
+  const returnAirports = resolveServiceReturnAirports({
+    tripType: targetFlight.tripType ?? 'one_way',
+    origin: updatedOrigin,
+    destination: updatedDest,
+    returnOrigin: isRoundTripEvent ? item.returnOrigin ?? null : undefined,
+    returnDestination: isRoundTripEvent ? item.returnDestination ?? null : undefined,
+    returnLegs: isRoundTripEvent ? parseFlightLegs(item.returnLegs) : null,
+    saved: targetFlight,
+    singleAirportOnly: true,
+  });
+
   flightDb.update(targetFlight.id, {
     searchMode: canTrackSpecificFlight ? 'FlightNumber' : targetFlight.searchMode,
     airline: updatedCarrier,
@@ -70,6 +83,7 @@ export function applyScheduleChangeEvent(
     legs: serializedLegs ?? targetFlight.legs ?? null,
     origin: updatedOrigin,
     destination: updatedDest,
+    ...returnAirports,
     departureDate: updatedDate,
     departureTime: item.departureTime || targetFlight.departureTime || null,
     arrivalTime: item.arrivalTime || targetFlight.arrivalTime || null,

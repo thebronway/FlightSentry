@@ -172,9 +172,9 @@ const healthResponseSchema: JsonSchema = openApiSpec.components.schemas.HealthRe
 const mockHealthBody: ScraperHealthResponse = {
   status: 'ok',
   state: 'ready',
-  version: '0.7.7',
+  version: '0.7.17',
   apiVersion: 'v1',
-  latestVersion: '0.7.7',
+  latestVersion: '0.7.17',
   updateAvailable: false,
   announcements: [],
   paused: false,
@@ -424,6 +424,18 @@ describe('OpenFareScraper OpenAPI 3.1 contract parity', () => {
         },
       },
       {
+        name: 'round trip returning to a different airport',
+        flight: {
+          ...baseFlight,
+          tripType: 'round_trip',
+          origin: 'LHR',
+          destination: 'FLR',
+          departureDate: '2027-06-10',
+          returnDate: '2027-06-17',
+          returnDestination: 'LCY, LGW',
+        },
+      },
+      {
         name: 'multi-leg connecting FlightNumber watch',
         flight: {
           ...baseFlight,
@@ -445,6 +457,50 @@ describe('OpenFareScraper OpenAPI 3.1 contract parity', () => {
       const errors = validateValueAgainstSchema(payload, scrapeRequestSchema, scenario.name);
       expect(errors, `Schema validation failed for "${scenario.name}":\n${errors.join('\n')}`).toEqual([]);
     }
+  });
+
+  const returnTrip: Flight = {
+    ...baseFlight, tripType: 'round_trip', origin: 'LHR', destination: 'FLR',
+    departureDate: '2027-06-10', returnDate: '2027-06-17',
+  };
+
+  it('sends only the return airports that differ from the reversed outbound flight', async () => {
+    const payload = await captureScrapePayload({ ...returnTrip, returnOrigin: 'FLR', returnDestination: 'LCY, LGW' });
+    expect(payload.returnDestination).toEqual(['LCY', 'LGW']);
+    expect(payload).not.toHaveProperty('returnOrigin');
+    const plain = await captureScrapePayload(returnTrip);
+    expect(plain).not.toHaveProperty('returnDestination');
+  });
+
+  it('blocks older versions, keeps known warnings, and explains an empty limited list', async () => {
+    const run = async (version: string, body: object = {}, warnings = ['airline_prices_may_be_missing', 'something_new']) => {
+      const scrape = vi.fn();
+      mockPinnedFetch.mockImplementation(async (url: string) => {
+        if (url.endsWith('/api/v1/health')) return new Response(JSON.stringify({ ...mockHealthBody, version }));
+        scrape();
+        return new Response(JSON.stringify({
+          ...mockScrapeBody,
+          ...body,
+          meta: { ...mockScrapeBody.meta, warnings },
+        }));
+      });
+      const result = await checkOpenFareScraperPrice(
+        { ...returnTrip, returnDestination: 'LCY' }, 'http://openfarescraper:4001', `ofs_${'a'.repeat(64)}`, 'USD'
+      );
+      return { result, scrape };
+    };
+    const old = await run('0.7.16');
+    expect(old.result).toMatchObject({ status: 'Error', errorMessage: expect.stringContaining('minimum required version v0.7.17') });
+    expect(old.scrape).not.toHaveBeenCalled();
+    const current = await run('0.7.17');
+    expect(current.scrape).toHaveBeenCalledTimes(1);
+    expect(current.result.searchWarnings).toEqual(['airline_prices_may_be_missing']);
+    const empty = await run('0.7.17', { status: 'SoldOut', price: null, itineraries: [] }, ['matching_trips_may_be_missing']);
+    expect(empty.result).toMatchObject({
+      status: 'SoldOut',
+      searchWarnings: ['matching_trips_may_be_missing'],
+      errorMessage: expect.stringContaining('may still be available'),
+    });
   });
 
   it('propagates meta.provider, failbackUsed, and failbackReasons onto DataSourceResult', async () => {

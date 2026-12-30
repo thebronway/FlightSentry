@@ -1,5 +1,6 @@
 import db from './index';
 import { InboxEmailItem } from '../types';
+import { normalizeReturnAirports } from '../utils/returnAirports';
 
 export const inboxEmailsDb = {
   listPending: (): InboxEmailItem[] => {
@@ -59,7 +60,7 @@ export const inboxEmailsDb = {
         accountId, accountLabel, messageId, emailSubject, emailFrom, emailDate,
         eventType, dedupeKey, pnr, operatingPnr, airline, flightNumber, legs, origin, destination,
         tripType, departureDate, departureTime, arrivalTime,
-        returnDate, returnDepartureTime, returnArrivalTime, returnAirline, returnFlightNumber, returnLegs,
+        returnDate, returnDepartureTime, returnArrivalTime, returnAirline, returnFlightNumber, returnLegs, returnOrigin, returnDestination,
         cabinClass, fareTier,
         price, nonFareExtrasAmount, currency, isPoints, taxesAmount, taxesCurrency, transactionDate,
         matchedFlightId, confidence, parserSource,
@@ -68,7 +69,7 @@ export const inboxEmailsDb = {
         @accountId, @accountLabel, @messageId, @emailSubject, @emailFrom, @emailDate,
         @eventType, @dedupeKey, @pnr, @operatingPnr, @airline, @flightNumber, @legs, @origin, @destination,
         @tripType, @departureDate, @departureTime, @arrivalTime,
-        @returnDate, @returnDepartureTime, @returnArrivalTime, @returnAirline, @returnFlightNumber, @returnLegs,
+        @returnDate, @returnDepartureTime, @returnArrivalTime, @returnAirline, @returnFlightNumber, @returnLegs, @returnOrigin, @returnDestination,
         @cabinClass, @fareTier,
         @price, @nonFareExtrasAmount, @currency, @isPoints, @taxesAmount, @taxesCurrency, @transactionDate,
         @matchedFlightId, @confidence, @parserSource,
@@ -101,6 +102,7 @@ export const inboxEmailsDb = {
       returnAirline: item.returnAirline ?? null,
       returnFlightNumber: item.returnFlightNumber ?? null,
       returnLegs: item.returnLegs ?? null,
+      ...normalizeReturnAirports(item),
       cabinClass: item.cabinClass ?? null,
       fareTier: item.fareTier ?? null,
       price: item.price ?? null,
@@ -144,6 +146,8 @@ export const inboxEmailsDb = {
         | 'returnAirline'
         | 'returnFlightNumber'
         | 'returnLegs'
+        | 'returnOrigin'
+        | 'returnDestination'
         | 'cabinClass'
         | 'fareTier'
         | 'price'
@@ -191,6 +195,9 @@ export const inboxEmailsDb = {
           ? fields.returnFlightNumber
           : (existing.returnFlightNumber ?? null),
       returnLegs: fields.returnLegs !== undefined ? fields.returnLegs : (existing.returnLegs ?? null),
+      returnOrigin: fields.returnOrigin !== undefined ? fields.returnOrigin : (existing.returnOrigin ?? null),
+      returnDestination:
+        fields.returnDestination !== undefined ? fields.returnDestination : (existing.returnDestination ?? null),
       cabinClass: fields.cabinClass !== undefined ? fields.cabinClass : existing.cabinClass,
       fareTier: fields.fareTier !== undefined ? fields.fareTier : existing.fareTier,
       price: fields.price !== undefined ? fields.price : existing.price,
@@ -228,6 +235,8 @@ export const inboxEmailsDb = {
         returnAirline = @returnAirline,
         returnFlightNumber = @returnFlightNumber,
         returnLegs = @returnLegs,
+        returnOrigin = @returnOrigin,
+        returnDestination = @returnDestination,
         cabinClass = @cabinClass,
         fareTier = @fareTier,
         price = @price,
@@ -239,7 +248,7 @@ export const inboxEmailsDb = {
         transactionDate = @transactionDate,
         matchedFlightId = @matchedFlightId
       WHERE id = @id
-    `).run(merged);
+    `).run({ ...merged, ...normalizeReturnAirports(merged) });
   },
 
   markApplied: (id: number): void => {

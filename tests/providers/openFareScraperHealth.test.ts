@@ -4,7 +4,7 @@ import { computeScraperTimeoutMs, evaluateScraperReadiness, MAX_SCRAPER_TIMEOUT_
 const baseDualHealth: ScraperHealthResponse = {
   status: 'ok',
   state: 'ready',
-  version: '0.7.7',
+  version: '0.7.17',
   apiVersion: 'v1',
   paused: false,
   statusReason: null,

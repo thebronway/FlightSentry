@@ -14,7 +14,7 @@ import { readJsonResponse } from '@/utils/httpResponse';
 import { hasUnsavedSnapshotChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { normalizeLegsChain, createInitialConnectingLegs, appendConnectingLeg, patchConnectingLeg, removeConnectingLegAt } from '@/hooks/useConnectingLegs';
 import { parseMonitoredCandidates, ConvertCandidateFlight } from './monitoredCandidates';
-import { buildCandidateKey, EMPTY_RETURN_DETAILS, isRoundTripFlight, resolveInitialReturnDetails, toReturnDetails, validateConnectingLegs } from './convertFlightDetails';
+import { buildCandidateKey, toBlankReturnDetails, isRoundTripFlight, resolveInitialReturnDetails, toReturnDetails, validateConnectingLegs } from './convertFlightDetails';
 import { buildStoredItinerary } from './storedItinerary';
 import { useConvertReturnState } from './useConvertReturnState';
 import type { ConvertPreselectedCandidate } from './ConvertFlightModal';
@@ -179,7 +179,7 @@ export function useConvertFlightState({
     setDepartureDate(
       flexDates.length > 0 && !flexDates.includes(flight?.departureDate || '') ? flexDates[0] : flight?.departureDate || ''
     );
-    loadReturnDetails(EMPTY_RETURN_DETAILS);
+    loadReturnDetails(toBlankReturnDetails(flight));
     setItineraryType('nonstop');
     setLegs([]);
     setAirline('');
@@ -622,7 +622,13 @@ export function useConvertFlightState({
       }
     }
 
-    const returnError = returnState.validate();
+    const convertedRoute = {
+      origin: origin.trim().toUpperCase(),
+      destination: destination.trim().toUpperCase(),
+      isManualEntry,
+      monitorsAlternatives: monitorRouteAlternatives && !isPoints,
+    };
+    const returnError = returnState.validate(convertedRoute);
     if (returnError) {
       setError(returnError);
       setLoading(false);
@@ -673,7 +679,7 @@ export function useConvertFlightState({
           airline: payloadAirline,
           flightNumber: payloadFlightNumber,
           legs: serializedLegs,
-          ...returnState.buildPayload(),
+          ...returnState.buildPayload(convertedRoute),
           currency: isBookedMode ? currency || fiatCurrency : flight.currency || fiatCurrency,
           monitorRouteAlternatives: isPoints ? 0 : (monitorRouteAlternatives ? 1 : 0),
           origin: payloadOrigin,

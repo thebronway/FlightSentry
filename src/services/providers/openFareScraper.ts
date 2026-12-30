@@ -5,6 +5,8 @@ import { resolveToAirportList } from '../../utils/coLocations';
 import { evaluateOpenFareScraperVersion } from '../../utils/openFareScraperVersion';
 import { computeScraperTimeoutMs, evaluateScraperReadiness, ScraperHealthResponse } from '../../utils/openFareScraperHealth';
 import { normalizeDegradedFilters } from '../../utils/degradedFilters';
+import { normalizeReturnAirports } from '../../utils/returnAirports';
+import { NO_MATCHING_TRIPS_LISTED, normalizeSearchWarnings } from '../../utils/searchWarnings';
 import { normalizeScraperEngine } from '../../utils/scraperEngine';
 import { resolveEffectiveBaggageForQuery } from '../../utils/standardFareEstimation';
 import { expandFlexDateWindow, extractItineraryDepartureDate, normalizeDepartureFlexDays } from '../../utils/flexDates';
@@ -43,6 +45,8 @@ export interface ScraperQueryRequest {
   departureDates?: string[];
   departureFlexDays?: 0 | 1 | 2 | 3;
   returnDate?: string;
+  returnOrigin?: string[];
+  returnDestination?: string[];
   cabinClass?: 'economy' | 'premium_economy' | 'business' | 'first';
   fareTier?: 'Basic' | 'Standard';
   currency?: string;
@@ -457,6 +461,8 @@ export const checkOpenFareScraperPrice = async (
     console.warn(`[OpenFareScraper] ${versionEval.message}`);
   }
 
+  const returnAirports = normalizeReturnAirports(flight);
+
   const readiness = evaluateScraperReadiness(health);
   if (!readiness.ready) {
     const safeReason = readiness.reason ? redactScraperSecrets(readiness.reason) : null;
@@ -525,6 +531,12 @@ export const checkOpenFareScraperPrice = async (
     departureDate: flight.departureDate,
     ...(flexDates.length > 1 ? { departureDates: flexDates } : {}),
     ...(isRoundTrip && flight.returnDate ? { returnDate: flight.returnDate } : {}),
+    ...(isRoundTrip && returnAirports.returnOrigin
+      ? { returnOrigin: resolveToAirportList(returnAirports.returnOrigin).slice(0, 8) }
+      : {}),
+    ...(isRoundTrip && returnAirports.returnDestination
+      ? { returnDestination: resolveToAirportList(returnAirports.returnDestination).slice(0, 8) }
+      : {}),
     cabinClass: flight.cabinClass || 'economy',
     fareTier: flight.fareTier === 'Basic Economy' ? 'Basic' : 'Standard',
     currency: activeCurrency,
@@ -709,6 +721,7 @@ export const checkOpenFareScraperPrice = async (
     `[OpenFareScraper] Returned ${rawItineraries.length} itineraries${engineSummary}${navSummary}`
   );
 
+  const searchWarnings = normalizeSearchWarnings(body?.meta?.warnings);
   let effectiveScraperEngine = normalizeScraperEngine(body?.meta?.provider);
   let effectiveFailbackUsed = Boolean(body?.meta?.failbackUsed);
   let effectiveFailbackReasons: string[] = Array.isArray(body?.meta?.failbackReasons)
@@ -724,9 +737,12 @@ export const checkOpenFareScraperPrice = async (
       ...(effectiveScraperEngine ? { scraperEngine: effectiveScraperEngine } : {}),
       ...(effectiveFailbackUsed ? { failbackUsed: true } : {}),
       ...(effectiveFailbackReasons.length > 0 ? { failbackReasons: effectiveFailbackReasons } : {}),
+      ...(searchWarnings.length > 0 ? { searchWarnings } : {}),
       errorMessage: redactScraperSecrets(
         body?.errorMessage ||
-          'OpenFareScraper returned 0 matching flight itineraries for this route and date'
+          (searchWarnings.includes('matching_trips_may_be_missing')
+            ? NO_MATCHING_TRIPS_LISTED
+            : 'OpenFareScraper returned 0 matching flight itineraries for this route and date')
       ),
     };
   }
@@ -882,6 +898,7 @@ export const checkOpenFareScraperPrice = async (
     ...(effectiveFailbackUsed ? { failbackUsed: true } : {}),
     ...(effectiveFailbackReasons.length > 0 ? { failbackReasons: effectiveFailbackReasons } : {}),
     ...(degradedFilters.length > 0 ? { degradedFilters } : {}),
+    ...(searchWarnings.length > 0 ? { searchWarnings } : {}),
     ...(proxySucceeded ? { standardFareEstimated: true } : {}),
     ...(listComplete ? { scheduleList: parsedItineraries } : {}),
   };

@@ -12,9 +12,11 @@ import { findTrackedItinerary } from '@/utils/trackedItinerary';
 import { projectHistoryExcludingIgnored, removeIgnoredRule } from '@/utils/ignoredItineraries';
 import { calculateNextCheck } from '@/utils/queue';
 import { computeArrivalDayOffset, normalizeScheduleTime } from '@/utils/scheduleTime';
-import { Flight, TrackedFlightLeg } from '@/types';
+import { applyReturnFlightAirports, getReturnAirportIssue, keepValidReturnAirports, ReturnAirportOverrides } from '@/utils/returnAirports';
+import { Flight, TrackedFlightLeg, TripType } from '@/types';
 import { PurchaseInputScale } from '@/utils/purchaseMath';
 import { FlightServiceError } from './errors';
+import { resolveServiceReturnAirports } from './returnAirports';
 import { isFlightPointsCurrency, normalizePointsTaxes, resolveServiceBookingAmounts } from './helpers';
 
 export type ConvertTargetMode = 'booked' | 'flight_watch' | 'route_watch';
@@ -33,6 +35,8 @@ export interface ConvertFlightInput {
   returnAirline?: string | null;
   returnFlightNumber?: string | null;
   returnLegs?: TrackedFlightLeg[] | null;
+  returnOrigin?: string | null;
+  returnDestination?: string | null;
   departureDate?: string | null;
   bookingDate?: string | null;
   pnr?: string | null;
@@ -58,22 +62,26 @@ function isPhysicalAirport(code?: string | null): boolean {
   return /^[A-Z]{3}$/.test(clean) && !isMetroCode(clean);
 }
 
-/** A search limited to one airport pair cannot find a return that uses a different airport. */
-function assertReturnUsesSameAirports(
-  monitorAlternatives: 0 | 1,
-  origin: string | null | undefined,
-  destination: string | null | undefined,
-  returnOrigin: string | null | undefined,
-  returnDestination: string | null | undefined
-): void {
-  if (monitorAlternatives === 1) return;
-  if ((returnOrigin && returnOrigin !== destination) || (returnDestination && returnDestination !== origin)) {
-    throw new FlightServiceError(
-      400,
-      'bad_request',
-      `This return flies ${returnOrigin || destination} to ${returnDestination || origin}, not ${destination} to ${origin}. Keep monitorRouteAlternatives on to track flights that use different airports.`
-    );
+/** Return airports of the converted trip, taken from the chosen return flight when it is known. */
+function resolveConvertedReturnAirports(
+  route: { tripType: TripType; origin: string | null | undefined; destination: string | null | undefined },
+  requested: { returnOrigin?: string | null; returnDestination?: string | null },
+  flown: { origin?: string | null; destination?: string | null },
+  options: { isManual: boolean; monitorsAlternatives: boolean }
+): ReturnAirportOverrides {
+  // Without alternatives the search is limited to the chosen flight's own airports
+  const searched = options.monitorsAlternatives
+    ? requested
+    : {
+        returnOrigin: flown.origin || requested.returnOrigin,
+        returnDestination: flown.destination || requested.returnDestination,
+      };
+  const trip = { ...route, ...applyReturnFlightAirports({ ...route, ...searched }, flown) };
+  const issue = getReturnAirportIssue(trip, { singleAirportOnly: !options.monitorsAlternatives });
+  if (issue && !options.isManual && !options.monitorsAlternatives) {
+    throw new FlightServiceError(400, 'bad_request', `${issue.message}.`);
   }
+  return keepValidReturnAirports(trip);
 }
 
 function assertSinglePhysicalAirportIfNoAlternatives(
@@ -164,6 +172,16 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
       );
     }
 
+    const returnAirports = resolveServiceReturnAirports({
+      tripType: existing.tripType ?? 'one_way',
+      origin: effectiveOrigin,
+      destination: effectiveDestination,
+      returnOrigin: input.returnOrigin,
+      returnDestination: input.returnDestination,
+      saved: existing,
+      singleAirportOnly: false,
+    });
+
     const rawHistory = historyDb.getByFlightId(id);
     const projected = projectHistoryExcludingIgnored(rawHistory, existing.ignoredItineraries, {
       origin: effectiveOrigin,
@@ -193,6 +211,7 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
         returnAirline: null,
         returnFlightNumber: null,
         returnLegs: null,
+        ...returnAirports,
         departureTime: null,
         arrivalTime: null,
         arrivalDayOffset: null,
@@ -346,17 +365,34 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
     effectiveOrigin,
     effectiveDestination
   );
-  // Manual flights are never searched, so their airports cannot conflict
-  if (isRoundTrip && effectiveIsManual === 0) {
-    const firstReturnLeg = normalizedReturnLegs?.[0] ?? matchedItinerary?.returnLegs?.[0];
-    assertReturnUsesSameAirports(
-      effectiveMonitorRouteAlt,
-      effectiveOrigin,
-      effectiveDestination,
-      firstReturnLeg?.origin || matchedItinerary?.returnOrigin,
-      normalizedReturnLegs?.[normalizedReturnLegs.length - 1].destination || matchedItinerary?.returnDestination
-    );
-  }
+  const firstReturnLeg = normalizedReturnLegs?.[0] ?? matchedItinerary?.returnLegs?.[0];
+  const requestedIssue = getReturnAirportIssue({
+    tripType: isRoundTrip ? 'round_trip' : 'one_way',
+    origin: effectiveOrigin,
+    destination: effectiveDestination,
+    returnOrigin: input.returnOrigin,
+    returnDestination: input.returnDestination,
+  });
+  if (requestedIssue) throw new FlightServiceError(400, 'bad_request', `${requestedIssue.message}.`);
+
+  const returnAirports = resolveConvertedReturnAirports(
+    {
+      tripType: isRoundTrip ? 'round_trip' : 'one_way',
+      origin: effectiveOrigin,
+      destination: effectiveDestination,
+    },
+    {
+      returnOrigin: input.returnOrigin !== undefined ? input.returnOrigin : existing.returnOrigin,
+      returnDestination:
+        input.returnDestination !== undefined ? input.returnDestination : existing.returnDestination,
+    },
+    {
+      origin: firstReturnLeg?.origin || matchedItinerary?.returnOrigin,
+      destination:
+        normalizedReturnLegs?.[normalizedReturnLegs.length - 1].destination || matchedItinerary?.returnDestination,
+    },
+    { isManual: effectiveIsManual === 1, monitorsAlternatives: effectiveMonitorRouteAlt === 1 }
+  );
 
   // Un-ignore any previously ignored flight rules that match the newly tracked flight or legs
   let cleanedIgnoredRules = removeIgnoredRule(existing.ignoredItineraries, {
@@ -398,6 +434,7 @@ export function convertFlight(id: number, input: ConvertFlightInput): Flight {
     returnAirline: cleanReturnAirline,
     returnFlightNumber: cleanReturnFlightNum,
     returnLegs: nextReturnLegs,
+    ...returnAirports,
     returnDepartureTime:
       normalizeScheduleTime(rawReturnDep) ?? (keepsReturnFlight ? existing.returnDepartureTime ?? null : null),
     returnArrivalTime:
